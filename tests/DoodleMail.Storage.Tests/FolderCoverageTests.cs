@@ -907,8 +907,78 @@ namespace DoodleMail.Storage.Tests
 				Assert.That (await ImapInbox.CachedExcerptAsync (cache, partial.Key, highlights, stop.Token), Is.EqualTo ("Invoice & receipt"));
 				Assert.That (await ImapInbox.CachedExcerptAsync (cache, partial.Key, hidden, stop.Token), Is.Null);
 				Assert.That (await ImapInbox.CachedExcerptAsync (cache, missing, highlights, stop.Token), Is.Null);
+				var bodies = new CachedBody ();
+
+				await bodies.AddImapAsync (cache, 0, original, stop.Token);
+				await bodies.AddImapAsync (cache, 1, partial.Key, stop.Token);
+				await bodies.AddImapAsync (cache, 2, missing, stop.Token);
+				Assert.That (bodies.Parts.Select (part => part.Position), Is.EqualTo (new[] { 0, 1 }));
+				Assert.That (bodies.Parts[0].Text, Does.Contain ("Invoice total").And.Not.Contain ("hidden"));
+				Assert.That (bodies.Parts[1].Text.Trim (), Is.EqualTo ("Invoice & receipt"));
+				Assert.That (wire.Count, Is.EqualTo (before));
 				Assert.Throws<FileNotFoundException> (() => cache.OpenContent (partial.Key));
 				Assert.That (cache.GetCachedMembership (original)!.PreviewText, Is.Null);
+			} finally {
+				await peer;
+				directory.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A summary can be indexed before its original arrives. Reopening the cache for
+		/// the next pass must discover the body without fetching the other messages.
+		/// </summary>
+		[Test]
+		public async Task SemanticIndexPicksUpLaterCachedContent ()
+		{
+			var directory = Directory.CreateTempSubdirectory ();
+			var id = Guid.CreateVersion7 ();
+			var index = new SemanticIndex (directory.FullName, id);
+			var calls = new List<string> ();
+			var wire = new List<string> ();
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+
+			listener.Start ();
+			var peer = ServeAsync (listener, stop.Token, wire: wire, movingToTrash: true, excerpts: true);
+
+			try {
+				using var client = new ImapClient ();
+				Guid original;
+
+				index.Storage = SemanticStorage.Passages;
+				var worker = new SemanticIndexer (index, text => {
+					calls.Add (text);
+					return Enumerable.Repeat (1f, SemanticModel.Dimensions).ToArray ();
+				}, (text, _) => [text], _ => { });
+
+				await worker.UpdateImapAsync (directory.FullName, id, stop.Token);
+				Assert.That (File.Exists (Path.Combine (directory.FullName, "account.db")), Is.False);
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+				using (var lease = SemanticIndexer.OpenCache (directory.FullName, id, stop.Token)) {
+					var cache = lease.Account;
+
+					await cache.DiscoverFoldersAsync (client, stop.Token);
+					var folder = cache.GetFolders ().Single (f => f.FullName == "INBOX").Key;
+					var page = await cache.RefreshFirstPageAsync (client, folder, [OrderBy.Index], 3, stop.Token);
+
+					original = page.Single (row => row.UniqueId.Id == 1).Key;
+				}
+
+				var before = wire.Count;
+
+				await worker.UpdateImapAsync (directory.FullName, id, stop.Token);
+				Assert.That (calls, Is.Not.Empty);
+				Assert.That (wire.Count, Is.EqualTo (before));
+				calls.Clear ();
+
+				using (var lease = SemanticIndexer.OpenCache (directory.FullName, id, stop.Token))
+					await lease.Account.DownloadMessageAsync (client, original, stop.Token);
+
+				before = wire.Count;
+				await worker.UpdateImapAsync (directory.FullName, id, stop.Token);
+				Assert.That (calls.Single (), Does.Contain ("Invoice total").And.Not.Contain ("hidden"));
+				Assert.That (wire.Count, Is.EqualTo (before));
 			} finally {
 				await peer;
 				directory.Delete (true);

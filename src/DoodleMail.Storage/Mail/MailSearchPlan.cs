@@ -809,6 +809,25 @@ namespace DoodleMail.Storage {
 		}
 
 		/// <summary>
+		/// Detects explicit search syntax while editing, without building predicates,
+		/// expanding saved searches or evaluating regular expressions.
+		/// </summary>
+		/// <remarks>
+		/// An unfinished field or group still indicates structured input. Submit the text
+		/// to the normal parser for validation before executing it.
+		/// </remarks>
+		/// <param name="text">The current search box text.</param>
+		/// <param name="syntax">The dialect used to recognize operators.</param>
+		/// <returns>False for empty input or an ordinary unquoted phrase.</returns>
+		/// <exception cref="FormatException">
+		/// The text exceeds the input limits or contains a malformed quoted value.
+		/// </exception>
+		public static bool HasExplicitSyntax (string text, SearchSyntax syntax)
+		{
+			return CreateParser (text, syntax, DateTime.Today).Tokenize ();
+		}
+
+		/// <summary>
 		/// Parses an expression with named searches available as query: operands.
 		/// </summary>
 		/// <remarks>
@@ -1241,9 +1260,11 @@ namespace DoodleMail.Storage {
 				throw new FormatException ("The quoted search phrase is missing its closing quote.");
 			}
 
-			// Recognize uppercase Boolean keywords as operators only outside field values.
-			// Gmail also has +word, {alternatives}, and AROUND followed by a distance.
-			void Tokenize ()
+			/// <summary>
+			/// Tokenizes this expression once and reports whether it contains anything other
+			/// than ordinary words. Uppercase Boolean keywords in field values remain literal.
+			/// </summary>
+			internal bool Tokenize ()
 			{
 				int offset = 0, depth = 0, regexDepth = 0;
 
@@ -1327,6 +1348,7 @@ namespace DoodleMail.Storage {
 				}
 
 				tokens.Add (new Token (Kind.End, string.Empty, text.Length));
+				return tokens.Any (t => t.Kind != Kind.End && (t.Kind != Kind.Word || WildcardSearchQuery.IsWordPattern (t.Value)));
 			}
 
 			/// <summary>
@@ -1362,12 +1384,12 @@ namespace DoodleMail.Storage {
 			/// </exception>
 			internal MailSearchPlan Parse (int depth = 0)
 			{
-				Tokenize ();
+				bool structured = Tokenize ();
 
 				if (Current.Kind == Kind.End)
 					return Both (SearchQuery.All, false);
 
-				if (tokens.All (t => t.Kind == Kind.End || (t.Kind == Kind.Word && !WildcardSearchQuery.IsWordPattern (t.Value)))) {
+				if (!structured) {
 					references?.CountTokens (1);
 					return Both (Phrase (text), false);
 				}

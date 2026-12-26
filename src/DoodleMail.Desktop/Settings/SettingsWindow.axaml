@@ -1049,6 +1049,34 @@
               <RadioButton x:Name="GmailSearch" GroupName="SearchSyntax" Content="Gmail-style (e.g. is:unread)" Click="OnSearchSyntax" Margin="0,3"/>
               <RadioButton x:Name="OutlookSearch" GroupName="SearchSyntax" Content="Outlook-style (e.g. read:no)" Click="OnSearchSyntax" Margin="0,3"/>
               <Border Classes="SectionDivider">
+                <TextBlock Classes="SectionTitle" Text="AI search assistance"/>
+              </Border>
+              <TextBlock FontWeight="SemiBold" Text="Search by meaning on this computer"/>
+              <TextBlock TextWrapping="Wrap" Margin="0,4,0,8">Once enabled, plain text searches subjects, previews and cached message bodies by meaning. Try unread emails from Jeff last month about roof repairs. Quoted phrases and operators use traditional search. Click the barking dog to switch modes until you clear the search box. Search by meaning runs on your computer and works best in English.</TextBlock>
+              <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">MiniLM from Hugging Face: 23 MB download and disk space. Runs on your CPU. No account or separate app needed. Removing the model also removes its search indexes.</TextBlock>
+              <Button x:Name="SemanticSetup" Click="OnSemanticSetup" Content="Download and enable"/>
+              <ProgressBar x:Name="ModelProgress" IsVisible="False" Margin="0,8,0,0" Maximum="100" AutomationProperties.Name="Search model download"/>
+              <TextBlock x:Name="ModelStatus" Margin="0,4,0,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              <StackPanel x:Name="IndexSettings" Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="Remember search data on this computer"/>
+                <TextBlock TextWrapping="Wrap">All modes search the same cached mail. To speed up later searches, save numeric summaries or include body passages too. Indexing runs in the background without downloading mail. Allow about 60 MB per 100,000 summaries, plus more for passages. This private data can reveal topics and remains until removed.</TextBlock>
+                <StackPanel x:Name="IndexAccounts" Margin="0,4">
+                  <StackPanel.Styles>
+                    <Style Selector="Border.IndexAccount">
+                      <Setter Property="Padding" Value="0,12"/>
+                      <Setter Property="BorderBrush" Value="{DynamicResource SettingsPageDivider}"/>
+                      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                    </Style>
+                    <Style Selector="TextBlock.IndexDetails">
+                      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </Style>
+                  </StackPanel.Styles>
+                </StackPanel>
+                <Button Content="Remove all search indexes" Click="OnRemoveIndexes"/>
+                <TextBlock TextWrapping="Wrap">Switch to Subjects and previews to delete saved passages, or Memory only to delete both indexes. Changing storage clears the current search by meaning, not your mail.</TextBlock>
+                <TextBlock x:Name="IndexStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              </StackPanel>
+              <Border Classes="SectionDivider">
                 <TextBlock Classes="SectionTitle" Text="Offline search"/>
               </Border>
               <CheckBox x:Name="DownloadForSearch" Margin="0,3" Click="OnDownloadForSearch"

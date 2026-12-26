@@ -89,7 +89,7 @@ namespace DoodleMail.Desktop {
 					return;
 				}
 
-				if (GetValue (ExcerptProperty) is { } excerpt && highlights?.NeedsBodyExcerpt (text) == true)
+				if (GetValue (ExcerptProperty) is { } excerpt && (highlights == null || highlights.NeedsBodyExcerpt (text)))
 					text = MessageListView.FormatListText (excerpt);
 
 				Classes.Set ("emptyPreview", string.IsNullOrEmpty (text));

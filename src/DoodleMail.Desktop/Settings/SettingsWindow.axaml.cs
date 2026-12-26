@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
+using System.Net.Http;
 using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -173,6 +174,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry ("Mail → Images and privacy → Website icons", "sender domain logos Google favicons", MailTab, SenderFavicons),
 				new SearchEntry ("Mail → Images and privacy → Remote images", "automatic download pictures allowed trusted domains hosts privacy block", MailTab, ImageHostName),
 				new SearchEntry ("Mail → Search → Search syntax", "folder query operators Gmail Outlook", MailTab, GmailSearch),
+				new SearchEntry ("Mail → Search → Search by meaning", "AI assistance semantic natural language local private model MiniLM download index storage embeddings", MailTab, SemanticSetup),
 				new SearchEntry ("Mail → Search → Offline search", "download small IMAP messages background cache size limit MiB account bodies", MailTab, DownloadForSearch),
 				new SearchEntry ("Mail → Search → Switch to Refine results when a search starts", "automatically show filters folder pane tab", MailTab, AutoShowRefinements),
 				new SearchEntry ("Mail → Search → Highlight color", "matching text search results magenta background", MailTab, ChooseSearchHighlight),
@@ -225,6 +227,7 @@ namespace DoodleMail.Desktop {
 			this.book = book;
 			Closed += (_, _) => {
 				senderRefresh?.Cancel ();
+				modelDownload?.Cancel ();
 				ClearPasswords ();
 			};
 			this.setLayout = setLayout;
@@ -232,6 +235,7 @@ namespace DoodleMail.Desktop {
 			this.applySenderPhotos = applySenderPhotos;
 			ShowSenderPhotos (Preferences.User.SenderPhotos);
 			ShowSearchSyntax (Preferences.User.SearchSyntax);
+			ShowSemanticSetup ();
 			AutoShowRefinements.IsChecked = Preferences.User.AutoShowRefinements;
 			DownloadForSearch.IsChecked = Preferences.User.DownloadForSearch;
 			SearchCacheSize.Minimum = Preferences.MinimumSearchCacheMiB;
@@ -464,7 +468,8 @@ namespace DoodleMail.Desktop {
 				else if (entry.Target == MediumDensity || entry.Target == GroupConversations || entry.Target == GroupThreads || entry.Target == SenderImages ||
 					entry.Target == PreviewChoice || entry.Target == SenderFirstChoice || entry.Target == DateHeaders)
 					page = MessageListNav;
-				else if (entry.Target == GmailSearch || entry.Target == AutoShowRefinements || entry.Target == ChooseSearchHighlight || entry.Target == DownloadForSearch)
+				else if (entry.Target == GmailSearch || entry.Target == SemanticSetup || entry.Target == AutoShowRefinements ||
+					entry.Target == ChooseSearchHighlight || entry.Target == DownloadForSearch)
 					page = MailSearchNav;
 				else
 					page = ImagesAndPrivacyNav;
@@ -599,6 +604,177 @@ namespace DoodleMail.Desktop {
 
 			Edit (Preferences.User.SearchSyntax, syntax, (p, v) => p.SearchSyntax = v,
 				ShowSearchSyntax, v => SearchSyntaxChanged?.Invoke (v));
+		}
+
+		CancellationTokenSource? modelDownload;
+
+		/// <summary>
+		/// Requests cancellation and release of the current semantic results before removing stored vectors.
+		/// </summary>
+		internal event Action? ClearingSemanticIndex;
+
+		/// <summary>
+		/// Requests a fresh background pass with the current storage choices.
+		/// </summary>
+		internal event Action? SemanticStorageChanged;
+
+		readonly Dictionary<Guid, Action<string?>> indexLabels = [];
+
+		/// <summary>
+		/// Refreshes an account's disk usage and background progress without resetting
+		/// the open storage selector. Guid.Empty represents Local Folders.
+		/// </summary>
+		internal void ShowIndexProgress (Guid id, string? status)
+		{
+			if (indexLabels.TryGetValue (id, out var update))
+				update (status);
+		}
+
+		void ShowSemanticSetup ()
+		{
+			bool installed = File.Exists (SemanticModel.FilePath);
+
+			SemanticSetup.Content = installed ? "Remove and disable" : "Download and enable";
+			ModelStatus.Text = installed ? "Enabled. The barking dog lights up for natural language searches." : string.Empty;
+			ModelProgress.IsVisible = false;
+			IndexSettings.IsVisible = installed;
+		}
+
+		void AddIndexAccount (Guid? account, string label)
+		{
+			var index = SemanticIndex.ForAccount (account);
+			var panel = new DockPanel ();
+			var choice = new ComboBox {
+				Width = 264,
+				VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+				ItemsSource = new[] { "Memory only", "Subjects and previews", "Summaries and body passages" },
+				SelectedIndex = (int) index.Storage
+			};
+			var labels = new StackPanel { Spacing = 3, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+			var details = new TextBlock { Classes = { "IndexDetails" }, TextWrapping = TextWrapping.Wrap };
+
+			Avalonia.Automation.AutomationProperties.SetName (choice, $"Search storage for {label}");
+			labels.Children.Add (new TextBlock { Text = label, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+			labels.Children.Add (details);
+			DockPanel.SetDock (choice, Dock.Right);
+			panel.Children.Add (choice);
+			panel.Children.Add (labels);
+			panel.SizeChanged += (_, e) => {
+				bool narrow = e.NewSize.Width < 480;
+
+				DockPanel.SetDock (choice, narrow ? Dock.Bottom : Dock.Right);
+				choice.Margin = narrow ? new Thickness (0, 8, 0, 0) : new Thickness (16, 0, 0, 0);
+				choice.Width = Math.Min (264, e.NewSize.Width);
+			};
+			IndexAccounts.Children.Add (new Border { Classes = { "IndexAccount" }, Child = panel });
+
+			indexLabels[account ?? Guid.Empty] = status => {
+				var size = (index.Size + index.Bodies.Size) / 1_000_000.0;
+
+				details.IsVisible = index.Enabled;
+				details.Text = status == null ? $"{size:N2} MB" : $"{size:N2} MB · {status}";
+			};
+			ShowIndexProgress (account ?? Guid.Empty, null);
+
+			choice.SelectionChanged += (_, _) => {
+				if (choice.SelectedIndex < 0 || choice.SelectedIndex == (int) index.Storage)
+					return;
+
+				try {
+					ClearingSemanticIndex?.Invoke ();
+					index.Storage = (SemanticStorage) choice.SelectedIndex;
+					IndexStatus.Text = null;
+				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+					IndexStatus.Text = "Cannot change the search index: " + ex.Message;
+				} finally {
+					choice.SelectedIndex = (int) index.Storage;
+					ShowIndexProgress (account ?? Guid.Empty, null);
+					SemanticStorageChanged?.Invoke ();
+				}
+			};
+		}
+
+		void ShowIndexAccounts (IEnumerable<AccountRow> rows)
+		{
+			indexLabels.Clear ();
+			IndexAccounts.Children.Clear ();
+			AddIndexAccount (null, "Local Folders (including POP3)");
+			foreach (var row in rows) {
+				if (row.Account.Provider != MailHost.Pop3)
+					AddIndexAccount (row.Account.Id, row.Title);
+			}
+		}
+
+		void RemoveIndexes ()
+		{
+			ClearingSemanticIndex?.Invoke ();
+			try {
+				SemanticIndex.RemoveAll ();
+				IndexStatus.Text = "Search indexes removed.";
+			} finally {
+				ShowIndexAccounts (AccountsList.Items.OfType<AccountRow> ());
+				SemanticStorageChanged?.Invoke ();
+			}
+		}
+
+		void OnRemoveIndexes (object? sender, RoutedEventArgs e)
+		{
+			try {
+				RemoveIndexes ();
+			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+				IndexStatus.Text = "Cannot remove all search indexes: " + ex.Message;
+			}
+		}
+
+		async void OnSemanticSetup (object? sender, RoutedEventArgs e)
+		{
+			if (modelDownload != null) {
+				modelDownload.Cancel ();
+				return;
+			}
+
+			if (File.Exists (SemanticModel.FilePath)) {
+				try {
+					RemoveIndexes ();
+					File.Delete (SemanticModel.FilePath);
+					ShowSemanticSetup ();
+				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+					ModelStatus.Text = "Cannot remove the model and search indexes: " + ex.Message;
+				}
+
+				return;
+			}
+
+			using var request = new CancellationTokenSource (TimeSpan.FromMinutes (10));
+			var progress = new Progress<int> (percent => {
+				if (modelDownload == request) {
+					ModelProgress.Value = percent;
+					ModelStatus.Text = percent == 100 ? "Verifying the model..." : $"Downloading the model: {percent}%";
+				}
+			});
+			string? error = null;
+
+			modelDownload = request;
+			SemanticSetup.Content = "Cancel download";
+			ModelProgress.Value = 0;
+			ModelProgress.IsVisible = true;
+			ModelStatus.Text = "Connecting to Hugging Face...";
+
+			try {
+				await Task.Run (() => SemanticModel.InstallAsync (SemanticModel.FilePath, progress, request.Token), request.Token);
+			} catch (OperationCanceledException) {
+				error = "Download canceled or timed out.";
+			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException) {
+				error = "Cannot install the search model: " + ex.Message;
+			} catch (Exception ex) when (SemanticModel.IsRuntimeError (ex)) {
+				error = "Cannot run the search model on this computer: " + ex.Message;
+			} finally {
+				modelDownload = null;
+				ShowSemanticSetup ();
+			}
+
+			if (error != null)
+				ModelStatus.Text = error;
 		}
 
 		/// <summary>
@@ -1358,6 +1534,7 @@ namespace DoodleMail.Desktop {
 			var rows = accounts.Select (account => Row (account, accounts.Count > 1)).ToArray ();
 
 			AccountsList.ItemsSource = rows;
+			ShowIndexAccounts (rows);
 			EmptyNotice.IsVisible = accounts.Count == 0;
 			SignatureAccount.SelectionChanged -= OnSignatureAccountChanged;
 			SignatureAccount.ItemsSource = rows;

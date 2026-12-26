@@ -99,19 +99,8 @@ namespace DoodleMail.Desktop {
 
 			try {
 				using var stream = cache.OpenContent (key);
-				using var message = MimeMessage.Load (stream, MimeContentStorage.Source, token);
-				using var parts = new MimeIterator (message);
 
-				while (parts.MoveNext ()) {
-					token.ThrowIfCancellationRequested ();
-
-					if (parts.Current.IsAttachment || parts.Current is MessagePart)
-						parts.SkipChildren ();
-					else if (parts.Current is TextPart text && matches (FieldSearchQuery.BodyText (text)))
-						return true;
-				}
-
-				return false;
+				return CachedBody.Match (stream, matches, token);
 			} catch (FileNotFoundException) {
 				// The original may be absent even when individual sections are cached.
 			}

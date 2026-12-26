@@ -11,6 +11,41 @@ using NUnit.Framework;
 namespace DoodleMail.Storage.Tests {
 	public class LocalArchiveTests
 	{
+		/// <summary>
+		/// Even a perfect topic match must be excluded before ranking if its membership,
+		/// sender, recipient or attachment state fails an extracted condition.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail)]
+		[TestCase (SearchSyntax.Outlook)]
+		public void NaturalSearchFiltersCachedCandidatesBeforeRanking (SearchSyntax syntax)
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folder = store.GetFolder (LocalMailbox.Inbox);
+				const string headers = "\r\nFrom: Jeff <jeff@example.org>\r\nTo: Amy <amy@example.org>";
+				const string file = "\r\nContent-Disposition: attachment; filename=estimate.pdf";
+				var match = Import (store, "New shingles" + headers + file);
+				var read = Import (store, "Roof" + headers + file);
+				var query = FolderQuery.ByMeaning ("unread emails to Amy about roof", MailSortField.Date, true,
+					FolderFilter.All, syntax, followUps: ["only from Jeff", "only ones with attachments"]);
+
+				Import (store, "Roof" + headers);
+				Import (store, "Roof" + headers.Replace ("Jeff", "Sam").Replace ("jeff", "sam") + file);
+				Import (store, "Roof" + headers.Replace ("Amy", "Jo").Replace ("amy", "jo") + file);
+				folder.SetUnread (read.Uid, false);
+				Directory.Move (Path.Combine (root.FullName, "messages"), Path.Combine (root.FullName, "offline"));
+
+				var result = folder.QueryWithSnippets (query.Plan!, query.Field, query.Descending, query.Filter, default);
+
+				Assert.That (query.Natural!.Topic, Is.EqualTo ("roof"));
+				Assert.That (result.Uids, Is.EqualTo (new[] { match.Uid }));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
 		[Test]
 		public void UnifiedInboxUsesFilteredMembershipsAndReceiptTimesWithoutMessageFiles ()
 		{

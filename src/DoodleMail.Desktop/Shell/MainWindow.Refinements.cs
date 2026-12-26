@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -27,6 +28,10 @@ namespace DoodleMail.Desktop {
 		void InitializeRefinements ()
 		{
 			var expanded = Preferences.User.ExpandedRefinements;
+
+			Messages.FollowUpBox.AddHandler (KeyDownEvent, OnFollowUpKey, RoutingStrategies.Tunnel);
+			Messages.FollowUpBox.TextChanged += (_, _) => Messages.FollowUpError.Text = null;
+			Messages.ApplyFollowUp.Click += (_, _) => SubmitFollowUp ();
 
 			refinementSections.Add (Field.Accounts, RefinementAccountSection);
 			refinementSections.Add (Field.Status, RefinementStatusSection);
@@ -80,10 +85,17 @@ namespace DoodleMail.Desktop {
 			refining?.Cancel ();
 			refining = null;
 			appliedRefinements = [];
+			Messages.FollowUpBox.IsVisible = enabled && search?.Query.Natural != null;
+
+			if (!sameQuery) {
+				Messages.FollowUpBox.Clear ();
+				Messages.FollowUpError.Text = null;
+			}
 
 			// A refresh needs fresh membership positions, not a blank pane while it counts.
 			if (enabled && sameQuery && Messages.RefinementBar.IsVisible) {
 				NoRefinements.IsVisible = false;
+				ShowRefinementChips ();
 				return;
 			}
 
@@ -136,7 +148,60 @@ namespace DoodleMail.Desktop {
 			if (search is { } state) {
 				refinements.Clear ();
 				ShowRefinementDates (null);
+
+				if (state.Query.Natural is { } natural && natural.AllFilters.Any ()) {
+					ApplyNaturalEdit (natural, natural.TopicOnly, []);
+					return;
+				}
+
 				RefreshRefinements (state);
+			}
+		}
+
+		void OnFollowUpKey (object? sender, KeyEventArgs e)
+		{
+			if (e.Key == Key.Enter)
+				SubmitFollowUp ();
+			else if (e.Key == Key.Escape)
+				Messages.FollowUpBox.Clear ();
+			else
+				return;
+
+			e.Handled = true;
+		}
+
+		void SubmitFollowUp ()
+		{
+			var text = Messages.FollowUpBox.Text?.Trim ();
+
+			Messages.FollowUpBox.Focus ();
+
+			if (string.IsNullOrEmpty (text) || search?.Query.Natural is not { } natural)
+				return;
+
+			ApplyNaturalEdit (natural, natural.Text, natural.FollowUps.Select (filter => filter.Phrase).Append (text));
+		}
+
+		void ApplyNaturalEdit (NaturalSearch original, string text, IEnumerable<string> followUps)
+		{
+			if (search is not { } state || state.Query.Natural != original)
+				return;
+
+			CloseSearchSuggestions ();
+
+			if (text.Length == 0) {
+				OnClearSearch (this, new RoutedEventArgs ());
+				return;
+			}
+
+			StartSortedList (text, submittedSyntax: state.Query.Syntax, byMeaning: true, followUps: followUps);
+
+			if (search != state) {
+				if (text != original.Text)
+					SetSearchText (text, true);
+
+				Messages.FollowUpBox.Clear ();
+				Messages.FollowUpError.Text = null;
 			}
 		}
 
@@ -259,10 +324,33 @@ namespace DoodleMail.Desktop {
 
 		void ShowRefinementChips ()
 		{
-			ClearRefinements.IsVisible = refinements.Count > 0;
+			var natural = Messages.RefinementBar.IsVisible ? search?.Query.Natural : null;
+
+			ClearRefinements.IsVisible = refinements.Count > 0 || natural?.AllFilters.Any () == true;
 			RefinementDateBack.IsVisible = false;
 			RefinementAttachmentBack.IsVisible = refinements.Any (choice => choice.Field == Field.Categories);
 			Messages.RefinementChips.Children.Clear ();
+
+			if (natural != null && natural.AllFilters.Any () && search is { } state) {
+				foreach (var filter in natural.AllFilters) {
+					var expression = filter.Condition.Format (state.Query.Syntax, natural.Today);
+					var chip = AddRefinementChip (filter.Phrase, $"Remove {filter.Phrase}: {expression}");
+
+					chip.Click += (_, _) => {
+						var (text, remaining) = natural.RemoveFilter (filter);
+
+						ApplyNaturalEdit (natural, text, remaining);
+					};
+				}
+
+				if (natural.Topic.Length > 0) {
+					var topic = RefinementLabel ("By meaning: " + natural.Topic);
+
+					topic.MaxWidth = 220;
+					ToolTip.SetTip (topic, topic.Text);
+					Messages.RefinementChips.Children.Add (topic);
+				}
+			}
 
 			foreach (var choice in refinements) {
 				if (choice.Field == Field.Dates) {
@@ -275,22 +363,30 @@ namespace DoodleMail.Desktop {
 					RefinementDateBack.IsVisible = true;
 				}
 
-				var label = RefinementLabel (choice.Field == Field.Senders ? SenderBadge.ForSender (choice.Label, null).Label : choice.Label);
-				var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-				var chip = new Button {
-					Content = content, Tag = choice, Padding = new Thickness (9, 2), Margin = new Thickness (0, 3, 5, 0),
-					CornerRadius = new CornerRadius (14), MinHeight = 0
-				};
-				var description = $"Remove {choice.Field}: {RefinementDescription (choice)}";
+				var label = choice.Field == Field.Senders ? SenderBadge.ForSender (choice.Label, null).Label : choice.Label;
+				var chip = AddRefinementChip (label, $"Remove {choice.Field}: {RefinementDescription (choice)}");
 
-				label.MaxWidth = 152;
-				content.Children.Add (label);
-				content.Children.Add (new TextBlock { Text = "\u00d7" });
-				ToolTip.SetTip (chip, description);
-				AutomationProperties.SetName (chip, description);
+				chip.Tag = choice;
 				chip.Click += OnRefinementClick;
-				Messages.RefinementChips.Children.Add (chip);
 			}
+		}
+
+		Button AddRefinementChip (string text, string description)
+		{
+			var label = RefinementLabel (text);
+			var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+			var chip = new Button {
+				Content = content, Padding = new Thickness (9, 2), Margin = new Thickness (0, 3, 5, 0),
+				CornerRadius = new CornerRadius (14), MinHeight = 0
+			};
+
+			label.MaxWidth = 152;
+			content.Children.Add (label);
+			content.Children.Add (new TextBlock { Text = "\u00d7" });
+			ToolTip.SetTip (chip, description);
+			AutomationProperties.SetName (chip, description);
+			Messages.RefinementChips.Children.Add (chip);
+			return chip;
 		}
 
 		sealed record ChoiceDisplay (Choice Choice, Guid? SenderAccount, TextBlock Number);
@@ -661,7 +757,7 @@ namespace DoodleMail.Desktop {
 			if (refinements.Count == 0) {
 				if (state.AllHits != null && (state.Cached == null || appliedRefinements.Count > 0)) {
 					BindCombined (state, state.AllHits);
-				} else if (state.FullResult != null && (appliedRefinements.Count > 0 ||
+				} else if (state.FullResult != null && (appliedRefinements.Count > 0 || state.Semantics != null && state.Cached == null ||
 					remote != null && state.Cached != null && !ReferenceEquals (state.Cached, state.FullResult))) {
 					BindRefinedFolder (state, state.FullResult);
 				}
@@ -769,10 +865,15 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (token.IsCancellationRequested) {
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is System.Text.Json.JsonException) {
 				if (!token.IsCancellationRequested && search == state && hits == state.AllHits) {
-					if (hits != null && state.Cached == null) {
+					if (state.Cached == null && (hits != null || state.Semantics != null && original != null)) {
 						// A failed filter must not leave a superseded cache preview selectable.
 						appliedRefinements.Clear ();
-						BindCombined (state, hits);
+
+						if (hits != null)
+							BindCombined (state, hits);
+						else if (original != null)
+							BindRefinedFolder (state, original);
+
 						UpdateFilingButtons ();
 					} else if (state.AwaitingRefinedSelection) {
 						EnableRefinedSelection (state);

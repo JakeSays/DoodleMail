@@ -458,7 +458,7 @@ namespace DoodleMail.Desktop {
 				areaBeforeSavedSearch = ScopePicker.Area;
 				ScopePicker.Area = saved.Area;
 				UpdateSearchHint (saved.Syntax);
-				SearchBox.Text = saved.Text;
+				SetSearchText (saved.Text, false);
 				Messages.ApplySavedSearch (saved);
 			}
 
@@ -487,6 +487,5 @@ namespace DoodleMail.Desktop {
 				Status.Text = ex.Message;
 			}
 		}
-
 	}
 }

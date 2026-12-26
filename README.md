@@ -245,9 +245,11 @@ lists or senders. Review the suggestions before choosing **Search**.
 
 Choose **Settings → Mail → Search → Search syntax** to use
 **Gmail-style** (default) or **Outlook-style** queries across all accounts.
-Plain text still searches the whole phrase in the subject, sender, or body.
+By default, plain text searches the whole phrase in the subject, sender, or body.
+If you enable [Search by meaning](#optional-ai-assistance), quote the phrase
+or click the highlighted dog to use traditional search instead.
 Use `body:"release notes"` in either syntax to search only the message body.
-Type part of an operator, such as `fi`, to see suggestions and examples.
+In traditional search, type part of an operator, such as `fi`, to see suggestions and examples.
 After the colon, try `is:` in Gmail syntax, `read:` in Outlook syntax, or
 `ext:` and `mimetype:` in either. Keep typing to narrow the suggested values.
 For `after:` and `before:` in Gmail syntax or `received:` and `sent:` in Outlook
@@ -580,11 +582,169 @@ offline edit replay in MailKit. If maintaining that boundary proves more
 complex than owning the code, consider moving OfflineImap into Doodle Mail
 rather than designing an extension framework for a single client.
 
-## Future idea: optional AI assistance
+## Optional AI assistance
 
-These are design notes, not implemented features or release requirements.
+**Search by meaning** is off by default. In **Settings → Mail → Search**,
+choose **Download and enable**. This downloads the
+[MiniLM sentence encoder and vocabulary](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
+(23 MB, Apache-2.0) from Hugging Face. Doodle Mail verifies both files and
+tries the model locally before enabling it. No account or separate service
+is needed. Choose **Remove and disable** on the same page to delete it.
 
-- **Summarize this message** would be the first milestone. On request, use
+Once enabled, type `repairing a leaky roof` and press **Enter**. The
+**barking dog** lights up automatically for plain text, even a single word.
+Quoted phrases like `"leaky roof"` and operators like `subject:roof` use
+traditional search. Click the dog to switch modes until you clear the box.
+
+The message list shows up to 20 closest matches in the selected scope.
+Matching words and phrases get a boost, but a message about replacing
+damaged shingles can still turn up without the word "roof". For topics
+with four to eight distinct words (not counting common connectors), Doodle
+Mail also checks whether a partial match depends too much on one word.
+This helps keep shoe flash sales out of `camera flash and tripod purchase`.
+
+Try **unread emails from Jeff last month about fixing the roof**. Doodle
+Mail filters by read status, sender and receipt date first, then ranks the
+remaining messages by how closely they match "fixing the roof". Hover over
+a filter above the results to see the equivalent Gmail or Outlook query,
+or click its **×** to remove it and run the search again.
+
+Put filters before the topic. Examples include `to Amy`, `from "Jeff Smith"`,
+`flagged`, `with attachments`, `without attachments`, `yesterday`,
+`last Tuesday`, `this week` and `on 2026-12-01`. A filters-only search
+like `flagged emails to Amy` shows all cached matches without ranking.
+
+Use **Refine your search** above the results to add filters without editing
+the original search. Try `only from last year`, press **Enter**, then try
+`only ones with attachments`. Each follow-up searches the same scope again,
+not just the first 20 matches. Remove a filter with its **×** or submit the
+main search box again to start over.
+
+The model compares your topic with each subject and preview and with
+overlapping passages from locally available message bodies. A relevant
+paragraph near the end of a long email can bring it to the top. Each folder
+copy gets one result, scored by its best match. Doodle Mail reads archived
+messages, cached IMAP originals and available text sections, including
+visible HTML text. It skips attachments, embedded messages and `>`-quoted
+reply lines in passages. A missing body doesn't exclude a matching summary.
+
+Search runs on your CPU, works best in English and never sends the description
+to a server or downloads mail. Opening a result reads the message as usual.
+Searching large folders can take time, especially without a saved index.
+
+### Remembering search data across restarts
+
+In **Settings → Mail → Search**, choose what to save for each account.
+**Local Folders** includes all POP3 mail. All three modes search the same
+cached text:
+
+- **Memory only** (default) saves no vectors to disk.
+- **Subjects and previews** saves one vector per distinct summary. Existing
+  indexes keep this setting. Allow roughly 60 MB per 100,000 summaries.
+- **Summaries and body passages** also saves a vector for each distinct
+  passage. Longer messages can add several vectors.
+
+Saved indexes build in the background at startup and when enabled. After
+each pass Doodle Mail checks for new cached mail once a minute. Completed
+batches survive a restart. You can search immediately: the search computes
+missing vectors as it goes. Settings shows progress and disk usage.
+Indexing never changes the separate offline download preference.
+
+Each SQLite file under `DoodleMail\SemanticIndex` stores hashes and numeric
+vectors, not search prompts, message text or result lists. Treat these files
+as private: vectors can reveal topics. Only current folder entries can match.
+Only currently available text contributes to the score. Changed text gets
+new vectors; old vectors, including those for deleted or evicted mail, can
+remain on disk until you remove the index.
+
+Switch to **Subjects and previews** to remove only the passage index, or
+**Memory only** to remove both indexes for one account. **Remove all search
+indexes** disables storage for every account. Changing storage clears the
+current search by meaning without deleting mail. Removing the model also
+removes all indexes.
+
+### Storage precision benchmark
+
+The index uses 8-bit components, normalized back to 32-bit floats for scoring.
+Query vectors stay at 32 bits. On 210 synthetic messages (70 threads including
+near-duplicate replies) and 14 labeled queries, all three formats returned
+the same top-20 sets. Mean first-page relevance (nDCG@10) was 0.9649 and
+recall@20 was 0.9238. The SQLite databases occupied 124 KiB at 8 bits,
+196 KiB at 16 bits and 448 KiB at 32 bits. Results on real mail may differ.
+
+To repeat the comparison with the installed MiniLM model and temporary
+databases, without reading a mailbox:
+
+```powershell
+dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SemanticIndexBenchmark.CompareStoragePrecision' --logger 'console;verbosity=normal'
+```
+
+### Comparing compact search models
+
+MiniLM remains the opt-in encoder. Changing a conversational model does not
+require rebuilding the search index. Changing the embedding model, tokenizer
+or pooling rules does, even if the new vectors have the same dimensions.
+
+Run the separate retrieval benchmark with the installed model in a fresh
+test process. It uses temporary databases and synthetic text, not your mail:
+
+```powershell
+dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SemanticIndexBenchmark.CompareMultilingualRetrieval' --logger 'console;verbosity=normal'
+```
+
+Eight additional messages contain relevant information only in a late body
+passage. Each has one question in English, French, German and Spanish. The
+benchmark reports same-language and cross-language retrieval separately,
+comparing cosine similarity alone with the app's ranking over the same 8-bit
+index. Four longer questions and three short queries measure how often a
+search returns results when there is no relevant mail. Pure cosine ranking
+always fills the shortlist. These examples guide ranking changes; they are
+not an independent estimate of how well search works on real mail.
+
+Compare the combined graph and tokenizer size, time to open and encode the
+first query, indexing throughput, disk space and warm search latency. Warm
+timings reuse an open encoder and exclude startup and mailbox I/O. Working
+set measurements include the entire test process, not just the model.
+
+### Search model provenance and local evaluation
+
+The desktop app uses [ONNX Runtime 1.32.0](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0/License)
+and [Microsoft.ML.Tokenizers 3.0.0](https://www.nuget.org/packages/Microsoft.ML.Tokenizers/3.0.0/License)
+(both MIT). The optional [MiniLM conversion](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9)
+declares Apache-2.0. `SemanticModel` pins the revision and verifies the graph
+and vocabulary individually. The English parser interprets filters without
+a generative model. The app does not contact a model server.
+
+The **developer-only** search intent benchmark compares that parser with an
+instruction model using 24 synthetic requests in English, French, Spanish
+and German. It sends no mailbox data. Run it only with an approved local
+server and model. Neither the benchmark nor the app installs these artifacts.
+With [llama.cpp b13721](https://github.com/ggml-org/llama.cpp/blob/b13721/LICENSE)
+(MIT) and one approved GGUF file, run the server in a separate terminal:
+
+```powershell
+llama-server.exe -m $model --host 127.0.0.1 --port 18451 --offline --no-ui --no-agent -t 4 -c 2048 -np 1 -ngl 0
+dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SearchIntentBenchmark.CompareLocalInterpreter' --logger 'console;verbosity=normal'
+```
+
+Stop the server after each run. With IBM's Apache-2.0 Q4_K_M releases,
+[Granite 4.0 350M](https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/tree/e9eb7109c8415b16669bb0a2207c151babc4d18a)
+matched 2/24 intents and [Granite 4.0 1B](https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/tree/638f3dd95f5183fadecdc7b57064b5f7eb6f8b87)
+matched 17/24. The English parser matched 5/6 English cases and none of the
+other 18. A match requires the expected action, original-language topic
+and exact filter set. Even schema-valid responses sometimes dropped a
+sender or confused a calendar period with a rolling one.
+
+These are upstream license declarations, not a redistribution clearance
+or an enterprise approval. Before distributing any model, tokenizer,
+ranker or runtime, review the exact artifacts, their dependencies, license
+texts, required notices and modification history. A local model can still
+be disallowed by organizational policy. Doodle Mail does not currently
+enforce an administrator-managed model allowlist.
+
+### Ideas for later
+
+- **Summarize this message** would use
   MimeKit to extract readable text from the selected message only. Exclude
   attachments, remote images, and neighboring messages. Show the summary
   separately from the original and discard it if the selection changes.
@@ -595,11 +755,10 @@ These are design notes, not implemented features or release requirements.
   what leaves the device. Treat instructions in received mail as quoted content,
   not commands. Never log prompts or message bodies. Do not run AI on folder
   open or scroll; neither feature needs a mailbox index or archive schema change.
-- **Provider choice:** Start by evaluating a text-generation API with a
-  user-supplied key protected like account credentials. Do not embed a shared
-  key. Revisit the [Copilot SDK](https://github.com/github/copilot-sdk) if the
-  assistant later needs tools. [Microsoft 365 Copilot Chat](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/api/ai-services/chat/overview)
-  is a separate work-account option; check licensing before choosing it.
+- **Provider choice:** Offer GitHub Copilot, Claude, ChatGPT and Gemini as
+  explicit alternatives. Never fall back to a cloud service automatically.
+- **Conversational search:** Refine results through follow-ups and answer
+  questions about matching mail with links to the original messages.
 
 ## Future idea: calendars and native mail APIs
 

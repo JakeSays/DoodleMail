@@ -204,6 +204,37 @@ namespace DoodleMail.Desktop {
 	internal sealed record FolderQuery (string Text, MailSortField Field, bool Descending, FolderFilter Filter, SearchSyntax Syntax)
 	{
 		/// <summary>
+		/// Gets the original description, its local topic and the phrases used to filter cached mail.
+		/// </summary>
+		internal NaturalSearch? Natural { get; private init; }
+
+		/// <summary>
+		/// Gets the original description to display when refreshing a natural language search.
+		/// </summary>
+		internal string? Description => Natural?.Text;
+
+		/// <summary>
+		/// Creates a cache-only search. Only generated filter expressions enter the mail parser;
+		/// the remaining topic is used exclusively for local ranking. Follow-ups constrain
+		/// the full cache search rather than filtering an earlier shortlist.
+		/// </summary>
+		internal static FolderQuery ByMeaning (string description, MailSortField field, bool descending, FolderFilter filter, SearchSyntax syntax,
+			DateOnly? today = null, IEnumerable<string>? followUps = null)
+		{
+			ArgumentException.ThrowIfNullOrWhiteSpace (description);
+
+			var day = today ?? DateOnly.FromDateTime (DateTime.Today);
+			var natural = NaturalSearch.Parse (description, day);
+
+			if (followUps != null)
+				natural = natural.WithFollowUps (followUps, syntax);
+
+			var text = natural.Intent.Format (syntax, day);
+
+			return Parse (text, field, descending, filter, syntax, false) with { Natural = natural };
+		}
+
+		/// <summary>
 		/// Gets the parsed criteria, or null when the entire expression must be sent to Gmail.
 		/// </summary>
 		/// <value>The portable plan, or <see langword="null"/> for a deferred Gmail expression.</value>
@@ -284,11 +315,10 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Gets whether the text or the active membership filter can exclude rows.
+		/// Gets whether search criteria, relevance ranking or a membership filter can exclude rows.
 		/// </summary>
-		/// <value>True when the submitted text is nonempty or a flag filter is active.</value>
 		internal bool IsFiltered {
-			get { return Text.Length != 0 || Filter != FolderFilter.All; }
+			get { return Description != null || Text.Length != 0 || Filter != FolderFilter.All; }
 		}
 
 		/// <summary>
@@ -308,6 +338,17 @@ namespace DoodleMail.Desktop {
 		internal static string FormatDate (DateOnly day, SearchSyntax syntax)
 		{
 			return day.ToString (syntax == SearchSyntax.Gmail ? "yyyy'/'MM'/'dd" : "yyyy-MM-dd", CultureInfo.InvariantCulture);
+		}
+
+		/// <summary>
+		/// Formats an inclusive range of receipt dates, using an exclusive upper bound for Gmail.
+		/// </summary>
+		internal static string ReceivedRange (DateOnly start, DateOnly end, SearchSyntax syntax)
+		{
+			if (syntax == SearchSyntax.Gmail)
+				return "after:" + FormatDate (start, syntax) + " before:" + FormatDate (end.AddDays (1), syntax);
+
+			return "received:" + FormatDate (start, syntax) + ".." + FormatDate (end, syntax);
 		}
 
 		/// <summary>
@@ -508,12 +549,7 @@ namespace DoodleMail.Desktop {
 				var start = day.AddDays (-options.Days);
 				var end = day.AddDays (options.Days);
 
-				if (gmail) {
-					terms.Add ("after:" + FormatDate (start, syntax));
-					terms.Add ("before:" + FormatDate (end.AddDays (1), syntax));
-				} else {
-					terms.Add ("received:" + FormatDate (start, syntax) + ".." + FormatDate (end, syntax));
-				}
+				terms.Add (ReceivedRange (start, end, syntax));
 			}
 
 			if (rules.Length != 0)
@@ -598,13 +634,17 @@ namespace DoodleMail.Desktop {
 		/// <param name="capabilities">Capabilities advertised by the live connection, or null for cache-only evaluation.</param>
 		/// <returns>The attachment branches with flag filters applied and any clock needed for refinement.</returns>
 		/// <exception cref="InvalidOperationException">
-		/// A required capability (<c>X-GM-EXT-1</c> or <c>SEARCH=FUZZY</c>) is unavailable.
+		/// A required capability (<c>X-GM-EXT-1</c> or <c>SEARCH=FUZZY</c>) is unavailable,
+		/// or a live server was supplied for a local ranking request.
 		/// </exception>
 		/// <exception cref="ArgumentOutOfRangeException">
 		/// The query contains an unknown membership filter.
 		/// </exception>
 		internal ImapSearchCriteria Criteria (bool hideDeleted, ImapCapabilities? capabilities = null)
 		{
+			if (Description != null && capabilities != null)
+				throw new InvalidOperationException ("Search by meaning only uses cached mail.");
+
 			var flags = Filter switch {
 				FolderFilter.All => SearchQuery.All,
 				FolderFilter.Unread => SearchQuery.NotSeen,

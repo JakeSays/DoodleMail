@@ -13,6 +13,12 @@
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\AccountSignIn.Submission.cs" Link="AccountSignIn.Submission.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\GoogleOAuth.cs" Link="GoogleOAuth.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\IspDatabase.cs" Link="IspDatabase.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\AI\NaturalSearch.cs" Link="NaturalSearch.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\AI\SearchIntent.cs" Link="SearchIntent.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\AI\SemanticIndex.cs" Link="SemanticIndex.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\AI\SemanticIndexer.cs" Link="SemanticIndexer.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\AI\SemanticModel.cs" Link="SemanticModel.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\AI\SemanticSearch.cs" Link="SemanticSearch.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Composer\ComposerMessage.cs" Link="ComposerMessage.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Composer\MessageResponse.cs" Link="MessageResponse.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Contacts\ContactListRecipient.cs" Link="ContactListRecipient.cs" />
@@ -28,6 +34,7 @@
     <Compile Include="..\..\src\DoodleMail.Desktop\Diagnostics\DeveloperMode.cs" Link="DeveloperMode.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Diagnostics\ImapDiagnostics.cs" Link="ImapDiagnostics.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Diagnostics\ParserErrorLog.cs" Link="ParserErrorLog.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\Folders\CachedBody.cs" Link="CachedBody.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Folders\FolderActions.cs" Link="FolderActions.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Folders\FolderEmptying.cs" Link="FolderEmptying.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Folders\FolderQuery.cs" Link="FolderQuery.cs" />
@@ -67,6 +74,8 @@
     <ProjectReference Include="$(MailKitSourceRoot)\MailKit.Net.Imap.Offline\MailKit.Net.Imap.Offline.csproj" />
     <ProjectReference Include="..\..\src\DoodleMail.Storage\DoodleMail.Storage.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
     <PackageReference Include="AngleSharp" Version="1.10.0" />
     <PackageReference Include="NUnit" Version="4.5.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />

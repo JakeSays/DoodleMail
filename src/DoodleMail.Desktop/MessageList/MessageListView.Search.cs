@@ -10,6 +10,7 @@ namespace DoodleMail.Desktop {
 		sealed record ExcerptRequest (ListBoxItem Row, object Item, MailAccount Account, Guid Key, MailSearchHighlights Highlights);
 
 		readonly Dictionary<ListBoxItem, ExcerptRequest> pendingExcerpts = [];
+		readonly Dictionary<(Guid Id, long Uid), string> semanticExcerpts = [];
 		CancellationTokenSource? readingExcerpts;
 		MailAccount? searchAccount;
 
@@ -23,6 +24,7 @@ namespace DoodleMail.Desktop {
 		internal void SetSearchHighlights (MailAccount? account, MailSearchHighlights? highlights)
 		{
 			CancelExcerpts ();
+			semanticExcerpts.Clear ();
 			searchAccount = account;
 			SetValue (SearchTextBlock.HighlightsProperty, highlights);
 
@@ -32,6 +34,20 @@ namespace DoodleMail.Desktop {
 				// Refreshes can retain current-folder rows without preparing them again.
 				if (highlights != null && row.Tag is InboxRow)
 					QueueExcerpt (row);
+			}
+		}
+
+		/// <summary>
+		/// Supplies cached passages before binding the ranked results. Display keys survive
+		/// sorting and refinement, including local rows reread from the virtual folder.
+		/// </summary>
+		internal void SetSemanticExcerpts (IEnumerable<(IFolderEntry Row, string? Excerpt)> matches)
+		{
+			semanticExcerpts.Clear ();
+
+			foreach (var (row, excerpt) in matches) {
+				if (excerpt != null)
+					semanticExcerpts.Add (ConversationRow.Key (row), excerpt);
 			}
 		}
 
@@ -46,6 +62,11 @@ namespace DoodleMail.Desktop {
 		{
 			if (row.Tag is not { } item || Classes.Contains ("previewOff") || row.GetValue (SearchTextBlock.ExcerptProperty) != null)
 				return;
+
+			if (semanticExcerpts.Count != 0 && item is IFolderEntry && semanticExcerpts.TryGetValue (ConversationRow.Key (item), out var excerpt)) {
+				row.SetValue (SearchTextBlock.ExcerptProperty, excerpt);
+				return;
+			}
 
 			var hit = item as SearchHit;
 			var account = hit == null ? searchAccount : hit.Folder.Account;

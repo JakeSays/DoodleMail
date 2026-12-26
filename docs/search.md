@@ -18,7 +18,46 @@ and exclude Junk and Trash unless you include them. The active message
 filter also applies. A message filed in two folders can appear twice, with
 different read or flagged states.
 
-Type part of a field name or a colon to see suggestions. **Tab** accepts
+If you enable **Search by meaning** in **Settings → Mail → Search**, the
+**barking dog** lights up for plain text. Press **Enter** to search cached
+subjects, previews and message bodies locally. For example, `from "Pat Lee" about roof repairs`
+filters by sender and ranks up to 20 results by meaning, giving extra weight
+to matching words and phrases. Hover over a filter to see its query syntax
+or click its **×** to remove it. Filters alone return all cached matches.
+
+During a search by meaning, enter a follow-up in **Refine your search**
+above the list. Try `only from Pat`, `last month`, `unread` or `only ones
+with attachments`. Press **Enter** to apply it or **Esc** to discard the
+draft. Each turn adds filters to the original search and reruns it over
+the selected scope before ranking. Unrecognized requests leave the results
+unchanged. Use the main search box to change the topic or start over.
+
+Use `only from the past 2 years` for a rolling range from two years ago
+through today. `Last year` means the previous calendar year. Both search
+boxes accept counts in days, weeks, months or years, such as `last 7 days`
+or `in the past 6 months`. Day and week counts include today.
+
+For topics like `camera flash and tripod purchase`, Doodle Mail checks
+whether a partial match still fits when a word like "flash" is left out.
+It also checks how much removing that word changes the topic itself.
+Weak matches can be omitted even for a single word, so a search can return
+fewer than 20 results or none at all. Searching across languages is less
+reliable than searching in the language of the message.
+
+The best matching passage or summary determines each message's rank. When
+a body passage scores higher than the summary, the list shows an excerpt
+from that passage for this search only. The normal preview stays unchanged.
+Search uses available IMAP text sections even if the whole message isn't cached.
+It never downloads mail or opens attachments. In **Settings → Mail → Search**,
+choose **Memory only**, **Subjects and previews**, or **Summaries and body
+passages** for each account. This controls what gets saved, not what gets
+searched. You can search while the background index is still building.
+
+Quoted topics like `"roof repairs"`, fields like `from:pat`, wildcards and
+Boolean expressions use traditional search automatically. Click the dog to
+override the detected mode until you clear the box.
+
+In traditional search, type part of a field name or a colon to see suggestions. **Tab** accepts
 the first suggestion, **Up** and **Down** select another, and **Enter**
 searches when no suggestion is selected. **Esc** dismisses suggestions
 before it clears the search. To build a query visually, open **Search
@@ -157,7 +196,7 @@ one account. Type `folder:` to see names and paths from the folder tree.
 
 ## Words, phrases and groups
 
-Plain text such as `release notes` searches for the **whole phrase** in the
+In traditional search, `release notes` searches for the **whole phrase** in the
 subject, sender or body. Once you add an operator, adjacent terms mean
 `AND`. Use quotes to keep words together.
 

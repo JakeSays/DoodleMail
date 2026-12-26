@@ -22,9 +22,15 @@ namespace DoodleMail.Desktop {
 		sealed class Owner
 		{
 			/// <summary>
+			/// Gets the revision at the last lease release, before any subsequent writes.
+			/// </summary>
+			internal long Revision;
+
+			/// <summary>
 			/// The directory's open cache handle shared by compatible leases.
 			/// </summary>
 			internal readonly OfflineImapAccount Account;
+
 			/// <summary>
 			/// The number of outstanding leases, updated under the owners lock to decide when to close the handle.
 			/// </summary>
@@ -40,10 +46,12 @@ namespace DoodleMail.Desktop {
 			public Owner (OfflineImapAccount account)
 			{
 				Account = account;
+				Revision = account.Revision;
 			}
 		}
 
 		static readonly Dictionary<string, Owner> owners = new Dictionary<string, Owner> (StringComparer.OrdinalIgnoreCase);
+		static readonly Dictionary<string, long> changes = new Dictionary<string, long> (StringComparer.OrdinalIgnoreCase);
 		static readonly Dictionary<string, (OfflineImapAccount.ContentIndexer Indexer, Channel<bool> Wake)> indexers =
 			new Dictionary<string, (OfflineImapAccount.ContentIndexer, Channel<bool>)> (StringComparer.OrdinalIgnoreCase);
 		readonly string directory;
@@ -66,6 +74,16 @@ namespace DoodleMail.Desktop {
 		/// <value>The shared offline account for this directory.</value>
 		internal OfflineImapAccount Account {
 			get { return owner.Account; }
+		}
+
+		/// <summary>
+		/// Gets an in-process change counter across successive account handles. Body
+		/// files can also change independently of the summary revision.
+		/// </summary>
+		internal static long Changes (string directory)
+		{
+			lock (owners)
+				return changes.GetValueOrDefault (directory);
 		}
 
 		static ImapCacheLease Open (string directory, OfflineImapAccount account)
@@ -177,6 +195,13 @@ namespace DoodleMail.Desktop {
 					return;
 
 				disposed = true;
+
+				var revision = owner.Account.Revision;
+
+				if (revision != owner.Revision) {
+					owner.Revision = revision;
+					changes[directory] = changes.GetValueOrDefault (directory) + 1;
+				}
 
 				if (--owner.Users != 0)
 					return;

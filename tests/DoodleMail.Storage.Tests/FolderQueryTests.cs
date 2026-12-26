@@ -12,6 +12,260 @@ namespace DoodleMail.Storage.Tests {
 	{
 		static readonly ImapCapabilities Gmail = new ImapCapabilities ([ImapCapability.GMailExt1]);
 
+		/// <summary>
+		/// Ambiguous input stays local, but explicit operators and unfinished expressions
+		/// retain their normal completion and validation behavior.
+		/// </summary>
+		[TestCase ("invoice", true)]
+		[TestCase ("roof repairs", true)]
+		[TestCase ("invoice or receipt", true)]
+		[TestCase ("unread emails from Jeff last month about fixing the roof", true)]
+		[TestCase ("from \"Jeff Smith\" about repairs", true)]
+		[TestCase ("mail from \"Jeff Smith\" to \"Amy Lee\"", true)]
+		[TestCase ("from \"Jeff Smith\" about \"roof repairs\"", false)]
+		[TestCase ("from \"Jeff Smith\" to Amy OR Pat", false)]
+		[TestCase ("Re: meeting at 12:30 https://example.org", true)]
+		[TestCase ("from:jeff is:unread", false)]
+		[TestCase ("subject:", false)]
+		[TestCase ("\"roof repairs\"", false)]
+		[TestCase ("\"unfinished", false)]
+		[TestCase ("invoice OR receipt", false)]
+		[TestCase ("(invoice AND receipt) -paid", false)]
+		[TestCase ("query:Saved", false)]
+		[TestCase ("compil*", false)]
+		[TestCase ("roof NEAR/2 repairs", false)]
+		public void SearchModeRecognizesExplicitSyntax (string text, bool natural)
+		{
+			var mode = new SearchInputMode ();
+
+			Assert.That (mode.ByMeaning (text, SearchSyntax.Gmail, true), Is.EqualTo (natural));
+			Assert.That (mode.ByMeaning (text, SearchSyntax.Outlook, true), Is.EqualTo (natural));
+			Assert.That (mode.ByMeaning (text, SearchSyntax.Gmail, false), Is.False);
+		}
+
+		/// <summary>
+		/// An override survives changes to the text but never a cleared box or model removal.
+		/// </summary>
+		[Test]
+		public void ManualModeLastsOnlyForTheCurrentInput ()
+		{
+			var mode = new SearchInputMode ();
+
+			Assert.That (mode.ByMeaning ("+invoice", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("+invoice", SearchSyntax.Outlook, true), Is.True);
+			mode.Override = false;
+			Assert.That (mode.ByMeaning ("invoice", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("invoice from Amy", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("invoice", SearchSyntax.Gmail, true), Is.True);
+
+			mode.Override = true;
+			Assert.That (mode.ByMeaning ("subject:invoice", SearchSyntax.Gmail, true), Is.True);
+			Assert.That (mode.ByMeaning ("invoice", SearchSyntax.Gmail, false), Is.False);
+			Assert.That (mode.ByMeaning ("subject:invoice", SearchSyntax.Gmail, true), Is.False);
+		}
+
+		/// <summary>
+		/// Only the topic goes to the encoder. Removing a phrase must preserve the other
+		/// filters and recompute the correct calendar boundaries in either search dialect.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail, "is:unread from:\"Jeff\" after:2026/11/01 before:2026/12/01")]
+		[TestCase (SearchSyntax.Outlook, "read:no from:\"Jeff\" received:2026-11-01..2026-11-30")]
+		public void NaturalSearchSeparatesTheTopicFromMailFilters (SearchSyntax syntax, string expected)
+		{
+			const string text = "Unread emails from Jeff last month about fixing the roof";
+			var today = new DateOnly (2026, 12, 26);
+			var query = FolderQuery.ByMeaning (text, MailSortField.Date, true, FolderFilter.All, syntax, today);
+			var natural = query.Natural!;
+
+			Assert.That (natural.Topic, Is.EqualTo ("fixing the roof"));
+			Assert.That (query.Text, Is.EqualTo (expected));
+			Assert.That (query.CanSearchCache, Is.True);
+			Assert.That (natural.Filters.Select (filter => filter.Phrase), Is.EqualTo (new[] { "Unread", "from Jeff", "last month" }));
+			Assert.Throws<InvalidOperationException> (() => query.Criteria (false, Gmail));
+
+			var edited = natural.Without (natural.Filters[1]);
+			var updated = FolderQuery.ByMeaning (edited, MailSortField.Date, true, FolderFilter.All, syntax, today);
+
+			Assert.That (edited, Is.EqualTo ("Unread emails last month about fixing the roof"));
+			Assert.That (updated.Text, Is.EqualTo (expected.Replace (" from:\"Jeff\"", "")));
+			Assert.That (updated.Natural!.Topic, Is.EqualTo (natural.Topic));
+		}
+
+		/// <summary>
+		/// Each turn narrows the same cached topic. Removing a follow-up must leave
+		/// the original wording and every unrelated chip intact.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail, "from:\"Pat\" after:2025/01/01 before:2026/01/01 has:attachment")]
+		[TestCase (SearchSyntax.Outlook, "from:\"Pat\" received:2025-01-01..2025-12-31 hasattachment:yes")]
+		public void FollowUpsNarrowTheOriginalTopic (SearchSyntax syntax, string expected)
+		{
+			const string text = "from Pat about camera flash and tripod purchase";
+			var today = new DateOnly (2026, 12, 26);
+			var first = FolderQuery.ByMeaning (text, MailSortField.Date, true, FolderFilter.All, syntax, today, ["only from last year"]);
+			var turns = first.Natural!.FollowUps.Select (item => item.Phrase).Append ("only ones with attachments").Append ("just from Pat");
+			var query = FolderQuery.ByMeaning (text, first.Field, first.Descending, first.Filter, syntax, today, turns);
+			var natural = query.Natural!;
+
+			Assert.That (query.Description, Is.EqualTo (text));
+			Assert.That (natural.Topic, Is.EqualTo ("camera flash and tripod purchase"));
+			Assert.That (natural.AllFilters.Select (item => item.Phrase), Is.EqualTo (new[] { "from Pat", "from last year", "with attachments" }));
+			Assert.That (query.Text, Is.EqualTo (expected));
+			Assert.Throws<InvalidOperationException> (() => query.Criteria (false, Gmail));
+
+			var (original, remaining) = natural.RemoveFilter (natural.FollowUps[0]);
+			var edited = FolderQuery.ByMeaning (original, first.Field, first.Descending, first.Filter, syntax, today, remaining);
+
+			Assert.That (original, Is.EqualTo (text));
+			Assert.That (edited.Natural!.AllFilters.Select (item => item.Phrase), Is.EqualTo (new[] { "from Pat", "with attachments" }));
+			Assert.That (edited.Natural.Topic, Is.EqualTo (natural.Topic));
+		}
+
+		/// <summary>
+		/// A rolling interval starts on the anniversary, not at the beginning of a
+		/// calendar year. The whole phrase is one removable filter, not a sender.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail, "after:2024/12/26 before:2026/12/27")]
+		[TestCase (SearchSyntax.Outlook, "received:2024-12-26..2026-12-26")]
+		public void FollowUpForThePastTwoYears (SearchSyntax syntax, string expected)
+		{
+			var today = new DateOnly (2026, 12, 26);
+			var query = FolderQuery.ByMeaning ("camera gear", MailSortField.Date, true, FolderFilter.All, syntax,
+				today, ["only from the past 2 years"]);
+			var natural = query.Natural!;
+
+			Assert.That (query.Text, Is.EqualTo (expected));
+			Assert.That (natural.Topic, Is.EqualTo ("camera gear"));
+			Assert.That (natural.FollowUps.Single ().Phrase, Is.EqualTo ("from the past 2 years"));
+			Assert.That (natural.RemoveFilter (natural.FollowUps[0]).FollowUps, Is.Empty);
+		}
+
+		/// <summary>
+		/// Count today in day and week spans and handle leap days in calendar arithmetic.
+		/// </summary>
+		[TestCase ("in the last 7 days", "2024-02-23")]
+		[TestCase ("past 2 weeks", "2024-02-16")]
+		[TestCase ("from the past 12 months", "2023-02-28")]
+		[TestCase ("last 1 year", "2023-02-28")]
+		public void RollingDatesAfterTheTopic (string phrase, string start)
+		{
+			var query = FolderQuery.ByMeaning ("camera gear " + phrase, MailSortField.Date, true, FolderFilter.All,
+				SearchSyntax.Outlook, new DateOnly (2024, 2, 29));
+
+			Assert.That (query.Natural!.Topic, Is.EqualTo ("camera gear"));
+			Assert.That (query.Text, Is.EqualTo ($"received:{start}..2024-02-29"));
+		}
+
+		/// <summary>
+		/// Removing the original filter from a filters-only search promotes the first
+		/// follow-up instead of accidentally clearing the entire search.
+		/// </summary>
+		[Test]
+		public void FollowUpsCanOutliveTheOriginalFilter ()
+		{
+			var query = FolderQuery.ByMeaning ("unread messages", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail,
+				followUps: ["only from \"Pat Lee\"", "and flagged"]);
+			var natural = query.Natural!;
+			var (text, turns) = natural.RemoveFilter (natural.Filters.Single ());
+			var updated = FolderQuery.ByMeaning (text, query.Field, query.Descending, query.Filter, query.Syntax, followUps: turns);
+
+			Assert.That (text, Is.EqualTo ("from \"Pat Lee\""));
+			Assert.That (updated.Text, Is.EqualTo ("from:\"Pat Lee\" is:starred"));
+			Assert.That (updated.Natural!.Topic, Is.Empty);
+		}
+
+		/// <summary>
+		/// Neither a partial interpretation nor a new topic should replace the active search.
+		/// </summary>
+		[TestCase ("from Pat about another topic")]
+		[TestCase ("subject:invoice")]
+		[TestCase ("only")]
+		[TestCase ("how much did I pay?")]
+		[TestCase ("only from the past 0 years")]
+		[TestCase ("last 2147483647 weeks")]
+		[TestCase ("past 99999999999 months")]
+		public void FollowUpsRequireCompleteMailFilters (string turn)
+		{
+			Assert.Throws<FormatException> (() => FolderQuery.ByMeaning ("camera gear", MailSortField.Date, true,
+				FolderFilter.All, SearchSyntax.Gmail, followUps: ["last year", turn]));
+		}
+
+		/// <summary>
+		/// Filters without a topic are ordinary cache predicates, not a request to rank filler words.
+		/// </summary>
+		[TestCase ("Show me flagged messages sent to amy+work@example.org with attachments", "is:starred to:\"amy+work@example.org\" has:attachment")]
+		[TestCase ("Unread emails from Jeff last Tuesday", "is:unread from:\"Jeff\" after:2024/03/05 before:2024/03/06")]
+		[TestCase ("messages from \"Alice Smith\" without attachments", "from:\"Alice Smith\" -has:attachment")]
+		[TestCase ("mail from last month", "after:2024/02/01 before:2024/03/01")]
+		[TestCase ("emails from Jeff Smith to Pat yesterday", "from:\"Jeff Smith\" to:\"Pat\" after:2024/03/11 before:2024/03/12")]
+		[TestCase ("Mail From Jeff Last Month With No Attachments", "from:\"Jeff\" after:2024/02/01 before:2024/03/01 -has:attachment")]
+		public void NaturalFiltersCanStandAlone (string text, string expected)
+		{
+			var query = FolderQuery.ByMeaning (text, MailSortField.Index, true, FolderFilter.All, SearchSyntax.Gmail, new DateOnly (2024, 3, 12));
+
+			Assert.That (query.Natural!.Topic, Is.Empty);
+			Assert.That (query.Text, Is.EqualTo (expected));
+			Assert.That (query.CanSearchCache, Is.True);
+			if (query.Natural.Filters.Count == 1)
+				Assert.That (query.Natural.Without (query.Natural.Filters[0]), Is.Empty);
+		}
+
+		/// <summary>
+		/// Topic words cannot inject search syntax or accidentally turn an infinitive into a recipient.
+		/// </summary>
+		[TestCase ("how to fix the roof", "how to fix the roof", "")]
+		[TestCase ("emails about travel from Paris to Rome", "travel from Paris to Rome", "")]
+		[TestCase ("from \"Pat OR is:read\" about subject:repairs", "subject:repairs", "from:\"Pat OR is:read\"")]
+		[TestCase ("roof estimate with attachments yesterday", "roof estimate", "hasattachment:yes received:2024-03-11..2024-03-11")]
+		[TestCase ("roof estimate from last month", "roof estimate", "received:2024-02-01..2024-02-29")]
+		[TestCase ("read receipts", "read receipts", "")]
+		[TestCase ("flagged emails on 2024-02-29 about repairs", "repairs", "flagged:yes received:2024-02-29..2024-02-29")]
+		[TestCase ("emails to me about how to file taxes", "how to file taxes", "to:\"me\"")]
+		public void NaturalTopicsStaySeparateFromOperators (string text, string topic, string filters)
+		{
+			var query = FolderQuery.ByMeaning (text, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Outlook, new DateOnly (2024, 3, 12));
+
+			Assert.That (query.Natural!.Topic, Is.EqualTo (topic));
+			Assert.That (query.Text, Is.EqualTo (filters));
+		}
+
+		/// <summary>
+		/// Removing the last chip should not turn a reference to someone in the topic into a new filter.
+		/// </summary>
+		[Test]
+		public void RemovingTheLastNaturalFilterPreservesTheTopic ()
+		{
+			var query = FolderQuery.ByMeaning ("emails to me about messages from Jeff", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+			var natural = query.Natural!;
+			var remaining = natural.Without (natural.Filters.Single ());
+			var edited = FolderQuery.ByMeaning (remaining, query.Field, query.Descending, query.Filter, query.Syntax);
+
+			Assert.That (query.Plan!.RequiresIdentities, Is.True);
+			Assert.That (edited.Natural!.Topic, Is.EqualTo ("messages from Jeff"));
+			Assert.That (edited.Natural.Filters, Is.Empty);
+		}
+
+		/// <summary>
+		/// Only ordinary searches interpret operators. A description selects cached candidates
+		/// by the active flag filter and cannot be translated into a live IMAP search.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail)]
+		[TestCase (SearchSyntax.Outlook)]
+		public void SearchByMeaningKeepsDescriptionsOutOfMailQueries (SearchSyntax syntax)
+		{
+			const string text = "subject:roof";
+			var ordinary = FolderQuery.Parse (text, MailSortField.Date, true, FolderFilter.All, syntax, true);
+			var local = FolderQuery.ByMeaning (text, MailSortField.Date, true, FolderFilter.Unread, syntax);
+
+			Assert.That (ordinary.Description, Is.Null);
+			Assert.That (ordinary.Criteria (false).Candidates.Term, Is.EqualTo (SearchTerm.SubjectContains));
+			Assert.That (local.Description, Is.EqualTo (text));
+			Assert.That (local.Text, Is.Empty);
+			Assert.That (local.CanSearchCache, Is.True);
+			Assert.That (local.Criteria (false).Candidates, Is.SameAs (SearchQuery.NotSeen));
+			Assert.Throws<InvalidOperationException> (() => local.Criteria (false, Gmail));
+		}
+
 		[TestCase (SearchSyntax.Gmail)]
 		[TestCase (SearchSyntax.Outlook)]
 		public void WildcardTermsStayLocalAndQuotedStarsSurviveEditing (SearchSyntax syntax)

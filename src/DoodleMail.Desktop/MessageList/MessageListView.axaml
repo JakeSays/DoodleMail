@@ -589,6 +589,19 @@
       <ScrollViewer MaxHeight="80" HorizontalScrollBarVisibility="Disabled">
         <WrapPanel x:Name="RefinementChips"/>
       </ScrollViewer>
+      <TextBox x:Name="FollowUpBox" IsVisible="False" Margin="0,4,0,0" MinHeight="30" VerticalContentAlignment="Center"
+               PlaceholderText="Refine your search..." AutomationProperties.Name="Refine your search"
+               ToolTip.Tip="Try 'only from Pat', 'last year' or 'with attachments'. Press Enter to apply or Esc to discard.">
+        <TextBox.InnerRightContent>
+          <Button x:Name="ApplyFollowUp" Background="Transparent" BorderThickness="0" Padding="7,0" MinHeight="0"
+                  VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="Apply filter (Enter)"
+                  AutomationProperties.Name="Apply search filter">
+            <Path Data="M14,2 V9 H2 M6,5 L2,9 6,13" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" StrokeJoin="Round"/>
+          </Button>
+        </TextBox.InnerRightContent>
+      </TextBox>
+      <TextBlock x:Name="FollowUpError" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
     <StackPanel x:Name="SearchFeedback" Grid.Row="2" IsVisible="False" Margin="6,4">
       <TextBlock x:Name="SearchFeedbackText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>

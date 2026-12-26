@@ -75,12 +75,14 @@ namespace DoodleMail.Desktop {
 			SearchBox.AddHandler (KeyDownEvent, OnSearchKey, RoutingStrategies.Tunnel);
 			SearchBox.PropertyChanged += OnSearchInputChanged;
 			SearchBox.LostFocus += (_, _) => CloseSearchSuggestions ();
+			SearchByMeaning.IsCheckedChanged += (_, _) => UpdateSearchHint (searchSyntax);
 			Deactivated += (_, _) => CloseSearchSuggestions ();
 			SearchPopup.Accepted += (_, suggestion) => AcceptSearchSuggestion (suggestion);
 			MessageArea.AddHandler (ContextRequestedEvent, OnMessageMenuOpening, RoutingStrategies.Tunnel);
 
 			WindowSizePreference.Attach (this, "mainWindowSize");
 			UpdateSearchHint (Preferences.User.SearchSyntax);
+			SearchByMeaning.IsVisible = File.Exists (SemanticModel.FilePath);
 
 			Messages.LoadColumnWidths ();
 			Messages.SetSortFolder (FolderSortPreference.Local (LocalMailbox.Inbox));
@@ -208,6 +210,7 @@ namespace DoodleMail.Desktop {
 					await Task.WhenAll (TimeWorkerStopAsync (delivery, timing, "outbox-stopped"),
 						TimeWorkerStopAsync (contactRefresh, timing, "contact-refresh-stopped"),
 						TimeWorkerStopAsync (searchIndexer, timing, "search-indexer-stopped"),
+						TimeWorkerStopAsync (semanticWork, timing, "semantic-indexer-stopped"),
 						TimeWorkerStopAsync (Task.WhenAll (imapIndexers.Keys.ToArray ().Select (StopImapIndexerAsync)), timing, "imap-indexers-stopped"),
 						TimeWorkerStopAsync (refinementWork, timing, "refinements-stopped"),
 						TimeWorkerStopAsync (smartCountWork, timing, "smart-folder-counts-stopped"),
@@ -218,6 +221,7 @@ namespace DoodleMail.Desktop {
 				} finally {
 					timing.Mark ("workers-stopped");
 					deliveryStop.Dispose ();
+					semanticStop?.Dispose ();
 					connection.Dispose ();
 					queryReader.Dispose ();
 					RemoveNotification ();
@@ -515,6 +519,7 @@ namespace DoodleMail.Desktop {
 				Populate (profiles);
 				StartDelivery (archive, directory);
 				searchIndexer = IndexLocalMailAsync (archive, deliveryStop.Token);
+				StartSemanticIndexing ();
 				contactRefresh = Task.Run (() => AddressSuggestions.RunAsync (deliveryStop.Token));
 
 				if (FolderTree.LocalExpanded)
@@ -750,9 +755,17 @@ namespace DoodleMail.Desktop {
 
 		void UpdateSearchHint (SearchSyntax syntax)
 		{
-			searchSyntax = syntax;
+			if (searchSyntax != syntax) {
+				searchSyntax = syntax;
+				UpdateSearchMode ();
+			}
+
 			CloseSearchSuggestions ();
-			ToolTip.SetTip (SearchBox, $"Type a word or phrase, use Tab to complete a {syntax}-style operator or value, or open Search options.");
+
+			SearchBox.PlaceholderText = SearchByMeaning.IsChecked == true ? "Describe the mail you're looking for" : "Search mail";
+			ToolTip.SetTip (SearchBox, SearchByMeaning.IsChecked == true ?
+				"Try 'unread emails from Jeff last month about roof repairs'. Press Enter to search cached mail, then remove any unwanted filters." :
+				$"Type a word or phrase, use Tab to complete a {syntax}-style operator or value, or open Search options.");
 		}
 
 		void ShowSettings (Window owner, bool signatures)
@@ -785,6 +798,16 @@ namespace DoodleMail.Desktop {
 					if (downloadForSearch && search is { FillingNewFolder: false, ObservedWindow: { Count: > 0 } window } state)
 						StartSummaryDownload (state, window);
 				};
+				settings.ClearingSemanticIndex += () => {
+					semanticStop?.Cancel ();
+					if (search?.Semantics != null)
+						OnClearSearch (this, new RoutedEventArgs ());
+				};
+				settings.SemanticStorageChanged += StartSemanticIndexing;
+				foreach (var (id, status) in semanticProgress)
+					settings.ShowIndexProgress (id, status);
+				semanticProgressChanged += settings.ShowIndexProgress;
+				settings.Closed += (_, _) => semanticProgressChanged -= settings.ShowIndexProgress;
 				settings.SearchSyntaxChanged += syntax => {
 					if (!areaBeforeSavedSearch.HasValue)
 						UpdateSearchHint (syntax);
@@ -802,6 +825,12 @@ namespace DoodleMail.Desktop {
 				};
 
 				await settings.ShowDialog<bool?> (owner);
+				SearchByMeaning.IsVisible = File.Exists (SemanticModel.FilePath);
+				if (!SearchByMeaning.IsVisible) {
+					if (SearchByMeaning.IsChecked == true || search?.Query.Description != null)
+						OnClearSearch (this, new RoutedEventArgs ());
+				}
+				UpdateSearchMode ();
 
 				if (PeopleWorkspace.IsVisible)
 					PeopleWorkspace.ShowAccounts (book, null);
@@ -837,7 +866,7 @@ namespace DoodleMail.Desktop {
 			try {
 				var viewportWork = Task.CompletedTask;
 
-				if (CanSearchImap || target != location) {
+				if (CanSearchImap || target != location || search is { Semantics: not null, Area.Scope: SearchScope.AllAccounts }) {
 					// Detach the list before draining its queue: a live viewport can enqueue
 					// more page reads, and canceling the watcher does not cancel a server sort.
 					var viewport = Messages.ViewportWork;
@@ -862,7 +891,8 @@ namespace DoodleMail.Desktop {
 				string path = ImapInbox.DirectoryFor (account);
 				string? staged = null;
 
-				await StopImapIndexerAsync (account.Id);
+				semanticStop?.Cancel ();
+				await Task.WhenAll (semanticWork, StopImapIndexerAsync (account.Id));
 
 				if (Directory.Exists (path)) {
 					staged = path + ".deleting-" + Guid.NewGuid ().ToString ("N");
@@ -871,6 +901,7 @@ namespace DoodleMail.Desktop {
 				}
 
 				try {
+					SemanticIndex.ForAccount (account.Id).Storage = SemanticStorage.Memory;
 					book.Delete (account.Id);
 					removed = true;
 					App.Current.SetPhotoAccount (book, account, false);
@@ -911,9 +942,11 @@ namespace DoodleMail.Desktop {
 				if (!removed)
 					StartImapIndexer (account);
 
+				StartSemanticIndexing ();
+
 				if (!removed && search == null && previous != null && previous.Target == location) {
-					SearchBox.Text = previous.Text;
-					StartSortedList (previous.Text, submittedSyntax: previous.Query.Syntax);
+					SetSearchText (previous.Text, previous.Query.Description != null);
+					StartSortedList (previous.Text, submittedSyntax: previous.Query.Syntax, byMeaning: previous.Query.Description != null);
 				} else if (IsRemote) {
 					QueueFolderWork (previous => previous);
 				}
@@ -970,7 +1003,7 @@ namespace DoodleMail.Desktop {
 			} else if (search == null || search.Text.Length == 0) {
 				OnFolderSelected (location);
 			} else {
-				SearchBox.Text = search.Text;
+				SetSearchText (search.Text, search.Query.Description != null);
 				StartSortedList (search.Text, submittedSyntax: searchSyntax,
 					changedFolders: search.Combined ? null : new HashSet<Location> { location });
 			}

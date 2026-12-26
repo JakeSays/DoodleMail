@@ -262,6 +262,131 @@ namespace DoodleMail.Desktop {
 			return (results, unknown == 0);
 		}
 
+		async Task<IEnumerable<(int Position, string Text)>> ReadPassagesAsync (MailAccount? account, ISemanticEncoder model,
+			IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
+		{
+			var bodies = new CachedBody ();
+
+			if (account == null) {
+				foreach (var (position, item) in page) {
+					if (item is ArchiveRow row)
+						bodies.AddLocal (archive!, position, row.EmailId, cancellationToken);
+				}
+			} else {
+				using var lease = SemanticIndexer.OpenCache (ImapInbox.DirectoryFor (account), account.Id, cancellationToken);
+
+				foreach (var (position, item) in page) {
+					if (item is InboxRow row)
+						await bodies.AddImapAsync (lease.Account, position, row.Key, cancellationToken).ConfigureAwait (false);
+				}
+			}
+
+			return bodies.Passages (model.Passages, cancellationToken);
+		}
+
+		async Task SearchByMeaningAsync (FolderSearch state, SemanticSearch ranking, string topic, (Location Target, string Path, FolderQuery Query)[] folders,
+			string[] missing, CancellationToken cancellationToken)
+		{
+			using var encoder = topic.Length == 0 ? null : await Task.Run (() => SemanticModel.OpenAsync (SemanticModel.FilePath, cancellationToken), cancellationToken);
+			var prompt = encoder == null ? null : await Task.Run (() => new SemanticPrompt (topic, encoder, cancellationToken), cancellationToken);
+			var failures = new List<string> (missing);
+			var best = new List<(SearchHit Hit, float Score, string? Excerpt)> ();
+			var exact = new List<SearchHit> ();
+			SemanticMatch[] localMatches = [];
+			FolderResult? local = null;
+			int scored = 0;
+
+			foreach (var (target, path, query) in folders) {
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				try {
+					var source = state.Combined ? GetFolderSource (target) : state.Folder;
+					var result = await source.QueryCachedAsync (query, cancellationToken);
+
+					// A description made entirely of filters has no topic to rank or limit.
+					if (encoder == null || prompt == null) {
+						if (state.Combined)
+							exact.AddRange (await ReadMatchesAsync (target, path, query, result, cancellationToken));
+						else
+							local = result;
+
+						state.CompletedFolders++;
+						continue;
+					}
+
+					var progress = new Progress<int> (position => {
+						if (search == state && state.Busy && !cancellationToken.IsCancellationRequested && state.CompletedFolders < state.ListedFolders)
+							Messages.SetSearchFeedback ($"Searching by meaning in {path}: {position:N0} of {result.Count:N0} cached messages", true);
+					});
+					var account = source is ImapFolderSource ? target.Account : null;
+					var index = SemanticIndex.ForAccount (account?.Id, encoder.Profile);
+					var (matches, count) = await Task.Run (() => ranking.RankAsync (prompt, result.Count, result.ReadRangeAsync,
+						encoder.Encode, progress, cancellationToken, index.Enabled ? index : null,
+						(page, stop) => ReadPassagesAsync (account, encoder, page, stop)), cancellationToken);
+
+					if (!state.Combined) {
+						// Preserve the local UID snapshot and normal Drafts and Outbox actions.
+						var positions = matches.Select (match => match.Position).ToList ();
+
+						if (state.SortMatches)
+							positions.Sort ();
+
+						local = result.SelectPositions?.Invoke (positions, cancellationToken) ??
+							throw new InvalidOperationException ("The folder has no stable membership list.");
+						localMatches = matches;
+					} else {
+						foreach (var match in matches)
+							best.Add ((new SearchHit (target, path, match.Row, null), match.Score, match.Excerpt));
+
+						best = best.OrderByDescending (item => item.Score).Take (SemanticSearch.Limit).ToList ();
+					}
+
+					scored += count;
+					state.CompletedFolders++;
+				} catch (Exception ex) when (folders.Length > 1 && !cancellationToken.IsCancellationRequested && (IsConnectionError (ex) || ex is FolderNotFoundException)) {
+					state.IncompleteAccounts.Add (target.Account?.Id);
+					failures.Add ($"{path}: {ex.Message}");
+				}
+			}
+
+			cancellationToken.ThrowIfCancellationRequested ();
+			if (search != state)
+				return;
+
+			if (local != null) {
+				// Bind through RefreshRefinements so a follow-up never exposes rows
+				// excluded by a filter that is still selected in the side pane.
+				state.FullResult = local;
+				Messages.SetSemanticExcerpts (localMatches.Select (match => (match.Row, match.Excerpt)));
+			} else if (encoder == null) {
+				state.AllHits = await Task.Run (() => SearchHit.Sort (exact, state.Query), cancellationToken);
+
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				if (search != state)
+					return;
+			} else {
+				var hits = best.Select (item => item.Hit).ToArray ();
+
+				state.AllHits = state.SortMatches ? SearchHit.Sort (hits, state.Query) : hits;
+				Messages.SetSemanticExcerpts (best.Select (item => ((IFolderEntry) item.Hit, item.Excerpt)));
+			}
+
+			RefreshRefinements (state);
+			Messages.SetSelectableResult (state.Cached);
+			Status.Text = FolderListStatus (state);
+
+			int total = local?.Count ?? (encoder == null ? exact.Count : best.Count);
+			var summary = encoder == null ? $"{total:N0} cached messages match the filters." :
+				scored == 0 ? "No cached message text in this scope." :
+				total == 0 ? $"No close matches in {scored:N0} cached messages." :
+				$"Closest matches by meaning: {total:N0} of {scored:N0} cached messages.";
+
+			Messages.SetSearchFeedback (failures.Count == 0 ? summary : $"Partial results. {summary} {state.FolderCoverage}",
+				details: failures.Count == 0 ? null : string.Join (Environment.NewLine, failures));
+			state.Timing.Mark ("query-complete", returned: total);
+		}
+
 		void QueueCombinedSearch (FolderSearch state, IReadOnlySet<Location>? changedFolders)
 		{
 			var folders = FolderTree.SearchFolders (state.Target, state.Area, state.Query).ToArray ();
@@ -286,6 +411,21 @@ namespace DoodleMail.Desktop {
 
 				try {
 					await previous;
+
+					// A local description must never enter the IMAP search or server retry paths.
+					if (state.Query.Natural is { } natural && state.Semantics is { } ranking) {
+						try {
+							await SearchByMeaningAsync (state, ranking, natural.Topic, folders, missing, token);
+						} catch (Exception ex) when (ex is not OperationCanceledException && (IsConnectionError (ex) || ex is FolderNotFoundException || SemanticModel.IsRuntimeError (ex))) {
+							state.Timing.Mark ("failed");
+							if (search == state && !token.IsCancellationRequested) {
+								Status.Text = "Cannot search by meaning: " + ex.Message;
+								Messages.SetSearchFeedback (Status.Text);
+							}
+						}
+
+						return;
+					}
 
 					foreach (var group in folders.Where (folder => folder.Query.SearchesThreads).GroupBy (folder => folder.Target.Account?.Id)) {
 						var account = group.ToArray ();
