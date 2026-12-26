@@ -284,11 +284,11 @@ namespace DoodleMail.Desktop {
 		}
 
 		async Task<IEnumerable<(int Position, string Text)>> ReadPassagesAsync (MailAccount? account, ISemanticEncoder model,
-			IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
+			IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken, bool forSimilarity)
 		{
 			var bodies = await ReadCachedBodiesAsync (account, page, cancellationToken).ConfigureAwait (false);
 
-			return bodies.Passages (model.Passages, cancellationToken);
+			return bodies.Passages (model.Passages, cancellationToken, forSimilarity);
 		}
 
 		async Task SearchByMeaningAsync (FolderSearch state, SemanticSearch ranking, string topic, (Location Target, string Path, FolderQuery Query)[] folders,
@@ -337,7 +337,7 @@ namespace DoodleMail.Desktop {
 					var index = SemanticIndex.ForAccount (account?.Id, encoder.Profile);
 					var (matches, count) = await Task.Run (() => ranking.RankAsync (prompt, result.Count, result.ReadRangeAsync,
 						encoder.Encode, progress, cancellationToken, index.Enabled ? index : null,
-						(page, stop) => ReadPassagesAsync (account, encoder, page, stop), example == null ? null : example.IsSource), cancellationToken);
+						(page, stop) => ReadPassagesAsync (account, encoder, page, stop, example != null), example == null ? null : example.IsSource), cancellationToken);
 
 					if (!state.Combined) {
 						// Preserve the local UID snapshot and normal Drafts and Outbox actions.

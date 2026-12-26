@@ -22,14 +22,95 @@ namespace DoodleMail.Desktop {
 
 		/// <summary>
 		/// Splits each part independently, leaving quoted reply lines out of semantic
-		/// matching without changing the text used by literal body searches.
+		/// matching. For similar messages, also omit recognizable trailing footers
+		/// before they can overlap a passage containing the topic.
 		/// </summary>
-		internal IEnumerable<(int Position, string Text)> Passages (Func<string, CancellationToken, IEnumerable<string>> split, CancellationToken cancellationToken)
+		/// <remarks>
+		/// Typed searches and background indexing retain the footer. The passage cache
+		/// keys each variant by its actual text, not by message or passage position.
+		/// </remarks>
+		internal IEnumerable<(int Position, string Text)> Passages (Func<string, CancellationToken, IEnumerable<string>> split,
+			CancellationToken cancellationToken, bool forSimilarity = false)
 		{
 			foreach (var (position, text) in Parts) {
-				foreach (var passage in split (WithoutQuotes (text, cancellationToken), cancellationToken))
+				var body = WithoutQuotes (text, cancellationToken);
+
+				if (forSimilarity)
+					body = WithoutFooter (body);
+
+				foreach (var passage in split (body, cancellationToken))
 					yield return (position, passage);
 			}
+		}
+
+		static bool IsDisclaimer (ReadOnlySpan<char> line, ReadOnlySpan<char> tail)
+		{
+			const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+
+			if (!line.StartsWith ("Confidentiality notice:", comparison) && !line.StartsWith ("This message ", comparison) &&
+				!line.StartsWith ("This email ", comparison) && !line.StartsWith ("This e-mail ", comparison))
+				return false;
+
+			if (!tail.Contains ("intended only", comparison) && !tail.Contains ("intended solely", comparison) &&
+				!tail.Contains ("intended recipient", comparison) && !tail.Contains ("intended for the addressee", comparison))
+				return false;
+
+			return tail.Contains ("confidential", comparison) || (tail.Contains ("in error", comparison) && tail.Contains ("delete", comparison));
+		}
+
+		static bool IsFooterLine (ReadOnlySpan<char> line, bool hasFooter)
+		{
+			const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+
+			return line.Equals ("Sent from my iPhone", comparison) || line.Equals ("Sent from my iPad", comparison) ||
+				line.Equals ("Get Outlook for iOS", comparison) || line.Equals ("Get Outlook for Android", comparison) ||
+				line.Equals ("Please consider the environment before printing this email.", comparison) ||
+				(hasFooter && line.Equals ("Confidentiality notice:", comparison));
+		}
+
+		static string WithoutFooter (string text)
+		{
+			const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+			int limit = Math.Max (0, text.Length - 2048);
+			int footer = text.Length;
+			bool last = true;
+
+			// Work backwards within the last message only. A signature above a
+			// forwarded message must not hide the forwarded text.
+			for (int end = text.Length; end > limit;) {
+				int start = limit + text.AsSpan (limit, end - limit).LastIndexOfAny ('\r', '\n') + 1;
+
+				if (start == limit && limit > 0)
+					break;
+
+				var line = text.AsSpan (start, end - start);
+				var trimmed = line.Trim ();
+
+				end = start - 1;
+				if (trimmed.IsEmpty)
+					continue;
+
+				if (trimmed.StartsWith ("From:", comparison) || trimmed.EndsWith (" wrote:", comparison) || IsMessageSeparator (trimmed))
+					break;
+
+				// The space in the standard signature delimiter distinguishes it
+				// from an ordinary double dash in the message.
+				if (line.SequenceEqual ("-- ") || IsDisclaimer (trimmed, text.AsSpan (start, footer - start)) ||
+					(last && IsFooterLine (trimmed, footer < text.Length))) {
+					footer = start;
+					last = true;
+				} else {
+					last = false;
+				}
+			}
+
+			return footer == text.Length ? text : text.AsSpan (0, footer).TrimEnd ().ToString ();
+		}
+
+		static bool IsMessageSeparator (ReadOnlySpan<char> line)
+		{
+			return line.Equals ("-----Original Message-----", StringComparison.OrdinalIgnoreCase) ||
+				line.Equals ("---------- Forwarded message ---------", StringComparison.OrdinalIgnoreCase);
 		}
 
 		/// <summary>
@@ -78,6 +159,7 @@ namespace DoodleMail.Desktop {
 					}
 
 					if (marked) {
+						trimmed = line.TrimStart ();
 						while (trimmed.StartsWith (">"))
 							trimmed = trimmed[1..].TrimStart ();
 
@@ -86,8 +168,7 @@ namespace DoodleMail.Desktop {
 						continue;
 					}
 
-					bool separator = trimmed.Equals ("-----Original Message-----", StringComparison.OrdinalIgnoreCase) ||
-						trimmed.Equals ("---------- Forwarded message ---------", StringComparison.OrdinalIgnoreCase);
+					bool separator = IsMessageSeparator (trimmed);
 
 					if (!inHistory && !trimmed.IsEmpty) {
 						if (trimmed.EndsWith (" wrote:", StringComparison.OrdinalIgnoreCase)) {

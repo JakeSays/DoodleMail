@@ -353,8 +353,8 @@ namespace DoodleMail.Desktop {
 		{
 			var (reply, history) = bodies.SplitReply (cancellationToken);
 
-			return ForMessage (message, reply.Passages (encoder.Passages, cancellationToken), encoder.Profile, encoder.Encode,
-				cancellationToken, index, history.Parts.Count == 0 ? null : history.Passages (encoder.Passages, cancellationToken));
+			return ForMessage (message, reply.Passages (encoder.Passages, cancellationToken, forSimilarity: true), encoder.Profile, encoder.Encode,
+				cancellationToken, index, history.Parts.Count == 0 ? null : history.Passages (encoder.Passages, cancellationToken, forSimilarity: true));
 		}
 
 		static float[]? PassageCentroid (IEnumerable<(int Position, string Text)> passages, EmbeddingProfile profile,

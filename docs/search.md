@@ -359,6 +359,10 @@ related → Semantically similar** to search the current scope by topic instead.
 Doodle Mail gives the selected message's new text the most weight. It uses
 quoted history for context, especially for short replies like “Sounds good.”
 It recognizes `>` quotes, HTML blockquotes and common English reply headers.
+It also skips signatures marked with two dashes and a space, common mobile
+sign-offs and recognizable English confidentiality notices at the end of
+body text. Typed searches can still find that text.
+
 When both messages have cached bodies, matching subjects and previews alone
 aren't enough. If a body is missing, Doodle Mail can still use the subject
 and preview. It skips the original message and never downloads missing text.

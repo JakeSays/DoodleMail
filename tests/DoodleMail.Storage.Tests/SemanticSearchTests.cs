@@ -118,6 +118,62 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// Remove structured footers before splitting for similarity, without removing
+		/// the same text from ordinary search or the background index.
+		/// </summary>
+		[TestCase ("-- \r\nRobin\r\nService desk")]
+		[TestCase ("Sent from my iPhone\n")]
+		[TestCase ("Get Outlook for Android")]
+		[TestCase ("CONFIDENTIALITY NOTICE:\nThis email is confidential and intended only for the named recipient.")]
+		[TestCase ("This e-mail is intended for the addressee only.\r\nIf received in error, please delete it.")]
+		public void SimilarityOmitsTrailingFootersOnly (string footer)
+		{
+			const string reply = "This message confirms your roof repair.";
+			var bodies = new CachedBody ();
+			var original = reply + "\r\n\r\n" + footer;
+
+			bodies.Parts.Add ((7, original));
+
+			Assert.That (bodies.Passages ((text, _) => [text], CancellationToken.None, forSimilarity: true).Single (), Is.EqualTo ((7, reply)));
+			Assert.That (bodies.Passages ((text, _) => [text], CancellationToken.None).Single (), Is.EqualTo ((7, original)));
+		}
+
+		/// <summary>
+		/// Do not mistake ordinary content or the signature above a forwarded message
+		/// for a trailing footer.
+		/// </summary>
+		[TestCase ("Draft\n--\nRevised itinerary")]
+		[TestCase ("This message discusses our confidential plans.\nReview on Monday.")]
+		[TestCase ("This email is intended to explain the confidential budget changes.")]
+		[TestCase ("Sent from my iPhone\nPlease keep the original receipt.")]
+		[TestCase ("FYI\n-- \nPat\n-----Original Message-----\nThe roof needs repairs.")]
+		[TestCase ("FYI\n-- \nPat\nFrom: Jo\nSent: Yesterday\nThe roof needs repairs.")]
+		public void SimilarityPreservesTextOutsideRecognizedFooters (string text)
+		{
+			var bodies = new CachedBody ();
+
+			bodies.Parts.Add ((0, text));
+
+			Assert.That (bodies.Passages ((part, _) => [part], CancellationToken.None, forSimilarity: true).Single ().Text, Is.EqualTo (text));
+		}
+
+		/// <summary>
+		/// Signatures in the reply and in its quoted context should not crowd out
+		/// the topic or make an acknowledgment look like a detailed reply.
+		/// </summary>
+		[Test]
+		public void SimilarityHandlesSignaturesOnBothSidesOfAReply ()
+		{
+			var bodies = new CachedBody ();
+
+			bodies.Parts.Add ((0, "Yes.\n-- \nService desk\nOn Monday, Jo wrote:\n> Roof repair?\n> -- \n> Sales team"));
+			var (reply, history) = bodies.SplitReply (CancellationToken.None);
+
+			Assert.That (reply.Passages ((text, _) => [text], CancellationToken.None, forSimilarity: true).Single ().Text, Is.EqualTo ("Yes."));
+			Assert.That (history.Passages ((text, _) => [text], CancellationToken.None, forSimilarity: true).Single ().Text, Is.EqualTo ("Roof repair?"));
+		}
+
+		/// <summary>
 		/// A quoted question can be followed by an inline answer. Neither the quote
 		/// nor its attribution should displace the new text, including in HTML mail.
 		/// </summary>

@@ -640,6 +640,9 @@ the selected message. It separates `>` lines, HTML blockquotes and common
 English reply headers from new text before splitting passages. A short
 reply like “Sounds good” gives that context more weight than a detailed
 reply does. The separate history vectors are used only for this comparison.
+On both sides of the comparison, Doodle Mail skips trailing signatures
+marked with two dashes and a space, common mobile sign-offs and recognizable
+English confidentiality notices. Typed searches retain that text.
 
 Search runs on your CPU, works best in English and never sends the description
 to a server or downloads mail. Opening a result reads the message as usual.
@@ -749,9 +752,11 @@ the selected message's new text. The weighted runs use the app's reply
 detection on the same histories. In the late-topic case, older text comes
 **before** the topic in each candidate. Before separating replies, there were
 66 passages across 28 long examples and 2,528 across 1,262 long candidates.
-The footer case appends the same signature and confidentiality notice to
-every short body. The partial cache withholds every second body in the
-shuffled candidate list, independently of the selected message.
+The footer comparison appends the same signature and confidentiality notice
+to every short body, then ranks with and without filtering that footer from
+both the selected message and candidates. The partial cache withholds every
+second body in the shuffled candidate list, independently of the selected
+message.
 
 | Scenario | Informative: first hit | Recall@20 | Generic: first hit | Recall@20 |
 | --- | ---: | ---: | ---: | ---: |
@@ -760,7 +765,8 @@ shuffled candidate list, independently of the selected message.
 | Downweight `>` history | 14/14 | 0.9107 | 14/14 | 0.8973 |
 | Downweight unprefixed history | 14/14 | 0.9107 | 14/14 | 0.8929 |
 | Topic late in candidate bodies | 14/14 | 0.5759 | 14/14 | 0.6607 |
-| Shared footer on both sides | 14/14 | 0.7321 | 14/14 | 0.7277 |
+| Retain shared footer (control) | 14/14 | 0.7321 | 14/14 | 0.7277 |
+| Filter shared footer | 14/14 | 0.9196 | 14/14 | 0.9107 |
 | Half of candidate bodies cached | 14/14 | 0.7679 | 14/14 | 0.7500 |
 | Same partial cache, selected body missing | 14/14 | 0.7277 | 0/14 | 0.0312 |
 
