@@ -43,6 +43,69 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
+		/// <summary>
+		/// Supplies passages for messages being compared with a selected example.
+		/// A long part can contribute one additional passage for its closing paragraph.
+		/// </summary>
+		/// <remarks>
+		/// Candidates keep their best score, so the extra passage cannot count twice.
+		/// Do not include it in the selected message's average or in typed searches.
+		/// </remarks>
+		internal IEnumerable<(int Position, string Text)> SimilarityCandidates (Func<string, CancellationToken, IEnumerable<string>> split,
+			CancellationToken cancellationToken)
+		{
+			return Passages ((text, _) => WithClosingParagraph (text, split, cancellationToken), cancellationToken, forSimilarity: true);
+		}
+
+		static IEnumerable<string> WithClosingParagraph (string text, Func<string, CancellationToken, IEnumerable<string>> split,
+			CancellationToken cancellationToken)
+		{
+			string? last = null;
+			int count = 0;
+
+			foreach (var passage in split (text, cancellationToken)) {
+				count++;
+				last = passage;
+				yield return passage;
+			}
+
+			if (count > 1 && last != null) {
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				if (ClosingParagraph (last) is { } paragraph)
+					yield return paragraph;
+			}
+		}
+
+		static string? ClosingParagraph (string passage)
+		{
+			var text = passage.AsSpan ().Trim ();
+			var prefix = text;
+			int end;
+
+			// Only split at a blank line inside the final encoder window. Keep
+			// hard-wrapped lines together and don't score a short sign-off alone.
+			while ((end = prefix.LastIndexOfAny ('\r', '\n')) >= 0) {
+				prefix = text[..end];
+
+				if (text[end] == '\n' && prefix.EndsWith ("\r"))
+					prefix = prefix[..^1];
+
+				prefix = prefix.TrimEnd (" \t");
+
+				if (prefix.EndsWith ("\n") || prefix.EndsWith ("\r")) {
+					var paragraph = text[(end + 1)..].TrimStart ();
+
+					if (paragraph.Length >= 16)
+						return paragraph.ToString ();
+
+					text = prefix = prefix.TrimEnd ();
+				}
+			}
+
+			return null;
+		}
+
 		static bool IsDisclaimer (ReadOnlySpan<char> line, ReadOnlySpan<char> tail)
 		{
 			const StringComparison comparison = StringComparison.OrdinalIgnoreCase;

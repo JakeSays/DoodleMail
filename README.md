@@ -644,6 +644,12 @@ On both sides of the comparison, Doodle Mail skips trailing signatures
 marked with two dashes and a space, common mobile sign-offs and recognizable
 English confidentiality notices. Typed searches retain that text.
 
+When a candidate's text part spans multiple passages, **Find related** can
+also score its closing paragraph separately. This helps a short update stand
+out from earlier correspondence. The original passages still compete, and
+only the best match counts. The extra paragraph isn't added to the selected
+message's average or to background indexing.
+
 Search runs on your CPU, works best in English and never sends the description
 to a server or downloads mail. Opening a result reads the message as usual.
 Searching large folders can take time, especially without a saved index.
@@ -751,7 +757,12 @@ The controls either discard `>` lines or average unprefixed history with
 the selected message's new text. The weighted runs use the app's reply
 detection on the same histories. In the late-topic case, older text comes
 **before** the topic in each candidate. Before separating replies, there were
-66 passages across 28 long examples and 2,528 across 1,262 long candidates.
+66 passages across 28 long examples. Scoring a closing paragraph separately
+increased the number of candidate passages from 2,528 to 3,790. Each of
+these 1,262 synthetic candidates had a distinct closing paragraph in its
+last passage. In general, the extra cost is at most one more vector per
+multi-passage text part, and identical text can reuse a cached vector.
+
 The footer comparison appends the same signature and confidentiality notice
 to every short body, then ranks with and without filtering that footer from
 both the selected message and candidates. The partial cache withholds every
@@ -764,7 +775,8 @@ message.
 | Average unprefixed history with reply (control) | 9/14 | 0.4107 | 10/14 | 0.3705 |
 | Downweight `>` history | 14/14 | 0.9107 | 14/14 | 0.8973 |
 | Downweight unprefixed history | 14/14 | 0.9107 | 14/14 | 0.8929 |
-| Topic late in candidate bodies | 14/14 | 0.5759 | 14/14 | 0.6607 |
+| Late topic, original passages only (control) | 14/14 | 0.5759 | 14/14 | 0.6607 |
+| Late topic, also score closing paragraph | 14/14 | 0.8661 | 14/14 | 0.8929 |
 | Retain shared footer (control) | 14/14 | 0.7321 | 14/14 | 0.7277 |
 | Filter shared footer | 14/14 | 0.9196 | 14/14 | 0.9107 |
 | Half of candidate bodies cached | 14/14 | 0.7679 | 14/14 | 0.7500 |

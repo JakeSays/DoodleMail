@@ -288,7 +288,7 @@ namespace DoodleMail.Desktop {
 		{
 			var bodies = await ReadCachedBodiesAsync (account, page, cancellationToken).ConfigureAwait (false);
 
-			return bodies.Passages (model.Passages, cancellationToken, forSimilarity);
+			return forSimilarity ? bodies.SimilarityCandidates (model.Passages, cancellationToken) : bodies.Passages (model.Passages, cancellationToken);
 		}
 
 		async Task SearchByMeaningAsync (FolderSearch state, SemanticSearch ranking, string topic, (Location Target, string Path, FolderQuery Query)[] folders,

@@ -363,6 +363,10 @@ It also skips signatures marked with two dashes and a space, common mobile
 sign-offs and recognizable English confidentiality notices at the end of
 body text. Typed searches can still find that text.
 
+In long messages, **Semantically similar** also looks for a closing paragraph
+separated by a blank line. It can show that paragraph as the matching preview
+even when the rest of the thread is about something else.
+
 When both messages have cached bodies, matching subjects and previews alone
 aren't enough. If a body is missing, Doodle Mail can still use the subject
 and preview. It skips the original message and never downloads missing text.

@@ -193,7 +193,9 @@ namespace DoodleMail.Storage.Tests {
 			var bodies = new CachedBody ();
 
 			bodies.Parts.AddRange (parts);
-			var passages = bodies.Passages (encoder.Passages, CancellationToken.None, forSimilarity).ToLookup (part => part.Position);
+			var partsToScore = forSimilarity ? bodies.SimilarityCandidates (encoder.Passages, CancellationToken.None) :
+				bodies.Passages (encoder.Passages, CancellationToken.None);
+			var passages = partsToScore.ToLookup (part => part.Position);
 
 			SemanticSearch.Process (passages.SelectMany (group => group), index.Bodies, encoder.Encode, CancellationToken.None);
 			return passages;
@@ -332,7 +334,9 @@ namespace DoodleMail.Storage.Tests {
 
 			var quoted = IndexPassages (encoder, index, mail.Select ((item, i) => (i, item.Body + "\n> " + history[i].Replace ("\n", "\n> "))));
 			var replies = IndexPassages (encoder, index, seeds.Select (i => (i, mail[i].Body + "\n\n" + history[i])));
-			var forwards = IndexPassages (encoder, index, mail.Select ((item, i) => (i, history[i] + "\n\n" + item.Body)));
+			var forwardedParts = mail.Select ((item, i) => (i, history[i] + "\n\n" + item.Body));
+			var forwards = IndexPassages (encoder, index, forwardedParts);
+			var focused = IndexPassages (encoder, index, forwardedParts, forSimilarity: true);
 			var signedParts = mail.Select ((item, i) => (i, item.Body + footer));
 			var signed = IndexPassages (encoder, index, signedParts);
 			var filtered = IndexPassages (encoder, index, signedParts, forSimilarity: true);
@@ -344,14 +348,16 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (half.Count, Is.EqualTo (mail.Length / 2));
 
 			TestContext.Progress.WriteLine ($"{mail.Length} messages, {replies.Sum (group => group.Count ())} passages in {seeds.Length} long examples, " +
-				$"{forwards.Sum (group => group.Count ())} passages in forwards, {half.Count} cached bodies in the partial mailbox");
+				$"{forwards.Sum (group => group.Count ())} passages in forwards, {focused.Sum (group => group.Count ())} with closing paragraphs, " +
+				$"{half.Count} cached bodies in the partial mailbox");
 
 			// Vary source and candidate availability separately, including for the other
 			// example of the same topic when it appears as a candidate.
 			foreach (var (label, sources, candidates) in new[] {
 				("Discard quoted history", quoted, quoted),
 				("Unweighted history on example", replies, quoted),
-				("Late text in candidates", quoted, forwards),
+				("Late text in candidates (control)", quoted, forwards),
+				("Late text with closing paragraphs", quoted, focused),
 				("Shared footer retained (control)", signed, signed),
 				("Half of candidate bodies", quoted, half),
 				("No example body, half of candidate bodies", null, half)

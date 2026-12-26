@@ -118,6 +118,55 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// A short final paragraph can win even though the surrounding thread is
+		/// unrelated. Keep wrapped lines together and show only the winning text.
+		/// </summary>
+		[TestCase ("\n", "")]
+		[TestCase ("\r\n", "\r\n\r\nThanks,\r\nJo")]
+		[TestCase ("\r", "\r\r-- \rService desk")]
+		public async Task SimilarMessagesFindClosingParagraphInLongCandidate (string newline, string ending)
+		{
+			var search = new SemanticSearch ();
+			var example = new ArchiveRow (1, Guid.CreateVersion7 (), "Roof repair", "Pat");
+			var page = new Dictionary<int, object> { [0] = new ArchiveRow (2, Guid.CreateVersion7 (), "Updates", "Jo") };
+			var bodies = new CachedBody ();
+			var closing = "The contractor can replace" + newline + "the damaged shingles tomorrow.";
+			var last = "Old meeting notes." + newline + " \t" + newline + closing;
+			var prompt = search.ForMessage (example, [], new EmbeddingProfile ("test", 2), _ => [1, 0], CancellationToken.None);
+
+			bodies.Parts.Add ((0, "Earlier discussion." + newline + last + ending));
+			var result = await search.RankAsync (prompt, page.Count, (_, _, _) => Task.FromResult<IReadOnlyDictionary<int, object>> (page),
+				text => text == closing ? [1, 0] : [0, 1], new Progress<int> (), CancellationToken.None,
+				readPassages: (_, cancellationToken) => Task.FromResult (bodies.SimilarityCandidates (
+					(text, _) => text.Split (newline, 2), cancellationToken)));
+
+			Assert.That (result.Matches.Single ().Excerpt, Is.EqualTo (closing));
+		}
+
+		/// <summary>
+		/// Extra scoring applies only to a long candidate part, not to a short part,
+		/// the example's average, or the passages used for ordinary search.
+		/// </summary>
+		[Test]
+		public void ClosingParagraphDoesNotReplaceOrReweightExistingPassages ()
+		{
+			const string closing = "Final delivery instructions.";
+			const string last = "Earlier details.\n\n" + closing;
+			var bodies = new CachedBody ();
+			Func<string, CancellationToken, IEnumerable<string>> split = (text, _) => text.Split ('|');
+
+			bodies.Parts.Add ((3, "First.|Middle.|" + last));
+			bodies.Parts.Add ((3, last));
+			bodies.Parts.Add ((4, "First.|Single wrapped\nline without a paragraph break."));
+
+			var ordinary = bodies.Passages (split, CancellationToken.None).ToArray ();
+			var candidates = bodies.SimilarityCandidates (split, CancellationToken.None).ToArray ();
+
+			Assert.That (bodies.Passages (split, CancellationToken.None, forSimilarity: true), Is.EqualTo (ordinary));
+			Assert.That (candidates, Is.EqualTo (ordinary.Take (3).Append ((3, closing)).Concat (ordinary.Skip (3))));
+		}
+
+		/// <summary>
 		/// Remove structured footers before splitting for similarity, without removing
 		/// the same text from ordinary search or the background index.
 		/// </summary>
