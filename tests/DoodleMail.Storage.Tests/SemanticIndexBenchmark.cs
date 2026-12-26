@@ -6,8 +6,7 @@ using NUnit.Framework;
 
 namespace DoodleMail.Storage.Tests {
 	/// <summary>
-	/// Compares persisted representations with identical MiniLM inputs and float queries.
-	/// Each prompt labels five relevant threads, including their near-duplicate replies.
+	/// Measures MiniLM retrieval and index storage on synthetic mail without opening a mailbox.
 	/// </summary>
 	[TestFixture]
 	public class SemanticIndexBenchmark
@@ -76,6 +75,198 @@ namespace DoodleMail.Storage.Tests {
 			}
 
 			return rows;
+		}
+
+		// Two held-out examples per topic. The second has no topic clues in its subject or preview.
+		static readonly Dictionary<string, (string Subject, string Preview, string Body, string BodyOnly)> examples = new Dictionary<string, (string, string, string, string)> {
+			["fixing a leaky roof"] = ("Roofing quote", "The upstairs ceiling is wet again.",
+				"The contractor recommends replacing the missing shingles before the next storm.",
+				"Rain is getting in through a gap in the roof next to the chimney. Can you patch it?"),
+			["travel to the conference"] = ("Convention bookings", "I've reserved our rooms near the venue.",
+				"Our flight arrives the night before the conference. The hotel runs a shuttle.",
+				"Please send me your travel dates so I can arrange transportation to the summit."),
+			["paying an overdue invoice"] = ("Outstanding payment", "Your bill is now ten days late.",
+				"Please remit the overdue amount to avoid a penalty on your account.",
+				"Accounting still hasn't received the money for last month's invoice. Can you pay it today?"),
+			["school pickup arrangements"] = ("Afternoon pickup", "The school bus isn't running today.",
+				"Could you take the children home when classes finish?",
+				"I'll meet the kids outside the elementary school at dismissal and drive them back."),
+			["my car needs service"] = ("Vehicle inspection", "Your car is due for a tune-up.",
+				"Our mechanics will check the brakes and change the oil.",
+				"The warning light on my dashboard is on. Can the auto shop fit me in for repairs?"),
+			["a problem with the software release"] = ("Broken update", "The new version won't launch.",
+				"We need to revert the deployment until the application stops crashing.",
+				"The latest software build introduced a bug. Please hold the rollout until we have a fix."),
+			["food for the team lunch"] = ("Staff lunch", "We need a headcount for catering.",
+				"Which sandwiches should we order for the team meeting?",
+				"Everyone in the office is bringing a dish to share at noon. I'll bring the salad."),
+			["renewing the apartment lease"] = ("Rental renewal", "The apartment contract ends soon.",
+				"Please let your landlord know if you want to extend the lease.",
+				"To stay in the flat for another twelve months, sign the updated tenancy agreement."),
+			["doctor appointment"] = ("Upcoming clinic visit", "Please confirm your appointment.",
+				"The physician can see you for a routine examination on Thursday.",
+				"I need to move my medical checkup to next week. Does the doctor have any openings?"),
+			["returning an online purchase"] = ("Return request", "The item I ordered doesn't fit.",
+				"How do I ship it back to your store for a refund?",
+				"We received the package you sent back. A credit for the purchase will appear on your card."),
+			["family birthday party"] = ("Birthday plans", "We're having a party for my sister.",
+				"Bring presents and help us decorate the birthday cake.",
+				"Grandpa turns eighty this weekend. The whole family is invited for cake and candles."),
+			["saving for retirement"] = ("Pension contributions", "Adjust your savings before the next pay cycle.",
+				"Your employer will match contributions to the retirement plan.",
+				"Can we increase the amount going into my 401k so I can retire earlier?"),
+			["camera flash and tripod purchase"] = ("Photography equipment receipt", "Your new camera accessories are on their way.",
+				"The tripod and wireless flash will arrive in separate packages.",
+				"Thanks for ordering a speedlight and a stand for your digital camera."),
+			["discounts on running shoes and sneakers"] = ("Footwear promotion", "Save on our running shoes this week.",
+				"Use this coupon for discounted sneakers and trail shoes.",
+				"Flash sale starts now. Get half off your second pair of athletic shoes.")
+		};
+
+		/// <summary>
+		/// Keeps relevance labels and example selection out of the text passed to the encoder.
+		/// </summary>
+		/// <param name="Row">Synthetic membership with a unique archive identity.</param>
+		/// <param name="Body">Decoded text available to the passage splitter.</param>
+		/// <param name="Topic">Index of the labeled topic, or -1 for unrelated mail.</param>
+		/// <param name="Example">Whether to run a search from this message.</param>
+		/// <param name="BodyOnly">Whether the example's topic appears only in the body.</param>
+		sealed record SimilarMail (ArchiveRow Row, string Body, int Topic, bool Example = false, bool BodyOnly = false);
+
+		static SimilarMail[] SimilarMailbox ()
+		{
+			var sample = SampleMail ();
+			var mail = new List<SimilarMail> ();
+			int perTopic = sample.Count / topics.Length;
+
+			foreach (var (position, item) in sample) {
+				var row = (ArchiveRow) item;
+				var body = row.Preview ?? string.Empty;
+
+				// Forward one reply from every thread with a generic subject and preview.
+				if (position % 3 == 2) {
+					body = SemanticSearch.Summary (row.Subject, body);
+					row = row with { Subject = "Fwd: Update", Preview = "Passing this along." };
+				}
+
+				mail.Add (new SimilarMail (row, body, position / perTopic));
+			}
+
+			for (int i = 0; i < topics.Length; i++) {
+				var example = examples[topics[i][0]];
+				var summary = new ArchiveRow (mail.Count + 1, Guid.CreateVersion7 (), example.Subject, "Pat") { Preview = example.Preview };
+				var generic = new ArchiveRow (mail.Count + 2, Guid.CreateVersion7 (), "Update", "Pat") { Preview = "Please see below." };
+
+				mail.Add (new SimilarMail (summary, example.Preview + " " + example.Body, i, true));
+				mail.Add (new SimilarMail (generic, generic.Preview + "\n" + example.BodyOnly, i, true, true));
+			}
+
+			string[] groups = ["Chess club", "Community choir", "Bird watchers", "Pottery workshop", "History society", "Garden club",
+				"Book circle", "Theater group", "Dog trainers", "Film society", "Community radio", "Volunteer firefighters",
+				"Town council", "Knitting group", "Museum volunteers", "Orchestra"];
+			string[] towns = ["Hamilton", "Franklin", "Riverside", "Oakland", "Fairview", "Georgetown", "Salem", "Madison"];
+			string[] notices = ["Election results", "Meeting minutes", "Call for volunteers", "Membership survey",
+				"Room change", "New committee", "Annual report", "Open house"];
+
+			foreach (var group in groups) {
+				foreach (var town in towns) {
+					foreach (var notice in notices) {
+						var row = new ArchiveRow (mail.Count + 1, Guid.CreateVersion7 (), $"{group}: {notice}", "Pat") {
+							Preview = $"News from the {town} chapter."
+						};
+
+						mail.Add (new SimilarMail (row, $"{notice} for the {group} in {town}. Contact the chapter secretary for details.", -1));
+					}
+				}
+			}
+
+			var shuffled = mail.ToArray ();
+
+			// Equal scores break ties by snapshot position, not by topic or example order.
+			new Random (42).Shuffle (shuffled);
+			return shuffled;
+		}
+
+		static async Task EvaluateSimilarMessagesAsync (ISemanticEncoder encoder, SemanticIndex index)
+		{
+			var mail = SimilarMailbox ();
+			var bodies = new CachedBody ();
+			var summaries = mail.Select ((item, i) => (i, SemanticSearch.Summary (item.Row.Subject, item.Row.Preview)));
+
+			bodies.Parts.AddRange (mail.Select ((item, i) => (i, item.Body)));
+			var passages = bodies.Passages (encoder.Passages, CancellationToken.None).ToLookup (part => part.Position);
+
+			index.Storage = SemanticStorage.Passages;
+			SemanticSearch.Process (summaries, index, encoder.Encode, CancellationToken.None);
+			SemanticSearch.Process (passages.SelectMany (group => group), index.Bodies, encoder.Encode, CancellationToken.None);
+			TestContext.Progress.WriteLine ($"{mail.Length} messages, {passages.Sum (group => group.Count ())} passages, " +
+				$"summaries {index.Size} bytes, passages {index.Bodies.Size} bytes, total {index.Size + index.Bodies.Size} bytes");
+
+			var progress = new Progress<int> ();
+			Func<string, float[]> encode = _ => throw new AssertionException ("Missing persisted vector.");
+			Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>> read = (start, length, _) =>
+				Task.FromResult<IReadOnlyDictionary<int, object>> (Enumerable.Range (start, length).ToDictionary (i => i, i => (object) mail[i].Row));
+			Func<IReadOnlyDictionary<int, object>, CancellationToken, Task<IEnumerable<(int, string)>>> readPassages = (page, _) =>
+				Task.FromResult (page.Keys.SelectMany (position => passages[position]));
+			var seeds = Enumerable.Range (0, mail.Length).Where (i => mail[i].Example);
+
+			foreach (var (label, genericSubject, genericPreview) in new[] {
+				("Informative summary", false, false), ("Shared subject only", true, false), ("Shared generic summary", true, true)
+			}) {
+				var group = seeds.Where (i => mail[i].BodyOnly == genericPreview).ToArray ();
+
+				foreach (var (mode, useSummary, useBody) in new[] { ("summary alone", true, false), ("body alone", false, true), ("summary + body", true, true) }) {
+					double ndcg = 0, recall = 0;
+					int first = 0, identical = 0, shown = 0;
+
+					foreach (int position in group) {
+						var source = mail[position];
+						var example = genericSubject && !genericPreview ? source.Row with { Subject = "Update" } : source.Row;
+						var input = useSummary ? example : example with { Subject = "", Preview = null };
+						var search = new SemanticSearch ();
+						var prompt = search.ForMessage (input, useBody ? passages[position] : [], encoder.Profile,
+							example == source.Row ? encode : encoder.Encode, CancellationToken.None, index);
+						var result = await search.RankAsync (prompt, mail.Length, read, encode, progress, CancellationToken.None, index,
+							readPassages, row => ((ArchiveRow) row).EmailId == source.Row.EmailId);
+						var hits = result.Matches.Select (match => match.Position).ToArray ();
+						int relevant = mail.Count (item => item.Topic == source.Topic) - 1;
+						double ideal = Enumerable.Range (0, Math.Min (10, relevant)).Sum (rank => 1 / Math.Log2 (rank + 2));
+
+						Assert.That (result.Scored, Is.EqualTo (mail.Length - 1));
+						Assert.That (hits, Does.Not.Contain (position));
+
+						if (hits.Length > 0 && mail[hits[0]].Topic == source.Topic)
+							first++;
+
+						shown += Math.Min (10, hits.Length);
+						identical += hits.Take (10).Count (hit => mail[hit].Row.Subject == example.Subject && mail[hit].Row.Preview == example.Preview);
+						ndcg += hits.Take (10).Select ((hit, rank) => mail[hit].Topic == source.Topic ? 1 / Math.Log2 (rank + 2) : 0).Sum () / ideal;
+						recall += (double) hits.Count (hit => mail[hit].Topic == source.Topic) / relevant;
+					}
+
+					TestContext.Progress.WriteLine ($"{label}, {mode}: top-1 {first}/{group.Length}, " +
+						$"nDCG@10 {ndcg / group.Length:F4}, recall@20 {recall / group.Length:F4}, identical summaries in top 10: {identical}/{shown}");
+				}
+			}
+		}
+
+		/// <summary>
+		/// Compares summary-only, body-only and combined example-message queries while keeping
+		/// candidate summaries and passages fixed. Uses only synthetic mail and temporary indexes.
+		/// </summary>
+		[Test, Explicit ("Requires the installed MiniLM search model.")]
+		public async Task CompareSimilarMessages ()
+		{
+			using var encoder = await SemanticModel.OpenAsync (SemanticModel.FilePath, CancellationToken.None);
+			var directory = Directory.CreateTempSubdirectory ("doodlemail-similar-");
+			var index = new SemanticIndex (directory.FullName, null, profile: encoder.Profile);
+
+			try {
+				await EvaluateSimilarMessagesAsync (encoder, index);
+			} finally {
+				SemanticIndex.RemoveAll (directory.FullName);
+				directory.Delete ();
+			}
 		}
 
 		// Held out from the English precision corpus. Each question has one relevant

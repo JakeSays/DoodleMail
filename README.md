@@ -245,8 +245,9 @@ suggestions before choosing **Search**.
 
 With [Search by meaning](#optional-ai-assistance) enabled, choose **Find related →
 Semantically similar** on one message to find other cached mail about the same
-topic. Doodle Mail compares the subject, preview and available body passages
-locally, without downloading missing content.
+topic. Doodle Mail gives cached body passages the most weight and uses the
+subject and preview as supporting clues or as a fallback when a body is
+missing. It never downloads mail for this comparison.
 
 Choose **Settings → Mail → Search → Search syntax** to use
 **Gmail-style** (default) or **Outlook-style** queries across all accounts.
@@ -683,6 +684,46 @@ databases, without reading a mailbox:
 ```powershell
 dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SemanticIndexBenchmark.CompareStoragePrecision' --logger 'console;verbosity=normal'
 ```
+
+### Find related benchmark
+
+Run **Semantically similar** against 1,262 synthetic messages using the
+installed MiniLM model and temporary 8-bit indexes:
+
+```powershell
+dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SemanticIndexBenchmark.CompareSimilarMessages' --logger 'console;verbosity=normal'
+```
+
+The mailbox contains the 210 messages above, 1,024 unrelated notices and
+two new examples per topic. Each example has 16 relevant *other* messages:
+the 15 messages in its topic and the other example. One example per topic
+has an informative summary. The other 14 deliberately share the subject
+`Update` and preview `Please see below.` despite covering different topics.
+
+The shared-subject control replaces only the informative example's subject
+with `Update`, keeping its preview and body. All runs use the same candidate
+mailbox. **Body first** is the app's ranking with both inputs available.
+The other runs omit either the example's body or its summary.
+
+| Example summary | Input | Relevant first hit | nDCG@10 | Recall@20 |
+| --- | --- | ---: | ---: | ---: |
+| Informative | Summary alone | 14/14 | 0.9400 | 0.8571 |
+| Informative | Body alone | 14/14 | 0.9760 | 0.9196 |
+| Informative | Body first | 14/14 | 0.9760 | 0.9196 |
+| Shared subject only | Summary alone | 13/14 | 0.7895 | 0.6429 |
+| Shared subject only | Body alone | 14/14 | 0.9760 | 0.9196 |
+| Shared subject only | Body first | 14/14 | 0.9760 | 0.9196 |
+| Shared generic | Summary alone | 0/14 | 0.0000 | 0.0312 |
+| Shared generic | Body alone | 14/14 | 0.9646 | 0.9062 |
+| Shared generic | Body first | 14/14 | 0.9646 | 0.9107 |
+
+With the previous equal-weight blend, unrelated messages sharing the generic
+summary occupied all 140 top-ten slots and recall@20 was 0.4018. With both
+bodies available, the app now requires at least one side of each comparison
+to be a body. None of those identical summaries appeared in the top ten.
+This is a synthetic stress case, not a prediction for real mail. Each body
+fit in one passage. The summary index occupied 596 KiB and the passage
+index 636 KiB; longer messages can require more space.
 
 ### Comparing compact search models
 

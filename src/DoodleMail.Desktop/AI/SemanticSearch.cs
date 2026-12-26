@@ -28,16 +28,18 @@ namespace DoodleMail.Desktop {
 		readonly bool[] preservesTopic;
 		readonly int mostInfluential;
 		readonly float[] query;
+		readonly float[]? exampleSummary;
 		readonly string[] terms;
 		readonly string? topic;
 
 		/// <summary>
-		/// Uses a normalized example message as the query. Its text is not a list of
-		/// search terms, so matches depend on vector similarity alone.
+		/// Uses the normalized body of the example as the query and its summary as
+		/// secondary evidence. For a bodyless example the summary is the query instead.
 		/// </summary>
-		internal SemanticPrompt (float[] message, EmbeddingProfile profile)
+		internal SemanticPrompt (float[] message, EmbeddingProfile profile, float[]? summary)
 		{
 			Profile = profile;
+			exampleSummary = summary;
 			query = message;
 			terms = [];
 			contexts = [];
@@ -124,14 +126,27 @@ namespace DoodleMail.Desktop {
 
 		/// <summary>
 		/// Returns the blended score, or no score for weak or ambiguous evidence.
-		/// Complete literal matches always count.
+		/// Complete literal matches always count for typed descriptions.
 		/// </summary>
-		internal float? Score (float[] vector, string text)
+		/// <remarks>
+		/// When both messages have bodies, compare the candidate summary only with
+		/// the example body. Matching generic summaries alone cannot justify a hit.
+		/// </remarks>
+		/// <param name="vector">Normalized candidate summary or passage vector.</param>
+		/// <param name="text">Candidate text for lexical matching.</param>
+		/// <param name="summaryWithBody">True only for a summary whose message also supplied a nonblank passage.</param>
+		internal float? Score (float[] vector, string text, bool summaryWithBody = false)
 		{
 			float similarity = CosineSimilarity (vector);
 
-			if (topic == null)
+			if (topic == null) {
+				// Close a quarter of the gap only when the summary is a better match.
+				// Equal evidence adds nothing; a generic summary cannot dilute a body match.
+				if (exampleSummary != null && !summaryWithBody)
+					similarity += 0.25f * Math.Max (0, Similarity (vector, exampleSummary) - similarity);
+
 				return similarity >= 0.25f ? similarity : null;
+			}
 
 			float lexical = LexicalScore (text, topic);
 
@@ -333,9 +348,9 @@ namespace DoodleMail.Desktop {
 		/// Builds a local similarity query from a message summary and its cached body passages.
 		/// </summary>
 		/// <remarks>
-		/// Average the passage vectors before adding the summary so a long body cannot
-		/// outweigh the subject and preview just by having more passages. Only the
-		/// individual document vectors are eligible for storage, never the combined query.
+		/// Use the normalized passage centroid as the query, keeping the summary separate
+		/// so it cannot dilute a body match. Without usable passages, use the summary alone.
+		/// Only individual document vectors are eligible for storage.
 		/// </remarks>
 		/// <exception cref="InvalidDataException">
 		/// The message has no usable cached text or the index uses a different encoder.
@@ -350,38 +365,43 @@ namespace DoodleMail.Desktop {
 			var memory = GetCache (profile);
 			var bodyIndex = index?.Bodies;
 			var summary = Summary (message.Subject == "(no subject)" ? null : message.Subject, message.Preview);
-			var combined = new float[profile.Dimensions];
-			int count = 0;
+			var body = new float[profile.Dimensions];
+			float[]? summaryVector = null;
 
-			Action<int, string, float[]> add = (_, _, vector) => {
-				if (vector.Length != combined.Length)
+			Process (passages, bodyIndex?.Enabled == true ? bodyIndex : null, encode, cancellationToken, (_, _, vector) => {
+				if (vector.Length != body.Length)
 					throw new InvalidDataException ("Unexpected message embedding dimensions.");
 
-				count++;
-				for (int i = 0; i < combined.Length; i++)
-					combined[i] += vector[i];
-			};
+				for (int i = 0; i < body.Length; i++)
+					body[i] += vector[i];
+			}, memory.Bodies, memory.BodyCapacity);
 
-			Process (passages, bodyIndex?.Enabled == true ? bodyIndex : null, encode, cancellationToken, add, memory.Bodies, memory.BodyCapacity);
+			Process ([(0, summary)], index, encode, cancellationToken, (_, _, vector) => {
+				if (vector.Length != body.Length)
+					throw new InvalidDataException ("Unexpected message embedding dimensions.");
 
-			if (count > 1) {
-				for (int i = 0; i < combined.Length; i++)
-					combined[i] /= count;
-			}
+				float squared = vector.Sum (value => value * value);
 
-			Process ([(0, summary)], index, encode, cancellationToken, add, memory.Summaries);
+				if (!float.IsFinite (squared) || squared == 0)
+					throw new InvalidDataException ("Invalid message summary embedding.");
+
+				summaryVector = vector;
+			}, memory.Summaries);
 
 			cancellationToken.ThrowIfCancellationRequested ();
 
-			float norm = MathF.Sqrt (combined.Sum (value => value * value));
+			float norm = MathF.Sqrt (body.Sum (value => value * value));
+
+			if (norm == 0 && summaryVector != null)
+				return new SemanticPrompt (summaryVector, profile, null);
 
 			if (!float.IsFinite (norm) || norm == 0)
 				throw new InvalidDataException ("The selected message has no usable cached text to compare.");
 
-			for (int i = 0; i < combined.Length; i++)
-				combined[i] /= norm;
+			for (int i = 0; i < body.Length; i++)
+				body[i] /= norm;
 
-			return new SemanticPrompt (combined, profile);
+			return new SemanticPrompt (body, profile, summaryVector);
 		}
 
 		/// <summary>
@@ -493,13 +513,6 @@ namespace DoodleMail.Desktop {
 					page = page.Where (item => item.Value is IFolderEntry row && !exclude (row)).ToDictionary ();
 
 				var scores = new Dictionary<int, (float? Score, string? Passage)> ();
-				var summaries = page.Where (item => item.Value is IFolderEntry and IMessageListItem)
-					.Select (item => (item.Key, Row: (IMessageListItem) item.Value))
-					.Select (item => (item.Key, Summary (item.Row.Subject, item.Row.Preview)));
-
-				Process (summaries, index, encode, cancellationToken, (position, text, vector) => {
-					scores[position] = (prompt.Score (vector, text), null);
-				}, memory.Summaries);
 
 				if (readPassages != null) {
 					var passages = await readPassages (page, cancellationToken).ConfigureAwait (false);
@@ -511,6 +524,18 @@ namespace DoodleMail.Desktop {
 							scores[position] = (score, text);
 					}, memory.Bodies, memory.BodyCapacity);
 				}
+
+				var summaries = page.Where (item => item.Value is IFolderEntry and IMessageListItem)
+					.Select (item => (item.Key, Row: (IMessageListItem) item.Value))
+					.Select (item => (item.Key, Summary (item.Row.Subject, item.Row.Preview)));
+
+				Process (summaries, index, encode, cancellationToken, (position, text, vector) => {
+					bool hasBody = scores.TryGetValue (position, out var previous);
+					var score = prompt.Score (vector, text, summaryWithBody: hasBody);
+
+					if (previous.Score == null || score >= previous.Score)
+						scores[position] = (score, null);
+				}, memory.Summaries);
 
 				scored += scores.Count;
 

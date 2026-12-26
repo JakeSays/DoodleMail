@@ -59,6 +59,65 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// Repeated generic summaries must not fill the shortlist ahead of a later
+		/// body match. A blank passage still leaves the summary available as a fallback.
+		/// </summary>
+		[Test]
+		public async Task SimilarMessagesPreferBodyEvidenceToIdenticalSummaries ()
+		{
+			var search = new SemanticSearch ();
+			var example = new ArchiveRow (1, Guid.CreateVersion7 (), "Update", "Pat") { Preview = "Please see below." };
+			var page = Enumerable.Range (0, SemanticSearch.Limit + 1).ToDictionary (i => i,
+				i => (object) new ArchiveRow (i + 2, Guid.CreateVersion7 (), example.Subject, "Jo") { Preview = example.Preview });
+			var passages = Enumerable.Range (0, SemanticSearch.Limit).Select (i => (i, "Lunch")).ToList ();
+			int related = page.Count;
+
+			page.Add (related, new ArchiveRow (related + 2, Guid.CreateVersion7 (), "Estimate", "Jo"));
+			passages.Add ((related - 1, " "));
+			passages.Add ((related, "Introduction"));
+			passages.Add ((related, "Repairing the roof"));
+			passages.Add ((related, "Signature"));
+
+			Func<string, float[]> encode = text => text switch {
+				"Update\nPlease see below." => [1, 0, 0, 0],
+				"Leak" => [0, 1, 0, 0],
+				"Shingles" => [0, 0, 1, 0],
+				"Repairing the roof" => [0, 0.6f, 0.8f, 0],
+				_ => [0, 0, 0, 1]
+			};
+			var prompt = search.ForMessage (example, [(0, "Leak"), (0, "Shingles")], new EmbeddingProfile ("test", 4), encode, CancellationToken.None);
+			var result = await search.RankAsync (prompt, page.Count, (_, _, _) => Task.FromResult<IReadOnlyDictionary<int, object>> (page),
+				encode, new Progress<int> (), CancellationToken.None, readPassages: (_, _) => Task.FromResult<IEnumerable<(int, string)>> (passages));
+
+			Assert.That (result.Scored, Is.EqualTo (page.Count));
+			Assert.That (result.Matches.Select (match => match.Position), Is.EqualTo (new[] { related, related - 1 }));
+			Assert.That (result.Matches[0].Excerpt, Is.EqualTo ("Repairing the roof"));
+			Assert.That (result.Matches[0].Score, Is.GreaterThan (0.95f));
+			Assert.That (result.Matches[1].Excerpt, Is.Null);
+		}
+
+		/// <summary>
+		/// A specific subject can help distinguish two equally close passages.
+		/// Repeating the same evidence in the preview must not increase its score.
+		/// </summary>
+		[Test]
+		public void SimilarMessagesUseSummaryAsSupportingEvidence ()
+		{
+			var search = new SemanticSearch ();
+			var profile = new EmbeddingProfile ("test", 3);
+			var example = new ArchiveRow (1, Guid.CreateVersion7 (), "Roof repair", "Pat");
+			Func<string, float[]> encode = text => text == "Roof repair\n" ? [1, 0, 0] : [0, 1, 0];
+			var prompt = search.ForMessage (example, [(0, "Estimate")], profile, encode, CancellationToken.None);
+			var repeated = search.ForMessage (example with { Subject = "", Preview = "Estimate" }, [(0, "Estimate")], profile, encode, CancellationToken.None);
+			var supported = prompt.Score ([0.8f, 0.6f, 0], "Roofing quote");
+			var unsupported = prompt.Score ([0, 0.6f, 0.8f], "Car repair quote");
+
+			Assert.That (unsupported, Is.EqualTo (0.6f));
+			Assert.That (supported, Is.GreaterThan (0.6f).And.LessThan (0.8f));
+			Assert.That (repeated.Score ([0.8f, 0.6f, 0], "Roofing quote"), Is.EqualTo (unsupported));
+		}
+
+		/// <summary>
 		/// A missing cached body leaves the summary usable, and the display placeholder
 		/// for an absent subject cannot supply evidence by itself.
 		/// </summary>
@@ -137,7 +196,7 @@ namespace DoodleMail.Storage.Tests {
 					Assert.That (result.Matches.Single ().Score, Is.EqualTo (0.75f));
 				}
 
-				Assert.That (calls, Is.EqualTo (Enumerable.Repeat (new[] { "Subject\n", "body" }, 3).SelectMany (pair => pair)));
+				Assert.That (calls, Is.EquivalentTo (Enumerable.Repeat (new[] { "Subject\n", "body" }, 3).SelectMany (pair => pair)));
 			} finally {
 				SemanticIndex.RemoveAll (directory.FullName);
 				directory.Delete ();
