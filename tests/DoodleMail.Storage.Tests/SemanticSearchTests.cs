@@ -118,6 +118,72 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// A quoted question can be followed by an inline answer. Neither the quote
+		/// nor its attribution should displace the new text, including in HTML mail.
+		/// </summary>
+		[Test]
+		public void SelectedMessageKeepsInlineRepliesSeparateFromHistory ()
+		{
+			var bodies = new CachedBody ();
+			using var html = new MimeKit.TextPart ("html") {
+				Text = "<p>On Monday, Pat wrote:</p><blockquote>Which day?</blockquote><p>Friday.</p>"
+			};
+
+			bodies.Parts.Add ((0, "Pat wrote:\r\n> Which day?\r\nFriday.\r\n  > > Which time?\r\nNoon."));
+			bodies.Parts.Add ((0, FieldSearchQuery.BodyText (html)));
+			var (reply, history) = bodies.SplitReply (CancellationToken.None);
+
+			Assert.That (reply.Parts.Select (part => part.Text.Trim ()), Is.EqualTo (new[] { "Friday.\nNoon.", "Friday." }));
+			Assert.That (history.Parts.Select (part => part.Text.Trim ()), Is.EqualTo (new[] { "Which day?\nWhich time?", "Which day?" }));
+			Assert.That (bodies.Parts[0].Text, Does.Contain ("> Which day?"));
+		}
+
+		/// <summary>
+		/// Unprefixed reply history begins at a separator or a confirmed header block,
+		/// not at an isolated field in the current message.
+		/// </summary>
+		[TestCase ("-----Original Message-----\nOlder text")]
+		[TestCase ("---------- Forwarded message ---------\nOlder text")]
+		[TestCase ("From: Pat\nSent: Monday\nTo: Jo\nSubject: Plans\n\nOlder text")]
+		[TestCase ("From: Pat\nOlder text\n\n-----Original Message-----\nEarlier text")]
+		[TestCase ("On Monday, Pat wrote:\nOlder text")]
+		public void SelectedMessageRecognizesUnprefixedHistory (string previous)
+		{
+			var bodies = new CachedBody ();
+
+			bodies.Parts.Add ((0, "New plans\n\n" + previous));
+			bodies.Parts.Add ((0, "From: London\nTo: Edinburgh"));
+			var (reply, history) = bodies.SplitReply (CancellationToken.None);
+
+			Assert.That (reply.Parts.Select (part => part.Text.Trim ()), Is.EqualTo (new[] { "New plans", "From: London\nTo: Edinburgh" }));
+			Assert.That (history.Parts.Single ().Text, Does.Contain ("Older text").And.Not.Contain ("New plans"));
+		}
+
+		/// <summary>
+		/// A long thread cannot outweigh a detailed reply. A brief acknowledgment
+		/// should still retrieve mail about the quoted topic, even without a subject.
+		/// </summary>
+		[Test]
+		public void SimilarMessagesRetainBoundedHistoryContext ()
+		{
+			var search = new SemanticSearch ();
+			var profile = new EmbeddingProfile ("test", 2);
+			var example = new ArchiveRow (1, Guid.CreateVersion7 (), "(no subject)", "Jo");
+			Func<string, float[]> encode = text => text == "Roof repairs" ? [0, 1] : [1, 0];
+			var history = Enumerable.Repeat ((0, "Roof repairs"), 150);
+			var detailed = search.ForMessage (example, [(0, "Let's discuss the new travel arrangements instead.")],
+				profile, encode, CancellationToken.None, history: history);
+			var brief = search.ForMessage (example, [(0, "Sounds good.")], profile, encode, CancellationToken.None, history: history);
+			var quoted = search.ForMessage (example, [], profile, encode, CancellationToken.None, history: history);
+
+			Assert.That (detailed.CosineSimilarity ([1, 0]), Is.GreaterThan (0.95f));
+			Assert.That (detailed.CosineSimilarity ([0, 1]), Is.GreaterThan (0).And.LessThan (0.25f));
+			Assert.That (brief.Score ([0, 1], "Roofing quote"), Is.Not.Null);
+			Assert.That (brief.CosineSimilarity ([1, 0]), Is.GreaterThan (brief.CosineSimilarity ([0, 1])));
+			Assert.That (quoted.Score ([0, 1], "Roofing quote"), Is.EqualTo (1));
+		}
+
+		/// <summary>
 		/// A missing cached body leaves the summary usable, and the display placeholder
 		/// for an absent subject cannot supply evidence by itself.
 		/// </summary>

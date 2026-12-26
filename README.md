@@ -245,9 +245,9 @@ suggestions before choosing **Search**.
 
 With [Search by meaning](#optional-ai-assistance) enabled, choose **Find related →
 Semantically similar** on one message to find other cached mail about the same
-topic. Doodle Mail gives cached body passages the most weight and uses the
-subject and preview as supporting clues or as a fallback when a body is
-missing. It never downloads mail for this comparison.
+topic. Doodle Mail gives the selected message's new text more weight than
+quoted history. It uses the subject and preview as supporting clues or as
+a fallback when a body is missing. It never downloads mail for this comparison.
 
 Choose **Settings → Mail → Search → Search syntax** to use
 **Gmail-style** (default) or **Outlook-style** queries across all accounts.
@@ -632,7 +632,14 @@ paragraph near the end of a long email can bring it to the top. Each folder
 copy gets one result, scored by its best match. Doodle Mail reads archived
 messages, cached IMAP originals and available text sections, including
 visible HTML text. It skips attachments, embedded messages and `>`-quoted
-reply lines in passages. A missing body doesn't exclude a matching summary.
+reply lines in candidate passages. A missing body doesn't exclude a matching
+summary.
+
+**Find related → Semantically similar** also uses earlier correspondence in
+the selected message. It separates `>` lines, HTML blockquotes and common
+English reply headers from new text before splitting passages. A short
+reply like “Sounds good” gives that context more weight than a detailed
+reply does. The separate history vectors are used only for this comparison.
 
 Search runs on your CPU, works best in English and never sends the description
 to a server or downloads mail. Opening a result reads the message as usual.
@@ -724,6 +731,50 @@ to be a body. None of those identical summaries appeared in the top ten.
 This is a synthetic stress case, not a prediction for real mail. Each body
 fit in one passage. The summary index occupied 596 KiB and the passage
 index 636 KiB; longer messages can require more space.
+
+### Long threads and missing bodies
+
+Run the same 28 example searches with synthetic reply history, boilerplate
+and partial caches. This uses the installed MiniLM model and temporary
+indexes, not your mail:
+
+```powershell
+dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SemanticIndexBenchmark.CompareThreadedMessages' --logger 'console;verbosity=normal'
+```
+
+The table uses the same 1,262 messages, subjects, previews and topic labels.
+Each history contains six older replies sampled independently of the topic.
+The controls either discard `>` lines or average unprefixed history with
+the selected message's new text. The weighted runs use the app's reply
+detection on the same histories. In the late-topic case, older text comes
+**before** the topic in each candidate. Before separating replies, there were
+66 passages across 28 long examples and 2,528 across 1,262 long candidates.
+The footer case appends the same signature and confidentiality notice to
+every short body. The partial cache withholds every second body in the
+shuffled candidate list, independently of the selected message.
+
+| Scenario | Informative: first hit | Recall@20 | Generic: first hit | Recall@20 |
+| --- | ---: | ---: | ---: | ---: |
+| Discard `>` history (control) | 14/14 | 0.9196 | 14/14 | 0.9107 |
+| Average unprefixed history with reply (control) | 9/14 | 0.4107 | 10/14 | 0.3705 |
+| Downweight `>` history | 14/14 | 0.9107 | 14/14 | 0.8973 |
+| Downweight unprefixed history | 14/14 | 0.9107 | 14/14 | 0.8929 |
+| Topic late in candidate bodies | 14/14 | 0.5759 | 14/14 | 0.6607 |
+| Shared footer on both sides | 14/14 | 0.7321 | 14/14 | 0.7277 |
+| Half of candidate bodies cached | 14/14 | 0.7679 | 14/14 | 0.7500 |
+| Same partial cache, selected body missing | 14/14 | 0.7277 | 0/14 | 0.0312 |
+
+Discarding unrelated `>` history gave slightly better recall than keeping
+it. But sometimes the quote is the only topic clue. A separate run replaced
+each generic example's preview and new text with `Sounds good, let's do it.`
+and quoted its original body. Keeping the quote improved relevant first
+hits from 0/14 to 14/14 and recall@20 from 0.0804 to 0.6786.
+
+With the selected body available, search recovered 70 of 113 relevant
+summary-only candidates for informative examples and 68 of 113 for generic
+ones. Without that body, `Update` and `Please see below.` alone could not
+distinguish the topics. These are controlled stress cases, not estimates of
+how often these conditions occur in a mailbox.
 
 ### Comparing compact search models
 

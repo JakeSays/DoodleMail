@@ -187,28 +187,74 @@ namespace DoodleMail.Storage.Tests {
 			return shuffled;
 		}
 
-		static async Task EvaluateSimilarMessagesAsync (ISemanticEncoder encoder, SemanticIndex index)
+		static ILookup<int, (int Position, string Text)> IndexPassages (ISemanticEncoder encoder, SemanticIndex index,
+			IEnumerable<(int Position, string Text)> parts)
 		{
-			var mail = SimilarMailbox ();
 			var bodies = new CachedBody ();
-			var summaries = mail.Select ((item, i) => (i, SemanticSearch.Summary (item.Row.Subject, item.Row.Preview)));
 
-			bodies.Parts.AddRange (mail.Select ((item, i) => (i, item.Body)));
+			bodies.Parts.AddRange (parts);
 			var passages = bodies.Passages (encoder.Passages, CancellationToken.None).ToLookup (part => part.Position);
 
-			index.Storage = SemanticStorage.Passages;
-			SemanticSearch.Process (summaries, index, encoder.Encode, CancellationToken.None);
 			SemanticSearch.Process (passages.SelectMany (group => group), index.Bodies, encoder.Encode, CancellationToken.None);
-			TestContext.Progress.WriteLine ($"{mail.Length} messages, {passages.Sum (group => group.Count ())} passages, " +
-				$"summaries {index.Size} bytes, passages {index.Bodies.Size} bytes, total {index.Size + index.Bodies.Size} bytes");
+			return passages;
+		}
 
+		static async Task ReportSimilarMessagesAsync (string label, SimilarMail[] mail, SemanticIndex index,
+			ILookup<int, (int Position, string Text)> passages, int[] group,
+			Func<SemanticSearch, int, (ArchiveRow Example, SemanticPrompt Prompt)> createQuery)
+		{
 			var progress = new Progress<int> ();
 			Func<string, float[]> encode = _ => throw new AssertionException ("Missing persisted vector.");
 			Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>> read = (start, length, _) =>
 				Task.FromResult<IReadOnlyDictionary<int, object>> (Enumerable.Range (start, length).ToDictionary (i => i, i => (object) mail[i].Row));
 			Func<IReadOnlyDictionary<int, object>, CancellationToken, Task<IEnumerable<(int, string)>>> readPassages = (page, _) =>
 				Task.FromResult (page.Keys.SelectMany (position => passages[position]));
+			double ndcg = 0, recall = 0;
+			int first = 0, identical = 0, shown = 0, missing = 0, recovered = 0;
+
+			foreach (int position in group) {
+				var source = mail[position];
+				var search = new SemanticSearch ();
+				var (example, prompt) = createQuery (search, position);
+				var result = await search.RankAsync (prompt, mail.Length, read, encode, progress, CancellationToken.None, index,
+					readPassages, row => ((ArchiveRow) row).EmailId == source.Row.EmailId);
+				var hits = result.Matches.Select (match => match.Position).ToArray ();
+				int relevant = mail.Count (item => item.Topic == source.Topic) - 1;
+				double ideal = Enumerable.Range (0, Math.Min (10, relevant)).Sum (rank => 1 / Math.Log2 (rank + 2));
+
+				Assert.That (result.Scored, Is.EqualTo (mail.Length - 1));
+				Assert.That (hits, Does.Not.Contain (position));
+
+				if (hits.Length > 0 && mail[hits[0]].Topic == source.Topic)
+					first++;
+
+				shown += Math.Min (10, hits.Length);
+				identical += hits.Take (10).Count (hit => mail[hit].Row.Subject == example.Subject && mail[hit].Row.Preview == example.Preview);
+				ndcg += hits.Take (10).Select ((hit, rank) => mail[hit].Topic == source.Topic ? 1 / Math.Log2 (rank + 2) : 0).Sum () / ideal;
+				recall += (double) hits.Count (hit => mail[hit].Topic == source.Topic) / relevant;
+				missing += Enumerable.Range (0, mail.Length).Count (i => i != position && mail[i].Topic == source.Topic && !passages.Contains (i));
+				recovered += hits.Count (hit => mail[hit].Topic == source.Topic && !passages.Contains (hit));
+			}
+
+			var fallback = missing == 0 ? "" : $", relevant summary-only candidates found: {recovered}/{missing}";
+
+			TestContext.Progress.WriteLine ($"{label}: top-1 {first}/{group.Length}, nDCG@10 {ndcg / group.Length:F4}, " +
+				$"recall@20 {recall / group.Length:F4}, identical summaries in top 10: {identical}/{shown}{fallback}");
+		}
+
+		static async Task EvaluateSimilarMessagesAsync (ISemanticEncoder encoder, SemanticIndex index)
+		{
+			var mail = SimilarMailbox ();
+			var summaries = mail.Select ((item, i) => (i, SemanticSearch.Summary (item.Row.Subject, item.Row.Preview)));
 			var seeds = Enumerable.Range (0, mail.Length).Where (i => mail[i].Example);
+			Func<string, float[]> encode = _ => throw new AssertionException ("Missing persisted vector.");
+
+			index.Storage = SemanticStorage.Passages;
+			SemanticSearch.Process (summaries, index, encoder.Encode, CancellationToken.None);
+			var passages = IndexPassages (encoder, index, mail.Select ((item, i) => (i, item.Body)));
+
+			TestContext.Progress.WriteLine ($"{mail.Length} messages, {passages.Sum (group => group.Count ())} passages, " +
+				$"summaries {index.Size} bytes, passages {index.Bodies.Size} bytes, total {index.Size + index.Bodies.Size} bytes");
 
 			foreach (var (label, genericSubject, genericPreview) in new[] {
 				("Informative summary", false, false), ("Shared subject only", true, false), ("Shared generic summary", true, true)
@@ -216,36 +262,15 @@ namespace DoodleMail.Storage.Tests {
 				var group = seeds.Where (i => mail[i].BodyOnly == genericPreview).ToArray ();
 
 				foreach (var (mode, useSummary, useBody) in new[] { ("summary alone", true, false), ("body alone", false, true), ("summary + body", true, true) }) {
-					double ndcg = 0, recall = 0;
-					int first = 0, identical = 0, shown = 0;
-
-					foreach (int position in group) {
+					await ReportSimilarMessagesAsync ($"{label}, {mode}", mail, index, passages, group, (search, position) => {
 						var source = mail[position];
 						var example = genericSubject && !genericPreview ? source.Row with { Subject = "Update" } : source.Row;
 						var input = useSummary ? example : example with { Subject = "", Preview = null };
-						var search = new SemanticSearch ();
 						var prompt = search.ForMessage (input, useBody ? passages[position] : [], encoder.Profile,
 							example == source.Row ? encode : encoder.Encode, CancellationToken.None, index);
-						var result = await search.RankAsync (prompt, mail.Length, read, encode, progress, CancellationToken.None, index,
-							readPassages, row => ((ArchiveRow) row).EmailId == source.Row.EmailId);
-						var hits = result.Matches.Select (match => match.Position).ToArray ();
-						int relevant = mail.Count (item => item.Topic == source.Topic) - 1;
-						double ideal = Enumerable.Range (0, Math.Min (10, relevant)).Sum (rank => 1 / Math.Log2 (rank + 2));
 
-						Assert.That (result.Scored, Is.EqualTo (mail.Length - 1));
-						Assert.That (hits, Does.Not.Contain (position));
-
-						if (hits.Length > 0 && mail[hits[0]].Topic == source.Topic)
-							first++;
-
-						shown += Math.Min (10, hits.Length);
-						identical += hits.Take (10).Count (hit => mail[hit].Row.Subject == example.Subject && mail[hit].Row.Preview == example.Preview);
-						ndcg += hits.Take (10).Select ((hit, rank) => mail[hit].Topic == source.Topic ? 1 / Math.Log2 (rank + 2) : 0).Sum () / ideal;
-						recall += (double) hits.Count (hit => mail[hit].Topic == source.Topic) / relevant;
-					}
-
-					TestContext.Progress.WriteLine ($"{label}, {mode}: top-1 {first}/{group.Length}, " +
-						$"nDCG@10 {ndcg / group.Length:F4}, recall@20 {recall / group.Length:F4}, identical summaries in top 10: {identical}/{shown}");
+						return (example, prompt);
+					});
 				}
 			}
 		}
@@ -263,6 +288,130 @@ namespace DoodleMail.Storage.Tests {
 
 			try {
 				await EvaluateSimilarMessagesAsync (encoder, index);
+			} finally {
+				SemanticIndex.RemoveAll (directory.FullName);
+				directory.Delete ();
+			}
+		}
+
+		// Sample older correspondence independently of the topic. Never paste a labeled
+		// candidate into an example: that would reward finding a verbatim copy.
+		static string ThreadHistory (Random random)
+		{
+			string[] replies = [
+				"From: Jo\nI spoke with the front desk this morning. They have the names we sent last week, but they still need a number for someone they can reach on the day. Can I give them yours, or would you rather I use the main office line?",
+				"From: Robin\nThe link in my last note pointed to an earlier draft. I've moved the current version into the shared folder and marked the old one as superseded. Please let me know if the permissions still prevent you from opening it.",
+				"From: Alex\nI'll be out of the office for most of Wednesday and Thursday. If anything comes up while I'm away, please include Sam on the reply so they can follow up without waiting for me to get back.",
+				"From: Morgan\nThanks for checking. I dug through the notes from our last call and found a couple of open questions near the bottom. I've copied them into the document so we can work through them together next time.",
+				"From: Sam\nEither of the two times you suggested would work for me. Would you mind sending a calendar invitation once everyone has responded? That way I can keep the rest of the afternoon clear until we hear back.",
+				"From: Lee\nI checked with the people who weren't on the original distribution list. They would like a copy of the final decision, but there's no need to keep them on every reply while we're still sorting out the details.",
+				"From: Pat\nI've put a paper copy in the tray by the door. The printer was cutting off the right margin, so I changed the page layout and printed it again. Please use the second set and recycle the first one.",
+				"From: Chris\nSorry for the slow reply. I was working from a different location yesterday and couldn't get into the shared drive. Everything seems to be working again this morning, and I should have an answer by the end of the day.",
+				"From: Casey\nWe can use the smaller room at the far end of the hall if the usual space is taken. The key is at reception. If you're joining remotely, the dial-in details are the same as last time.",
+				"From: Taylor\nI compared the two lists and highlighted the entries that only appear on one of them. Could somebody else take a look before I combine them? I'd rather not remove anything that was left there intentionally."
+			];
+
+			random.Shuffle (replies);
+			return string.Join ("\n\n-----Original Message-----\n", replies.Take (6));
+		}
+
+		static async Task EvaluateThreadedMessagesAsync (ISemanticEncoder encoder, SemanticIndex index)
+		{
+			const string footer = "\n\n-- \nClient Services | Main Office\nPlease consider the environment before printing this email.\n" +
+				"This message and any attachments are intended only for the person to whom they are addressed and may contain confidential information. " +
+				"If you received this message in error, please notify the sender and delete all copies. Do not distribute or reproduce its contents.";
+			var mail = SimilarMailbox ();
+			var random = new Random (73);
+			var history = mail.Select (_ => ThreadHistory (random)).ToArray ();
+			var seeds = Enumerable.Range (0, mail.Length).Where (i => mail[i].Example).ToArray ();
+			var summaries = mail.Select ((item, i) => (i, SemanticSearch.Summary (item.Row.Subject, item.Row.Preview)));
+			Func<string, float[]> encode = _ => throw new AssertionException ("Missing persisted vector.");
+
+			index.Storage = SemanticStorage.Passages;
+			SemanticSearch.Process (summaries, index, encoder.Encode, CancellationToken.None);
+
+			var quoted = IndexPassages (encoder, index, mail.Select ((item, i) => (i, item.Body + "\n> " + history[i].Replace ("\n", "\n> "))));
+			var replies = IndexPassages (encoder, index, seeds.Select (i => (i, mail[i].Body + "\n\n" + history[i])));
+			var forwards = IndexPassages (encoder, index, mail.Select ((item, i) => (i, history[i] + "\n\n" + item.Body)));
+			var signed = IndexPassages (encoder, index, mail.Select ((item, i) => (i, item.Body + footer)));
+			var half = quoted.Where (group => group.Key % 2 == 0).SelectMany (group => group).ToLookup (part => part.Position);
+
+			Assert.That (quoted.Select (group => group.Single ().Text), Is.EqualTo (mail.Select (item => item.Body)));
+			Assert.That (replies.All (group => group.Count () > 1), Is.True);
+			Assert.That (forwards.All (group => group.Count () > 1 && group.Last ().Text.EndsWith (mail[group.Key].Body, StringComparison.Ordinal)), Is.True);
+			Assert.That (half.Count, Is.EqualTo (mail.Length / 2));
+
+			TestContext.Progress.WriteLine ($"{mail.Length} messages, {replies.Sum (group => group.Count ())} passages in {seeds.Length} long examples, " +
+				$"{forwards.Sum (group => group.Count ())} passages in forwards, {half.Count} cached bodies in the partial mailbox");
+
+			// Vary source and candidate availability separately, including for the other
+			// example of the same topic when it appears as a candidate.
+			foreach (var (label, sources, candidates) in new[] {
+				("Discard quoted history", quoted, quoted),
+				("Unweighted history on example", replies, quoted),
+				("Late text in candidates", quoted, forwards),
+				("Shared footer on both", signed, signed),
+				("Half of candidate bodies", quoted, half),
+				("No example body, half of candidate bodies", null, half)
+			}) {
+				foreach (bool generic in new[] { false, true }) {
+					var group = seeds.Where (i => mail[i].BodyOnly == generic).ToArray ();
+					var summary = generic ? "generic" : "informative";
+
+					await ReportSimilarMessagesAsync ($"{label}, {summary}", mail, index, candidates, group, (search, position) => {
+						var row = mail[position].Row;
+						var prompt = search.ForMessage (row, sources?[position] ?? [], encoder.Profile, encode, CancellationToken.None, index);
+
+						return (row, prompt);
+					});
+				}
+			}
+
+			foreach (bool generic in new[] { false, true }) {
+				var group = seeds.Where (i => mail[i].BodyOnly == generic).ToArray ();
+				var summary = generic ? "generic" : "informative";
+
+				foreach (var (label, marker) in new[] { ("Weighted quoted history", "> "), ("Weighted unmarked history", "") }) {
+					await ReportSimilarMessagesAsync ($"{label}, {summary}", mail, index, quoted, group, (search, position) => {
+						var source = mail[position];
+						var bodies = new CachedBody ();
+
+						bodies.Parts.Add ((position, source.Body + "\n\n" + marker + history[position].Replace ("\n", "\n" + marker)));
+						return (source.Row, search.ForMessage (source.Row, bodies, encoder, CancellationToken.None, index));
+					});
+				}
+			}
+
+			foreach (bool includeQuote in new[] { false, true }) {
+				var group = seeds.Where (i => mail[i].BodyOnly).ToArray ();
+				var label = includeQuote ? "with context" : "without context";
+
+				await ReportSimilarMessagesAsync ($"Acknowledgment {label}", mail, index, quoted, group, (search, position) => {
+					const string reply = "Sounds good, let's do it.";
+					var source = mail[position];
+					var row = source.Row with { Preview = reply };
+					var bodies = new CachedBody ();
+					var quote = includeQuote ? "\n\nOn Monday, Pat wrote:\n> " + source.Body.Replace ("\n", "\n> ") : "";
+
+					bodies.Parts.Add ((position, reply + quote));
+					return (row, search.ForMessage (row, bodies, encoder, CancellationToken.None, index));
+				});
+			}
+		}
+
+		/// <summary>
+		/// Measures sensitivity to quoted and unmarked history, shared footers and
+		/// missing cached bodies using the same synthetic mail and topic labels.
+		/// </summary>
+		[Test, Explicit ("Requires the installed MiniLM search model.")]
+		public async Task CompareThreadedMessages ()
+		{
+			using var encoder = await SemanticModel.OpenAsync (SemanticModel.FilePath, CancellationToken.None);
+			var directory = Directory.CreateTempSubdirectory ("doodlemail-threads-");
+			var index = new SemanticIndex (directory.FullName, null, profile: encoder.Profile);
+
+			try {
+				await EvaluateThreadedMessagesAsync (encoder, index);
 			} finally {
 				SemanticIndex.RemoveAll (directory.FullName);
 				directory.Delete ();

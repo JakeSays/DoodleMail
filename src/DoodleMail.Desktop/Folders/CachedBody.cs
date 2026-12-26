@@ -33,6 +33,94 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Separates a selected message's reply from earlier correspondence before
+		/// splitting either into passages. Leaves the original cached parts untouched.
+		/// </summary>
+		/// <remarks>
+		/// MimeKit renders HTML blockquotes as greater-than-prefixed lines. Treat those
+		/// lines individually so inline responses remain part of the new message.
+		/// Recognize English reply attributions, separators and mail header blocks
+		/// when earlier messages have no quote prefix.
+		/// </remarks>
+		internal (CachedBody Reply, CachedBody History) SplitReply (CancellationToken cancellationToken)
+		{
+			var reply = new CachedBody ();
+			var history = new CachedBody ();
+
+			foreach (var (position, text) in Parts) {
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				if (!text.Contains ('>') && !text.Contains ("From:", StringComparison.OrdinalIgnoreCase) &&
+					!text.Contains (" wrote:", StringComparison.OrdinalIgnoreCase) && !text.Contains ("-----", StringComparison.Ordinal)) {
+					reply.Parts.Add ((position, text));
+					continue;
+				}
+
+				var current = new StringBuilder ();
+				var quoted = new StringBuilder ();
+				bool inHistory = false, dated = false;
+				int from = -1, attribution = -1;
+
+				foreach (var line in text.AsSpan ().EnumerateLines ()) {
+					cancellationToken.ThrowIfCancellationRequested ();
+
+					var trimmed = line.Trim ();
+
+					bool marked = trimmed.StartsWith (">");
+
+					if (attribution >= 0 && !trimmed.IsEmpty) {
+						if (marked || dated) {
+							current.Length = attribution;
+							inHistory = !marked;
+						}
+
+						attribution = -1;
+					}
+
+					if (marked) {
+						while (trimmed.StartsWith (">"))
+							trimmed = trimmed[1..].TrimStart ();
+
+						quoted.Append (trimmed).Append ('\n');
+						from = -1;
+						continue;
+					}
+
+					bool separator = trimmed.Equals ("-----Original Message-----", StringComparison.OrdinalIgnoreCase) ||
+						trimmed.Equals ("---------- Forwarded message ---------", StringComparison.OrdinalIgnoreCase);
+
+					if (!inHistory && !trimmed.IsEmpty) {
+						if (trimmed.EndsWith (" wrote:", StringComparison.OrdinalIgnoreCase)) {
+							attribution = current.Length;
+							dated = trimmed.StartsWith ("On ", StringComparison.OrdinalIgnoreCase);
+						} else if (trimmed.StartsWith ("From:", StringComparison.OrdinalIgnoreCase)) {
+							from = current.Length;
+						}
+
+						// A lone "From:" is not enough. Confirm it with another mail
+						// header or a separator introducing the next older message.
+						if (from >= 0 && (separator || trimmed.StartsWith ("Sent:", StringComparison.OrdinalIgnoreCase) ||
+							trimmed.StartsWith ("Date:", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith ("Subject:", StringComparison.OrdinalIgnoreCase))) {
+							quoted.Append (current, from, current.Length - from);
+							current.Length = from;
+							inHistory = true;
+						}
+
+						inHistory |= separator;
+					}
+
+					if (!separator)
+						(inHistory ? quoted : current).Append (line).Append ('\n');
+				}
+
+				reply.Collect (position, current.ToString ());
+				history.Collect (position, quoted.ToString ());
+			}
+
+			return (reply, history);
+		}
+
+		/// <summary>
 		/// Omits lines whose first non-whitespace character is a reply quote marker.
 		/// </summary>
 		static string WithoutQuotes (string text, CancellationToken cancellationToken)

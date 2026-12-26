@@ -356,10 +356,12 @@ messages to match any of their lists or senders.
 
 With **Search by meaning** enabled, select one message and choose **Find
 related → Semantically similar** to search the current scope by topic instead.
-Doodle Mail gives the selected message's body the most weight. When both
-messages have cached bodies, matching subjects and previews alone aren't
-enough. If a body is missing, Doodle Mail can still use the subject and
-preview. It skips the original message and never downloads missing text.
+Doodle Mail gives the selected message's new text the most weight. It uses
+quoted history for context, especially for short replies like “Sounds good.”
+It recognizes `>` quotes, HTML blockquotes and common English reply headers.
+When both messages have cached bodies, matching subjects and previews alone
+aren't enough. If a body is missing, Doodle Mail can still use the subject
+and preview. It skips the original message and never downloads missing text.
 Use **Refine your search** to narrow the results, for example to `last month`.
 
 ## Search any message header

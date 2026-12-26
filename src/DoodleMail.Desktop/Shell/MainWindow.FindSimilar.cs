@@ -54,11 +54,10 @@ namespace DoodleMail.Desktop {
 			CancellationToken cancellationToken)
 		{
 			var page = new Dictionary<int, object> { [0] = example.Entry };
-			var passages = await ReadPassagesAsync (example.Account, encoder, page, cancellationToken).ConfigureAwait (false);
+			var bodies = await ReadCachedBodiesAsync (example.Account, page, cancellationToken).ConfigureAwait (false);
 			var index = SemanticIndex.ForAccount (example.Account?.Id, encoder.Profile);
 
-			return ranking.ForMessage ((IMessageListItem) example.Entry, passages, encoder.Profile, encoder.Encode, cancellationToken,
-				index.Enabled ? index : null);
+			return ranking.ForMessage ((IMessageListItem) example.Entry, bodies, encoder, cancellationToken, index.Enabled ? index : null);
 		}
 
 		void OnFindSimilar (object? sender, RoutedEventArgs e)

@@ -262,8 +262,7 @@ namespace DoodleMail.Desktop {
 			return (results, unknown == 0);
 		}
 
-		async Task<IEnumerable<(int Position, string Text)>> ReadPassagesAsync (MailAccount? account, ISemanticEncoder model,
-			IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
+		async Task<CachedBody> ReadCachedBodiesAsync (MailAccount? account, IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
 		{
 			var bodies = new CachedBody ();
 
@@ -280,6 +279,14 @@ namespace DoodleMail.Desktop {
 						await bodies.AddImapAsync (lease.Account, position, row.Key, cancellationToken).ConfigureAwait (false);
 				}
 			}
+
+			return bodies;
+		}
+
+		async Task<IEnumerable<(int Position, string Text)>> ReadPassagesAsync (MailAccount? account, ISemanticEncoder model,
+			IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
+		{
+			var bodies = await ReadCachedBodiesAsync (account, page, cancellationToken).ConfigureAwait (false);
 
 			return bodies.Passages (model.Passages, cancellationToken);
 		}

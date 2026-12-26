@@ -345,18 +345,69 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Builds a similarity query from a single selected message, separating its
+		/// reply from quoted correspondence before the encoder creates overlapping passages.
+		/// </summary>
+		internal SemanticPrompt ForMessage (IMessageListItem message, CachedBody bodies, ISemanticEncoder encoder,
+			CancellationToken cancellationToken, SemanticIndex? index = null)
+		{
+			var (reply, history) = bodies.SplitReply (cancellationToken);
+
+			return ForMessage (message, reply.Passages (encoder.Passages, cancellationToken), encoder.Profile, encoder.Encode,
+				cancellationToken, index, history.Parts.Count == 0 ? null : history.Passages (encoder.Passages, cancellationToken));
+		}
+
+		static float[]? PassageCentroid (IEnumerable<(int Position, string Text)> passages, EmbeddingProfile profile,
+			Func<string, float[]> encode, CancellationToken cancellationToken, SemanticIndex? index, VectorCache? memory, out int length)
+		{
+			var sum = new float[profile.Dimensions];
+			int characters = 0;
+
+			Process (passages, index, encode, cancellationToken, (_, text, vector) => {
+				if (vector.Length != sum.Length)
+					throw new InvalidDataException ("Unexpected message embedding dimensions.");
+
+				characters += text.AsSpan ().Trim ().Length;
+
+				for (int i = 0; i < sum.Length; i++)
+					sum[i] += vector[i];
+			}, memory?.Bodies, memory?.BodyCapacity ?? 0);
+
+			length = characters;
+			return Normalize (sum);
+		}
+
+		static float[]? Normalize (float[] vector)
+		{
+			float norm = MathF.Sqrt (vector.Sum (value => value * value));
+
+			if (!float.IsFinite (norm))
+				throw new InvalidDataException ("Invalid message embedding.");
+
+			if (norm == 0)
+				return null;
+
+			for (int i = 0; i < vector.Length; i++)
+				vector[i] /= norm;
+
+			return vector;
+		}
+
+		/// <summary>
 		/// Builds a local similarity query from a message summary and its cached body passages.
 		/// </summary>
 		/// <remarks>
-		/// Use the normalized passage centroid as the query, keeping the summary separate
-		/// so it cannot dilute a body match. Without usable passages, use the summary alone.
-		/// Only individual document vectors are eligible for storage.
+		/// Normalize the reply and history separately so a long thread cannot outweigh
+		/// a reply by passage count. History gets more influence on brief acknowledgments
+		/// and supplies the body when there is no reply. Its vectors and the combined
+		/// query are transient. Without usable passages, use the summary alone.
 		/// </remarks>
 		/// <exception cref="InvalidDataException">
 		/// The message has no usable cached text or the index uses a different encoder.
 		/// </exception>
 		internal SemanticPrompt ForMessage (IMessageListItem message, IEnumerable<(int Position, string Text)> passages,
-			EmbeddingProfile profile, Func<string, float[]> encode, CancellationToken cancellationToken, SemanticIndex? index = null)
+			EmbeddingProfile profile, Func<string, float[]> encode, CancellationToken cancellationToken, SemanticIndex? index = null,
+			IEnumerable<(int Position, string Text)>? history = null)
 		{
 			cancellationToken.ThrowIfCancellationRequested ();
 			if (index != null && index.Profile != profile)
@@ -365,19 +416,24 @@ namespace DoodleMail.Desktop {
 			var memory = GetCache (profile);
 			var bodyIndex = index?.Bodies;
 			var summary = Summary (message.Subject == "(no subject)" ? null : message.Subject, message.Preview);
-			var body = new float[profile.Dimensions];
+			var body = PassageCentroid (passages, profile, encode, cancellationToken, bodyIndex?.Enabled == true ? bodyIndex : null, memory, out int length);
 			float[]? summaryVector = null;
 
-			Process (passages, bodyIndex?.Enabled == true ? bodyIndex : null, encode, cancellationToken, (_, _, vector) => {
-				if (vector.Length != body.Length)
-					throw new InvalidDataException ("Unexpected message embedding dimensions.");
+			if (history != null && PassageCentroid (history, profile, encode, cancellationToken, null, null, out _) is { } context) {
+				if (body == null) {
+					body = context;
+				} else {
+					float weight = length <= 32 ? 0.75f : 0.15f;
 
-				for (int i = 0; i < body.Length; i++)
-					body[i] += vector[i];
-			}, memory.Bodies, memory.BodyCapacity);
+					for (int i = 0; i < body.Length; i++)
+						body[i] += weight * context[i];
+
+					body = Normalize (body);
+				}
+			}
 
 			Process ([(0, summary)], index, encode, cancellationToken, (_, _, vector) => {
-				if (vector.Length != body.Length)
+				if (vector.Length != profile.Dimensions)
 					throw new InvalidDataException ("Unexpected message embedding dimensions.");
 
 				float squared = vector.Sum (value => value * value);
@@ -390,18 +446,13 @@ namespace DoodleMail.Desktop {
 
 			cancellationToken.ThrowIfCancellationRequested ();
 
-			float norm = MathF.Sqrt (body.Sum (value => value * value));
+			if (body != null)
+				return new SemanticPrompt (body, profile, summaryVector);
 
-			if (norm == 0 && summaryVector != null)
+			if (summaryVector != null)
 				return new SemanticPrompt (summaryVector, profile, null);
 
-			if (!float.IsFinite (norm) || norm == 0)
-				throw new InvalidDataException ("The selected message has no usable cached text to compare.");
-
-			for (int i = 0; i < body.Length; i++)
-				body[i] /= norm;
-
-			return new SemanticPrompt (body, profile, summaryVector);
+			throw new InvalidDataException ("The selected message has no usable cached text to compare.");
 		}
 
 		/// <summary>
@@ -492,6 +543,7 @@ namespace DoodleMail.Desktop {
 			Func<IFolderEntry, bool>? exclude = null)
 		{
 			cancellationToken.ThrowIfCancellationRequested ();
+
 			if (index != null && index.Profile != prompt.Profile)
 				throw new InvalidDataException ("The search index and query use different embedding models.");
 
