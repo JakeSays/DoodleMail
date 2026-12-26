@@ -237,11 +237,16 @@ or unpin it without deleting the search. Unread badges use local mail and
 cached IMAP data only. A `+` means the count is incomplete; `?` means no
 count is available yet.
 
-Right-click a message and choose **Find messages like this...** to start a fresh search
-in the selected scope. Search options suggests the identifier from the `List-Id` header
-(for example, `offers.shop.example`), or the From address when there is no usable list ID.
-Select several messages and choose **Find messages like these...** to match any of their
-lists or senders. Review the suggestions before choosing **Search**.
+Right-click a message and choose **Find related → Same sender or mailing list**.
+Search options suggests the identifier from the `List-Id` header (for example,
+`offers.shop.example`), or the From address when there is no usable list ID.
+Select several messages to match any of their lists or senders. Review the
+suggestions before choosing **Search**.
+
+With [Search by meaning](#optional-ai-assistance) enabled, choose **Find related →
+Semantically similar** on one message to find other cached mail about the same
+topic. Doodle Mail compares the subject, preview and available body passages
+locally, without downloading missing content.
 
 Choose **Settings → Mail → Search → Search syntax** to use
 **Gmail-style** (default) or **Outlook-style** queries across all accounts.

@@ -287,14 +287,22 @@ namespace DoodleMail.Desktop {
 		async Task SearchByMeaningAsync (FolderSearch state, SemanticSearch ranking, string topic, (Location Target, string Path, FolderQuery Query)[] folders,
 			string[] missing, CancellationToken cancellationToken)
 		{
-			using var encoder = topic.Length == 0 ? null : await Task.Run (() => SemanticModel.OpenAsync (SemanticModel.FilePath, cancellationToken), cancellationToken);
-			var prompt = encoder == null ? null : await Task.Run (() => new SemanticPrompt (topic, encoder, cancellationToken), cancellationToken);
+			var example = state.SimilarTo;
+			using var encoder = topic.Length == 0 && example == null ? null :
+				await Task.Run (() => SemanticModel.OpenAsync (SemanticModel.FilePath, cancellationToken), cancellationToken);
+			SemanticPrompt? prompt = null;
 			var failures = new List<string> (missing);
 			var best = new List<(SearchHit Hit, float Score, string? Excerpt)> ();
 			var exact = new List<SearchHit> ();
 			SemanticMatch[] localMatches = [];
 			FolderResult? local = null;
 			int scored = 0;
+
+			if (encoder != null) {
+				prompt = example == null ?
+					await Task.Run (() => new SemanticPrompt (topic, encoder, cancellationToken), cancellationToken) :
+					await Task.Run (() => CreateMessagePromptAsync (example, ranking, encoder, cancellationToken), cancellationToken);
+			}
 
 			foreach (var (target, path, query) in folders) {
 				cancellationToken.ThrowIfCancellationRequested ();
@@ -322,7 +330,7 @@ namespace DoodleMail.Desktop {
 					var index = SemanticIndex.ForAccount (account?.Id, encoder.Profile);
 					var (matches, count) = await Task.Run (() => ranking.RankAsync (prompt, result.Count, result.ReadRangeAsync,
 						encoder.Encode, progress, cancellationToken, index.Enabled ? index : null,
-						(page, stop) => ReadPassagesAsync (account, encoder, page, stop)), cancellationToken);
+						(page, stop) => ReadPassagesAsync (account, encoder, page, stop), example == null ? null : example.IsSource), cancellationToken);
 
 					if (!state.Combined) {
 						// Preserve the local UID snapshot and normal Drafts and Outbox actions.
@@ -378,6 +386,7 @@ namespace DoodleMail.Desktop {
 
 			int total = local?.Count ?? (encoder == null ? exact.Count : best.Count);
 			var summary = encoder == null ? $"{total:N0} cached messages match the filters." :
+				scored == 0 && example != null ? "No other cached messages to compare in this scope." :
 				scored == 0 ? "No cached message text in this scope." :
 				total == 0 ? $"No close matches in {scored:N0} cached messages." :
 				$"Closest matches by meaning: {total:N0} of {scored:N0} cached messages.";

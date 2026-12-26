@@ -350,9 +350,15 @@ Doodle Mail uses each account's configured address and cached sending aliases.
 Local Folders can contain mail from several accounts, so they use all those
 addresses. Use an explicit address inside `fuzzy:(...)`.
 
-To find a list identifier without reading headers, right-click a message
-and choose **Find messages like this...**. Doodle Mail suggests its List-Id
-or, if unavailable, its From address.
+Right-click a message and choose **Find related → Same sender or mailing list**
+to use its List-Id or, if unavailable, its From address. Select multiple
+messages to match any of their lists or senders.
+
+With **Search by meaning** enabled, select one message and choose **Find
+related → Semantically similar** to search the current scope by topic instead.
+Doodle Mail combines the subject and preview with the available body passages.
+It skips the original message and never downloads missing text. Use **Refine
+your search** to narrow the results, for example to `last month`.
 
 ## Search any message header
 

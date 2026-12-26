@@ -572,8 +572,10 @@
                 <MenuItem.Icon><PathIcon Data="{StaticResource Junk}"/></MenuItem.Icon>
               </MenuItem>
               <Separator/>
-              <MenuItem x:Name="ContextFindSimilar" Header="Find messages like this..." Click="OnFindSimilar">
+              <MenuItem x:Name="ContextFindRelated" Header="Find related">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Search}"/></MenuItem.Icon>
+                <MenuItem Header="Same sender or mailing list" Click="OnFindSimilar"/>
+                <MenuItem x:Name="ContextFindByMeaning" Header="Semantically similar" Click="OnFindByMeaning"/>
               </MenuItem>
               <MenuItem x:Name="ContextSave" Header="Save as..." Click="OnSaveMessage">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Save}"/></MenuItem.Icon>

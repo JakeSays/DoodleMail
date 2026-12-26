@@ -659,8 +659,10 @@ namespace DoodleMail.Desktop {
 			}
 
 			singleContextMessage = Messages.SelectedResult == null && Messages.SelectedCount == 1;
-			ContextFindSimilar.Header = (Messages.SelectedResult?.Count ?? Messages.SelectedCount) > 1 ? "Find messages like these..." : "Find messages like this...";
-			ContextFindSimilar.IsEnabled = search?.Target == location && findingSimilar == null;
+			ContextFindRelated.IsEnabled = search?.Target == location && findingSimilar == null;
+			ContextFindByMeaning.IsEnabled = singleContextMessage && SearchByMeaning.IsVisible;
+			ToolTip.SetTip (ContextFindByMeaning, !SearchByMeaning.IsVisible ? "Enable Search by meaning in Settings > Mail > Search." :
+				!singleContextMessage ? "Select one message to compare." : "Compare the subject, preview and cached body with other cached mail.");
 			contextMessage = row;
 			UpdateMarkContextActions ();
 			UpdateResponseButtons ();
@@ -946,7 +948,8 @@ namespace DoodleMail.Desktop {
 
 				if (!removed && search == null && previous != null && previous.Target == location) {
 					SetSearchText (previous.Text, previous.Query.Description != null);
-					StartSortedList (previous.Text, submittedSyntax: previous.Query.Syntax, byMeaning: previous.Query.Description != null);
+					StartSortedList (previous.Text, submittedSyntax: previous.Query.Syntax, byMeaning: previous.Query.Description != null,
+						similarTo: previous.SimilarTo);
 				} else if (IsRemote) {
 					QueueFolderWork (previous => previous);
 				}

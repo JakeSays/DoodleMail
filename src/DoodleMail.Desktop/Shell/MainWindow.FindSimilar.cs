@@ -11,6 +11,56 @@ namespace DoodleMail.Desktop {
 	{
 		CancellationTokenSource? findingSimilar;
 
+		/// <summary>
+		/// Identifies the example message independently of the search box and result positions.
+		/// </summary>
+		/// <param name="Entry">The underlying archive or IMAP row, not a cross-folder display wrapper.</param>
+		/// <param name="Account">The cache owner for an IMAP row, or null for local mail.</param>
+		sealed record SimilarMessage (IFolderEntry Entry, MailAccount? Account)
+		{
+			/// <summary>
+			/// Excludes the original archive content or IMAP cache membership, not other
+			/// messages that happen to share a subject, UID or Internet Message-Id.
+			/// </summary>
+			internal bool IsSource (IFolderEntry candidate)
+			{
+				return (Entry, candidate) switch {
+					(ArchiveRow source, ArchiveRow row) => source.EmailId == row.EmailId,
+					(InboxRow source, InboxRow row) => source.Headers.AccountId == row.Headers.AccountId && source.Key == row.Key,
+					_ => false
+				};
+			}
+		}
+
+		void OnFindByMeaning (object? sender, RoutedEventArgs e)
+		{
+			const string description = "Similar to selected message";
+
+			if (!singleContextMessage || !SearchByMeaning.IsVisible || contextMessage is not { } row ||
+				search?.Target != location || FolderTree.SelectedLocation != location || findingSimilar != null)
+				return;
+
+			var entry = Membership (row);
+			var folder = (row as SearchHit)?.Folder ?? location;
+			var example = new SimilarMessage (entry, entry is InboxRow ? folder.Account : null);
+
+			CloseSearchSuggestions ();
+			SetSearchText (description, true);
+			StartSortedList (description, submittedSyntax: searchSyntax, byMeaning: true, similarTo: example);
+			SearchBox.SelectAll ();
+		}
+
+		async Task<SemanticPrompt> CreateMessagePromptAsync (SimilarMessage example, SemanticSearch ranking, ISemanticEncoder encoder,
+			CancellationToken cancellationToken)
+		{
+			var page = new Dictionary<int, object> { [0] = example.Entry };
+			var passages = await ReadPassagesAsync (example.Account, encoder, page, cancellationToken).ConfigureAwait (false);
+			var index = SemanticIndex.ForAccount (example.Account?.Id, encoder.Profile);
+
+			return ranking.ForMessage ((IMessageListItem) example.Entry, passages, encoder.Profile, encoder.Encode, cancellationToken,
+				index.Enabled ? index : null);
+		}
+
 		void OnFindSimilar (object? sender, RoutedEventArgs e)
 		{
 			if (search is not { } state || state.Target != FolderTree.SelectedLocation || findingSimilar != null)

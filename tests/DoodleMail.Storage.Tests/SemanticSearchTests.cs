@@ -24,6 +24,84 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// A long example body must not drown out the subject and preview. Exclude the
+		/// source before loading candidate bodies and keep the original snapshot positions.
+		/// </summary>
+		[Test]
+		public async Task SimilarMessagesUseSummaryAndBodyWithoutReturningTheExample ()
+		{
+			var search = new SemanticSearch ();
+			var example = new ArchiveRow (1, Guid.CreateVersion7 (), "Roof", "Pat") { Preview = "Estimate" };
+			var page = new Dictionary<int, object> {
+				[0] = example with { Unread = true },
+				[1] = new ArchiveRow (2, Guid.CreateVersion7 (), "Roof", "Pat") { Preview = "Estimate" },
+				[2] = new ArchiveRow (3, Guid.CreateVersion7 (), "Notes", "Jo"),
+				[3] = new ArchiveRow (4, Guid.CreateVersion7 (), "Lunch", "Jo")
+			};
+			Func<string, float[]> encode = text => text switch {
+				"Roof\nEstimate" => [1, 0, 0],
+				"Shingles" => [0, 1, 0],
+				"New roofing materials" => [0.8f, 0.6f, 0],
+				_ => [0, 0, 1]
+			};
+			var prompt = search.ForMessage (example, Enumerable.Repeat ((0, "Shingles"), 100),
+				new EmbeddingProfile ("test", 3), encode, CancellationToken.None);
+			var result = await search.RankAsync (prompt, page.Count, (_, _, _) => Task.FromResult<IReadOnlyDictionary<int, object>> (page),
+				encode, new Progress<int> (), CancellationToken.None, readPassages: (rows, _) => {
+					Assert.That (rows.ContainsKey (0), Is.False);
+					return Task.FromResult<IEnumerable<(int, string)>> ([(2, "New roofing materials")]);
+				}, exclude: row => ((ArchiveRow) row).EmailId == example.EmailId);
+
+			Assert.That (result.Scored, Is.EqualTo (3));
+			Assert.That (result.Matches.Select (match => match.Position), Is.EqualTo (new[] { 2, 1 }));
+			Assert.That (result.Matches[0].Excerpt, Is.EqualTo ("New roofing materials"));
+			Assert.That (result.Matches[1].Excerpt, Is.Null);
+		}
+
+		/// <summary>
+		/// A missing cached body leaves the summary usable, and the display placeholder
+		/// for an absent subject cannot supply evidence by itself.
+		/// </summary>
+		[Test]
+		public void SimilarMessagesRequireAtLeastOneCachedTextSource ()
+		{
+			var search = new SemanticSearch ();
+			var profile = new EmbeddingProfile ("test", 2);
+			var empty = new ArchiveRow (1, Guid.CreateVersion7 (), "(no subject)", "Jo");
+			var summary = empty with { Preview = "Receipt" };
+			Func<string, float[]> encode = text => text switch {
+				"\nReceipt" => [1, 0],
+				"Parts" => [0, 1],
+				_ => throw new AssertionException ("Unexpected example text.")
+			};
+
+			Assert.Throws<InvalidDataException> (() => search.ForMessage (empty, [], profile, encode, CancellationToken.None));
+			Assert.That (search.ForMessage (summary, [], profile, encode, CancellationToken.None).Score ([1, 0], "Invoice"), Is.EqualTo (1));
+			Assert.That (search.ForMessage (empty, [(0, "Parts")], profile, encode, CancellationToken.None).Score ([0, 1], "Supplies"), Is.EqualTo (1));
+		}
+
+		/// <summary>
+		/// Compare synthetic messages with the installed model, without using a real mailbox.
+		/// </summary>
+		[Test, Explicit ("Requires the installed MiniLM search model.")]
+		public async Task SimilarMessagesPreferRelatedMailToAnUnrelatedSenderMatch ()
+		{
+			using var encoder = await SemanticModel.OpenAsync (SemanticModel.FilePath, CancellationToken.None);
+			var search = new SemanticSearch ();
+			var example = new ArchiveRow (1, Guid.CreateVersion7 (), "Roof repair estimate", "Pat") { Preview = "Replacement shingles" };
+			var prompt = search.ForMessage (example, [(0, "The contractor will replace the leaking roof and damaged shingles.")],
+				encoder.Profile, encoder.Encode, CancellationToken.None);
+			var page = new Dictionary<int, object> {
+				[0] = new ArchiveRow (2, Guid.CreateVersion7 (), "Piano recital tickets", "Pat"),
+				[1] = new ArchiveRow (3, Guid.CreateVersion7 (), "Quote for roofing work", "Jo") { Preview = "Fixing a leak in the roof" }
+			};
+			var result = await search.RankAsync (prompt, page.Count, (_, _, _) => Task.FromResult<IReadOnlyDictionary<int, object>> (page),
+				encoder.Encode, new Progress<int> (), CancellationToken.None);
+
+			Assert.That (result.Matches.First ().Position, Is.EqualTo (1));
+		}
+
+		/// <summary>
 		/// A different encoder must not score the previous encoder's cached summaries
 		/// or passages, even when both return vectors of the same width.
 		/// </summary>

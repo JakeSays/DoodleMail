@@ -29,7 +29,20 @@ namespace DoodleMail.Desktop {
 		readonly int mostInfluential;
 		readonly float[] query;
 		readonly string[] terms;
-		readonly string topic;
+		readonly string? topic;
+
+		/// <summary>
+		/// Uses a normalized example message as the query. Its text is not a list of
+		/// search terms, so matches depend on vector similarity alone.
+		/// </summary>
+		internal SemanticPrompt (float[] message, EmbeddingProfile profile)
+		{
+			Profile = profile;
+			query = message;
+			terms = [];
+			contexts = [];
+			preservesTopic = [];
+		}
 
 		/// <summary>
 		/// Encodes the topic and all of its context queries with the same session.
@@ -116,7 +129,11 @@ namespace DoodleMail.Desktop {
 		internal float? Score (float[] vector, string text)
 		{
 			float similarity = CosineSimilarity (vector);
-			float lexical = LexicalScore (text);
+
+			if (topic == null)
+				return similarity >= 0.25f ? similarity : null;
+
+			float lexical = LexicalScore (text, topic);
 
 			if (lexical < 0.5f && Profile == SemanticModel.MiniLM && similarity < (terms.Length == 1 ? 0.25f : 0.2f))
 				return null;
@@ -169,9 +186,9 @@ namespace DoodleMail.Desktop {
 		/// Gives the complete phrase a score of one. Otherwise, a multi-word topic
 		/// earns half the fraction of its distinct non-connector words found in the text.
 		/// </summary>
-		float LexicalScore (string text)
+		float LexicalScore (string text, string phrase)
 		{
-			if (IndexOfTerm (text, topic) >= 0)
+			if (IndexOfTerm (text, phrase) >= 0)
 				return 1;
 
 			if (terms.Length < 2)
@@ -211,6 +228,9 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal string PassageExcerpt (string text)
 		{
+			if (topic == null)
+				return text;
+
 			int first = IndexOfTerm (text, topic);
 
 			if (first < 0) {
@@ -270,6 +290,11 @@ namespace DoodleMail.Desktop {
 			internal readonly ConcurrentDictionary<string, float[]> Bodies = new ConcurrentDictionary<string, float[]> ();
 
 			/// <summary>
+			/// Limits cached passage vectors to 12 MiB of components, regardless of encoder width.
+			/// </summary>
+			internal int BodyCapacity => 12 * 1024 * 1024 / sizeof (float) / Profile.Dimensions;
+
+			/// <summary>
 			/// Starts empty caches for one encoder revision and vector width.
 			/// </summary>
 			internal VectorCache (EmbeddingProfile profile)
@@ -302,6 +327,61 @@ namespace DoodleMail.Desktop {
 		internal static string Summary (string? subject, string? preview)
 		{
 			return string.Concat (subject, "\n", preview);
+		}
+
+		/// <summary>
+		/// Builds a local similarity query from a message summary and its cached body passages.
+		/// </summary>
+		/// <remarks>
+		/// Average the passage vectors before adding the summary so a long body cannot
+		/// outweigh the subject and preview just by having more passages. Only the
+		/// individual document vectors are eligible for storage, never the combined query.
+		/// </remarks>
+		/// <exception cref="InvalidDataException">
+		/// The message has no usable cached text or the index uses a different encoder.
+		/// </exception>
+		internal SemanticPrompt ForMessage (IMessageListItem message, IEnumerable<(int Position, string Text)> passages,
+			EmbeddingProfile profile, Func<string, float[]> encode, CancellationToken cancellationToken, SemanticIndex? index = null)
+		{
+			cancellationToken.ThrowIfCancellationRequested ();
+			if (index != null && index.Profile != profile)
+				throw new InvalidDataException ("The search index and query use different embedding models.");
+
+			var memory = GetCache (profile);
+			var bodyIndex = index?.Bodies;
+			var summary = Summary (message.Subject == "(no subject)" ? null : message.Subject, message.Preview);
+			var combined = new float[profile.Dimensions];
+			int count = 0;
+
+			Action<int, string, float[]> add = (_, _, vector) => {
+				if (vector.Length != combined.Length)
+					throw new InvalidDataException ("Unexpected message embedding dimensions.");
+
+				count++;
+				for (int i = 0; i < combined.Length; i++)
+					combined[i] += vector[i];
+			};
+
+			Process (passages, bodyIndex?.Enabled == true ? bodyIndex : null, encode, cancellationToken, add, memory.Bodies, memory.BodyCapacity);
+
+			if (count > 1) {
+				for (int i = 0; i < combined.Length; i++)
+					combined[i] /= count;
+			}
+
+			Process ([(0, summary)], index, encode, cancellationToken, add, memory.Summaries);
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			float norm = MathF.Sqrt (combined.Sum (value => value * value));
+
+			if (!float.IsFinite (norm) || norm == 0)
+				throw new InvalidDataException ("The selected message has no usable cached text to compare.");
+
+			for (int i = 0; i < combined.Length; i++)
+				combined[i] /= norm;
+
+			return new SemanticPrompt (combined, profile);
 		}
 
 		/// <summary>
@@ -366,16 +446,16 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Scores the supplied cache-only pages against a description, retaining up to 20
+		/// Scores the supplied cache-only pages against a description or example message, retaining up to 20
 		/// messages. A message contributes only its best summary or passage score, even
 		/// when several parts or overlapping passages match.
 		/// </summary>
 		/// <remarks>
-		/// Run on a worker thread. Blend unit-vector similarity with literal topic matches
-		/// before trimming the shortlist. With a persistent index, keep only a page of vectors
+		/// Run on a worker thread. Only typed descriptions receive a boost for literal topic
+		/// matches. With a persistent index, keep only a page of vectors
 		/// in memory. Cancellation retains committed pages; always reread current memberships.
 		/// </remarks>
-		/// <param name="prompt">The topic and context vectors shared across the search scope.</param>
+		/// <param name="prompt">The topic or example message vectors shared across the search scope.</param>
 		/// <param name="count">Number of positions in this folder's filtered snapshot.</param>
 		/// <param name="readCached">Reads a start position and count, returning cached rows keyed by absolute position.</param>
 		/// <param name="encode">Encodes summaries and passages in the prompt's vector space.</param>
@@ -383,11 +463,13 @@ namespace DoodleMail.Desktop {
 		/// <param name="cancellationToken">Cancels the scan without returning a partial shortlist.</param>
 		/// <param name="index">The enabled summary index, or null to reuse only in-memory vectors.</param>
 		/// <param name="readPassages">Supplies cached body passages by snapshot position, or null to rank summaries alone.</param>
+		/// <param name="exclude">Identifies the example message to omit before reading bodies and selecting the shortlist.</param>
 		/// <returns>Matches in descending score order and the count of positions evaluated, including rejected matches.</returns>
 		internal async Task<(SemanticMatch[] Matches, int Scored)> RankAsync (SemanticPrompt prompt, int count,
 			Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>> readCached,
 			Func<string, float[]> encode, IProgress<int> progress, CancellationToken cancellationToken, SemanticIndex? index = null,
-			Func<IReadOnlyDictionary<int, object>, CancellationToken, Task<IEnumerable<(int Position, string Text)>>>? readPassages = null)
+			Func<IReadOnlyDictionary<int, object>, CancellationToken, Task<IEnumerable<(int Position, string Text)>>>? readPassages = null,
+			Func<IFolderEntry, bool>? exclude = null)
 		{
 			cancellationToken.ThrowIfCancellationRequested ();
 			if (index != null && index.Profile != prompt.Profile)
@@ -406,6 +488,10 @@ namespace DoodleMail.Desktop {
 
 				int length = Math.Min (readPassages == null ? 128 : 32, count - start);
 				var page = await readCached (start, length, cancellationToken).ConfigureAwait (false);
+
+				if (exclude != null)
+					page = page.Where (item => item.Value is IFolderEntry row && !exclude (row)).ToDictionary ();
+
 				var scores = new Dictionary<int, (float? Score, string? Passage)> ();
 				var summaries = page.Where (item => item.Value is IFolderEntry and IMessageListItem)
 					.Select (item => (item.Key, Row: (IMessageListItem) item.Value))
@@ -418,14 +504,12 @@ namespace DoodleMail.Desktop {
 				if (readPassages != null) {
 					var passages = await readPassages (page, cancellationToken).ConfigureAwait (false);
 
-					// One long message can produce thousands of passages. Reuse the first
-					// 12 MiB of float vectors across searches, not an unbounded mailbox.
 					Process (passages, bodyIndex, encode, cancellationToken, (position, text, vector) => {
 						var score = prompt.Score (vector, text);
 
 						if (!scores.TryGetValue (position, out var previous) || previous.Score == null || score > previous.Score)
 							scores[position] = (score, text);
-					}, memory.Bodies, 12 * 1024 * 1024 / sizeof (float) / prompt.Profile.Dimensions);
+					}, memory.Bodies, memory.BodyCapacity);
 				}
 
 				scored += scores.Count;

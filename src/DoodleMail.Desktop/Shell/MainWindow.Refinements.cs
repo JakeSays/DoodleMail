@@ -194,7 +194,7 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			StartSortedList (text, submittedSyntax: state.Query.Syntax, byMeaning: true, followUps: followUps);
+			StartSortedList (text, submittedSyntax: state.Query.Syntax, byMeaning: true, followUps: followUps, similarTo: state.SimilarTo);
 
 			if (search != state) {
 				if (text != original.Text)
@@ -331,7 +331,7 @@ namespace DoodleMail.Desktop {
 			RefinementAttachmentBack.IsVisible = refinements.Any (choice => choice.Field == Field.Categories);
 			Messages.RefinementChips.Children.Clear ();
 
-			if (natural != null && natural.AllFilters.Any () && search is { } state) {
+			if (natural != null && search is { } state && (state.SimilarTo != null || natural.AllFilters.Any ())) {
 				foreach (var filter in natural.AllFilters) {
 					var expression = filter.Condition.Format (state.Query.Syntax, natural.Today);
 					var chip = AddRefinementChip (filter.Phrase, $"Remove {filter.Phrase}: {expression}");
@@ -344,7 +344,8 @@ namespace DoodleMail.Desktop {
 				}
 
 				if (natural.Topic.Length > 0) {
-					var topic = RefinementLabel ("By meaning: " + natural.Topic);
+					var topic = RefinementLabel (state.SimilarTo is { } example ? "Similar to: " + MessageListView.FormatListText (example.Entry.Subject) :
+						"By meaning: " + natural.Topic);
 
 					topic.MaxWidth = 220;
 					ToolTip.SetTip (topic, topic.Text);

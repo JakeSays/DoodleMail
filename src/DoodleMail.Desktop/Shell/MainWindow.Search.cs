@@ -91,6 +91,11 @@ namespace DoodleMail.Desktop {
 			public SemanticSearch? Semantics { get; init; }
 
 			/// <summary>
+			/// Gets the message used instead of a typed topic for this search and its refinements.
+			/// </summary>
+			public SimilarMessage? SimilarTo { get; init; }
+
+			/// <summary>
 			/// Gets whether the user explicitly sorted the ranked shortlist by a message column.
 			/// </summary>
 			public bool SortMatches { get; init; }
@@ -458,7 +463,10 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			StartSortedList (text, submittedSyntax: searchSyntax, byMeaning: SearchByMeaning.IsChecked == true);
+			bool semantic = SearchByMeaning.IsChecked == true;
+
+			StartSortedList (text, submittedSyntax: searchSyntax, byMeaning: semantic,
+				similarTo: semantic && search?.Text == text ? search.SimilarTo : null);
 		}
 
 		/// <summary>
@@ -490,7 +498,8 @@ namespace DoodleMail.Desktop {
 
 		void StartSortedList (string text, ActionTiming? timing = null, bool retryingMailboxWindow = false, MovePreview? movePreview = null,
 			bool retainDraftRows = false, UniqueId? neighbor = null, SearchSyntax? submittedSyntax = null, object[]? sortPreview = null,
-			bool preserveViewport = false, IReadOnlySet<Location>? changedFolders = null, bool? byMeaning = null, IEnumerable<string>? followUps = null)
+			bool preserveViewport = false, IReadOnlySet<Location>? changedFolders = null, bool? byMeaning = null, IEnumerable<string>? followUps = null,
+			SimilarMessage? similarTo = null)
 		{
 			findingSimilar?.Cancel ();
 			jumping?.Cancel ();
@@ -512,8 +521,10 @@ namespace DoodleMail.Desktop {
 
 			// Refreshes, sorting and scope changes keep the active turns. Submitting the
 			// main search box starts over even when its description hasn't changed.
-			if (sameTextAndMode && byMeaning == null && search?.Target == location && search.Query.Natural is { } previousQuery)
+			if (sameTextAndMode && byMeaning == null && search?.Target == location && search.Query.Natural is { } previousQuery) {
 				followUps = previousQuery.FollowUps.Select (filter => filter.Phrase);
+				similarTo = search.SimilarTo;
+			}
 
 			try {
 				query = semantic ? FolderQuery.ByMeaning (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax, followUps: followUps) :
@@ -580,6 +591,7 @@ namespace DoodleMail.Desktop {
 			var state = search = new FolderSearch (location, unified ? null : GetFolderSource (location), query, timing) {
 				Area = area,
 				Semantics = semantic ? (search?.Target == location && search.Area == area ? search.Semantics : null) ?? new SemanticSearch () : null,
+				SimilarTo = similarTo,
 				SortMatches = semantic && (sortPreview != null || sameSearch && search?.SortMatches == true),
 				FolderPreview = query.IsFiltered ? preview : null,
 				RetriedMailboxWindow = retryingMailboxWindow,
