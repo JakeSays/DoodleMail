@@ -650,7 +650,14 @@ namespace DoodleMail.Desktop {
 			EnableSemanticSearch.IsChecked = Preferences.User.CanSearchByMeaning (installed);
 			SearchModelStatus.Text = installed ? "Embedding model: MiniLM" : "Download MiniLM in AI settings to use semantic search.";
 			IndexSettings.IsVisible = installed;
+			IndexNewAccounts.IsChecked = Preferences.User.IndexNewAccounts;
 			IndexAccounts.IsEnabled = !Preferences.User.SuggestSemanticIndexes;
+		}
+
+		void OnIndexNewAccounts (object? sender, RoutedEventArgs e)
+		{
+			Edit (Preferences.User.IndexNewAccounts, IndexNewAccounts.IsChecked == true,
+				(p, value) => p.IndexNewAccounts = value, value => IndexNewAccounts.IsChecked = value);
 		}
 
 		async void OnOpenAiModels (object? sender, RoutedEventArgs e)
@@ -798,7 +805,10 @@ namespace DoodleMail.Desktop {
 
 			if (File.Exists (SemanticModel.FilePath)) {
 				try {
-					Preferences.User.SetSearchByMeaning (false);
+					Preferences.User.Update (edit => {
+						edit.SetSearchByMeaning (false);
+						edit.IndexNewAccounts = false;
+					});
 					RemoveIndexes ();
 					File.Delete (SemanticModel.FilePath);
 					ShowSemanticSetup ();

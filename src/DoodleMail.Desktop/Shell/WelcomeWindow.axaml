@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<Window x:Class="DoodleMail.Desktop.WelcomeWindow" x:ClassModifier="internal"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome to Doodle Mail" Width="480" SizeToContent="Height"
+        CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Icon="/Assets/Icons/DoodleMail.ico">
+  <StackPanel Margin="24" Spacing="14">
+    <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Description" TextWrapping="Wrap"/>
+    <Border CornerRadius="8" Background="{DynamicResource ControlAltFillColorTertiaryBrush}" Padding="14,10,14,14">
+      <StackPanel Spacing="6">
+        <CheckBox x:Name="OptIn" FontWeight="SemiBold">
+          <TextBlock x:Name="Offer" TextWrapping="Wrap"/>
+        </CheckBox>
+        <TextBlock x:Name="Details" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+    <ProgressBar x:Name="Download" IsVisible="False" Height="5" Maximum="100"/>
+    <TextBlock x:Name="Feedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+               IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="CancelDownload" IsVisible="False" Content="_Cancel download" Padding="14,5"/>
+      <Button x:Name="ContinueButton" Content="_Continue" IsDefault="True" Padding="14,5"
+              Theme="{StaticResource AccentActionButton}"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

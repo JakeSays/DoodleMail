@@ -847,6 +847,44 @@ namespace DoodleMail.Desktop {
 		internal bool SuggestSemanticIndexes => Get<bool> ("suggestSemanticIndexes") && Get<bool?> ("searchByMeaning") == false;
 
 		/// <summary>
+		/// Gets or sets whether to create summary and passage indexes when adding an IMAP account.
+		/// </summary>
+		/// <remarks>
+		/// This default never changes existing indexes. All POP3 accounts share the Local Folders choice.
+		/// </remarks>
+		internal bool IndexNewAccounts {
+			get => Get<bool> ("indexNewAccounts");
+			set => Set ("indexNewAccounts", value);
+		}
+
+		/// <summary>
+		/// Checks whether a welcome offer would be new, including for profiles predating the offer.
+		/// </summary>
+		/// <remarks>
+		/// An explicit false is a choice, not an invitation to ask again. Suppress offers when
+		/// the user's prior choices cannot be read.
+		/// </remarks>
+		internal bool CanOfferFeature (string id, string setting)
+		{
+			try {
+				var settings = Load ();
+
+				return !settings.ContainsKey ("welcome." + id) && !settings.ContainsKey (setting);
+			} catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) {
+				Trace.TraceWarning ("Cannot check welcome offer {0}: {1}", id, ex.Message);
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Records a welcome decision independently of later changes to the feature's settings.
+		/// </summary>
+		internal void RecordFeatureChoice (string id, bool accepted)
+		{
+			Set ("welcome." + id, accepted);
+		}
+
+		/// <summary>
 		/// Saves the search opt-in and retires the first-use suggestion, even if no accounts were selected.
 		/// </summary>
 		internal void SetSearchByMeaning (bool enabled)

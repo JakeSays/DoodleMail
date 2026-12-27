@@ -19,8 +19,11 @@ filter also applies. A message filed in two folders can appear twice, with
 different read or flagged states.
 
 **Semantic search** finds messages by meaning, even when the wording differs.
-Download MiniLM in **Settings → AI → Models**, then check **Enable semantic
-search** in **Settings → Mail → Search**, review the accounts selected for
+In the welcome dialog, check **Enable semantic search** and choose
+**Download and enable** to install MiniLM (23 MB) and index existing
+and future accounts locally. If you skip this one-time offer, download
+MiniLM in **Settings → AI → Models**, then check **Enable semantic search**
+in **Settings → Mail → Search**, review the accounts selected for
 indexing and save. A sparkle labeled **Semantic** replaces the magnifying
 glass when Doodle Mail recognizes a description. Press **Enter** to search cached
 subjects, previews and message bodies locally. For example, `from "Pat Lee" about roof repairs`
@@ -59,6 +62,10 @@ listed accounts are preselected on first setup. A dash means an older
 index still saves only subjects and previews. Check the account to include
 body passages. Uncheck it and save to delete its index. Unchecked accounts
 remain searchable using memory only.
+
+**Automatically index newly added accounts** is on if you accepted the
+welcome offer. It affects only accounts added while semantic search is
+enabled. POP3 accounts share the **Local Folders** setting.
 
 Settings shows indexing progress and disk usage under each indexed account.
 You can search while indexing runs.

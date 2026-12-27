@@ -592,12 +592,18 @@ rather than designing an extension framework for a single client.
 ## Optional AI assistance
 
 **Semantic search** finds messages by meaning, even when they don't contain
-the exact words you searched for. It's off by default. In **Settings → AI →
-Models**, choose **Download MiniLM**. This downloads the
+the exact words you searched for. It's off by default. Doodle Mail offers
+it once after account setup or when you upgrade without a previous
+choice. Check **Enable semantic search** and choose **Download and enable**
+to install MiniLM and index Local Folders, your current accounts and accounts
+you add later. Choose **Continue** without checking the box to skip the download.
+
+To set it up later, go to **Settings → AI → Models** and choose
+**Download MiniLM**. This downloads the
 [MiniLM sentence encoder and vocabulary](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
 (23 MB, Apache-2.0) from Hugging Face. Doodle Mail verifies both files and
 tries the model locally before installing it. No account or separate service
-is needed. Downloading the model does not turn on semantic search.
+is needed. Downloading the model from Settings does not turn on semantic search.
 
 Follow the **Mail > Search** link or go to **Settings → Mail → Search**.
 Check **Enable semantic search**, review which accounts to index and save.
@@ -672,6 +678,11 @@ computer and save. **Local Folders** includes all POP3 mail. The first time
 you enable semantic search after a new installation, all listed accounts
 are preselected. Unchecked accounts search the same cached mail but keep
 vectors only in memory, so searches can take longer.
+
+**Automatically index newly added accounts** applies only when you add an
+account while semantic search is enabled. Changing this default never
+changes existing selections. POP3 accounts always use the shared
+**Local Folders** selection.
 
 Settings shows indexing progress and actual disk usage under each indexed
 account. Checked accounts save a vector for each distinct summary and

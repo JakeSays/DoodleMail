@@ -34,6 +34,7 @@ namespace DoodleMail.Desktop {
 
 		readonly AccountBook book = new AccountBook (Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail"));
 		readonly ReaderConnection connection = new ReaderConnection ();
+		readonly (WelcomeFeature Feature, Action Refresh)[] welcomeFeatures;
 		Location location = new Location (Destination.Inbox);
 		Task contactRefresh = Task.CompletedTask;
 		Task searchIndexer = Task.CompletedTask;
@@ -56,7 +57,10 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		public MainWindow ()
 		{
+			var semanticSearch = new SemanticSearchSetup (SemanticModel.FilePath, id => SemanticIndex.ForAccount (id));
+
 			InitializeComponent ();
+			welcomeFeatures = [(semanticSearch.CreateOffer (), RefreshSemanticSearch)];
 			searchMode = new SearchModeSession (SearchBox, ModePicker, Preferences.User.Get<SearchDetectionOptions> ("searchDetection"));
 			InitializeRefinements ();
 
@@ -487,9 +491,10 @@ namespace DoodleMail.Desktop {
 
 		async void OnLoaded (object? sender, RoutedEventArgs e)
 		{
-			using var action = ActionTiming.Begin ("MainWindow.Loaded");
+			bool addAccount;
 
 			try {
+				using var action = ActionTiming.Begin ("MainWindow.Loaded");
 				var directory = Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail", "Local");
 
 				archive = new LocalStore (directory);
@@ -526,16 +531,39 @@ namespace DoodleMail.Desktop {
 				else
 					LoadPage ();
 
-				if (profiles.Count == 0)
-					ShowAccount (null);
-				else if (FolderTree.AccountExpanded (profiles[0].Id))
+				addAccount = profiles.Count == 0;
+				if (!addAccount && FolderTree.AccountExpanded (profiles[0].Id))
 					FolderTree.Select (new Location (Destination.Account, profiles[0]));
 
 				UpdateNotificationStyle ();
 			} catch (Exception ex) when (IsMailError (ex)) {
 				await MessageBox.ShowAsync (this, ex.Message, "Cannot open Doodle Mail archive");
 				Close ();
+				return;
 			}
+
+			if (addAccount)
+				await ShowAccountAsync (null, this);
+
+			foreach (var (feature, refresh) in welcomeFeatures) {
+				if (!IsVisible || deliveryStop.IsCancellationRequested)
+					return;
+
+				try {
+					if (await feature.ShowAsync (this, Preferences.User, notificationAccounts))
+						refresh ();
+				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+					await MessageBox.ShowAsync (this, "Cannot save your welcome choice: " + ex.Message,
+						"Welcome to Doodle Mail", MessageBoxButton.OK, MessageBoxImage.Warning);
+				}
+			}
+		}
+
+		void RefreshSemanticSearch ()
+		{
+			ModePicker.IsVisible = SemanticModel.SearchEnabled;
+			UpdateSearchHint (searchSyntax);
+			StartSemanticIndexing ();
 		}
 
 		async void ShowAccount (MailAccount? account)
@@ -616,6 +644,18 @@ namespace DoodleMail.Desktop {
 					(dialog.InboxPage == null ? " Showing local archive." : $" Showing {dialog.InboxPage.Length} newest summaries."));
 			} catch (Exception ex) when (IsMailError (ex)) {
 				Status.Text = ex.Message;
+			}
+
+			if (account == null && dialog.Connected is { } created) {
+				foreach (var (feature, refresh) in welcomeFeatures) {
+					try {
+						if (feature.AccountAdded?.Invoke (Preferences.User, created) == true)
+							refresh ();
+					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+						await MessageBox.ShowAsync (owner, $"The account was added, but its feature settings could not be applied.\n\n{ex.Message}",
+							feature.Heading, MessageBoxButton.OK, MessageBoxImage.Warning);
+					}
+				}
 			}
 
 			if (IsRemote)
