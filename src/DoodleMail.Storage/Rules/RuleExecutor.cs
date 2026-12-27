@@ -75,7 +75,10 @@ namespace DoodleMail.Storage {
 			}
 		}
 
-		static void CollectInputs (RuleCondition? condition, HashSet<RuleCondition.Contact> contacts, ref bool identities)
+		/// <summary>
+		/// Collects the contact sets and identity requirement for a delivery or archived-message preview.
+		/// </summary>
+		internal static void CollectInputs (RuleCondition? condition, HashSet<RuleCondition.Contact> contacts, ref bool identities)
 		{
 			switch (condition) {
 			case RuleCondition.Group group:
@@ -151,6 +154,7 @@ namespace DoodleMail.Storage {
 
 				foreach (var folder in plan.CopyTo.Prepend (plan.FolderId)) {
 					cmd.Parameters["$id"].Value = folder;
+
 					if (cmd.ExecuteScalar () == null)
 						return (Inbox, $"Mail rule destination {folder} no longer exists.");
 				}

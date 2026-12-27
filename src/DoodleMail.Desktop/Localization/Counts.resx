@@ -191,4 +191,22 @@ Existing contacts will not be merged or replaced.</value>
   <data name="KeyserverOther" xml:space="preserve">
     <value>Keyserver returned {0} keys. Select a key to import.</value>
   </data>
+  <data name="RulesExaminedOne" xml:space="preserve">
+    <value>Examined {0:N0} message.</value>
+  </data>
+  <data name="RulesExaminedOther" xml:space="preserve">
+    <value>Examined {0:N0} messages.</value>
+  </data>
+  <data name="RulesMatchedOne" xml:space="preserve">
+    <value>{0:N0} message matched.</value>
+  </data>
+  <data name="RulesMatchedOther" xml:space="preserve">
+    <value>{0:N0} messages matched.</value>
+  </data>
+  <data name="RulesSelectedOne" xml:space="preserve">
+    <value>Apply to {0:N0} message</value>
+  </data>
+  <data name="RulesSelectedOther" xml:space="preserve">
+    <value>Apply to {0:N0} messages</value>
+  </data>
 </root>

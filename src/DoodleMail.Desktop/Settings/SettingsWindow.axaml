@@ -740,6 +740,7 @@
               <RadioButton x:Name="AttachmentsNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.Attachments}"/>
               <RadioButton x:Name="CustomizeActionsNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.CustomizeActions}"/>
               <RadioButton x:Name="MessageHandlingNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.MessageHandling}"/>
+              <RadioButton x:Name="RulesNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Rules.Title}"/>
               <RadioButton x:Name="MailSearchNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.Search}"/>
               <RadioButton x:Name="ImagesAndPrivacyNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.ImagesAndPrivacy}"/>
               <RadioButton x:Name="SecureMailNav" Theme="{StaticResource SettingsSubpage}" Content="S/MIME"/>
@@ -1007,6 +1008,50 @@
               <CheckBox x:Name="ActionConfirmations" Click="OnActionConfirmations">
                 <TextBlock Text="{x:Static loc:Settings.ShowAConfirmationAfterIMoveDeleteOr}" TextWrapping="Wrap"/>
               </CheckBox>
+            </StackPanel>
+          </HeaderedContentControl>
+          <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Rules.Title}" IsVisible="{Binding #RulesNav.IsChecked}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{x:Static loc:Rules.Introduction}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="RuleError" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <StackPanel x:Name="RuleControls" Spacing="10">
+                <ComboBox x:Name="RuleScope" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static loc:Rules.Scope}"
+                          SelectionChanged="OnRuleScopeChanged"/>
+                <WrapPanel ItemSpacing="6" LineSpacing="6">
+                  <Button x:Name="AddRule" Content="{x:Static loc:Rules.Add}" Theme="{StaticResource AccentActionButton}" Click="OnEditRule"/>
+                  <Button x:Name="EditRule" Content="{x:Static loc:Shell.Edit}" Click="OnEditRule"/>
+                  <Button x:Name="DuplicateRule" Content="{x:Static loc:Rules.Duplicate}" Click="OnEditRule"/>
+                  <Button x:Name="DeleteRule" Content="{x:Static loc:Common.Delete}" Click="OnDeleteRule"/>
+                  <Button x:Name="RunRules" Content="{x:Static loc:Rules.RunNow}" Click="OnRunRules"/>
+                </WrapPanel>
+                <TextBlock x:Name="EmptyRules" TextWrapping="Wrap"/>
+                <ListBox x:Name="RuleList" Classes="keyList" SelectionChanged="OnRuleSelected" AutomationProperties.Name="{x:Static loc:Rules.Title}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="local:SettingsWindow+RuleRow">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,5">
+                        <Border Background="Transparent" Cursor="SizeAll" Padding="6,4" ToolTip.Tip="{x:Static loc:Rules.ReorderHint}"
+                                PointerPressed="OnRulePress" PointerMoved="OnRuleMove" PointerReleased="OnRuleRelease" PointerCaptureLost="OnRuleCaptureLost">
+                          <Path Data="M0,2 H14 M0,7 H14 M0,12 H14" Stroke="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock Text="{Binding Rule.Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                          <TextBlock Text="{Binding Scope}" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="2" OnContent="" OffContent="" IsChecked="{Binding Rule.Enabled, Mode=OneWay}"
+                                      AutomationProperties.Name="{Binding Rule.Name}" Click="OnToggleRule" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <WrapPanel ItemSpacing="6" LineSpacing="6" IsVisible="{Binding #RuleList.IsVisible}">
+                  <Button x:Name="RuleTop" Content="{x:Static loc:Rules.Top}" Click="OnMoveRule"/>
+                  <Button x:Name="RuleUp" Content="{x:Static loc:Rules.Up}" Click="OnMoveRule"/>
+                  <Button x:Name="RuleDown" Content="{x:Static loc:Rules.Down}" Click="OnMoveRule"/>
+                  <Button x:Name="RuleBottom" Content="{x:Static loc:Rules.Bottom}" Click="OnMoveRule"/>
+                </WrapPanel>
+              </StackPanel>
             </StackPanel>
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="OpenPGP" IsVisible="{Binding #OpenPgpKeysNav.IsChecked}">

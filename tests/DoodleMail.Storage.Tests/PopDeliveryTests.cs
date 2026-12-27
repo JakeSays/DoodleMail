@@ -143,6 +143,129 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// Preview uses the recorded account, saved triggers and original flags. Only selected UIDs are filed.
+		/// </summary>
+		[Test]
+		public void ManualRulesOnlyApplyToSelectedDownloadsInScope ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var book = new AccountBook (root.FullName);
+			var other = Guid.NewGuid ();
+			var receipts = store.CreateFolder ("Receipts");
+			var copies = store.CreateFolder ("Copies");
+			var condition = new RuleCondition.Not (new RuleCondition.HasFlag (MessageFlags.Seen));
+			var mark = new MailRule (Guid.NewGuid (), "Mark", condition, new RuleActions (MarkRead: true));
+			var move = new MailRule (Guid.NewGuid (), "File", condition, new RuleActions (receipts.Id, Flag: true) { CopyTo = [copies.Id] }) {
+				AccountId = account.Id, Triggers = RuleTrigger.Manual
+			};
+			var first = store.ImportPop (account.Id, "1", new MemoryStream (Original))!;
+			var second = store.ImportPop (account.Id, "2", new MemoryStream (Original))!;
+			var third = store.ImportPop (other, "1", new MemoryStream (Original))!;
+
+			store.Import (new MemoryStream (Original));
+			store.SaveRules ([move with { Id = Guid.NewGuid (), Triggers = RuleTrigger.Delivery },
+				move with { Id = Guid.NewGuid (), Enabled = false }, mark, move]);
+
+			var all = store.PreviewRules (book, LocalMailbox.Inbox, null);
+			var scoped = store.PreviewRules (book, LocalMailbox.Inbox, account.Id);
+
+			Assert.That (all.Examined, Is.EqualTo (3));
+			Assert.That (all.Matches.Single (item => item.Uid == third.Uid).Plan.MatchedRules, Is.EqualTo (new[] { mark.Id }));
+			Assert.That (scoped.Matches.Select (item => item.Uid), Is.EqualTo (new[] { second.Uid, first.Uid }));
+			Assert.That (scoped.Matches[0].Plan.MatchedRules, Is.EqualTo (new[] { mark.Id, move.Id }));
+			Assert.That (store.ReadPage (), Has.Count.EqualTo (4));
+			Assert.That (store.ReadPage ().Single (row => row.Uid == first.Uid).Unread, Is.True);
+			Assert.Throws<ArgumentException> (() => scoped.Apply ([first.Uid, third.Uid]));
+			Assert.That (scoped.Apply ([first.Uid]), Is.EquivalentTo (new[] { LocalMailbox.Inbox, receipts.Id, copies.Id }));
+			Assert.That (store.ReadPage (), Has.Count.EqualTo (3));
+			Assert.That (store.ReadPage ().Single (row => row.Uid == second.Uid).Unread, Is.True);
+
+			foreach (var folder in new[] { receipts.Id, copies.Id }) {
+				var row = store.ReadPage (mailbox: folder).Single ();
+
+				Assert.That (row.EmailId, Is.EqualTo (first.EmailId));
+				Assert.That (row.Flagged, Is.True);
+				Assert.That (row.Unread, Is.False);
+				Assert.That (store.GetReceivingAccount (row.EmailId), Is.EqualTo (account.Id));
+			}
+		}
+
+		/// <summary>
+		/// A test can inspect a disabled delivery rule with contact and identity conditions but cannot apply it.
+		/// </summary>
+		[Test]
+		public void DraftPreviewCannotWriteOrReplaceSavedRules ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var book = new AccountBook (root.FullName);
+			var row = store.ImportPop (account.Id, "1", new MemoryStream (Original))!;
+			var when = new RuleCondition.Group (false, [new RuleCondition.AddressedToMe (), new RuleCondition.Contact (Guid.Empty)]);
+			var draft = new MailRule (Guid.NewGuid (), "Test", when, new RuleActions (MarkRead: true)) {
+				Enabled = false, Triggers = RuleTrigger.Delivery
+			};
+
+			book.Save (account, [1]);
+			book.SaveLocalContact (new ContactChange (string.Empty, [new ContactAddress ("Ada", "ada@example.org")]) { DisplayName = "Ada" }, null);
+
+			var preview = store.PreviewRules (book, LocalMailbox.Inbox, account.Id, draft);
+
+			Assert.That (preview.Matches.Single ().Plan.Flags, Is.EqualTo (MessageFlags.Seen));
+			Assert.Throws<InvalidOperationException> (() => preview.Apply ([row.Uid]));
+			Assert.That (store.LoadRules (), Is.Empty);
+			Assert.That (store.ReadPage ().Single ().Unread, Is.True);
+		}
+
+		/// <summary>
+		/// A stale flag or deleted destination rolls back even earlier matches and copy allocations.
+		/// </summary>
+		[Test]
+		public void ManualRunsRejectStaleDecisionsWithoutPartialChanges ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var book = new AccountBook (root.FullName);
+			var first = store.ImportPop (account.Id, "1", new MemoryStream (Original))!;
+			var second = store.ImportPop (account.Id, "2", new MemoryStream (Original))!;
+			var folder = store.CreateFolder ("Old");
+			var actions = new RuleActions (LocalMailbox.Sent, Flag: true) { CopyTo = [folder.Id] };
+
+			store.Connect ("localhost");
+			store.SaveRules ([new MailRule (Guid.NewGuid (), "File", new RuleCondition.AllMessages (), actions)]);
+			var preview = store.PreviewRules (book, LocalMailbox.Inbox, null);
+
+			store.MarkInboxRead (first.Uid);
+			Assert.Throws<InvalidOperationException> (() => preview.Apply ([second.Uid, first.Uid]));
+			Assert.That (store.ReadPage (mailbox: folder.Id), Is.Empty);
+			Assert.That (store.ReadPage (mailbox: LocalMailbox.Sent), Is.Empty);
+			folder.Delete ();
+			var replacement = store.CreateFolder ("Old");
+
+			Assert.Throws<FolderNotFoundException> (() => preview.Apply ([second.Uid]));
+			Assert.That (store.ReadPage (mailbox: replacement.Id), Is.Empty);
+			Assert.That (store.ReadPage (mailbox: LocalMailbox.Sent), Is.Empty);
+			Assert.That (store.ReadPage (), Has.Count.EqualTo (2));
+			Assert.That (store.ReadPage ().Any (item => item.Flagged), Is.False);
+		}
+
+		/// <summary>
+		/// Copying back to the source retains its UID, and no-op runs report no folder changes.
+		/// </summary>
+		[Test]
+		public void RetainedSourcesAreNotDuplicatedOrReportedAsChanges ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var book = new AccountBook (root.FullName);
+			var row = store.ImportPop (account.Id, "1", new MemoryStream (Original))!;
+			var actions = new RuleActions (LocalMailbox.Sent) { CopyTo = [LocalMailbox.Inbox] };
+			var rule = new MailRule (Guid.NewGuid (), "Keep", new RuleCondition.AllMessages (), actions);
+
+			store.SaveRules ([rule]);
+			Assert.That (store.PreviewRules (book, LocalMailbox.Inbox, null).Apply ([row.Uid]), Is.EquivalentTo (new[] { LocalMailbox.Sent }));
+			Assert.That (store.ReadPage ().Single ().Uid, Is.EqualTo (row.Uid));
+			store.SaveRules ([rule with { Actions = new RuleActions (Flag: false) }]);
+			Assert.That (store.PreviewRules (book, LocalMailbox.Inbox, null).Apply ([row.Uid]), Is.Empty);
+		}
+
+		/// <summary>
 		/// A missing copy destination discards the entire plan without losing the message or silencing its alert.
 		/// </summary>
 		[Test]

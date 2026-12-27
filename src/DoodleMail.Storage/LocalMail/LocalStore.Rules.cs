@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Collections.Immutable;
 using System.Text.Json;
+using MailKit;
+using Microsoft.Data.Sqlite;
+using MimeKit;
 
 namespace DoodleMail.Storage {
 	public sealed partial class LocalStore
@@ -73,6 +77,167 @@ namespace DoodleMail.Storage {
 			cmd.Parameters.AddWithValue ("$id", emailId.ToString ("N"));
 
 			return cmd.ExecuteScalar () is string account ? Guid.Parse (account) : null;
+		}
+
+		/// <summary>
+		/// Tests a draft or previews the saved manual rules against downloaded mail in one local folder.
+		/// </summary>
+		/// <remarks>
+		/// Only linked POP3 receipts establish the receiving account. A draft is tested even if disabled
+		/// or delivery-only, but its preview cannot be applied. No read flags or memberships are changed.
+		/// </remarks>
+		/// <param name="book">The caller's account and contact cache.</param>
+		/// <param name="folder">Persistent local source folder ID.</param>
+		/// <param name="account">The receiving account to examine, or null for all POP3 accounts.</param>
+		/// <param name="draft">An isolated rule to test instead of the saved definitions.</param>
+		/// <param name="cancellationToken">Cancels loading and evaluation.</param>
+		/// <returns>The original membership identities and proposed actions for matching messages.</returns>
+		public RulePreview PreviewRules (AccountBook book, long folder, Guid? account, MailRule? draft = null, CancellationToken cancellationToken = default)
+		{
+			if (folder == LocalMailbox.Outbox)
+				throw new ArgumentException ("Cannot run rules on the submission queue.", nameof (folder));
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			RuleEngine engine;
+			MailRule[] rules;
+
+			if (draft == null) {
+				rules = LoadRules (out engine);
+			} else {
+				rules = [draft with { Enabled = true, Triggers = RuleTrigger.Manual }];
+				engine = new RuleEngine (rules);
+			}
+
+			var conditions = new HashSet<RuleCondition.Contact> ();
+			var contacts = new Dictionary<RuleCondition.Contact, IReadOnlySet<string>> ();
+			var identities = new Dictionary<Guid, IReadOnlySet<string>> ();
+			bool needsIdentities = false;
+
+			foreach (var rule in rules) {
+				if (!rule.Enabled || !rule.Triggers.HasFlag (RuleTrigger.Manual) || account != null && rule.AccountId != null && rule.AccountId != account)
+					continue;
+
+				RuleExecutor.CollectInputs (rule.When, conditions, ref needsIdentities);
+				RuleExecutor.CollectInputs (rule.Except, conditions, ref needsIdentities);
+			}
+
+			if (needsIdentities) {
+				foreach (var profile in book.List ().Where (p => p.Provider == MailHost.Pop3 && (account == null || account == p.Id)))
+					identities.Add (profile.Id, book.GetSendingIdentities ([profile]).Select (identity => identity.Address).ToHashSet (StringComparer.OrdinalIgnoreCase));
+			}
+
+			foreach (var contact in conditions) {
+				if (book.ReadRuleAddresses (contact, cancellationToken) is { } addresses)
+					contacts.Add (contact, addresses);
+			}
+
+			using var db = OpenDatabase ();
+			using var cmd = db.CreateCommand ();
+			var matches = ImmutableArray.CreateBuilder<RuleMatch> ();
+			var now = DateTimeOffset.Now;
+			int examined = 0;
+
+			cmd.CommandText = """
+				SELECT m.uid,e.id,e.subject,e.sender,e.internal_ticks,e.size,m.unread,m.flagged,m.answered,p.account
+				FROM memberships m JOIN emails e ON e.id=m.email JOIN pop_receipts p ON p.email=e.id
+				WHERE m.mailbox=$folder AND m.deleted=0 AND ($account IS NULL OR p.account=$account)
+				ORDER BY m.uid DESC
+				""";
+			cmd.Parameters.AddWithValue ("$folder", folder);
+			cmd.Parameters.AddWithValue ("$account", (object?) account ?? DBNull.Value);
+
+			using var reader = cmd.ExecuteReader ();
+
+			while (reader.Read ()) {
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				var email = Guid.ParseExact (reader.GetString (1), "N");
+				var received = new DateTimeOffset (reader.GetInt64 (4), TimeSpan.Zero);
+				var flags = MemberFlags (reader.GetBoolean (6), false, reader.GetBoolean (7), reader.GetBoolean (8));
+				var owner = reader.GetGuid (9);
+				using var file = OpenMessage (email);
+				using var message = MimeMessage.Load (file, MimeContentStorage.Source, cancellationToken);
+				var input = new RuleMessage (message, owner, reader.GetInt64 (5), received, folder, flags) {
+					Contacts = contacts, Identities = identities.GetValueOrDefault (owner)
+				};
+				var plan = engine.Evaluate (input, RuleTrigger.Manual, now, cancellationToken);
+
+				examined++;
+
+				if (!plan.MatchedRules.IsEmpty)
+					matches.Add (new RuleMatch (reader.GetInt64 (0), email, reader.GetString (2), reader.GetString (3), flags, plan));
+			}
+
+			return new RulePreview (draft == null ? this : null, folder, examined, matches.ToImmutable ());
+		}
+
+		/// <summary>
+		/// Rechecks selected source UIDs and flags and commits the exact previewed decisions together.
+		/// </summary>
+		internal IReadOnlySet<long> ApplyRules (long folder, RuleMatch[] matches, CancellationToken cancellationToken)
+		{
+			using var db = OpenDatabase ();
+			using var transaction = db.BeginTransaction ();
+			using var cmd = db.CreateCommand ();
+			var changed = new HashSet<long> ();
+
+			cmd.Transaction = transaction;
+			cmd.Parameters.AddWithValue ("$source", folder);
+			cmd.Parameters.Add ("$original", SqliteType.Integer);
+			cmd.Parameters.Add ("$id", SqliteType.Text);
+			cmd.Parameters.Add ("$mailbox", SqliteType.Integer);
+			cmd.Parameters.Add ("$uid", SqliteType.Integer);
+			cmd.Parameters.Add ("$recipients", SqliteType.Text);
+			cmd.Parameters.Add ("$unread", SqliteType.Integer);
+			cmd.Parameters.Add ("$flagged", SqliteType.Integer);
+			cmd.Parameters.Add ("$answered", SqliteType.Integer);
+			cmd.Parameters.AddWithValue ("$deleted", false);
+
+			foreach (var match in matches) {
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				var plan = match.Plan;
+				bool keep = plan.FolderId == folder || plan.CopyTo.Contains (folder);
+
+				cmd.CommandText = """
+					SELECT unread,flagged,answered,recipients FROM memberships
+					WHERE mailbox=$source AND uid=$original AND email=$id AND deleted=0
+					""";
+				cmd.Parameters["$original"].Value = match.Uid;
+				cmd.Parameters["$id"].Value = match.EmailId.ToString ("N");
+
+				using (var reader = cmd.ExecuteReader ()) {
+					if (!reader.Read () || MemberFlags (reader.GetBoolean (0), false, reader.GetBoolean (1), reader.GetBoolean (2)) != match.Flags)
+						throw new InvalidOperationException ("A message changed. Preview the rules again.");
+
+					cmd.Parameters["$recipients"].Value = reader.GetValue (3);
+				}
+
+				cmd.Parameters["$unread"].Value = !plan.Flags.HasFlag (MessageFlags.Seen);
+				cmd.Parameters["$flagged"].Value = plan.Flags.HasFlag (MessageFlags.Flagged);
+				cmd.Parameters["$answered"].Value = plan.Flags.HasFlag (MessageFlags.Answered);
+
+				foreach (var destination in plan.CopyTo.Prepend (plan.FolderId)) {
+					if (destination == folder)
+						continue;
+
+					InsertMembership (cmd, destination);
+					changed.Add (destination);
+				}
+
+				if (keep && plan.Flags == match.Flags)
+					continue;
+
+				cmd.CommandText = keep ? "UPDATE memberships SET unread=$unread,flagged=$flagged WHERE mailbox=$source AND uid=$original" :
+					"DELETE FROM memberships WHERE mailbox=$source AND uid=$original";
+				cmd.ExecuteNonQuery ();
+				changed.Add (folder);
+			}
+
+			cancellationToken.ThrowIfCancellationRequested ();
+			transaction.Commit ();
+			return changed;
 		}
 	}
 }

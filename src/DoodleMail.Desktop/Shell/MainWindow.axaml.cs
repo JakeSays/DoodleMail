@@ -840,7 +840,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				var before = Preferences.User.Typography;
-				var settings = new SettingsWindow (book, BelowLayout.IsChecked, SetLayout, App.Current.ApplySenderPhotos, owner => ShowAccountAsync (null, owner),
+				var settings = new SettingsWindow (book, archive!, BelowLayout.IsChecked, SetLayout, App.Current.ApplySenderPhotos, owner => ShowAccountAsync (null, owner),
 					SaveAccountSettingsAsync, DeleteAccountAsync);
 
 				ConfigureAgents (settings);
@@ -866,8 +866,10 @@ namespace DoodleMail.Desktop {
 						OnClearSearch (this, new RoutedEventArgs ());
 				};
 				settings.SemanticStorageChanged += StartSemanticIndexing;
+
 				foreach (var (id, status) in semanticProgress)
 					settings.ShowIndexProgress (id, status);
+
 				semanticProgressChanged += settings.ShowIndexProgress;
 				settings.Closed += (_, _) => semanticProgressChanged -= settings.ShowIndexProgress;
 				settings.SearchSyntaxChanged += syntax => {
@@ -887,7 +889,16 @@ namespace DoodleMail.Desktop {
 				};
 
 				await settings.ShowDialog<bool?> (owner);
+
+				if (settings.RuleChanges.Count > 0) {
+					RefreshPopFolders (settings.RuleChanges, refreshList: false);
+
+					if (search is { } current && (!IsRemote || current.Combined))
+						StartSortedList (current.Text, preserveViewport: true);
+				}
+
 				ModePicker.IsVisible = SemanticModel.SearchEnabled;
+
 				if (!ModePicker.IsVisible && (searchMode.Semantic || search?.Query.Description != null))
 					OnClearSearch (this, new RoutedEventArgs ());
 
