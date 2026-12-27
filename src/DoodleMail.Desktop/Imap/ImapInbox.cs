@@ -349,22 +349,22 @@ namespace DoodleMail.Desktop {
 		/// Neither path borrows the reader connection or requests missing structures.
 		/// </remarks>
 		internal static SearchRefinement.Row[] ReadRefinement (MailAccount account, string name, SearchRefinement.Source source,
-			IReadOnlyList<UniqueId>? uids, IReadOnlyList<Guid>? keys, CancellationToken token, SearchRefinement.Row[]? prefix = null)
+			IReadOnlyList<UniqueId>? uids, IReadOnlyList<Guid>? keys, CancellationToken cancellationToken, SearchRefinement.Row[]? prefix = null)
 		{
-			using var lease = Open (account, cancellationToken: token);
+			using var lease = Open (account, cancellationToken: cancellationToken);
 			var cache = lease.Account;
 			var folder = Find (cache, name) ?? throw new InvalidOperationException ($"Unknown cached folder: {name}");
 
 			if (uids is { Count: > 0 } && uids.All (id => id.IsValid && id.Validity == folder.UidValidity)) {
 				var snapshot = cache.CreateQuerySnapshot (folder.Key, folder.UidValidity, uids.ToArray ());
 
-				return SearchRefinement.ReadSnapshot (cache, snapshot, source, token);
+				return SearchRefinement.ReadSnapshot (cache, snapshot, source, cancellationToken);
 			}
 
 			if (keys == null)
 				throw new MailboxPositionsChangedException ();
 
-			return SearchRefinement.ReadMemberships (cache, folder.Key, source, keys, prefix, token);
+			return SearchRefinement.ReadMemberships (cache, folder.Key, source, keys, prefix, cancellationToken);
 		}
 
 		/// <summary>
@@ -475,14 +475,14 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <returns>Available excerpts keyed by offline membership, never by mailbox position.</returns>
 		internal static async Task<Dictionary<Guid, string>> ReadCachedExcerptsAsync (MailAccount account,
-			IEnumerable<(Guid Key, MailSearchHighlights Highlights)> requests, CancellationToken token)
+			IEnumerable<(Guid Key, MailSearchHighlights Highlights)> requests, CancellationToken cancellationToken)
 		{
-			using var lease = Open (account, cancellationToken: token);
+			using var lease = Open (account, cancellationToken: cancellationToken);
 			var excerpts = new Dictionary<Guid, string> ();
 
 			foreach (var (key, highlights) in requests) {
 				try {
-					if (await CachedExcerptAsync (lease.Account, key, highlights, token).ConfigureAwait (false) is { } excerpt)
+					if (await CachedExcerptAsync (lease.Account, key, highlights, cancellationToken).ConfigureAwait (false) is { } excerpt)
 						excerpts[key] = excerpt;
 				} catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or MessageNotFoundException) {
 					Trace.TraceWarning ("Cannot read cached search excerpt: {0}", ex.GetType ().Name);
@@ -989,14 +989,14 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <returns>True if every match was reported and a server search can be skipped.</returns>
 		internal static bool SearchCachedFolder (MailAccount account, string name, ImapSearchCriteria query, Action<CachedSearchProgress, InboxRow[]> progress,
-			CancellationToken token, ImapAttachmentMatches? attachments)
+			CancellationToken cancellationToken, ImapAttachmentMatches? attachments)
 		{
 			var directory = DirectoryFor (account);
 
 			if (!File.Exists (Path.Combine (directory, "account.db")))
 				return false;
 
-			using var lease = Open (account, cancellationToken: token);
+			using var lease = Open (account, cancellationToken: cancellationToken);
 			var cache = lease.Account;
 			var folder = Find (cache, name);
 
@@ -1007,7 +1007,7 @@ namespace DoodleMail.Desktop {
 			bool resolved = true;
 
 			using (ActionTiming.Measure ("cache.inventory")) {
-				var uids = cache.GetCachedServerUids (folder.Key, folder.UidValidity, token);
+				var uids = cache.GetCachedServerUids (folder.Key, folder.UidValidity, cancellationToken);
 
 				if (MailboxPositions.HasCompleteInventory (directory, folder.Key, folder.UidValidity, uids))
 					expected = uids.Count;
@@ -1015,13 +1015,13 @@ namespace DoodleMail.Desktop {
 
 			using var phase = ActionTiming.Measure ("cache.search", expected);
 			bool complete = query.SearchCached (cache, folder.Key, expected, (coverage, keys) => {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
-				var rows = ResolveCachedMatches (cache, folder, keys, token).Select (summary => Row (account, summary, attachments)).ToArray ();
+				var rows = ResolveCachedMatches (cache, folder, keys, cancellationToken).Select (summary => Row (account, summary, attachments)).ToArray ();
 
 				resolved &= rows.Length == keys.Count;
 				progress (coverage, rows);
-			}, token);
+			}, cancellationToken);
 
 			return complete && resolved;
 		}

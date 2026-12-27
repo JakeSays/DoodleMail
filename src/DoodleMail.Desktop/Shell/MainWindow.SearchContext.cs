@@ -98,21 +98,21 @@ namespace DoodleMail.Desktop {
 			});
 		}
 
-		async Task<List<ConversationFolder>> ReadContextFoldersAsync ((Location Target, string Path)[] folders, CancellationToken token)
+		async Task<List<ConversationFolder>> ReadContextFoldersAsync ((Location Target, string Path)[] folders, CancellationToken cancellationToken)
 		{
 			var inventory = new List<ConversationFolder> (folders.Length);
 
 			// The result already supplies the matches. Only threading summaries are needed here.
 			foreach (var (target, _) in folders) {
-				var source = await Task.Run (() => GetFolderSource (target), token);
+				var source = await Task.Run (() => GetFolderSource (target), cancellationToken);
 
 				if (source is LocalFolderSource local) {
-					inventory.Add (await local.ReadConversationAsync ([], null, token));
+					inventory.Add (await local.ReadConversationAsync ([], null, cancellationToken));
 				} else {
 					var remote = (ImapFolderSource) source;
 
-					inventory.Add (await remote.CachedConversationAsync ([], null, token) ??
-						await remote.SearchConversationAsync ([], null, token));
+					inventory.Add (await remote.CachedConversationAsync ([], null, cancellationToken) ??
+						await remote.SearchConversationAsync ([], null, cancellationToken));
 				}
 			}
 
@@ -120,7 +120,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		static (IFolderEntry[] Cards, HashSet<(Guid, long)> Matches) SearchContext ((Location Target, string Path)[] folders,
-			List<ConversationFolder> inventory, FolderResult result, SearchHit[]? hits, Location folder, IFolderEntry selected, CancellationToken token)
+			List<ConversationFolder> inventory, FolderResult result, SearchHit[]? hits, Location folder, IFolderEntry selected, CancellationToken cancellationToken)
 		{
 			var anchor = ConversationRow.Key (Membership (selected));
 			var combined = hits?.Where (hit => hit.Folder.Account?.Id == folder.Account?.Id).ToDictionary (hit => hit.Identity);
@@ -141,7 +141,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			var members = ConversationFolder.Context (inventory, Array.FindIndex (folders, item => item.Target == folder),
-				row => ConversationRow.Key (row) == anchor, matchesResult, token);
+				row => ConversationRow.Key (row) == anchor, matchesResult, cancellationToken);
 			var cards = new IFolderEntry[members.Length];
 			var matches = new HashSet<(Guid, long)> ();
 

@@ -41,24 +41,24 @@ namespace DoodleMail.Desktop {
 		/// Binds the complete condition results to their rows before releasing the mailbox snapshot.
 		/// </summary>
 		internal static ConversationFolder Create<TRow, TKey> (Guid? account, IReadOnlyList<TRow> rows,
-			Func<TRow, TKey> key, IReadOnlyList<HashSet<TKey>> hits, CancellationToken token, IReadOnlyList<HashSet<TKey>>? unknown = null)
+			Func<TRow, TKey> key, IReadOnlyList<HashSet<TKey>> hits, CancellationToken cancellationToken, IReadOnlyList<HashSet<TKey>>? unknown = null)
 			where TRow : class, IFolderEntry where TKey : notnull
 		{
 			var positions = new Dictionary<TKey, int> (rows.Count);
 
 			for (int i = 0; i < rows.Count; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (!positions.TryAdd (key (rows[i]), i))
 					throw new InvalidOperationException ("Duplicate membership in conversation search.");
 			}
 
-			return new ConversationFolder (account, rows, Bind (positions, hits, token)) {
-				Unknown = unknown == null ? null : Bind (positions, unknown, token)
+			return new ConversationFolder (account, rows, Bind (positions, hits, cancellationToken)) {
+				Unknown = unknown == null ? null : Bind (positions, unknown, cancellationToken)
 			};
 		}
 
-		static int[][] Bind<TKey> (Dictionary<TKey, int> positions, IReadOnlyList<HashSet<TKey>> hits, CancellationToken token) where TKey : notnull
+		static int[][] Bind<TKey> (Dictionary<TKey, int> positions, IReadOnlyList<HashSet<TKey>> hits, CancellationToken cancellationToken) where TKey : notnull
 		{
 			var matches = new int[hits.Count][];
 
@@ -68,7 +68,7 @@ namespace DoodleMail.Desktop {
 				matches[i] = new int[hits[i].Count];
 
 				foreach (var hit in hits[i]) {
-					token.ThrowIfCancellationRequested ();
+					cancellationToken.ThrowIfCancellationRequested ();
 
 					if (!positions.TryGetValue (hit, out int position))
 						throw new InvalidOperationException ("The mailbox changed during conversation search.");
@@ -81,7 +81,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		static MailThreadIndex<(int Folder, int Row)> BuildIndex (IReadOnlyList<ConversationFolder> folders,
-			out List<(int Folder, int Row)> keys, CancellationToken token)
+			out List<(int Folder, int Row)> keys, CancellationToken cancellationToken)
 		{
 			var summaries = new List<MessageSummary[]> ();
 
@@ -95,7 +95,7 @@ namespace DoodleMail.Desktop {
 					throw new InvalidOperationException ("Inconsistent conversation search scope.");
 
 				for (int j = 0; j < rows.Length; j++) {
-					token.ThrowIfCancellationRequested ();
+					cancellationToken.ThrowIfCancellationRequested ();
 
 					rows[j] = ConversationLayout.Summary (folder.Rows[j], keys.Count);
 					keys.Add ((i, j));
@@ -104,7 +104,7 @@ namespace DoodleMail.Desktop {
 				summaries.Add (rows);
 			}
 
-			return new MailThreadIndex<(int, int)> (keys, ConversationLayout.AccountThreads (summaries, token), token);
+			return new MailThreadIndex<(int, int)> (keys, ConversationLayout.AccountThreads (summaries, cancellationToken), cancellationToken);
 		}
 
 		/// <summary>
@@ -115,15 +115,15 @@ namespace DoodleMail.Desktop {
 		/// have changed its flags. Each folder must supply its complete visible inventory.
 		/// </remarks>
 		internal static (int Folder, IFolderEntry Entry, bool Matched)[] Context (IReadOnlyList<ConversationFolder> folders,
-			int folder, Func<IFolderEntry, bool> selected, Func<int, IFolderEntry, bool> matches, CancellationToken token)
+			int folder, Func<IFolderEntry, bool> selected, Func<int, IFolderEntry, bool> matches, CancellationToken cancellationToken)
 		{
-			var index = BuildIndex (folders, out var keys, token);
+			var index = BuildIndex (folders, out var keys, cancellationToken);
 			int anchor = keys.FindIndex (key => key.Folder == folder && selected (folders[folder].Rows[key.Row]));
 
 			if (anchor < 0 || !matches (folder, folders[folder].Rows[keys[anchor].Row]))
 				throw new InvalidOperationException ("The selected message is no longer in the search. Refresh and try again.");
 
-			var members = index.Expand ([keys[anchor]], token);
+			var members = index.Expand ([keys[anchor]], cancellationToken);
 
 			return members.Select (key => (key.Folder, Entry: folders[key.Folder].Rows[key.Row]))
 				.OrderByDescending (item => ((IMessageListItem) item.Entry).Received)
@@ -134,7 +134,7 @@ namespace DoodleMail.Desktop {
 		/// Expands conditions within one account's selected folders and returns the original folder and row offsets.
 		/// </summary>
 		internal static List<(int Folder, int Row)> Select (MailSearchPlan.ConversationFilter filter,
-			IReadOnlyList<ConversationFolder> folders, CancellationToken token, Action<int>? reportUnknown = null)
+			IReadOnlyList<ConversationFolder> folders, CancellationToken cancellationToken, Action<int>? reportUnknown = null)
 		{
 			var hits = filter.Conditions.Select (_ => new HashSet<(int, int)> ()).ToArray ();
 			var unknown = filter.Conditions.Select (_ => new HashSet<(int, int)> ()).ToArray ();
@@ -147,22 +147,22 @@ namespace DoodleMail.Desktop {
 
 				for (int j = 0; j < hits.Length; j++) {
 					foreach (int position in folder.Matches[j]) {
-						token.ThrowIfCancellationRequested ();
+						cancellationToken.ThrowIfCancellationRequested ();
 						hits[j].Add ((i, position));
 					}
 
 					if (folder.Unknown != null) {
 						foreach (int position in folder.Unknown[j]) {
-							token.ThrowIfCancellationRequested ();
+							cancellationToken.ThrowIfCancellationRequested ();
 							unknown[j].Add ((i, position));
 						}
 					}
 				}
 			}
 
-			var index = BuildIndex (folders, out var keys, token);
+			var index = BuildIndex (folders, out var keys, cancellationToken);
 
-			var result = filter.SelectConfirmed (index, keys, hits, unknown, token);
+			var result = filter.SelectConfirmed (index, keys, hits, unknown, cancellationToken);
 
 			if (result.Unknown > 0 && reportUnknown == null)
 				throw new InvalidOperationException ("Conversation matches depend on uncached message content.");
@@ -729,7 +729,7 @@ namespace DoodleMail.Desktop {
 		/// copies of a Message-ID and explicit reply chains can join roots. The trees are for
 		/// membership tests only, not display nesting.
 		/// </remarks>
-		internal static IEnumerable<MessageThread> AccountThreads (IEnumerable<IReadOnlyList<MessageSummary>> folders, CancellationToken token)
+		internal static IEnumerable<MessageThread> AccountThreads (IEnumerable<IReadOnlyList<MessageSummary>> folders, CancellationToken cancellationToken)
 		{
 			var servers = new Dictionary<string, int> (StringComparer.Ordinal);
 			var links = new Dictionary<string, int> (StringComparer.OrdinalIgnoreCase);
@@ -740,7 +740,7 @@ namespace DoodleMail.Desktop {
 			var references = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
 
 			foreach (var folder in folders) {
-				foreach (var root in Threads (folder, token)) {
+				foreach (var root in Threads (folder, cancellationToken)) {
 					int group = roots.Count;
 					string? server = null;
 
@@ -748,7 +748,7 @@ namespace DoodleMail.Desktop {
 					stack.Push (root);
 
 					while (stack.TryPop (out var node)) {
-						token.ThrowIfCancellationRequested ();
+						cancellationToken.ThrowIfCancellationRequested ();
 
 						if (node.Message is MessageSummary row) {
 							server ??= row.ThreadId;
@@ -787,7 +787,7 @@ namespace DoodleMail.Desktop {
 			var targets = new Dictionary<int, int> ();
 
 			foreach (var (id, group) in headers) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (!links.TryGetValue (id, out int server))
 					continue;
@@ -804,7 +804,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			for (int i = 0; i < roots.Count; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (parents[i] != i)
 					roots[ThreadRoot (parents, i)].Children.Add (roots[i]);

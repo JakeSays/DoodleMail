@@ -941,7 +941,7 @@ namespace DoodleMail.Desktop {
 				RequestDeliveryReceipt = requestDeliveryReceipt,
 				Encrypt = encrypt,
 				OriginalDraftUsesPgp = OriginalDraftUsesPgp,
-				ProtectDraftBody = (pgp, body, token) => MainWindow.EncryptDraftBody (account, body, pgp, token),
+				ProtectDraftBody = (pgp, body, cancellationToken) => MainWindow.EncryptDraftBody (account, body, pgp, cancellationToken),
 				EncryptionMode = pgpMode,
 				Sign = sign,
 				SignWithOpenPgp = pgpSign,
@@ -1023,9 +1023,9 @@ namespace DoodleMail.Desktop {
 					if (passphrase == null)
 						return Status.Text = "Signing canceled. Your message has not been queued.";
 
-					signer = (body, token) => {
+					signer = (body, cancellationToken) => {
 						var key = keys.GetPersonalSigningKey (account.Id, mailbox, fingerprint, OpenPgpProfile.UnprotectSecret);
-						return ComposerMessage.SignOpenPgp (body, key, passphrase, token);
+						return ComposerMessage.SignOpenPgp (body, key, passphrase, cancellationToken);
 					};
 				}
 

@@ -186,7 +186,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="mailbox">The sending account's mailbox, used as the sole encryption recipient.</param>
 		/// <param name="body">The caller-owned MIME entity to serialize and encrypt.</param>
-		/// <param name="token">A token for canceling serialization and encryption after certificate selection.</param>
+		/// <param name="cancellationToken">A token for canceling serialization and encryption after certificate selection.</param>
 		/// <returns>A new S/MIME enveloped-data part for the caller to save as the draft body.</returns>
 		/// <exception cref="InvalidOperationException">
 		/// No trusted recipient certificate matches the account, or its private key is missing from the personal store.
@@ -200,7 +200,7 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Draft serialization or encryption was canceled.
 		/// </exception>
-		internal ApplicationPkcs7Mime EncryptDraft (MailboxAddress mailbox, MimeEntity body, CancellationToken token)
+		internal ApplicationPkcs7Mime EncryptDraft (MailboxAddress mailbox, MimeEntity body, CancellationToken cancellationToken)
 		{
 			using var certificate = GetRecipientCertificate (mailbox) ?? throw new InvalidOperationException (
 				"No trusted S/MIME encryption certificate is available for this draft's sending account.");
@@ -214,7 +214,7 @@ namespace DoodleMail.Desktop {
 				if (!matches.Any (item => item.HasPrivateKey))
 					throw new InvalidOperationException ("The private S/MIME key for this draft's sending account is not available.");
 
-				return ApplicationPkcs7Mime.Encrypt (this, new CmsRecipientCollection { new CmsRecipient (certificate) }, body, token);
+				return ApplicationPkcs7Mime.Encrypt (this, new CmsRecipientCollection { new CmsRecipient (certificate) }, body, cancellationToken);
 			} finally {
 				foreach (var item in matches)
 					item.Dispose ();

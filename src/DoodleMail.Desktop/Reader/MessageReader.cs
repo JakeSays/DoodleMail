@@ -220,7 +220,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="message">The original encrypted message, available for exclusive use during preparation.</param>
 		/// <param name="context">Offline context providing the personal key and its passphrase.</param>
 		/// <param name="keys">Local keys used when checking signatures in the decrypted content.</param>
-		/// <param name="token">Cancels decryption, rendering or attachment snapshot creation.</param>
+		/// <param name="cancellationToken">Cancels decryption, rendering or attachment snapshot creation.</param>
 		/// <returns>The unlocked content and a serialized decrypted message, or null for the snapshot when none is needed.</returns>
 		/// <exception cref="FormatException">
 		/// The message does not contain a valid OpenPGP envelope.
@@ -237,19 +237,19 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Decryption or preparation was canceled.
 		/// </exception>
-		internal static (MessageContent Content, byte[]? AttachmentMessage) Unlock (MimeMessage message, OfflineOpenPgpContext context, OpenPgpKeyStore keys, CancellationToken token)
+		internal static (MessageContent Content, byte[]? AttachmentMessage) Unlock (MimeMessage message, OfflineOpenPgpContext context, OpenPgpKeyStore keys, CancellationToken cancellationToken)
 		{
 			if (message.Body is not MultipartEncrypted { Count: 2 } encrypted) {
-				using var inline = InlineOpenPgp.Find (message, token);
+				using var inline = InlineOpenPgp.Find (message, cancellationToken);
 
 				if (inline?.IsEncrypted != true)
 					throw new FormatException ("Invalid OpenPGP envelope.");
 
-				var text = inline.Decrypt (context, token);
-				return (Prepare (message, keys, token, unlocked: text), null);
+				var text = inline.Decrypt (context, cancellationToken);
+				return (Prepare (message, keys, cancellationToken, unlocked: text), null);
 			}
 
-			using var clear = encrypted.Decrypt (context, out var signatures, token);
+			using var clear = encrypted.Decrypt (context, out var signatures, cancellationToken);
 
 			if (clear is MultipartEncrypted)
 				throw new NotSupportedException ("Nested encrypted messages are not supported.");
@@ -257,7 +257,7 @@ namespace DoodleMail.Desktop {
 			try {
 				message.Body = clear;
 
-				var content = Prepare (message, keys, token, signatures is { Count: > 0 });
+				var content = Prepare (message, keys, cancellationToken, signatures is { Count: > 0 });
 
 				if (content.IsLocked)
 					throw new NotSupportedException ("Nested encrypted messages are not supported.");
@@ -267,7 +267,7 @@ namespace DoodleMail.Desktop {
 
 				using var bytes = new MemoryStream ();
 
-				message.WriteTo (bytes, token);
+				message.WriteTo (bytes, cancellationToken);
 
 				return (content, bytes.ToArray ());
 			} finally {

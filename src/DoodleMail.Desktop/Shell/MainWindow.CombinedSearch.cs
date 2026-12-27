@@ -85,14 +85,14 @@ namespace DoodleMail.Desktop {
 		}
 
 		// Exhaust each snapshot before borrowing the reader connection for a different account.
-		static async Task<SearchHit[]> ReadMatchesAsync (Location target, string path, FolderQuery query, FolderResult result, CancellationToken token)
+		static async Task<SearchHit[]> ReadMatchesAsync (Location target, string path, FolderQuery query, FolderResult result, CancellationToken cancellationToken)
 		{
 			var hits = new SearchHit[result.Count];
 			var highlights = query.Plan == null ? null : new MailSearchHighlights (query.Plan);
 
 			for (int start = 0; start < hits.Length; start += PageSize) {
 				int length = Math.Min (PageSize, hits.Length - start);
-				var page = await result.ReadRangeAsync (start, length, token).ConfigureAwait (false);
+				var page = await result.ReadRangeAsync (start, length, cancellationToken).ConfigureAwait (false);
 
 				for (int i = start; i < start + length; i++) {
 					if (!page.TryGetValue (i, out var item) || item is not IFolderEntry row)
@@ -107,11 +107,11 @@ namespace DoodleMail.Desktop {
 
 		bool CanPreviewCombined => refinements.Count == 0 || refining == null;
 
-		async Task ShowCombinedAsync (FolderSearch state, IEnumerable<IReadOnlyList<SearchHit>> folders, CancellationToken token, bool replacing = false)
+		async Task ShowCombinedAsync (FolderSearch state, IEnumerable<IReadOnlyList<SearchHit>> folders, CancellationToken cancellationToken, bool replacing = false)
 		{
-			var matches = await Task.Run (() => SearchHit.Sort (folders.SelectMany (batch => batch), state.Query), token);
+			var matches = await Task.Run (() => SearchHit.Sort (folders.SelectMany (batch => batch), state.Query), cancellationToken);
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			if (search != state)
 				return;
@@ -148,7 +148,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		async Task<(bool Complete, CachedSearchProgress? Coverage)> SearchCombinedCacheAsync (FolderSearch state, Location target, string path, FolderQuery query, ImapFolderSource remote,
-			Dictionary<Location, IReadOnlyList<SearchHit>> results, Stopwatch interval, CancellationToken token)
+			Dictionary<Location, IReadOnlyList<SearchHit>> results, Stopwatch interval, CancellationToken cancellationToken)
 		{
 			var batches = new ConcurrentQueue<(CachedSearchProgress Coverage, InboxRow[] Rows)> ();
 			var hits = new List<SearchHit> ();
@@ -157,12 +157,12 @@ namespace DoodleMail.Desktop {
 
 			results[target] = hits;
 
-			var scan = remote.SearchCachedAsync (query, (progress, rows) => batches.Enqueue ((progress, rows)), token);
+			var scan = remote.SearchCachedAsync (query, (progress, rows) => batches.Enqueue ((progress, rows)), cancellationToken);
 
 			// Coalesce progress even when a single folder takes several seconds to scan.
 			do {
 				if (!scan.IsCompleted)
-					await Task.WhenAny (scan, Task.Delay (250, token));
+					await Task.WhenAny (scan, Task.Delay (250, cancellationToken));
 
 				while (batches.TryDequeue (out var batch)) {
 					coverage = batch.Coverage;
@@ -170,12 +170,12 @@ namespace DoodleMail.Desktop {
 						hits.Add (new SearchHit (target, path, row, highlights));
 				}
 
-				if (token.IsCancellationRequested || search != state)
+				if (cancellationToken.IsCancellationRequested || search != state)
 					break;
 
 				if (!interval.IsRunning || interval.ElapsedMilliseconds >= 250) {
 					if (CanPreviewCombined && results.Values.Sum (rows => rows.Count) > (state.AllHits?.Length ?? 0)) {
-						await ShowCombinedAsync (state, results.Values, token);
+						await ShowCombinedAsync (state, results.Values, cancellationToken);
 						interval.Restart ();
 					}
 
@@ -196,7 +196,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		async Task<(SearchHit[] Matches, bool Complete)> SearchAccountConversationsAsync ((Location Target, string Path, FolderQuery Query)[] folders,
-			FolderSearch? state, IReadOnlySet<Location>? changedFolders, CancellationToken token)
+			FolderSearch? state, IReadOnlySet<Location>? changedFolders, CancellationToken cancellationToken)
 		{
 			var query = folders[0].Query;
 			var plan = query.Plan ?? throw new InvalidOperationException (query.Unsupported);
@@ -208,16 +208,16 @@ namespace DoodleMail.Desktop {
 			bool connected = false;
 
 			for (int i = 0; i < folders.Length; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var (target, path, _) = folders[i];
-				var source = await Task.Run (() => GetFolderSource (target), token);
+				var source = await Task.Run (() => GetFolderSource (target), cancellationToken);
 
 				if (state != null)
 					Messages.SetSearchFeedback ($"{state.FolderCoverage} · Searching {path}", true);
 
 				if (source is LocalFolderSource local) {
-					evidence.Add (await local.ReadConversationAsync (conditions[i], highlights, token));
+					evidence.Add (await local.ReadConversationAsync (conditions[i], highlights, cancellationToken));
 					continue;
 				}
 
@@ -225,11 +225,11 @@ namespace DoodleMail.Desktop {
 
 				if (changedFolders?.Contains (target) != true) {
 					try {
-						if (await remote.CachedConversationAsync (conditions[i], plan, token) is { } cached) {
+						if (await remote.CachedConversationAsync (conditions[i], plan, cancellationToken) is { } cached) {
 							evidence.Add (cached);
 							continue;
 						}
-					} catch (Exception ex) when (state != null && !token.IsCancellationRequested && IsConnectionError (ex)) {
+					} catch (Exception ex) when (state != null && !cancellationToken.IsCancellationRequested && IsConnectionError (ex)) {
 						state.Timing.Mark ("cache-search-failed");
 					}
 				}
@@ -242,22 +242,22 @@ namespace DoodleMail.Desktop {
 				Messages.SetSearchFeedback ($"{state.FolderCoverage} · Checking IMAP: {path}", true);
 
 				if (!connected) {
-					var client = await Task.Run (() => SearchClientAsync (target, token), token);
+					var client = await Task.Run (() => SearchClientAsync (target, cancellationToken), cancellationToken);
 
-					await SynchronizeFlagChangesAsync (target, client, token);
+					await SynchronizeFlagChangesAsync (target, client, cancellationToken);
 					connected = true;
 				}
 
-				evidence.Add (await remote.SearchConversationAsync (conditions[i], plan, token));
+				evidence.Add (await remote.SearchConversationAsync (conditions[i], plan, cancellationToken));
 			}
 
 			int unknown = 0;
 			var results = await Task.Run (() => {
-				var matches = ConversationFolder.Select (filter, evidence, token, count => unknown = count);
+				var matches = ConversationFolder.Select (filter, evidence, cancellationToken, count => unknown = count);
 
 				return matches.Select (match => new SearchHit (folders[match.Folder].Target, folders[match.Folder].Path,
 					evidence[match.Folder].Rows[match.Row], highlights)).ToArray ();
-			}, token);
+			}, cancellationToken);
 
 			return (results, unknown == 0);
 		}

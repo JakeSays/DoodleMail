@@ -10,7 +10,7 @@ namespace DoodleMail.Desktop {
 		sealed record InboxSource (Location Target, string Path, Guid FolderKey, uint Validity, bool Online, uint? Next = null);
 		sealed record InboxView (UnifiedInboxIndex Index, InboxSource[] Sources);
 
-		async Task<IReadOnlyDictionary<long, object>> ReadInboxRowsAsync (InboxSource source, long[] uids, bool cached, CancellationToken token)
+		async Task<IReadOnlyDictionary<long, object>> ReadInboxRowsAsync (InboxSource source, long[] uids, bool cached, CancellationToken cancellationToken)
 		{
 			var target = source.Target;
 			var rows = new Dictionary<long, object> (uids.Length);
@@ -19,7 +19,7 @@ namespace DoodleMail.Desktop {
 				var folder = GetLocalFolder (target);
 
 				foreach (var batch in uids.Chunk (200)) {
-					token.ThrowIfCancellationRequested ();
+					cancellationToken.ThrowIfCancellationRequested ();
 
 					foreach (var row in folder.ReadRows (batch))
 						rows.Add (row.Uid, new SearchHit (target, source.Path, row, null));
@@ -28,12 +28,12 @@ namespace DoodleMail.Desktop {
 				var ids = Array.ConvertAll (uids, uid => new UniqueId (source.Validity, checked ((uint) uid)));
 				OfflineImapQuerySnapshot snapshot;
 
-				using (var lease = ImapInbox.OpenFlagJournal (account, token))
+				using (var lease = ImapInbox.OpenFlagJournal (account, cancellationToken))
 					snapshot = lease.Account.CreateQuerySnapshot (source.FolderKey, source.Validity, ids);
 
 				var page = cached || !source.Online
-					? ImapInbox.ReadCachedSnapshot (account, snapshot, 0, ids.Length, token, null)
-					: await ImapInbox.ReadSnapshotAsync (account, await ImapInbox.GetReaderAsync (book, account, connection, token), snapshot, 0, ids.Length, token, null);
+					? ImapInbox.ReadCachedSnapshot (account, snapshot, 0, ids.Length, cancellationToken, null)
+					: await ImapInbox.ReadSnapshotAsync (account, await ImapInbox.GetReaderAsync (book, account, connection, cancellationToken), snapshot, 0, ids.Length, cancellationToken, null);
 
 				foreach (var row in page.Values.Cast<InboxRow> ())
 					rows.Add (row.Uid.Id, new SearchHit (target, source.Path, row, null));
@@ -45,22 +45,22 @@ namespace DoodleMail.Desktop {
 			return rows;
 		}
 
-		Task<IReadOnlyDictionary<int, object>> ReadInboxRangeAsync (InboxView view, int start, int count, bool cached, CancellationToken token)
+		Task<IReadOnlyDictionary<int, object>> ReadInboxRangeAsync (InboxView view, int start, int count, bool cached, CancellationToken cancellationToken)
 		{
 			return Task.Run (() => view.Index.ReadPageAsync (start, count, (source, ids, stop) =>
-				ReadInboxRowsAsync (view.Sources[source], ids, cached, stop), token), token);
+				ReadInboxRowsAsync (view.Sources[source], ids, cached, stop), cancellationToken), cancellationToken);
 		}
 
 		async Task BindInboxAsync (FolderSearch state, InboxSource[] sources, List<(long Uid, long Number, string? Text)>[] keys,
-			bool preview, CancellationToken token)
+			bool preview, CancellationToken cancellationToken)
 		{
-			var index = await Task.Run (() => new UnifiedInboxIndex (keys, state.Query.Descending, token), token);
+			var index = await Task.Run (() => new UnifiedInboxIndex (keys, state.Query.Descending, cancellationToken), cancellationToken);
 			var view = new InboxView (index, sources.ToArray ());
 			var result = new FolderResult (index.Count,
 				(start, count, stop) => ReadInboxRangeAsync (view, start, count, false, stop),
 				(start, count, stop) => ReadInboxRangeAsync (view, start, count, true, stop));
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			if (search != state)
 				return;
@@ -86,23 +86,23 @@ namespace DoodleMail.Desktop {
 		}
 
 		async Task<(InboxSource Source, List<(long Uid, long Number, string? Text)> Keys)> RefreshInboxSourceAsync (
-			InboxSource source, FolderQuery query, bool hide, CancellationToken token)
+			InboxSource source, FolderQuery query, bool hide, CancellationToken cancellationToken)
 		{
 			var target = source.Target;
 			var account = target.Account!;
 			using var independent = new ReaderConnection ();
 
 			// Only one Inbox belongs to the retained session. Other accounts must not replace it.
-			var client = connection.For (account.Id) ?? await Task.Run (() => SearchClientAsync (target, token, independent), token);
+			var client = connection.For (account.Id) ?? await Task.Run (() => SearchClientAsync (target, cancellationToken, independent), cancellationToken);
 
-			await SynchronizeFlagChangesAsync (target, client, token, dedicated: true);
+			await SynchronizeFlagChangesAsync (target, client, cancellationToken, dedicated: true);
 
 			var values = new List<(long Uid, long Number, string? Text)> ();
 			bool excludeDeleted = hide && !FolderActions.MarksDeletedInPlace (client);
 			var (snapshot, _, _) = await Task.Run (() => ImapInbox.OpenSnapshotAsync (account, client, target.Folder, query,
-				excludeDeleted, () => Task.CompletedTask, token, null, null, null, values), token);
+				excludeDeleted, () => Task.CompletedTask, cancellationToken, null, null, null, values), cancellationToken);
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			return (new InboxSource (target, source.Path, snapshot.FolderKey, snapshot.UidValidity, true, client.Inbox.UidNext?.Id), values);
 		}

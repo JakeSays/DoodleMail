@@ -609,7 +609,7 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		People RefinementPeople (FolderSearch state, MailAccount? account, CancellationToken token)
+		People RefinementPeople (FolderSearch state, MailAccount? account, CancellationToken cancellationToken)
 		{
 			var key = account?.Id ?? Guid.Empty;
 
@@ -617,11 +617,11 @@ namespace DoodleMail.Desktop {
 				return cached;
 
 			var identities = state.RefinementIdentities ??= book.GetSendingIdentities (notificationAccounts);
-			var local = state.RefinementLocalContacts ??= book.ReadContactAddresses (Guid.Empty, token);
+			var local = state.RefinementLocalContacts ??= book.ReadContactAddresses (Guid.Empty, cancellationToken);
 			var addresses = identities.Where (identity => account == null || identity.Account.Id == key)
 				.SelectMany (identity => new[] { identity.Address, identity.Account.EmailAddress ?? identity.Account.Login })
 				.ToHashSet (StringComparer.OrdinalIgnoreCase);
-			var people = new People (addresses, local, account == null ? null : book.ReadContactAddresses (key, token));
+			var people = new People (addresses, local, account == null ? null : book.ReadContactAddresses (key, cancellationToken));
 
 			if (account != null)
 				addresses.Add (account.EmailAddress ?? account.Login);
@@ -631,7 +631,7 @@ namespace DoodleMail.Desktop {
 			return people;
 		}
 
-		Source RefinementSource (FolderSearch state, Location target, string path, CancellationToken token)
+		Source RefinementSource (FolderSearch state, Location target, string path, CancellationToken cancellationToken)
 		{
 			var id = target.Account?.Id;
 			var name = FolderTreeView.AccountName (target.Account);
@@ -641,30 +641,30 @@ namespace DoodleMail.Desktop {
 				path = path[prefix.Length..];
 
 			return new Source (new Choice (Field.Accounts, name, id), new Choice (Field.Folders, path, id, name),
-				RefinementPeople (state, target.Account, token));
+				RefinementPeople (state, target.Account, cancellationToken));
 		}
 
-		Row[] ReadCombinedDetails (LocalStore store, FolderSearch state, SearchHit[] hits, CancellationToken token)
+		Row[] ReadCombinedDetails (LocalStore store, FolderSearch state, SearchHit[] hits, CancellationToken cancellationToken)
 		{
 			// A progressive cache scan reuses existing hit objects. Only read newly arrived
 			// memberships; a server replacement supplies new hits even when the count is unchanged.
 			foreach (var group in hits.Where (hit => hit.Refinement == null).GroupBy (hit => hit.Folder)) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var target = group.Key;
 				var batch = group.ToArray ();
-				var source = RefinementSource (state, target, batch[0].Path, token);
+				var source = RefinementSource (state, target, batch[0].Path, cancellationToken);
 				Row[] rows;
 
 				if (batch[0].Entry is ArchiveRow) {
 					var uids = batch.Select (hit => ((ArchiveRow) hit.Entry).Uid).ToArray ();
 
-					rows = ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, uids, token);
+					rows = ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, uids, cancellationToken);
 				} else {
 					var entries = batch.Select (hit => (InboxRow) hit.Entry).ToArray ();
 
 					rows = ImapInbox.ReadRefinement (target.Account!, target.Folder, source,
-						entries.Select (entry => entry.Uid).ToArray (), entries.Select (entry => entry.Key).ToArray (), token);
+						entries.Select (entry => entry.Uid).ToArray (), entries.Select (entry => entry.Key).ToArray (), cancellationToken);
 				}
 
 				for (int i = 0; i < batch.Length; i++) {
@@ -686,22 +686,22 @@ namespace DoodleMail.Desktop {
 		}
 
 		Row[] ReadDetails (LocalStore store, FolderSearch state, string path, FolderResult? result, Row[]? prefix,
-			SearchHit[]? hits, CancellationToken token)
+			SearchHit[]? hits, CancellationToken cancellationToken)
 		{
 			if (hits != null)
-				return ReadCombinedDetails (store, state, hits, token);
+				return ReadCombinedDetails (store, state, hits, cancellationToken);
 
 			if (result == null || result.Count == 0)
 				return [];
 
 			var target = state.Target;
-			var source = RefinementSource (state, target, path, token);
+			var source = RefinementSource (state, target, path, cancellationToken);
 
 			if (result.LocalUids is { } local)
-				return ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, local, token);
+				return ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, local, cancellationToken);
 
 			if (result.ReadDetails != null)
-				return result.ReadDetails (source, prefix, token);
+				return result.ReadDetails (source, prefix, cancellationToken);
 
 			throw new InvalidOperationException ("This search does not have a stable membership list.");
 		}

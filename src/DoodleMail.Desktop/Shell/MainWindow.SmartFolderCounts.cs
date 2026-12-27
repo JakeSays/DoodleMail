@@ -53,7 +53,7 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		async Task<(int Unread, bool Complete)> CountSmartFolderAsync (SavedSearch saved, CancellationToken token)
+		async Task<(int Unread, bool Complete)> CountSmartFolderAsync (SavedSearch saved, CancellationToken cancellationToken)
 		{
 			var target = FolderTree.SearchTarget (saved, location);
 
@@ -69,28 +69,28 @@ namespace DoodleMail.Desktop {
 			bool combined = saved.Area.Scope != SearchScope.CurrentFolder;
 
 			foreach (var group in folders.Where (folder => combined && folder.Query.SearchesThreads).GroupBy (folder => folder.Target.Account?.Id)) {
-				var (matches, confirmed) = await SearchAccountConversationsAsync (group.ToArray (), null, null, token);
+				var (matches, confirmed) = await SearchAccountConversationsAsync (group.ToArray (), null, null, cancellationToken);
 
 				complete &= confirmed;
 				unread += matches.Count (hit => hit.Unread);
 			}
 
 			foreach (var (folder, _, query) in folders.Where (folder => !combined || !folder.Query.SearchesThreads)) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (!query.CanSearchCache) {
 					complete = false;
 					continue;
 				}
 
-				var source = await Task.Run (() => GetFolderSource (folder), token);
+				var source = await Task.Run (() => GetFolderSource (folder), cancellationToken);
 
 				if (source is ImapFolderSource remote) {
-					complete &= await remote.SearchCachedAsync (query, (_, rows) => unread += rows.Count (row => row.Unread), token);
+					complete &= await remote.SearchCachedAsync (query, (_, rows) => unread += rows.Count (row => row.Unread), cancellationToken);
 					continue;
 				}
 
-				var result = await source.QueryCachedAsync (query, token);
+				var result = await source.QueryCachedAsync (query, cancellationToken);
 
 				if (filter == FolderFilter.Unread) {
 					unread += result.Count;
@@ -100,7 +100,7 @@ namespace DoodleMail.Desktop {
 				// The Flagged membership filter is already in use. Only count unread members of that result.
 				for (int start = 0; start < result.Count; start += PageSize) {
 					int length = Math.Min (PageSize, result.Count - start);
-					var rows = await result.ReadRangeAsync (start, length, token);
+					var rows = await result.ReadRangeAsync (start, length, cancellationToken);
 
 					complete &= rows.Count == length;
 					unread += rows.Values.OfType<IFolderEntry> ().Count (row => row.Unread);

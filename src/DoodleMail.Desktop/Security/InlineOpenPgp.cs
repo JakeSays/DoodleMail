@@ -39,7 +39,7 @@ namespace DoodleMail.Desktop {
 		readonly OpenPgpMessageInfo? info;
 		readonly Encoding encoding;
 
-		InlineOpenPgp (OpenPgpDocument document, OpenPgpBlock block, Encoding? charset, CancellationToken token)
+		InlineOpenPgp (OpenPgpDocument document, OpenPgpBlock block, Encoding? charset, CancellationToken cancellationToken)
 		{
 			this.document = document;
 			this.block = block;
@@ -47,7 +47,7 @@ namespace DoodleMail.Desktop {
 
 			if (block.Kind == OpenPgpBlockKind.Message) {
 				try {
-					info = block.InspectMessage (token);
+					info = block.InspectMessage (cancellationToken);
 				} catch (Exception ex) when (IsInvalidMessage (ex)) {
 					// Keep the original armor visible with a warning instead of selecting unrelated HTML.
 					info = null;
@@ -70,10 +70,10 @@ namespace DoodleMail.Desktop {
 		static bool IsInvalidMessage (Exception ex) => ex is FormatException or IOException or InvalidDataException or ArgumentException or
 			PgpException or NotSupportedException or InvalidOperationException or ArithmeticException;
 
-		static TextPart? PlainBody (MimeEntity? entity, CancellationToken token)
+		static TextPart? PlainBody (MimeEntity? entity, CancellationToken cancellationToken)
 		{
 			while (entity != null && !entity.IsAttachment) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				switch (entity) {
 				case MultipartSigned or MultipartEncrypted:
@@ -83,7 +83,7 @@ namespace DoodleMail.Desktop {
 					break;
 				case MultipartAlternative alternatives:
 					for (int i = alternatives.Count - 1; i >= 0; i--) {
-						if (PlainBody (alternatives[i], token) is { } text)
+						if (PlainBody (alternatives[i], cancellationToken) is { } text)
 							return text;
 					}
 					return null;
@@ -106,7 +106,7 @@ namespace DoodleMail.Desktop {
 		/// surrounding text only if a complete message was found. Dispose the result after reading it.
 		/// </remarks>
 		/// <param name="message">The caller-owned message to inspect without changing its MIME structure.</param>
-		/// <param name="token">A token for canceling body selection and scanning.</param>
+		/// <param name="cancellationToken">A token for canceling body selection and scanning.</param>
 		/// <returns>A caller-owned snapshot, or <see langword="null"/> if the source exceeds 16 MiB or no eligible block is found.</returns>
 		/// <exception cref="InvalidDataException">
 		/// The decoded content exceeds a scan limit or the block disappears between scans.
@@ -117,33 +117,33 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Body selection or scanning was canceled.
 		/// </exception>
-		internal static InlineOpenPgp? Find (MimeMessage message, CancellationToken token)
+		internal static InlineOpenPgp? Find (MimeMessage message, CancellationToken cancellationToken)
 		{
-			var plain = PlainBody (message.Body, token);
+			var plain = PlainBody (message.Body, cancellationToken);
 
 			if (plain?.Content is not { Stream.Length: <= MaxTextBytes })
 				return null;
 
 			// Ordinary mail should not allocate a second copy of the entire plain-text alternative.
-			using var scan = plain.ScanOpenPgp (Detection, token);
+			using var scan = plain.ScanOpenPgp (Detection, cancellationToken);
 
 			if (!scan.Any (IsMessage))
 				return null;
 
 			var charset = plain.ContentType.CharsetEncoding;
 
-			return Select (plain.ScanOpenPgp (Options, token), charset, token);
+			return Select (plain.ScanOpenPgp (Options, cancellationToken), charset, cancellationToken);
 		}
 
 		static bool IsMessage (OpenPgpBlock block) => block.Status == OpenPgpBlockStatus.Complete &&
 			block.Kind is OpenPgpBlockKind.Message or OpenPgpBlockKind.SignedMessage;
 
-		static InlineOpenPgp Select (OpenPgpDocument document, Encoding? charset, CancellationToken token)
+		static InlineOpenPgp Select (OpenPgpDocument document, Encoding? charset, CancellationToken cancellationToken)
 		{
 			try {
 				var block = document.FirstOrDefault (IsMessage) ?? throw new InvalidDataException ("The inline OpenPGP message changed during scanning.");
 
-				return new InlineOpenPgp (document, block, charset, token);
+				return new InlineOpenPgp (document, block, charset, cancellationToken);
 			} catch {
 				document.Dispose ();
 				throw;
@@ -173,7 +173,7 @@ namespace DoodleMail.Desktop {
 			return new InlinePgpText (text, scoped, before, after);
 		}
 
-		string UnverifiedText (CancellationToken token)
+		string UnverifiedText (CancellationToken cancellationToken)
 		{
 			// VerifyTo produces no payload for a damaged signature packet. Recover only display text,
 			// never verification input, from the original cleartext armor.
@@ -184,7 +184,7 @@ namespace DoodleMail.Desktop {
 					using var text = new MemoryStream ();
 
 					while (armor.IsClearText ()) {
-						token.ThrowIfCancellationRequested ();
+						cancellationToken.ThrowIfCancellationRequested ();
 						int c = armor.ReadByte ();
 
 						if (c < 0)
@@ -211,23 +211,23 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="message">The original message supplying the From address for identity checks.</param>
 		/// <param name="keys">The local store of public certificates and mailbox decisions.</param>
-		/// <param name="token">A token for canceling key loading, verification or text recovery.</param>
+		/// <param name="cancellationToken">A token for canceling key loading, verification or text recovery.</param>
 		/// <returns>The display text, signature findings and any text outside the block.</returns>
 		/// <exception cref="OperationCanceledException">
 		/// The read or signature check was canceled.
 		/// </exception>
-		internal InlinePgpText ReadSigned (MimeMessage message, OpenPgpKeyStore keys, CancellationToken token)
+		internal InlinePgpText ReadSigned (MimeMessage message, OpenPgpKeyStore keys, CancellationToken cancellationToken)
 		{
 			try {
-				using var context = OfflineOpenPgpContext.ForReading (message, keys, token);
+				using var context = OfflineOpenPgpContext.ForReading (message, keys, cancellationToken);
 
-				return ReadSigned (context, token);
+				return ReadSigned (context, cancellationToken);
 			} catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException or IOException or InvalidDataException or PgpException) {
-				return Result (UnverifiedText (token), [new ReaderSignature (SignatureMark.Warning, "Cannot read the local OpenPGP public keys.")]);
+				return Result (UnverifiedText (cancellationToken), [new ReaderSignature (SignatureMark.Warning, "Cannot read the local OpenPGP public keys.")]);
 			}
 		}
 
-		InlinePgpText ReadSigned (OfflineOpenPgpContext context, CancellationToken token)
+		InlinePgpText ReadSigned (OfflineOpenPgpContext context, CancellationToken cancellationToken)
 		{
 			if (block.Kind == OpenPgpBlockKind.Message && info?.Kind != OpenPgpMessageKind.Signed)
 				return Result (ReadText (block.Offset, block.Length), [new ReaderSignature (SignatureMark.Warning, "Malformed or unsupported inline OpenPGP message.")]);
@@ -236,12 +236,12 @@ namespace DoodleMail.Desktop {
 			DigitalSignatureCollection signatures;
 
 			try {
-				signatures = block.VerifyTo (context, clear, token);
+				signatures = block.VerifyTo (context, clear, cancellationToken);
 			} catch (Exception ex) when (IsInvalidMessage (ex)) {
-				return Result (UnverifiedText (token), [new ReaderSignature (SignatureMark.Warning, "Cannot verify: malformed or unsupported OpenPGP signature.")]);
+				return Result (UnverifiedText (cancellationToken), [new ReaderSignature (SignatureMark.Warning, "Cannot verify: malformed or unsupported OpenPGP signature.")]);
 			}
 
-			return Result (encoding.GetString (clear.GetBuffer (), 0, (int) clear.Length), IncomingOpenPgpSignature.CheckSignatures (signatures, context, token));
+			return Result (encoding.GetString (clear.GetBuffer (), 0, (int) clear.Length), IncomingOpenPgpSignature.CheckSignatures (signatures, context, cancellationToken));
 		}
 
 		/// <summary>
@@ -252,7 +252,7 @@ namespace DoodleMail.Desktop {
 		/// are combined with any embedded signatures. Otherwise the entire decrypted text is retained.
 		/// </remarks>
 		/// <param name="context">The caller-owned context with the recipient's personal key and passphrase callback.</param>
-		/// <param name="token">A token for canceling decryption and signature checks.</param>
+		/// <param name="cancellationToken">A token for canceling decryption and signature checks.</param>
 		/// <returns>The decrypted text and signature findings, separate from the original unencrypted surroundings.</returns>
 		/// <exception cref="InvalidOperationException">
 		/// The selected block is not an encrypted message.
@@ -284,19 +284,19 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Decryption or signature checking was canceled.
 		/// </exception>
-		internal InlinePgpText Decrypt (OfflineOpenPgpContext context, CancellationToken token)
+		internal InlinePgpText Decrypt (OfflineOpenPgpContext context, CancellationToken cancellationToken)
 		{
 			using var clear = new MemoryStream ();
-			var embedded = block.DecryptTo (context, clear, token);
-			var signatures = IncomingOpenPgpSignature.CheckSignatures (embedded, context, token);
+			var embedded = block.DecryptTo (context, clear, cancellationToken);
+			var signatures = IncomingOpenPgpSignature.CheckSignatures (embedded, context, cancellationToken);
 
 			clear.Position = 0;
-			using var scan = OpenPgpDocument.Scan (clear, Detection, token);
+			using var scan = OpenPgpDocument.Scan (clear, Detection, cancellationToken);
 
 			if (scan is [{ Kind: OpenPgpBlockKind.SignedMessage, Status: OpenPgpBlockStatus.Complete }]) {
 				clear.Position = 0;
-				using var signed = Select (OpenPgpDocument.Scan (clear, Options, token), encoding, token);
-				var inner = signed.ReadSigned (context, token);
+				using var signed = Select (OpenPgpDocument.Scan (clear, Options, cancellationToken), encoding, cancellationToken);
+				var inner = signed.ReadSigned (context, cancellationToken);
 
 				if (string.IsNullOrWhiteSpace (inner.Before) && string.IsNullOrWhiteSpace (inner.After))
 					return Result (inner.Text, [..signatures, ..inner.Signatures]);

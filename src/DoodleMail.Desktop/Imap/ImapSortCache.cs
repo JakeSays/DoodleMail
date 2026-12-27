@@ -83,7 +83,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="field">The primary sort field to resolve.</param>
 		/// <param name="read">Reads offline summaries and identifies headers already fetched, including absent ones.</param>
 		/// <param name="fetch">Requests missing fields for a group of UIDs on the caller's connection.</param>
-		/// <param name="token">Cancels processing of cached and returned rows.</param>
+		/// <param name="cancellationToken">Cancels processing of cached and returned rows.</param>
 		/// <returns>Resolved numeric or text keys by UID. UIDs absent from the server response may remain unresolved.</returns>
 		/// <exception cref="MailKit.Net.Imap.ImapProtocolException">
 		/// A returned summary for a requested UID lacks the required sort field.
@@ -96,7 +96,7 @@ namespace DoodleMail.Desktop {
 		/// </exception>
 		internal async Task<Dictionary<UniqueId, (long Number, string? Text)>> ResolveAsync (UniqueId[] batch, MailSortField field,
 			Func<UniqueId[], IEnumerable<(IMessageSummary Summary, HeaderSet FetchedHeaders)>> read,
-			Func<UniqueId[], FetchRequest, Task<IList<IMessageSummary>>> fetch, CancellationToken token)
+			Func<UniqueId[], FetchRequest, Task<IList<IMessageSummary>>> fetch, CancellationToken cancellationToken)
 		{
 			var values = new Dictionary<UniqueId, (long Number, string? Text)> ();
 			using var cmd = db.CreateCommand ();
@@ -120,7 +120,7 @@ namespace DoodleMail.Desktop {
 			var groups = new Dictionary<int, List<UniqueId>> ();
 
 			foreach (var uid in missing) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				cached.TryGetValue (uid, out var row);
 
@@ -157,7 +157,7 @@ namespace DoodleMail.Desktop {
 				cmd.CommandText = "INSERT OR REPLACE INTO sort_values VALUES ($folder,$validity,$field,$uid,$number,$text)";
 
 				foreach (var summary in summaries) {
-					token.ThrowIfCancellationRequested ();
+					cancellationToken.ThrowIfCancellationRequested ();
 
 					if (!wanted.Remove (summary.UniqueId))
 						continue;

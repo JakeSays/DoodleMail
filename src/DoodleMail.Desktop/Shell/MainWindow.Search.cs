@@ -1084,16 +1084,16 @@ namespace DoodleMail.Desktop {
 
 		}
 
-		async Task<bool> TryShowCachedSnapshotAsync (FolderSearch state, MailboxPositions window, FolderResult hits, CancellationToken token)
+		async Task<bool> TryShowCachedSnapshotAsync (FolderSearch state, MailboxPositions window, FolderResult hits, CancellationToken cancellationToken)
 		{
 			var client = connection.For (state.Target.Account!.Id);
 
 			if (state.Query.PrefersServer (client?.Capabilities))
 				return false;
 
-			var folder = client == null ? null : await client.GetFolderAsync (state.Target.Folder, token);
+			var folder = client == null ? null : await client.GetFolderAsync (state.Target.Folder, cancellationToken);
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			// The last synchronized inventory is usable offline, but must not override newer live evidence.
 			if (folder != null) {
@@ -1105,10 +1105,10 @@ namespace DoodleMail.Desktop {
 			}
 
 			try {
-				await ShowSnapshotAsync (state, hits, folder, false, token);
+				await ShowSnapshotAsync (state, hits, folder, false, cancellationToken);
 				state.Timing.Mark ("cache-complete", returned: hits.Count);
 				return true;
-			} catch (Exception ex) when (state.Server == null && !token.IsCancellationRequested && IsConnectionError (ex)) {
+			} catch (Exception ex) when (state.Server == null && !cancellationToken.IsCancellationRequested && IsConnectionError (ex)) {
 				state.CacheError = $"Cache search failed: {ex.Message}";
 				state.Timing.Mark ("cache-search-failed");
 				return false;

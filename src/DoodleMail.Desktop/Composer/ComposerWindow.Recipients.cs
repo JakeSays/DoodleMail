@@ -56,7 +56,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		static void CheckCertificates (EncryptionPlan plan, SendingIdentity? identity, IReadOnlyList<MailboxAddress> addresses,
-			bool eligible, EncryptionPlan? previous, CancellationToken token = default)
+			bool eligible, EncryptionPlan? previous, CancellationToken cancellationToken = default)
 		{
 			if (addresses.Count == 0)
 				return;
@@ -65,14 +65,14 @@ namespace DoodleMail.Desktop {
 
 			foreach (var mailbox in addresses.DistinctBy (m => m.Address)) {
 				plan.Certificates[mailbox.Address] = previous != null && previous.Certificates.TryGetValue (mailbox.Address, out var cached)
-					? cached : context.CanEncrypt (mailbox, token);
+					? cached : context.CanEncrypt (mailbox, cancellationToken);
 			}
 
 			plan.EncryptWithCertificates = eligible && plan.Certificates.Values.All (valid => valid) && identity != null &&
-				MailboxAddress.TryParse (identity.Address, out var from) && context.CanEncrypt (from, token);
+				MailboxAddress.TryParse (identity.Address, out var from) && context.CanEncrypt (from, cancellationToken);
 		}
 
-		(EncryptionPlan Plan, List<string> Problems) CheckSubmission (ComposerMessage message, EncryptionPlan? preview, CancellationToken token)
+		(EncryptionPlan Plan, List<string> Problems) CheckSubmission (ComposerMessage message, EncryptionPlan? preview, CancellationToken cancellationToken)
 		{
 			var addresses = message.EncryptionRecipients ();
 			bool visibleRecipientsOnly = string.IsNullOrWhiteSpace (message.Bcc);
@@ -81,7 +81,7 @@ namespace DoodleMail.Desktop {
 			var problems = new List<string> ();
 
 			if (message.Encrypt)
-				CheckCertificates (plan, message.Identity, addresses, visibleRecipientsOnly, null, token);
+				CheckCertificates (plan, message.Identity, addresses, visibleRecipientsOnly, null, cancellationToken);
 
 			if (require || message.Encrypt) {
 				foreach (var address in addresses) {

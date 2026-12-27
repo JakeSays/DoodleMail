@@ -20,36 +20,36 @@ namespace DoodleMail.Desktop {
 		/// Callbacks start on the caller's context and use the original source index, not completion order.
 		/// Cancellation stops queued sources and waits for active callbacks to release their clients.
 		/// </remarks>
-		internal static async Task LoadSourcesAsync (IEnumerable<int> sources, Func<int, Task> load, CancellationToken token)
+		internal static async Task LoadSourcesAsync (IEnumerable<int> sources, Func<int, Task> load, CancellationToken cancellationToken)
 		{
 			using var slots = new SemaphoreSlim (MaxConcurrentSources);
 
 			await Task.WhenAll (sources.Select (async source => {
-				await slots.WaitAsync (token);
+				await slots.WaitAsync (cancellationToken);
 
 				try {
-					token.ThrowIfCancellationRequested ();
+					cancellationToken.ThrowIfCancellationRequested ();
 					await load (source);
 				} finally {
 					slots.Release ();
 				}
 			}));
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 		}
 
 		/// <summary>
 		/// Orders memberships by the selected key, breaking ties by source and UID in either direction.
 		/// </summary>
-		internal UnifiedInboxIndex (IReadOnlyList<List<(long Uid, long Number, string? Text)>> sources, bool descending, CancellationToken token)
+		internal UnifiedInboxIndex (IReadOnlyList<List<(long Uid, long Number, string? Text)>> sources, bool descending, CancellationToken cancellationToken)
 		{
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			var order = new (int Source, int Position)[sources.Sum (source => source.Count)];
 			int next = 0;
 
 			for (int i = 0; i < sources.Count; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				for (int j = 0; j < sources[i].Count; j++)
 					order[next++] = (i, j);
@@ -66,7 +66,7 @@ namespace DoodleMail.Desktop {
 				return a.Source == b.Source ? x.Uid.CompareTo (y.Uid) : a.Source.CompareTo (b.Source);
 			});
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			entries = Array.ConvertAll (order, item => (item.Source, sources[item.Source][item.Position].Uid));
 		}
@@ -112,19 +112,19 @@ namespace DoodleMail.Desktop {
 		/// online reader, never shifting a different membership into a selected position.
 		/// </remarks>
 		internal async Task<IReadOnlyDictionary<int, object>> ReadPageAsync (int start, int count,
-			Func<int, long[], CancellationToken, Task<IReadOnlyDictionary<long, object>>> read, CancellationToken token)
+			Func<int, long[], CancellationToken, Task<IReadOnlyDictionary<long, object>>> read, CancellationToken cancellationToken)
 		{
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			var page = new Dictionary<int, object> (count);
 
 			foreach (var group in Enumerable.Range (start, count).GroupBy (i => entries[i].Source)) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var uids = group.Select (i => entries[i].Uid).ToArray ();
-				var rows = await read (group.Key, uids, token).ConfigureAwait (false);
+				var rows = await read (group.Key, uids, cancellationToken).ConfigureAwait (false);
 
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				foreach (int i in group) {
 					if (rows.TryGetValue (entries[i].Uid, out var row))
