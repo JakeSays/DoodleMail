@@ -994,17 +994,57 @@ namespace DoodleMail.Storage {
 		/// <returns>A case-insensitive snapshot of the addresses in that book.</returns>
 		public IReadOnlySet<string> ReadContactAddresses (Guid id, CancellationToken cancellationToken)
 		{
+			return ReadAddresses (id, null, false, cancellationToken)!;
+		}
+
+		/// <summary>
+		/// Resolves a rule's address book, list or category, distinguishing unavailable data from an empty set.
+		/// </summary>
+		/// <remarks>
+		/// Sender matching includes every address on linked cards, not just the first address used for composition.
+		/// </remarks>
+		internal IReadOnlySet<string>? ReadRuleAddresses (RuleCondition.Contact contact, CancellationToken cancellationToken)
+		{
+			return ReadAddresses (contact.AddressBookId, contact.GroupId, true, cancellationToken);
+		}
+
+		IReadOnlySet<string>? ReadAddresses (Guid id, string? groupKey, bool requireGrant, CancellationToken cancellationToken)
+		{
 			cancellationToken.ThrowIfCancellationRequested ();
 
 			using var db = id == Guid.Empty ? OpenLocalContacts () : OpenWithContacts ();
+			using var transaction = db.BeginTransaction (deferred: true);
 			using var cmd = db.CreateCommand ();
 			var addresses = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
+			var schema = id == Guid.Empty ? "main" : "contacts";
 
-			if (id == Guid.Empty) {
-				cmd.CommandText = "SELECT address FROM addresses";
+			cmd.Transaction = transaction;
+			cmd.Parameters.AddWithValue ("$id", id);
+
+			if (requireGrant && id != Guid.Empty) {
+				cmd.CommandText = "SELECT 1 FROM contact_grants WHERE id=$id";
+
+				if (cmd.ExecuteScalar () == null)
+					return null;
+			}
+
+			if (groupKey != null) {
+				var group = ReadGroups (cmd, id, key: groupKey).SingleOrDefault ();
+
+				if (group == null)
+					return null;
+
+				foreach (var member in group.Members) {
+					if (member.Address.Length > 0)
+						addresses.Add (member.Address.Trim ());
+				}
+
+				cmd.CommandText = $"""
+					SELECT a.address FROM {schema}.addresses a JOIN {schema}.group_links l ON a.contact=l.contact
+					WHERE l.id=$id AND l.group_key=$key {(id == Guid.Empty ? "" : "AND a.id=$id")}
+					""";
 			} else {
-				cmd.CommandText = "SELECT address FROM contacts.addresses WHERE id=$id";
-				cmd.Parameters.AddWithValue ("$id", id);
+				cmd.CommandText = id == Guid.Empty ? "SELECT address FROM addresses" : "SELECT address FROM contacts.addresses WHERE id=$id";
 			}
 
 			using var reader = cmd.ExecuteReader ();

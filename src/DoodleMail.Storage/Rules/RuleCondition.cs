@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using MailKit;
 
 namespace DoodleMail.Storage {
@@ -129,6 +130,21 @@ namespace DoodleMail.Storage {
 	/// <summary>
 	/// A structured condition evaluated against one message. Unknown values remain unknown under negation.
 	/// </summary>
+	[JsonDerivedType (typeof (RuleCondition.AllMessages), "all")]
+	[JsonDerivedType (typeof (RuleCondition.Group), "group")]
+	[JsonDerivedType (typeof (RuleCondition.Not), "not")]
+	[JsonDerivedType (typeof (RuleCondition.Text), "text")]
+	[JsonDerivedType (typeof (RuleCondition.HasFlag), "flag")]
+	[JsonDerivedType (typeof (RuleCondition.HasAttachments), "attachments")]
+	[JsonDerivedType (typeof (RuleCondition.Signed), "signed")]
+	[JsonDerivedType (typeof (RuleCondition.Encrypted), "encrypted")]
+	[JsonDerivedType (typeof (RuleCondition.Size), "size")]
+	[JsonDerivedType (typeof (RuleCondition.Age), "age")]
+	[JsonDerivedType (typeof (RuleCondition.Date), "date")]
+	[JsonDerivedType (typeof (RuleCondition.Importance), "importance")]
+	[JsonDerivedType (typeof (RuleCondition.Account), "account")]
+	[JsonDerivedType (typeof (RuleCondition.AddressedToMe), "addressedToMe")]
+	[JsonDerivedType (typeof (RuleCondition.Contact), "contact")]
 	public abstract record RuleCondition
 	{
 		/// <summary>

@@ -81,6 +81,11 @@ namespace DoodleMail.Desktop {
 			public FolderResult? Cached, Server;
 
 			/// <summary>
+			/// Keeps a delivery warning visible while the refreshed list finishes loading.
+			/// </summary>
+			public string? DeliveryWarning;
+
+			/// <summary>
 			/// Keeps the original single-folder snapshot available when filters replace the displayed result.
 			/// </summary>
 			public FolderResult? FullResult;
@@ -1610,6 +1615,9 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		static string FolderListStatus (FolderSearch state)
 		{
+			if (state.DeliveryWarning != null)
+				return state.DeliveryWarning;
+
 			if (state.Combined) {
 				bool partial = state.CompletedFolders < state.ListedFolders || state.MissingAccounts;
 

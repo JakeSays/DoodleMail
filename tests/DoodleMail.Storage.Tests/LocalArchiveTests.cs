@@ -539,6 +539,9 @@ namespace DoodleMail.Storage.Tests {
 					cmd.CommandText = """
 						INSERT INTO email_search(body) VALUES($body);
 						UPDATE emails SET search_rowid=last_insert_rowid();
+						DROP TABLE mail_rules;
+						DROP INDEX pop_email;
+						ALTER TABLE pop_receipts DROP COLUMN email;
 						PRAGMA user_version=9;
 						""";
 					cmd.Parameters.AddWithValue ("$body", html.ToUpperInvariant ());
@@ -569,9 +572,12 @@ namespace DoodleMail.Storage.Tests {
 			cmd.CommandText = "PRAGMA application_id";
 			Assert.That (cmd.ExecuteScalar (), Is.EqualTo (0x444D4C41));
 			cmd.CommandText = "PRAGMA user_version";
-			Assert.That (cmd.ExecuteScalar (), Is.EqualTo (10));
+			Assert.That (cmd.ExecuteScalar (), Is.EqualTo (11));
 
 			cmd.CommandText = """
+				DROP TABLE mail_rules;
+				DROP INDEX pop_email;
+				ALTER TABLE pop_receipts DROP COLUMN email;
 				DROP TRIGGER delete_email_search;
 				DROP TABLE email_search;
 				DROP INDEX emails_search;
@@ -1636,8 +1642,10 @@ namespace DoodleMail.Storage.Tests {
 		[TestCase (9, 0, typeof (InvalidDataException))]
 		[TestCase (10, 0x444D4C41, typeof (InvalidDataException))]
 		[TestCase (10, 0, typeof (InvalidDataException))]
-		[TestCase (11, 0x444D4C41, typeof (NotSupportedException))]
-		[TestCase (11, 0, typeof (NotSupportedException))]
+		[TestCase (11, 0x444D4C41, typeof (InvalidDataException))]
+		[TestCase (11, 0, typeof (InvalidDataException))]
+		[TestCase (12, 0x444D4C41, typeof (NotSupportedException))]
+		[TestCase (12, 0, typeof (NotSupportedException))]
 		public void OlderArchiveIsRejectedWithoutMigration (int version, int applicationId, Type expectedError)
 		{
 			var root = Directory.CreateTempSubdirectory ("doodlemail-old-archive-");

@@ -1742,11 +1742,14 @@ unassigned for reading, but sending requires a Sent mapping and saving an IMAP
 draft requires a Drafts mapping. To change them later, choose **Manage** for the
 account in Settings, edit **Filing folders**, and select **Save**. If either mapping is missing, the composer
 also offers **Choose filing folders** without discarding the message.
-POP3 has no server-side folders. In
-**Account settings** for a saved POP3 account, select
-**Download new messages to Local Inbox** to keep an offline copy. Doodle Mail
-leaves originals on the server and remembers each account's UIDLs across
-restarts. Reliable incremental downloads require distinct UIDLs.
+
+POP3 has no server-side folders. By default, Doodle Mail downloads new messages
+at startup and every five minutes. The first download includes all messages
+still on the server. Turn off **Automatically download new messages** during
+setup or under **Settings → Accounts → Manage** to download only on demand.
+When reconnecting, select **Download new messages now**. Both paths leave
+originals on the server and remember each account's UIDLs across restarts.
+Reliable incremental downloads require distinct UIDLs.
 
 Outbox marks affected messages **Delivery on hold**. Hover over the label or
 select the message to read the saved error, including after restarting.

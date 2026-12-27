@@ -1735,8 +1735,10 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			EditError.Text = "";
+			EditError.Text = string.Empty;
 			FilingSection.IsVisible = account.Provider != MailHost.Pop3;
+			AutoDownloadPop.IsVisible = account.Provider == MailHost.Pop3;
+			AutoDownloadPop.IsChecked = account.AutoDownloadPop;
 
 			if (FilingSection.IsVisible)
 				LoadFilingFolders (account);
@@ -1762,7 +1764,7 @@ namespace DoodleMail.Desktop {
 			DefaultSender.ItemsSource = choices;
 			DefaultSender.SelectedItem = choices.FirstOrDefault (item => preferred != null &&
 				preferred.Equals (item.Tag as string, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
-			SenderStatus.Text = providerDefault.IsProviderManaged ? "" : Localization.Settings.ChooseRefreshToRetrieveYourSendingIdentities;
+			SenderStatus.Text = providerDefault.IsProviderManaged ? string.Empty : Localization.Settings.ChooseRefreshToRetrieveYourSendingIdentities;
 		}
 
 		void OnManageSenders (object? sender, RoutedEventArgs e)
@@ -1813,7 +1815,7 @@ namespace DoodleMail.Desktop {
 				var choices = MailDiscovery.CachedFolders (account);
 
 				FilingFolders.LoadAccount (account, choices);
-				EditError.Text = choices.Names.Length == 0 ? Localization.Settings.NoFoldersHaveBeenSyncedReconnectToThis : "";
+				EditError.Text = choices.Names.Length == 0 ? Localization.Settings.NoFoldersHaveBeenSyncedReconnectToThis : string.Empty;
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or
 				InvalidOperationException or JsonException) {
 				FilingSection.IsVisible = false;
@@ -1829,7 +1831,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			ManageActions.IsEnabled = false;
-			EditError.Text = "";
+			EditError.Text = string.Empty;
 			DeleteStatus.Text = Localization.Settings.CheckingForUnsyncedChanges;
 			DeleteStatus.IsVisible = true;
 
@@ -1874,7 +1876,7 @@ namespace DoodleMail.Desktop {
 			if (!smtpPrefilled || ManagePage.DataContext is not AccountRow { Account.Smtp: { } smtp })
 				return;
 
-			if (StringComparer.OrdinalIgnoreCase.Equals (smtp.Host, (Servers.SmtpHost.Text ?? "").Trim ()) && smtp.Username == (Servers.SmtpUser.Text ?? "").Trim ())
+			if (StringComparer.OrdinalIgnoreCase.Equals (smtp.Host, (Servers.SmtpHost.Text ?? string.Empty).Trim ()) && smtp.Username == (Servers.SmtpUser.Text ?? string.Empty).Trim ())
 				return;
 
 			Servers.SmtpPassword.Clear ();
@@ -1911,14 +1913,18 @@ namespace DoodleMail.Desktop {
 			var account = row.Account;
 			var updated = FilingSection.IsVisible && FilingFolders.HasChanges ? FilingFolders.Apply (account) : account;
 
-			updated = updated with { Description = (AccountDescription.Text ?? "").Trim () };
+			updated = updated with { Description = (AccountDescription.Text ?? string.Empty).Trim () };
+
+			if (account.Provider == MailHost.Pop3)
+				updated = updated with { AutoDownloadPop = AutoDownloadPop.IsChecked == true };
 
 			if (account.Provider is MailHost.Other or MailHost.Pop3)
-				updated = updated with { DisplayName = (SenderName.Text ?? "").Trim () };
+				updated = updated with { DisplayName = (SenderName.Text ?? string.Empty).Trim () };
 			else if (account.Provider is MailHost.Gmail or MailHost.Microsoft365)
 				updated = updated with { PreferredSender = (DefaultSender.SelectedItem as ComboBoxItem)?.Tag as string };
 
-			string password = "", outgoing = "";
+			string password = string.Empty;
+			string outgoing = string.Empty;
 			bool clear = false;
 
 			if (account.Provider != MailHost.Gmail) {
@@ -1938,7 +1944,7 @@ namespace DoodleMail.Desktop {
 						Localization.Settings.UnencryptedConnection, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
-				updated = updated with { Port = int.Parse (Servers.IncomingPort.Text ?? ""), Security = security, Smtp = smtp };
+				updated = updated with { Port = int.Parse (Servers.IncomingPort.Text ?? string.Empty), Security = security, Smtp = smtp };
 				password = Servers.IncomingPassword.Password;
 				outgoing = Servers.SmtpPassword.Password;
 				clear = outgoing.Length == 0;

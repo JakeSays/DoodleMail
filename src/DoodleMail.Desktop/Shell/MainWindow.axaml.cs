@@ -541,6 +541,9 @@ namespace DoodleMail.Desktop {
 					FolderTree.Select (new Location (Destination.Account, profiles[0]));
 
 				UpdateNotificationStyle ();
+
+				if (arrivalTracker == null && profiles.Any (account => account.AutoDownloadPop))
+					PollFolderCounts (null);
 			} catch (Exception ex) when (IsMailError (ex)) {
 				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotOpenDoodleMailArchive);
 				Close ();
@@ -612,7 +615,11 @@ namespace DoodleMail.Desktop {
 				dialog.EditFolders.IsChecked = true;
 
 			await StopAgentsAsync ();
+
 			var accepted = await dialog.ShowDialog<bool?> (owner);
+
+			await dialog.Reconnect;
+
 			StartAgents ();
 			statusTimer.Start ();
 
@@ -621,6 +628,16 @@ namespace DoodleMail.Desktop {
 					OnFolderSelected (location);
 				else if (IsRemote)
 					QueueFolderWork (previous => previous);
+
+				if (dialog.Download is { Folders.Count: > 0 } partial) {
+					try {
+						RefreshPopFolders (partial.Folders);
+						if (partial.FilteringError != null)
+							ShowFilteringWarning (partial.FilteringError);
+					} catch (Exception ex) when (IsMailError (ex)) {
+						Status.Text = ex.Message;
+					}
+				}
 
 				return null;
 			}
@@ -649,8 +666,17 @@ namespace DoodleMail.Desktop {
 					AddressSuggestions.RequestRefresh ();
 				}
 
-				ShowTemporaryStatus ($"{dialog.Connected!.Login}: {dialog.MessageCount} messages in remote Inbox." +
-					(dialog.InboxPage == null ? " Showing local archive." : $" Showing {dialog.InboxPage.Length} newest summaries."));
+				if (dialog.Download?.FilteringError is { } error) {
+					ShowFilteringWarning (error);
+				} else {
+					var showing = dialog.InboxPage == null ? Localization.Shell.ShowingLocalArchive :
+						Plural.Format (nameof (Localization.Counts.ShowingNewestSummariesOther), dialog.InboxPage.Length);
+
+					ShowTemporaryStatus (Plural.Format (nameof (Localization.Counts.RemoteInboxOther), dialog.MessageCount, dialog.Connected!.Login, showing));
+				}
+
+				if (account == null && dialog.Connected is { AutoDownloadPop: true })
+					PollFolderCounts (null);
 			} catch (Exception ex) when (IsMailError (ex)) {
 				Status.Text = ex.Message;
 			}

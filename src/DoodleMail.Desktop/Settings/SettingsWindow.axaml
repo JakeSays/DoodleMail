@@ -464,6 +464,7 @@
                 <Expander x:Name="ServerSection" Header="{x:Static loc:Settings.AdvancedSettings}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                   <local:ServerSettingsForm x:Name="Servers"/>
                 </Expander>
+                <CheckBox x:Name="AutoDownloadPop" Content="{x:Static loc:Settings.AutoDownloadPop}"/>
                 <StackPanel x:Name="FilingSection">
                   <Border Classes="SectionDivider">
                     <TextBlock Classes="SectionTitle" Text="{x:Static loc:Settings.FilingFolders}"/>

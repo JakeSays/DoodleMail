@@ -11,7 +11,7 @@ namespace DoodleMail.Desktop {
 	internal sealed class InboxArrivalTracker
 	{
 		readonly Dictionary<Guid, (uint Validity, uint Next)> imap = new Dictionary<Guid, (uint, uint)> ();
-		readonly Dictionary<Guid, HashSet<string>> pop = new Dictionary<Guid, HashSet<string>> ();
+		readonly HashSet<Guid> pop = [];
 
 		/// <summary>
 		/// Reports an advance in UIDNEXT within the same mailbox generation, never the first observation.
@@ -28,16 +28,18 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Reports new maildrop IDs after the first sample, ignoring deletions and reordering.
+		/// Reports unsuppressed deliveries after the initial download, not remote maildrop changes.
 		/// </summary>
 		/// <param name="account">The local account ID for this maildrop.</param>
-		/// <param name="ids">The complete current set of POP3 unique identifiers.</param>
-		/// <returns>True if a previous sample exists and at least one current identifier was absent from it.</returns>
-		internal bool ObservePop (Guid account, IEnumerable<string> ids)
+		/// <param name="download">Committed progress, even if a later message failed.</param>
+		/// <returns>True for a new delivery eligible for an alert after the first complete sample.</returns>
+		internal bool ObservePop (Guid account, PopDownload download)
 		{
-			var current = new HashSet<string> (ids, StringComparer.Ordinal);
-			bool arrived = pop.TryGetValue (account, out var previous) && !current.IsSubsetOf (previous);
-			pop[account] = current;
+			bool arrived = pop.Contains (account) && download.Notify;
+
+			if (download.Complete)
+				pop.Add (account);
+
 			return arrived;
 		}
 	}
