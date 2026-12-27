@@ -39,11 +39,11 @@ namespace DoodleMail.Desktop {
 		internal UnlockSigningKeyWindow (string mailbox, string fingerprint, bool decrypt = false) : this ()
 		{
 			if (decrypt) {
-				Title = "Unlock OpenPGP message";
-				Confirm.Content = "_Unlock";
-				Identity.Text = $"Open this message with the personal key for {mailbox}:\n{fingerprint}";
+				Title = Localization.Security.UnlockOpenPGPMessage;
+				Confirm.Content = Localization.Security.Unlock;
+				Identity.Text = string.Format (Localization.Security.OpenThisMessageWithThePersonalKeyFor, mailbox, fingerprint);
 			} else {
-				Identity.Text = $"Sign this message as {mailbox} with key:\n{fingerprint}";
+				Identity.Text = string.Format (Localization.Security.SignThisMessageAsWithKey, mailbox, fingerprint);
 			}
 		}
 

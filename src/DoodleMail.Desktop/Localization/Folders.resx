@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AFolderWithThatNameIsAlreadyListed" xml:space="preserve">
+    <value>A folder with that name is already listed here.</value>
+  </data>
+  <data name="ActionsFor" xml:space="preserve">
+    <value>Actions for {0}</value>
+  </data>
+  <data name="AddCondition" xml:space="preserve">
+    <value>Add condition</value>
+  </data>
+  <data name="AddGroup" xml:space="preserve">
+    <value>Add group</value>
+  </data>
+  <data name="AdvancedOptions" xml:space="preserve">
+    <value>Advanced options</value>
+  </data>
+  <data name="AllAccounts" xml:space="preserve">
+    <value>All accounts</value>
+  </data>
+  <data name="AutoDetectForMe" xml:space="preserve">
+    <value>Auto (detect for me)</value>
+  </data>
+  <data name="AutomaticMode" xml:space="preserve">
+    <value>Search mode: {0}, automatic. Change search mode.</value>
+  </data>
+  <data name="AutomaticModeTip" xml:space="preserve">
+    <value>{0}
+Click to change or press {1}.</value>
+  </data>
+  <data name="BasicOptions" xml:space="preserve">
+    <value>Basic options</value>
+  </data>
+  <data name="CannotSaveFolderPreferences" xml:space="preserve">
+    <value>Cannot save folder preferences</value>
+  </data>
+  <data name="ChooseADate" xml:space="preserve">
+    <value>Choose a date</value>
+  </data>
+  <data name="ChooseADayOrDragAcrossARange" xml:space="preserve">
+    <value>Choose a day or drag across a range of dates.</value>
+  </data>
+  <data name="ChooseADestinationFolder" xml:space="preserve">
+    <value>Choose a destination folder.</value>
+  </data>
+  <data name="Comparison" xml:space="preserve">
+    <value>Comparison</value>
+  </data>
+  <data name="CopyMessages" xml:space="preserve">
+    <value>Copy messages</value>
+  </data>
+  <data name="CountsUnavailable" xml:space="preserve">
+    <value>Counts unavailable</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>_Create</value>
+  </data>
+  <data name="CreateSubfolder" xml:space="preserve">
+    <value>Create subfolder: {0}</value>
+  </data>
+  <data name="CreateSubfolderLabel" xml:space="preserve">
+    <value>Create subfolder</value>
+  </data>
+  <data name="CurrentAccount" xml:space="preserve">
+    <value>Current account</value>
+  </data>
+  <data name="CurrentFolder" xml:space="preserve">
+    <value>Current folder</value>
+  </data>
+  <data name="CurrentQuery" xml:space="preserve">
+    <value>Current _query</value>
+  </data>
+  <data name="DestinationFolders" xml:space="preserve">
+    <value>Destination folders</value>
+  </data>
+  <data name="DiscardTextEditsAndReturnToTheForm" xml:space="preserve">
+    <value>Discard text edits and return to the form</value>
+  </data>
+  <data name="EditAsText" xml:space="preserve">
+    <value>_Edit as text</value>
+  </data>
+  <data name="EditAsTextLabel" xml:space="preserve">
+    <value>Edit as text</value>
+  </data>
+  <data name="EditTheGeneratedQueryDirectly" xml:space="preserve">
+    <value>Edit the generated query directly</value>
+  </data>
+  <data name="EnterAValidReceivedDateOrChooseOne" xml:space="preserve">
+    <value>Enter a valid received date or choose one from the calendar.</value>
+  </data>
+  <data name="EnterAValueForOrRemoveTheCondition" xml:space="preserve">
+    <value>Enter a value for {0} or remove the condition.</value>
+  </data>
+  <data name="ExcludesPhrase" xml:space="preserve">
+    <value>_Excludes phrase</value>
+  </data>
+  <data name="Fetching" xml:space="preserve">
+    <value>Fetching…</value>
+  </data>
+  <data name="FilterDestinationFolders" xml:space="preserve">
+    <value>Filter destination folders</value>
+  </data>
+  <data name="FolderActions" xml:space="preserve">
+    <value>Folder actions</value>
+  </data>
+  <data name="FolderAssignments" xml:space="preserve">
+    <value>Folder assignments</value>
+  </data>
+  <data name="FolderName" xml:space="preserve">
+    <value>_Folder name</value>
+  </data>
+  <data name="FolderNameLabel" xml:space="preserve">
+    <value>Folder name</value>
+  </data>
+  <data name="FoldersLabel" xml:space="preserve">
+    <value>Folders</value>
+  </data>
+  <data name="From" xml:space="preserve">
+    <value>_From</value>
+  </data>
+  <data name="GreaterThan" xml:space="preserve">
+    <value>Greater than</value>
+  </data>
+  <data name="HasAttachments" xml:space="preserve">
+    <value>Has attachments</value>
+  </data>
+  <data name="IncludeJunkAndTrash" xml:space="preserve">
+    <value>Include Junk and Trash</value>
+  </data>
+  <data name="IncludesPhrase" xml:space="preserve">
+    <value>_Includes phrase</value>
+  </data>
+  <data name="IncompleteCount" xml:space="preserve">
+    <value>{0}, incomplete count</value>
+  </data>
+  <data name="InsertDate" xml:space="preserve">
+    <value>_Insert date</value>
+  </data>
+  <data name="InsertRange" xml:space="preserve">
+    <value>_Insert range</value>
+  </data>
+  <data name="KeyboardShortcut" xml:space="preserve">
+    <value>Keyboard shortcut</value>
+  </data>
+  <data name="Keyword" xml:space="preserve">
+    <value>Keyword</value>
+  </data>
+  <data name="KeywordAnnouncement" xml:space="preserve">
+    <value>Keyword search</value>
+  </data>
+  <data name="KeywordSearchSupportsOperatorsLikeFromAndSubject" xml:space="preserve">
+    <value>Keyword search: supports operators like from: and subject:</value>
+  </data>
+  <data name="KeywordUseSearchSyntax" xml:space="preserve">
+    <value>Keyword: use search syntax</value>
+  </data>
+  <data name="LessThan" xml:space="preserve">
+    <value>Less than</value>
+  </data>
+  <data name="LoadingCounts" xml:space="preserve">
+    <value>Loading counts…</value>
+  </data>
+  <data name="MailFolders" xml:space="preserve">
+    <value>Mail folders</value>
+  </data>
+  <data name="MailingListID" xml:space="preserve">
+    <value>Mailing _list ID</value>
+  </data>
+  <data name="ManualMode" xml:space="preserve">
+    <value>Search mode: {0}, set manually. Change search mode.</value>
+  </data>
+  <data name="ManualModeTip" xml:space="preserve">
+    <value>{0} (set manually)
+Click to change or press {1}.</value>
+  </data>
+  <data name="MatchConditionsInThisGroup" xml:space="preserve">
+    <value>Match conditions in this group</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>_Move</value>
+  </data>
+  <data name="MoveFolder" xml:space="preserve">
+    <value>Move folder</value>
+  </data>
+  <data name="MoveInto" xml:space="preserve">
+    <value>Move into {0}</value>
+  </data>
+  <data name="MoveMessages" xml:space="preserve">
+    <value>Move messages</value>
+  </data>
+  <data name="NegateGroup" xml:space="preserve">
+    <value>Negate group</value>
+  </data>
+  <data name="NewFolder" xml:space="preserve">
+    <value>_New folder</value>
+  </data>
+  <data name="NewFolderLabel" xml:space="preserve">
+    <value>New folder</value>
+  </data>
+  <data name="NewLocalFolder" xml:space="preserve">
+    <value>New local folder</value>
+  </data>
+  <data name="NewLocalFolderLabel" xml:space="preserve">
+    <value>New local folder...</value>
+  </data>
+  <data name="NoMailingListIDOrSenderAddressWas" xml:space="preserve">
+    <value>No mailing list ID or sender address was found. Enter your own search criteria.</value>
+  </data>
+  <data name="OffersShopExample" xml:space="preserve">
+    <value>offers.shop.example</value>
+  </data>
+  <data name="OnDate" xml:space="preserve">
+    <value>On date</value>
+  </data>
+  <data name="OnlyTheCurrentQueryAndAdvancedRulesApply" xml:space="preserve">
+    <value>Only the current query and advanced rules apply.</value>
+  </data>
+  <data name="OnlyTheCurrentQueryAndBasicFiltersApply" xml:space="preserve">
+    <value>Only the current query and basic filters apply.</value>
+  </data>
+  <data name="ParentFolder" xml:space="preserve">
+    <value>_Parent folder</value>
+  </data>
+  <data name="PinToSmartFolders" xml:space="preserve">
+    <value>_Pin to Smart Folders</value>
+  </data>
+  <data name="PlaceAfter" xml:space="preserve">
+    <value>Place after {0}</value>
+  </data>
+  <data name="PlaceBefore" xml:space="preserve">
+    <value>Place before {0}</value>
+  </data>
+  <data name="Query" xml:space="preserve">
+    <value>{0} query</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>_Received</value>
+  </data>
+  <data name="ReceivedDateInterval" xml:space="preserve">
+    <value>Received date interval</value>
+  </data>
+  <data name="RevertToForm" xml:space="preserve">
+    <value>_Revert to form</value>
+  </data>
+  <data name="RevertToFormLabel" xml:space="preserve">
+    <value>Revert to form</value>
+  </data>
+  <data name="SaveSearch" xml:space="preserve">
+    <value>Save search</value>
+  </data>
+  <data name="SaveSearchLabel" xml:space="preserve">
+    <value>Save search...</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>_Search</value>
+  </data>
+  <data name="SearchDate" xml:space="preserve">
+    <value>Search date</value>
+  </data>
+  <data name="SearchDateOrRange" xml:space="preserve">
+    <value>Search date or range</value>
+  </data>
+  <data name="SearchField" xml:space="preserve">
+    <value>Search field</value>
+  </data>
+  <data name="SearchIn" xml:space="preserve">
+    <value>Search in</value>
+  </data>
+  <data name="SearchName" xml:space="preserve">
+    <value>Search _name</value>
+  </data>
+  <data name="SearchOptions" xml:space="preserve">
+    <value>Search options</value>
+  </data>
+  <data name="SearchQueryPreview" xml:space="preserve">
+    <value>Search query preview</value>
+  </data>
+  <data name="SearchScope" xml:space="preserve">
+    <value>Search scope</value>
+  </data>
+  <data name="SearchSuggestions" xml:space="preserve">
+    <value>Search suggestions</value>
+  </data>
+  <data name="Semantic" xml:space="preserve">
+    <value>Semantic</value>
+  </data>
+  <data name="SemanticAnnouncement" xml:space="preserve">
+    <value>Semantic search</value>
+  </data>
+  <data name="SemanticSearchByMeaning" xml:space="preserve">
+    <value>Semantic: search by meaning</value>
+  </data>
+  <data name="SemanticSearchFindsMessagesByMeaningProcessedOn" xml:space="preserve">
+    <value>Semantic search: finds messages by meaning. Processed on this device.</value>
+  </data>
+  <data name="Size" xml:space="preserve">
+    <value>Si_ze</value>
+  </data>
+  <data name="SizeComparison" xml:space="preserve">
+    <value>Size comparison</value>
+  </data>
+  <data name="SizeUnit" xml:space="preserve">
+    <value>Size unit</value>
+  </data>
+  <data name="Subfolders" xml:space="preserve">
+    <value>Subfolders</value>
+  </data>
+  <data name="Subject" xml:space="preserve">
+    <value>S_ubject</value>
+  </data>
+  <data name="ThisSearchRequiresAnOnlineGmailFolder" xml:space="preserve">
+    <value>This search requires an online Gmail folder.</value>
+  </data>
+  <data name="To" xml:space="preserve">
+    <value>_To</value>
+  </data>
+  <data name="TypeAFolderName" xml:space="preserve">
+    <value>Type a folder name</value>
+  </data>
+  <data name="UnpinFromSmartFolders" xml:space="preserve">
+    <value>Unpin from Smart Folders</value>
+  </data>
+  <data name="UnreadOnly" xml:space="preserve">
+    <value>Unread only</value>
+  </data>
+  <data name="Within1DayOf" xml:space="preserve">
+    <value>Within 1 day of</value>
+  </data>
+  <data name="Within30DaysOf" xml:space="preserve">
+    <value>Within 30 days of</value>
+  </data>
+  <data name="Within7DaysOf" xml:space="preserve">
+    <value>Within 7 days of</value>
+  </data>
+</root>

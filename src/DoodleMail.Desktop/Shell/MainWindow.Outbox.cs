@@ -151,15 +151,15 @@ namespace DoodleMail.Desktop {
 				ShowSubmission ();
 				Status.Text = notice;
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				Status.Text = "Cannot refresh delivery status: " + ex.Message;
+				Status.Text = string.Format (Localization.Shell.CannotRefreshDeliveryStatus, ex.Message);
 			}
 		}
 
 		async Task<bool> OfferUndoSendAsync (ArchiveRow row, DateTimeOffset deadline, TimeSpan delay)
 		{
-			var title = string.IsNullOrWhiteSpace (row.Subject) ? "(No subject)" : row.Subject;
+			var title = string.IsNullOrWhiteSpace (row.Subject) ? Localization.Outbox.NoSubject : row.Subject;
 			var notice = new CountdownNotice (title, deadline, delay,
-				seconds => seconds == 1 ? "Sending in 1 second" : $"Sending in {seconds} seconds", "Undo", "Send now");
+				seconds => Plural.Format (nameof (Localization.Counts.SendingInOther), seconds), Localization.Outbox.Undo, Localization.Outbox.SendNow);
 			bool? undo;
 
 			ActionNotices.Items.Insert (0, notice);
@@ -187,8 +187,8 @@ namespace DoodleMail.Desktop {
 
 				return undo.Value;
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				await MessageBox.ShowAsync (this, "Check Outbox or Sent before sending again. " + ex.Message,
-					undo.Value ? "Cannot undo send" : "Cannot send now", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CheckOutboxOrSentBeforeSendingAgain, ex.Message),
+					undo.Value ? Localization.Shell.CannotUndoSend : Localization.Shell.CannotSendNow, MessageBoxButton.OK, MessageBoxImage.Error);
 				return false;
 			}
 		}
@@ -208,13 +208,13 @@ namespace DoodleMail.Desktop {
 				if (item == null)
 					return;
 
-				DeliveryDetails.Text = item.Accepted ? "Sent; waiting to file in Sent." : item.Claimed ? "Sending…" : item.Error != null ? "On hold: " + item.Error :
-					item.SendAt > DateTimeOffset.UtcNow ? $"Scheduled for {item.SendAt.ToLocalTime ():f}" : "Waiting to send";
+				DeliveryDetails.Text = item.Accepted ? Localization.Shell.SentWaitingToFileInSent : item.Claimed ? Localization.Shell.Sending : item.Error != null ? string.Format (Localization.Outbox.OnHold, item.Error) :
+					item.SendAt > DateTimeOffset.UtcNow ? string.Format (Localization.Shell.ScheduledFor, item.SendAt.ToLocalTime ()) : Localization.Shell.WaitingToSend;
 
 				if (!item.Claimed && item.Error != null)
 					RetryDelivery.IsVisible = true;
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				DeliveryDetails.Text = "Cannot read delivery status: " + ex.Message;
+				DeliveryDetails.Text = string.Format (Localization.Shell.CannotReadDeliveryStatus, ex.Message);
 			}
 
 			DeliveryPanel.IsVisible = true;
@@ -225,8 +225,8 @@ namespace DoodleMail.Desktop {
 			if (location.Kind != Destination.Outbox || Messages.SelectedItem is not ArchiveRow row)
 				return;
 
-			if (await MessageBox.ShowAsync (this, "If the SMTP connection was interrupted, the server may already have accepted this message. Send it now?",
-				"Retry delivery", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+			if (await MessageBox.ShowAsync (this, Localization.Shell.IfTheSMTPConnectionWasInterruptedTheServer,
+				Localization.Shell.RetryDeliveryLabel, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
 			try {
@@ -234,7 +234,7 @@ namespace DoodleMail.Desktop {
 
 				OnRefreshFolder (sender, e);
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot retry delivery", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotRetryDelivery, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 	}

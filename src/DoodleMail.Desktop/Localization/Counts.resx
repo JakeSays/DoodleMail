@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ArchivedOne" xml:space="preserve">
+    <value>Archived {0:N0} message.</value>
+  </data>
+  <data name="ArchivedOther" xml:space="preserve">
+    <value>Archived {0:N0} messages.</value>
+  </data>
+  <data name="CachedMatchesOne" xml:space="preserve">
+    <value>{0:N0} cached match</value>
+  </data>
+  <data name="CachedMatchesOther" xml:space="preserve">
+    <value>{0:N0} cached matches</value>
+  </data>
+  <data name="CopyContactsOne" xml:space="preserve">
+    <value>Copy {0} contact from {1} to {2}?</value>
+  </data>
+  <data name="CopyContactsOther" xml:space="preserve">
+    <value>Copy {0} contacts from {1} to {2}?</value>
+  </data>
+  <data name="CopiedContactsOne" xml:space="preserve">
+    <value>{1} of {0} contact copied to {2}.</value>
+  </data>
+  <data name="CopiedContactsOther" xml:space="preserve">
+    <value>{1} of {0} contacts copied to {2}.</value>
+  </data>
+  <data name="CopyOne" xml:space="preserve">
+    <value>Copy {0:N0} message to {1}</value>
+  </data>
+  <data name="CopyOther" xml:space="preserve">
+    <value>Copy {0:N0} messages to {1}</value>
+  </data>
+  <data name="DateMessagesOne" xml:space="preserve">
+    <value>{1} · {0:N0} message</value>
+  </data>
+  <data name="DateMessagesOther" xml:space="preserve">
+    <value>{1} · {0:N0} messages</value>
+  </data>
+  <data name="DeletedOne" xml:space="preserve">
+    <value>Deleted {0:N0} message.</value>
+  </data>
+  <data name="DeletedOther" xml:space="preserve">
+    <value>Deleted {0:N0} messages.</value>
+  </data>
+  <data name="FolderMatchesOne" xml:space="preserve">
+    <value>{0:N0} match in {1}.</value>
+  </data>
+  <data name="FolderMatchesOther" xml:space="preserve">
+    <value>{0:N0} matches in {1}.</value>
+  </data>
+  <data name="FoldersOne" xml:space="preserve">
+    <value>{1:N0} of {0:N0} folder searched</value>
+  </data>
+  <data name="FoldersOther" xml:space="preserve">
+    <value>{1:N0} of {0:N0} folders searched</value>
+  </data>
+  <data name="ImageErrorsOne" xml:space="preserve">
+    <value>{0} remote image could not be loaded: {1}.</value>
+  </data>
+  <data name="ImageErrorsOther" xml:space="preserve">
+    <value>{0} remote images could not be loaded: {1}.</value>
+  </data>
+  <data name="ImportContactsOne" xml:space="preserve">
+    <value>Import {0} new contact into {1}?
+
+Existing contacts will not be merged or replaced.</value>
+  </data>
+  <data name="ImportContactsOther" xml:space="preserve">
+    <value>Import {0} new contacts into {1}?
+
+Existing contacts will not be merged or replaced.</value>
+  </data>
+  <data name="InboxOne" xml:space="preserve">
+    <value>{0:N0} message in Unified Inbox.</value>
+  </data>
+  <data name="InboxOther" xml:space="preserve">
+    <value>{0:N0} messages in Unified Inbox.</value>
+  </data>
+  <data name="ListedFoldersOne" xml:space="preserve">
+    <value>{1:N0} of {0:N0} listed folder searched</value>
+  </data>
+  <data name="ListedFoldersOther" xml:space="preserve">
+    <value>{1:N0} of {0:N0} listed folders searched</value>
+  </data>
+  <data name="MarkedForDeletionOne" xml:space="preserve">
+    <value>Marked for deletion: {0:N0} message.</value>
+  </data>
+  <data name="MarkedForDeletionOther" xml:space="preserve">
+    <value>Marked for deletion: {0:N0} messages.</value>
+  </data>
+  <data name="MatchesOne" xml:space="preserve">
+    <value>{0:N0} match</value>
+  </data>
+  <data name="MatchesOther" xml:space="preserve">
+    <value>{0:N0} matches</value>
+  </data>
+  <data name="MembersOne" xml:space="preserve">
+    <value>{0} member</value>
+  </data>
+  <data name="MembersOther" xml:space="preserve">
+    <value>{0} members</value>
+  </data>
+  <data name="MoveOne" xml:space="preserve">
+    <value>Move {0:N0} message to {1}</value>
+  </data>
+  <data name="MoveOther" xml:space="preserve">
+    <value>Move {0:N0} messages to {1}</value>
+  </data>
+  <data name="NewMessagesOne" xml:space="preserve">
+    <value>{0:N0} new message</value>
+  </data>
+  <data name="NewMessagesOther" xml:space="preserve">
+    <value>{0:N0} new messages</value>
+  </data>
+  <data name="PartialInboxOne" xml:space="preserve">
+    <value>{0:N0} message in Unified Inbox (partial).</value>
+  </data>
+  <data name="PartialInboxOther" xml:space="preserve">
+    <value>{0:N0} messages in Unified Inbox (partial).</value>
+  </data>
+  <data name="PartialMatchesOne" xml:space="preserve">
+    <value>{0:N0} cached match (partial) in {1}.</value>
+  </data>
+  <data name="PartialMatchesOther" xml:space="preserve">
+    <value>{0:N0} cached matches (partial) in {1}.</value>
+  </data>
+  <data name="PartialMessagesOne" xml:space="preserve">
+    <value>{0:N0} cached message (partial) in {1}.</value>
+  </data>
+  <data name="PartialMessagesOther" xml:space="preserve">
+    <value>{0:N0} cached messages (partial) in {1}.</value>
+  </data>
+  <data name="SecondsOne" xml:space="preserve">
+    <value>{0} second</value>
+  </data>
+  <data name="SecondsOther" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="SendingInOne" xml:space="preserve">
+    <value>Sending in {0} second</value>
+  </data>
+  <data name="SendingInOther" xml:space="preserve">
+    <value>Sending in {0} seconds</value>
+  </data>
+  <data name="ServerCheckOne" xml:space="preserve">
+    <value>Waiting for the server to check {0:N0} message...</value>
+  </data>
+  <data name="ServerCheckOther" xml:space="preserve">
+    <value>Waiting for the server to check {0:N0} messages...</value>
+  </data>
+  <data name="SynchronizedOne" xml:space="preserve">
+    <value>{1:N0} of {0:N0} message summary synchronized</value>
+  </data>
+  <data name="SynchronizedOther" xml:space="preserve">
+    <value>{1:N0} of {0:N0} message summaries synchronized</value>
+  </data>
+  <data name="UnsubscribeOne" xml:space="preserve">
+    <value>Unsubscribe from {1} and delete {0:N0} message in "{2}"?</value>
+  </data>
+  <data name="UnsubscribeOther" xml:space="preserve">
+    <value>Unsubscribe from {1} and delete {0:N0} messages in "{2}"?</value>
+  </data>
+  <data name="ShownMatchesOne" xml:space="preserve">
+    <value>{1:N0} of {0:N0} match</value>
+  </data>
+  <data name="ShownMatchesOther" xml:space="preserve">
+    <value>{1:N0} of {0:N0} matches</value>
+  </data>
+  <data name="KeyserverOne" xml:space="preserve">
+    <value>Keyserver returned {0} key. Select a key to import.</value>
+  </data>
+  <data name="KeyserverOther" xml:space="preserve">
+    <value>Keyserver returned {0} keys. Select a key to import.</value>
+  </data>
+</root>

@@ -44,8 +44,8 @@ namespace DoodleMail.Desktop {
 
 			var label = target.Account == null ? $"{target.Folder} (Local Folders)" : $"{target.Folder} ({target.Account.Login})";
 
-			if (await MessageBox.ShowAsync (this, $"Permanently delete all messages in {label}, not just those shown? Subfolders will not be changed.",
-				"Empty folder", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+			if (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.PermanentlyDeleteAllMessagesInNotJustThose, label),
+				Localization.Shell.EmptyFolder, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
 			emptyingFolder = target;
@@ -76,7 +76,7 @@ namespace DoodleMail.Desktop {
 					}
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException) {
-					await MessageBox.ShowAsync (this, $"Could not finish emptying {label}: {ex.Message}", "Empty folder",
+					await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CouldNotFinishEmptying, label, ex.Message), Localization.Shell.EmptyFolder,
 						MessageBoxButton.OK, MessageBoxImage.Error);
 				} finally {
 					emptyingFolder = null;
@@ -101,7 +101,7 @@ namespace DoodleMail.Desktop {
 			Messages.ItemsSource = null;
 			Body.ShowEmpty ();
 			UpdateFilingButtons ();
-			Status.Text = $"Emptying {target.Folder}...";
+			Status.Text = string.Format (Localization.Shell.Emptying, target.Folder);
 		}
 
 		void Populate (List<MailAccount> profiles)
@@ -220,10 +220,10 @@ namespace DoodleMail.Desktop {
 				return;
 
 			if (total.HasValue)
-				FolderTotal.Text = $"Messages: {total.Value:N0}";
+				FolderTotal.Text = string.Format (Localization.Shell.MessagesFormat, total.Value);
 
 			if (unread.HasValue)
-				FolderUnread.Text = $"Unread: {unread.Value:N0}";
+				FolderUnread.Text = string.Format (Localization.Shell.Unread, unread.Value);
 		}
 
 		LocalFolder GetLocalFolder (Location target)
@@ -273,7 +273,7 @@ namespace DoodleMail.Desktop {
 				FolderTree.AddLocalFolder (folder);
 				FolderTree.Select (new Location (Destination.Local, Folder: folder.Name, LocalId: folder.Id));
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot create local folder", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotCreateLocalFolder, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -306,8 +306,8 @@ namespace DoodleMail.Desktop {
 				var target = junkTarget;
 				var groups = SelectedHits ();
 
-				if (Messages.SelectedResult is { } all && await MessageBox.ShowAsync (this, $"Move all {all.Count:N0} messages to Junk?",
-					"Move to Junk", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+				if (Messages.SelectedResult is { } all && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.MoveAllMessagesToJunk, all.Count),
+					Localization.Shell.MoveToJunk, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
 				if (search == state && target == junkTarget && CanFileSelected (target))
@@ -336,7 +336,7 @@ namespace DoodleMail.Desktop {
 				UpdateLocalCounts ();
 				OnRefreshFolder (this, new RoutedEventArgs ());
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot file message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotFileMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -349,7 +349,7 @@ namespace DoodleMail.Desktop {
 			if (Messages.SelectedItem is not IFolderEntry selected || Membership (selected) is not ArchiveRow row)
 				return;
 
-			if (await MessageBox.ShowAsync (this, $"Permanently remove “{row.Subject}” from this local folder?", "Delete local message",
+			if (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.PermanentlyRemoveFromThisLocalFolder, row.Subject), Localization.Shell.DeleteLocalMessage,
 				MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
@@ -359,7 +359,7 @@ namespace DoodleMail.Desktop {
 				UpdateLocalCounts ();
 				OnRefreshFolder (sender, e);
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot delete message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotDeleteMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -370,7 +370,7 @@ namespace DoodleMail.Desktop {
 			try {
 				book.SetFolderExpanded (key, expanded);
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot save folder expansion: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveFolderExpansion, ex.Message);
 			}
 		}
 
@@ -403,8 +403,8 @@ namespace DoodleMail.Desktop {
 			DeliveryPanel.IsVisible = false;
 
 			if (selected != location || !FolderTotals.IsHitTestVisible) {
-				FolderTotal.Text = "Messages: —";
-				FolderUnread.Text = "Unread: —";
+				FolderTotal.Text = Localization.Shell.MessagesLabel;
+				FolderUnread.Text = Localization.Shell.UnreadLabel;
 			}
 
 			FolderTotals.IsHitTestVisible = selected != null;
@@ -474,7 +474,7 @@ namespace DoodleMail.Desktop {
 					if (book.FolderUnreadCounts (selected.Account!.Id).TryGetValue (selected.Folder, out int unread))
 						SetFolderTotals (selected, unread: unread);
 				} catch (Exception ex) when (IsMailError (ex)) {
-					Status.Text = $"Cannot read saved folder counts: {ex.Message}";
+					Status.Text = string.Format (Localization.Shell.CannotReadSavedFolderCounts, ex.Message);
 				}
 
 				return;

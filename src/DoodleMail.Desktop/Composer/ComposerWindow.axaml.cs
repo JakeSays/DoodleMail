@@ -231,7 +231,7 @@ namespace DoodleMail.Desktop {
 				draftOwner = identities.FirstOrDefault (identity => identity.Account.Id == preferred?.Id)?.Account;
 
 			if (identities.Count == 0)
-				Status.Text = "No sending account is configured. You can still save a local draft.";
+				Status.Text = Localization.Composer.NoSendingAccountIsConfiguredYouCanStill;
 
 			ToField.Text = editingDraft ? ComposerMessage.DraftAddresses (initial!, HeaderId.To) : ComposerMessage.FormatRecipients (initial?.To ?? []);
 			CcField.Text = editingDraft ? ComposerMessage.DraftAddresses (initial!, HeaderId.Cc) : ComposerMessage.FormatRecipients (initial?.Cc ?? []);
@@ -268,7 +268,7 @@ namespace DoodleMail.Desktop {
 			FormatList.SelectedIndex = (editingDraft ? draftHtml != null : Preferences.User.DefaultComposeFormat == TextFormat.Html) ? 0 : 1;
 
 			if (editingDraft) {
-				Status.Text = "Editing saved draft." +
+				Status.Text = Localization.Composer.EditingSavedDraft +
 					(SelectedSender == null ? " Choose an available From address before sending." : "");
 			}
 
@@ -439,7 +439,7 @@ namespace DoodleMail.Desktop {
 					identity.Address.Equals (selected.Address, StringComparison.OrdinalIgnoreCase));
 				UpdateFolderSettings ();
 			} catch (Exception ex) when (MainWindow.IsConnectionError (ex)) {
-				Status.Text = "Cannot reload sending identities: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotReloadSendingIdentities, ex.Message);
 			}
 		}
 
@@ -479,7 +479,7 @@ namespace DoodleMail.Desktop {
 				try {
 					BodyField.Text = plainSnapshot = await HtmlField.GetTextAsync ();
 				} catch (Exception ex) when (ex is OperationCanceledException or TimeoutException) {
-					Status.Text = "Cannot convert the formatted body: " + ex.Message;
+					Status.Text = string.Format (Localization.Composer.CannotConvertTheFormattedBody, ex.Message);
 				}
 			}
 
@@ -565,8 +565,8 @@ namespace DoodleMail.Desktop {
 			EncryptionTipRow.IsVisible = EncryptedShield.IsVisible;
 			SigningTipRow.IsVisible = SigningSeal.IsVisible;
 			NoSecurityTip.IsVisible = !EncryptionTipRow.IsVisible && !SigningTipRow.IsVisible;
-			EncryptionTipText.Text = encrypt ? "Encrypt with S/MIME." : pgpRequired ? "Encrypt with OpenPGP." : "Automatically encrypt with OpenPGP.";
-			SigningTipText.Text = sign ? "Digitally sign using S/MIME." : "Digitally sign using OpenPGP.";
+			EncryptionTipText.Text = encrypt ? Localization.Composer.EncryptWithSMIME : pgpRequired ? Localization.Composer.EncryptWithOpenPGP : Localization.Composer.AutomaticallyEncryptWithOpenPGP;
+			SigningTipText.Text = sign ? Localization.Composer.DigitallySignUsingSMIME : Localization.Composer.DigitallySignUsingOpenPGP;
 
 			var description = "Message security:" + (EncryptionTipRow.IsVisible ? " " + EncryptionTipText.Text : string.Empty) +
 				(SigningTipRow.IsVisible ? " " + SigningTipText.Text : string.Empty) + (NoSecurityTip.IsVisible ? " " + NoSecurityTip.Text : string.Empty);
@@ -648,13 +648,13 @@ namespace DoodleMail.Desktop {
 					menu.Items.Add (item);
 				}
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				Status.Text = "Cannot read signatures: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotReadSignatures, ex.Message);
 			}
 
 			if (menu.Items.Count > 0)
 				menu.Items.Add (new Separator ());
 
-			var manage = new MenuItem { Header = "Signatures...", IsEnabled = OpenMailSettings != null };
+			var manage = new MenuItem { Header = Localization.Composer.SignaturesLabel, IsEnabled = OpenMailSettings != null };
 			manage.Click += (_, _) => OpenMailSettings?.Invoke (this, true);
 			menu.Items.Add (manage);
 		}
@@ -673,7 +673,7 @@ namespace DoodleMail.Desktop {
 					BodyField.Focus ();
 				}
 			} catch (Exception ex) when (ex is ArgumentException or IOException or FormatException or NotSupportedException) {
-				Status.Text = "Cannot insert signature: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotInsertSignature, ex.Message);
 			}
 		}
 
@@ -702,7 +702,7 @@ namespace DoodleMail.Desktop {
 				BodyField.Text = body[..^suffix.Length] + plainSignature + quote;
 				BodyField.CaretIndex = Math.Min (caret, body.Length - suffix.Length);
 			} catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or FormatException or NotSupportedException) {
-				Status.Text = "Cannot load the default signature: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotLoadTheDefaultSignature, ex.Message);
 			}
 		}
 
@@ -710,8 +710,8 @@ namespace DoodleMail.Desktop {
 		{
 			var files = await StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
 				AllowMultiple = true,
-				Title = "Attach file",
-				FileTypeFilter = [new FilePickerFileType ("All files") { Patterns = ["*"] }]
+				Title = Localization.Composer.AttachFile,
+				FileTypeFilter = [new FilePickerFileType (Localization.Composer.AllFiles) { Patterns = ["*"] }]
 			});
 
 			try {
@@ -723,7 +723,7 @@ namespace DoodleMail.Desktop {
 					editVersion++;
 				}
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				Status.Text = "Cannot attach file: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotAttachFile, ex.Message);
 			}
 
 			UpdateAttachments ();
@@ -747,7 +747,7 @@ namespace DoodleMail.Desktop {
 				e.Cancel = true;
 				if (foregroundSave != null) {
 					foregroundSave.Cancel ();
-					Status.Text = "Stopping preparation if the message has not yet been filed…";
+					Status.Text = Localization.Composer.StoppingPreparationIfTheMessageHasNotYet;
 				}
 				return;
 			}
@@ -840,7 +840,7 @@ namespace DoodleMail.Desktop {
 					Queued = false;
 					savedVersion = -1;
 					DraftSavedAt.Text = string.Empty;
-					Status.Text = "Send canceled.";
+					Status.Text = Localization.Composer.SendCanceled;
 					Show ();
 					autosave.Start ();
 					Activate ();
@@ -910,7 +910,7 @@ namespace DoodleMail.Desktop {
 				if (backgroundSave != null)
 					await backgroundSave;
 				if (stop.IsCancellationRequested)
-					return Status.Text = "Canceled. Your message is still open.";
+					return Status.Text = Localization.Composer.CanceledYourMessageIsStillOpen;
 				if (draft && revision != null && savedVersion == editVersion)
 					return null;
 				return await PersistAsync (draft, scheduled, stop.Token);
@@ -960,7 +960,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				var file = await StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
-					Title = "Save message as",
+					Title = Localization.Composer.SaveMessageAs,
 					SuggestedFileName = ReaderAttachment.MessageFileName (SubjectField.Text ?? string.Empty),
 					DefaultExtension = "eml",
 					ShowOverwritePrompt = true,
@@ -980,13 +980,13 @@ namespace DoodleMail.Desktop {
 
 				var message = await CaptureMessageAsync (true);
 
-				Status.Text = "Exporting message…";
+				Status.Text = Localization.Composer.ExportingMessage;
 				await Task.Run (() => message.ExportTo (path, stop.Token));
-				Status.Text = "Message exported.";
+				Status.Text = Localization.Composer.MessageExported;
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
-				Status.Text = "Export canceled.";
+				Status.Text = Localization.Composer.ExportCanceled;
 			} catch (Exception ex) when (OpenPgpProfile.IsKeyError (ex) || ex is TimeoutException) {
-				Status.Text = "Cannot export message: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotExportMessage, ex.Message);
 			} finally {
 				foregroundSave = null;
 				Editor.IsEnabled = true;
@@ -1000,7 +1000,7 @@ namespace DoodleMail.Desktop {
 			long version = editVersion;
 			char[]? passphrase = null;
 
-			Status.Text = draft ? "Saving draft…" : scheduled.HasValue ? "Scheduling message…" : "Preparing to send…";
+			Status.Text = draft ? Localization.Composer.SavingDraft : scheduled.HasValue ? Localization.Composer.SchedulingMessage : Localization.Composer.PreparingToSend;
 
 			try {
 				var message = await CaptureMessageAsync (draft);
@@ -1021,7 +1021,7 @@ namespace DoodleMail.Desktop {
 					passphrase = await dialog.ShowDialog<char[]?> (owner);
 
 					if (passphrase == null)
-						return Status.Text = "Signing canceled. Your message has not been queued.";
+						return Status.Text = Localization.Composer.SigningCanceledYourMessageHasNotBeenQueued;
 
 					signer = (body, cancellationToken) => {
 						var key = keys.GetPersonalSigningKey (account.Id, mailbox, fingerprint, OpenPgpProfile.UnprotectSecret);
@@ -1039,7 +1039,7 @@ namespace DoodleMail.Desktop {
 						var dialog = new EncryptionProblemsWindow (message.Encrypt ? "S/MIME" : "OpenPGP", check.Problems);
 						await dialog.ShowDialog (owner);
 						RefreshRecipientLocks ();
-						return Status.Text = "Encryption is required. Your message has not been queued.";
+						return Status.Text = Localization.Composer.EncryptionIsRequiredYourMessageHasNotBeen;
 					}
 
 					plan = check.Plan;
@@ -1059,17 +1059,18 @@ namespace DoodleMail.Desktop {
 						: new DraftRevision (row.EmailId, row.Uid);
 					savedVersion = version;
 					SavedDraft = true;
-					DraftSavedAt.Text = $"Draft saved at {DateTime.Now:t}";
-					Status.Text = version == editVersion ? "" : "Newer edits are not saved yet.";
+					DraftSavedAt.Text = string.Format (Localization.Composer.DraftSavedAt, DateTime.Now);
+					Status.Text = version == editVersion ? "" : Localization.Composer.NewerEditsAreNotSavedYet;
 				}
 
 				return null;
 			} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-				return Status.Text = "Canceled. Your message is still open.";
+				return Status.Text = Localization.Composer.CanceledYourMessageIsStillOpen;
 			} catch (Exception ex) when (OpenPgpProfile.IsKeyError (ex) || ex is TimeoutException) {
 				if (!draft)
 					RefreshRecipientLocks ();
-				return Status.Text = (draft ? "Cannot save draft: " : scheduled.HasValue ? "Cannot schedule message: " : "Cannot send message: ") + ex.Message;
+				return Status.Text = string.Format (draft ? Localization.Composer.CannotSaveDraft :
+					scheduled.HasValue ? Localization.Composer.CannotScheduleMessage : Localization.Composer.CannotSendMessage, ex.Message);
 			} finally {
 				if (passphrase != null)
 					Array.Clear (passphrase);

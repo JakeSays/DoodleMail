@@ -889,7 +889,7 @@ namespace DoodleMail.Desktop {
 					UpdateConversationSurface (false);
 					Navigate ();
 				} else {
-					Notice.Text = string.IsNullOrWhiteSpace (summary.Preview) ? "Loading message..." : summary.Preview;
+					Notice.Text = string.IsNullOrWhiteSpace (summary.Preview) ? Localization.Reader.LoadingMessage : summary.Preview;
 				}
 			}
 
@@ -1112,7 +1112,7 @@ namespace DoodleMail.Desktop {
 
 			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
 			var save = new MenuItem {
-				Header = "_Save as...",
+				Header = Localization.Reader.SaveAs,
 				Icon = new PathIcon { Width = 16, Height = 16, Data = (Geometry?) App.Current.Resource ("Save") }
 			};
 
@@ -1167,7 +1167,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				var file = await TopLevel.GetTopLevel (this)!.StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
-					Title = "Save attachment as",
+					Title = Localization.Reader.SaveAttachmentAs,
 					SuggestedFileName = attachment.Name,
 					ShowOverwritePrompt = true,
 					FileTypeChoices = [new FilePickerFileType ("All files") { Patterns = ["*"] }],
@@ -1182,7 +1182,7 @@ namespace DoodleMail.Desktop {
 				await Task.Run (() => attachment.Save (stream, destination));
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or ArgumentException or
 				InvalidOperationException or NotSupportedException or SqliteException) {
-				await MessageBox.ShowAsync (owner, ex.Message, "Cannot save attachment", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (owner, ex.Message, Localization.Reader.CannotSaveAttachment, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -1328,7 +1328,7 @@ namespace DoodleMail.Desktop {
 				}
 
 				state.Status = failed == 0 ? string.Empty :
-					$"{failed} remote {(failed == 1 ? "image" : "images")} could not be loaded: {string.Join ("; ", reasons.Order ())}.";
+					Plural.Format (nameof (Localization.Counts.ImageErrorsOther), failed, string.Join ("; ", reasons.Order ()));
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 			} finally {
 				state.Loading = null;
@@ -1548,7 +1548,7 @@ namespace DoodleMail.Desktop {
 		{
 			var source = originalSource ?? throw new InvalidOperationException ("The message is not ready to save.");
 			var file = await owner.StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
-				Title = "Save message as",
+				Title = Localization.Reader.SaveMessageAs,
 				SuggestedFileName = ReaderAttachment.MessageFileName (Subject.Text ?? string.Empty),
 				DefaultExtension = "eml",
 				ShowOverwritePrompt = true,
@@ -1641,7 +1641,7 @@ namespace DoodleMail.Desktop {
 					var error = ex is UnauthorizedAccessException ? "Could not unlock the personal key. Check its passphrase." : "Cannot unlock message: " + ex.Message;
 
 					if (sharedDocument && PageVisible)
-						await MessageBox.ShowAsync (owner, error, "Cannot unlock message", MessageBoxButton.OK, MessageBoxImage.Error);
+						await MessageBox.ShowAsync (owner, error, Localization.Reader.CannotUnlockMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 					else
 						Notice.Text = error;
 				}

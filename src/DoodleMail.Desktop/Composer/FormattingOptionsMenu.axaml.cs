@@ -98,10 +98,10 @@ namespace DoodleMail.Desktop {
 		internal void PopulateHighlightPalette (ContextMenu palette)
 		{
 			var app = App.Current;
-			var reset = new MenuItem { Header = "No color", Theme = (ControlTheme) app.Resource ("PaletteRow")! };
+			var reset = new MenuItem { Header = Localization.Composer.NoColor, Theme = (ControlTheme) app.Resource ("PaletteRow")! };
 
 			palette.ItemsPanel = (ITemplate<Panel?>) app.Resource ("ColorPalettePanel")!;
-			palette.Items.Add (new MenuItem { Header = "Text highlight color", Theme = (ControlTheme) app.Resource ("PaletteTitle")! });
+			palette.Items.Add (new MenuItem { Header = Localization.Composer.TextHighlightColor, Theme = (ControlTheme) app.Resource ("PaletteTitle")! });
 			palette.Items.Add (new Separator { Theme = (ControlTheme) app.Resource ("PaletteDivider")! });
 			reset.Click += OnClearHighlight;
 			palette.Items.Add (reset);

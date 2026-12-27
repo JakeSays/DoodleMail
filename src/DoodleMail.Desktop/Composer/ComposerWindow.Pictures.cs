@@ -30,8 +30,8 @@ namespace DoodleMail.Desktop {
 				return;
 
 			var files = await top.StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-				Title = "Insert picture",
-				FileTypeFilter = [new FilePickerFileType ("Pictures") {
+				Title = Localization.Composer.InsertPicture,
+				FileTypeFilter = [new FilePickerFileType (Localization.Composer.Pictures) {
 					Patterns = ["*.png", "*.apng", "*.jpg", "*.jpeg", "*.jpe", "*.jfif", "*.pjp", "*.pjpeg", "*.gif", "*.bmp", "*.ico", "*.tif", "*.tiff", "*.webp"]
 				}]
 			});
@@ -46,7 +46,7 @@ namespace DoodleMail.Desktop {
 				editor.InsertPicture (picture, width);
 				editor.FocusEditor ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException or ArgumentException) {
-				status.Text = "Cannot insert picture: " + ex.Message;
+				status.Text = string.Format (Localization.Composer.CannotInsertPicture, ex.Message);
 			}
 		}
 

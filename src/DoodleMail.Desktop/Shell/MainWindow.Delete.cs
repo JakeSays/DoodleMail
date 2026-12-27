@@ -128,7 +128,7 @@ namespace DoodleMail.Desktop {
 
 			bool archiving = role == SpecialFolder.Archive;
 			var localDestination = archiving ? archiveTarget : trashTarget;
-			string verb = archiving ? "Archive" : "Delete";
+			string verb = archiving ? Localization.Common.Archive : Localization.Common.Delete;
 			var result = clicked == null ? Messages.SelectedResult : null;
 			var ranges = clicked == null ? Messages.SelectedRanges : [];
 			var target = location;
@@ -139,12 +139,12 @@ namespace DoodleMail.Desktop {
 				var movable = hits.Where (item => CanMoveHit (item.Folder, role)).ToArray ();
 
 				if (movable.Length == 0) {
-					Status.Text = $"The selected messages are already in {role}.";
+					Status.Text = string.Format (Localization.Shell.TheSelectedMessagesAreAlreadyIn, role);
 					return;
 				}
 
-				if (clicked == null && result != null && await MessageBox.ShowAsync (this, $"{verb} {movable.Sum (group => group.Count):N0} messages across folders?",
-					$"{verb} messages", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+				if (clicked == null && result != null && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.MessagesAcrossFolders, verb, movable.Sum (group => group.Count)),
+					string.Format (Localization.Shell.ActionMessages, verb), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
 				if (search == state && SearchHitsReady && !movingSelection)
@@ -164,12 +164,12 @@ namespace DoodleMail.Desktop {
 			bool remote = IsRemote;
 
 			if (replies == null) {
-				Status.Text = $"Cannot {verb.ToLowerInvariant ()} an incomplete conversation. Wait for conversations to finish loading or refresh the folder.";
+				Status.Text = archiving ? Localization.Shell.IncompleteArchive : Localization.Shell.IncompleteDelete;
 				return;
 			}
 
-			if (clicked == null && Messages.SelectedResult != null && await MessageBox.ShowAsync (this, $"{verb} all {result!.Count:N0} messages in this result?",
-				$"{verb} messages", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+			if (clicked == null && Messages.SelectedResult != null && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.AllMessagesInThisResult, verb, result!.Count),
+				string.Format (Localization.Shell.ActionMessages, verb), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
 			var selected = Messages.SelectedResult == null && (clicked == null || Messages.SelectedCount == 1 &&
@@ -188,7 +188,7 @@ namespace DoodleMail.Desktop {
 				SetMovePreview (preview, archiving || !FolderActions.MarksDeletedInPlace (session));
 
 			UpdateFilingButtons ();
-			Status.Text = archiving ? "Archiving selected messages..." : "Deleting selected messages...";
+			Status.Text = archiving ? Localization.Shell.ArchivingSelectedMessages : Localization.Shell.DeletingSelectedMessages;
 
 			QueueFolderWork (async previous => {
 				using var context = timing.Activate ();
@@ -246,11 +246,11 @@ namespace DoodleMail.Desktop {
 					timing.Mark ("confirmed");
 
 					if (location == target) {
-						string action = archiving ? "Archived" : destination == null ? "Marked for deletion:" : "Deleted";
+						var action = archiving ? nameof (Localization.Counts.ArchivedOther) :
+							destination == null ? nameof (Localization.Counts.MarkedForDeletionOther) : nameof (Localization.Counts.DeletedOther);
 
 						Status.Text = "";
-
-						ShowActionConfirmation ($"{action} {ids.Count:N0} {(ids.Count == 1 ? "message" : "messages")}.");
+						ShowActionConfirmation (Plural.Format (action, ids.Count));
 					}
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException or ArgumentException) {
@@ -264,7 +264,7 @@ namespace DoodleMail.Desktop {
 					if (location == target)
 						Status.Text = message;
 
-					await MessageBox.ShowAsync (this, message, $"{verb} messages", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, message, string.Format (Localization.Shell.ActionMessages, verb), MessageBoxButton.OK, MessageBoxImage.Error);
 				} finally {
 					movingSelection = false;
 					UpdateFilingButtons ();

@@ -2,33 +2,34 @@
 
 <UserControl x:Class="DoodleMail.Desktop.ServerSettingsForm"
              xmlns="https://github.com/avaloniaui"
+             xmlns:loc="using:DoodleMail.Desktop.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:DoodleMail.Desktop">
   <StackPanel>
     <StackPanel x:Name="IncomingSection">
-    <TextBlock x:Name="IncomingHeading" Text="Incoming mail (IMAP)" FontWeight="SemiBold" Margin="0,12,0,2"/>
-    <Label Target="{Binding #IncomingUser}">Username</Label><TextBox x:Name="IncomingUser"/>
-    <Label x:Name="PasswordLabel" Target="{Binding #IncomingPassword}">_Password</Label>
-    <TextBlock x:Name="SecretHint" IsVisible="False" TextWrapping="Wrap" Text="This account uses browser sign-in, not a saved password."/>
+    <TextBlock x:Name="IncomingHeading" Text="{x:Static loc:Accounts.IncomingMailIMAP}" FontWeight="SemiBold" Margin="0,12,0,2"/>
+    <Label Target="{Binding #IncomingUser}" Content="{x:Static loc:Accounts.Username}"/><TextBox x:Name="IncomingUser"/>
+    <Label x:Name="PasswordLabel" Target="{Binding #IncomingPassword}" Content="{x:Static loc:Accounts.Password}"/>
+    <TextBlock x:Name="SecretHint" IsVisible="False" TextWrapping="Wrap" Text="{x:Static loc:Accounts.ThisAccountUsesBrowserSignInNotA}"/>
     <Border x:Name="PasswordBorder" BorderThickness="1"><local:PasswordReveal x:Name="IncomingPassword"/></Border>
     <Grid Margin="0,6,0,0" ColumnDefinitions="*,96">
-      <StackPanel Margin="0,0,12,0"><Label Target="{Binding #IncomingHost}">_Hostname</Label>
+      <StackPanel Margin="0,0,12,0"><Label Target="{Binding #IncomingHost}" Content="{x:Static loc:Accounts.Hostname}"/>
         <Border x:Name="HostBorder" BorderThickness="1"><TextBox x:Name="IncomingHost"/></Border></StackPanel>
-      <StackPanel Grid.Column="1"><Label Target="{Binding #IncomingPort}">Port</Label>
+      <StackPanel Grid.Column="1"><Label Target="{Binding #IncomingPort}" Content="{x:Static loc:Accounts.Port}"/>
         <Border x:Name="PortBorder" BorderThickness="1"><local:PortBox x:Name="IncomingPort"/></Border></StackPanel>
     </Grid>
-    <Label Target="{Binding #IncomingSecurity}">Secure connection type</Label>
+    <Label Target="{Binding #IncomingSecurity}" Content="{x:Static loc:Accounts.SecureConnectionType}"/>
     <Border x:Name="SecurityBorder" BorderThickness="1"><ComboBox x:Name="IncomingSecurity" HorizontalAlignment="Stretch"/></Border>
     </StackPanel>
     <StackPanel x:Name="OutgoingSection">
-    <TextBlock Text="Outgoing mail (SMTP)" FontWeight="SemiBold" Margin="0,12,0,2"/>
-    <Label Target="{Binding #SmtpUser}">Username</Label><TextBox x:Name="SmtpUser"/>
-    <Label Target="{Binding #SmtpPassword}">Password (optional)</Label><local:PasswordReveal x:Name="SmtpPassword"/>
+    <TextBlock Text="{x:Static loc:Accounts.OutgoingMailSMTP}" FontWeight="SemiBold" Margin="0,12,0,2"/>
+    <Label Target="{Binding #SmtpUser}" Content="{x:Static loc:Accounts.Username}"/><TextBox x:Name="SmtpUser"/>
+    <Label Target="{Binding #SmtpPassword}" Content="{x:Static loc:Accounts.PasswordOptional}"/><local:PasswordReveal x:Name="SmtpPassword"/>
     <Grid Margin="0,6,0,0" ColumnDefinitions="*,96">
-      <StackPanel Margin="0,0,12,0"><Label Target="{Binding #SmtpHost}">Hostname</Label><TextBox x:Name="SmtpHost"/></StackPanel>
-      <StackPanel Grid.Column="1"><Label Target="{Binding #SmtpPort}">Port</Label><local:PortBox x:Name="SmtpPort"/></StackPanel>
+      <StackPanel Margin="0,0,12,0"><Label Target="{Binding #SmtpHost}" Content="{x:Static loc:Accounts.HostnameLabel}"/><TextBox x:Name="SmtpHost"/></StackPanel>
+      <StackPanel Grid.Column="1"><Label Target="{Binding #SmtpPort}" Content="{x:Static loc:Accounts.Port}"/><local:PortBox x:Name="SmtpPort"/></StackPanel>
     </Grid>
-    <Label Target="{Binding #SmtpSecurity}">Secure connection type</Label>
+    <Label Target="{Binding #SmtpSecurity}" Content="{x:Static loc:Accounts.SecureConnectionType}"/>
     <ComboBox x:Name="SmtpSecurity" HorizontalAlignment="Stretch"/>
     </StackPanel>
   </StackPanel>

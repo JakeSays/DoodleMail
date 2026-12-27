@@ -251,7 +251,7 @@ namespace DoodleMail.Desktop {
 				if (version == lookupVersion) {
 					recipientPreview = null;
 					ShowRecipientLocks (null);
-					Status.Text = "Cannot check OpenPGP keys: " + ex.Message;
+					Status.Text = string.Format (Localization.Composer.CannotCheckOpenPGPKeys, ex.Message);
 				}
 			}
 		}

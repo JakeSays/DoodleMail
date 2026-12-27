@@ -26,7 +26,7 @@ namespace DoodleMail.Desktop {
 			readonly SearchOptionsWindow dialog;
 			readonly StackPanel rows = new StackPanel { Spacing = 6 };
 			readonly ComboBox match = new ComboBox { ItemsSource = new[] { "Match all", "Match any" }, SelectedIndex = 0 };
-			readonly CheckBox negate = new CheckBox { Content = "Negate group" };
+			readonly CheckBox negate = new CheckBox { Content = Localization.Folders.NegateGroup };
 
 			/// <summary>
 			/// Creates a group whose conditions are independent of the simple form. Only nested groups can be removed.
@@ -35,8 +35,8 @@ namespace DoodleMail.Desktop {
 			{
 				var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
 				var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-				var add = new Button { Classes = { "MailAction", "add-condition" }, Content = "Add condition" };
-				var group = new Button { Classes = { "MailAction", "add-group" }, Content = "Add group" };
+				var add = new Button { Classes = { "MailAction", "add-condition" }, Content = Localization.Folders.AddCondition };
+				var group = new Button { Classes = { "MailAction", "add-group" }, Content = Localization.Folders.AddGroup };
 
 				this.dialog = dialog;
 				Spacing = 6;
@@ -49,7 +49,7 @@ namespace DoodleMail.Desktop {
 						AddOperand (operand);
 				}
 
-				AutomationProperties.SetName (match, "Match conditions in this group");
+				AutomationProperties.SetName (match, Localization.Folders.MatchConditionsInThisGroup);
 				match.SelectionChanged += (_, _) => dialog.UpdatePreview ();
 				negate.IsCheckedChanged += (_, _) => dialog.UpdatePreview ();
 				header.Children.Add (match);
@@ -172,8 +172,8 @@ namespace DoodleMail.Desktop {
 				Children.Add (choices);
 				Children.Add (remove);
 
-				AutomationProperties.SetName (field, "Search field");
-				AutomationProperties.SetName (comparison, "Comparison");
+				AutomationProperties.SetName (field, Localization.Folders.SearchField);
+				AutomationProperties.SetName (comparison, Localization.Folders.Comparison);
 				SetFields (initial == null ? MailSearchOperator.Find ("from") : initial.Field);
 				UpdateField ();
 
@@ -297,8 +297,8 @@ namespace DoodleMail.Desktop {
 			{
 				var button = new Button { Classes = { "search-calendar" } };
 
-				AutomationProperties.SetName (button, "Choose a date");
-				ToolTip.SetTip (button, "Choose a date");
+				AutomationProperties.SetName (button, Localization.Folders.ChooseADate);
+				ToolTip.SetTip (button, Localization.Folders.ChooseADate);
 				button.Click += (_, _) => {
 					var picker = new SearchDateFlyout (dialog.syntax, input.Text, value => {
 						input.Text = value;

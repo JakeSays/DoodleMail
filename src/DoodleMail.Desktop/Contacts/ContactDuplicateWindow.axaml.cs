@@ -61,7 +61,7 @@ namespace DoodleMail.Desktop {
 			this.provider = provider;
 			this.read = read;
 
-			Heading.Text = $"Copy {name} to {destination}";
+			Heading.Text = string.Format (Localization.Contacts.CopyTo, name, destination);
 
 			var labels = matches.Select (match => string.Join ("  |  ", new[] { match.DisplayName, match.Company,
 				string.Join (", ", match.Addresses.Select (a => a.Address)), ContactDuplicateIndex.MatchReason (incoming, match) }
@@ -69,7 +69,7 @@ namespace DoodleMail.Desktop {
 			var ambiguous = labels.GroupBy (s => s).Where (g => g.Count () > 1).Select (g => g.Key).ToHashSet ();
 
 			Matches.ItemsSource = labels.Select ((s, i) => ambiguous.Contains (s) ? $"{s} ({matches[i].Id})" : s).ToArray ();
-			Notice.Text = "Choose a destination contact to compare, add a separate contact, or skip this one.";
+			Notice.Text = Localization.Contacts.ChooseADestinationContactToCompareAddA;
 			Matches.SelectionChanged += OnMatchChanged;
 
 			if (matches.Length == 1)
@@ -105,7 +105,7 @@ namespace DoodleMail.Desktop {
 			using var stop = new CancellationTokenSource ();
 
 			loading = stop;
-			Notice.Text = "Reading the destination contact...";
+			Notice.Text = Localization.Contacts.ReadingTheDestinationContact;
 
 			try {
 				var latest = await read (matches[Matches.SelectedIndex].Id, stop.Token);
@@ -116,7 +116,7 @@ namespace DoodleMail.Desktop {
 				var reason = ContactDuplicateIndex.MatchReason (incoming, latest.Fields);
 
 				if (reason == null) {
-					Notice.Text = "This contact changed and no longer matches. It will not be overwritten.";
+					Notice.Text = Localization.Contacts.ThisContactChangedAndNoLongerMatchesIt;
 					return;
 				}
 
@@ -126,14 +126,14 @@ namespace DoodleMail.Desktop {
 					AddField (field, latest.Fields);
 
 				reviewed = latest;
-				Notice.Text = comparison.Differences.Count == 0 ? reason + ". No editable field differs." : reason + ". Review the differences below.";
+				Notice.Text = string.Format (comparison.Differences.Count == 0 ? Localization.Contacts.NoEditableFieldDiffers : Localization.Contacts.ReviewTheDifferencesBelow, reason);
 				Merge.IsEnabled = Replace.IsEnabled = true;
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				// Closing or selecting another candidate cancels only this preview.
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 				if (!stop.IsCancellationRequested) {
 					ClearComparison ();
-					Notice.Text = "Cannot review this destination contact: " + ex.Message;
+					Notice.Text = string.Format (Localization.Contacts.CannotReviewThisDestinationContact, ex.Message);
 				}
 			} finally {
 				if (loading == stop)

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <UserControl x:Class="DoodleMail.Desktop.AgentSetup" x:ClassModifier="internal"
-             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:DoodleMail.Desktop">
   <UserControl.Styles>
     <Style Selector="StackPanel.actions">
@@ -22,13 +22,13 @@
   <StackPanel Spacing="8">
     <DockPanel>
       <Button DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Click="OnRefresh"
-              AutomationProperties.Name="Refresh assistants" ToolTip.Tip="Check for installed assistants and configuration changes">
+              AutomationProperties.Name="{x:Static loc:Agents.RefreshAssistants}" ToolTip.Tip="{x:Static loc:Agents.CheckForInstalledAssistantsAndConfigurationChanges}">
         <PathIcon Data="{StaticResource ArrowSync}" Width="16" Height="16"/>
       </Button>
-      <TextBlock Text="AI assistants" Classes="SectionTitle" VerticalAlignment="Center" Margin="0"/>
+      <TextBlock Text="{x:Static loc:Agents.AIAssistants}" Classes="SectionTitle" VerticalAlignment="Center" Margin="0"/>
     </DockPanel>
-    <TextBlock TextWrapping="Wrap">Connect one or more assistants. Setup alone doesn't grant access to mail.</TextBlock>
-    <ItemsControl x:Name="Clients" AutomationProperties.Name="AI assistants">
+    <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Agents.ConnectOneOrMoreAssistantsSetupAloneDoesnt}"/>
+    <ItemsControl x:Name="Clients" AutomationProperties.Name="{x:Static loc:Agents.AIAssistants}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="local:AgentSetup+AssistantRow">
           <Border Padding="6,14,6,13" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
@@ -49,10 +49,10 @@
                 <Button Content="{Binding Action}" Click="OnConnect"
                         AutomationProperties.Name="{Binding ActionName}"
                         IsVisible="{Binding Action, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <Button Content="Remove" Click="OnRemove" IsVisible="{Binding CanRemove}"
-                        AutomationProperties.Name="{Binding Client.Name, StringFormat='Remove Doodle Mail from {0}'}"/>
-                <Button Content="Get app" Click="OnGetApp" IsVisible="{Binding !Client.Detected}"
-                        AutomationProperties.Name="{Binding Client.Name, StringFormat='Get {0}'}"/>
+                <Button Content="{x:Static loc:Agents.Remove}" Click="OnRemove" IsVisible="{Binding CanRemove}"
+                        AutomationProperties.Name="{Binding Client.Name, StringFormat={x:Static loc:Agents.RemoveDoodleMailFrom}}"/>
+                <Button Content="{x:Static loc:Agents.GetApp}" Click="OnGetApp" IsVisible="{Binding !Client.Detected}"
+                        AutomationProperties.Name="{Binding Client.Name, StringFormat={x:Static loc:Agents.Get}}"/>
               </StackPanel>
             </Grid>
           </Border>
@@ -61,11 +61,11 @@
     </ItemsControl>
     <TextBlock x:Name="Feedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-    <Expander Header="Other apps and manual setup" HorizontalAlignment="Stretch">
+    <Expander Header="{x:Static loc:Agents.OtherAppsAndManualSetup}" HorizontalAlignment="Stretch">
       <StackPanel Spacing="8">
-        <TextBlock TextWrapping="Wrap">In an app that supports local MCP servers, add a stdio server named doodlemail. Use this command with no arguments:</TextBlock>
+        <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Agents.InAnAppThatSupportsLocalMCPServers}"/>
         <SelectableTextBlock x:Name="Command" TextWrapping="Wrap"/>
-        <Button x:Name="Copy" Content="Copy command" Click="OnCopy"/>
+        <Button x:Name="Copy" Content="{x:Static loc:Agents.CopyCommand}" Click="OnCopy"/>
       </StackPanel>
     </Expander>
   </StackPanel>

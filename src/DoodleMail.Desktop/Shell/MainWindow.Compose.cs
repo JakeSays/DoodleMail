@@ -85,7 +85,7 @@ namespace DoodleMail.Desktop {
 			try {
 				await ShowComposerAsync (book.GetSendingIdentities (book.List ()), location.Account ?? lastAccount);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot compose message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotComposeMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -104,7 +104,7 @@ namespace DoodleMail.Desktop {
 
 				await ShowComposerAsync (book.GetSendingIdentities (accounts), preferred, initial);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot share contact", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotShareContact, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -117,7 +117,7 @@ namespace DoodleMail.Desktop {
 
 				await ShowComposerAsync (book.GetSendingIdentities (accounts), preferred, initial, focusSubjectOnOpen: true);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or FormatException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot compose message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotComposeMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -133,7 +133,7 @@ namespace DoodleMail.Desktop {
 					throw new InvalidOperationException ("The system could not open the default web browser.");
 				}
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or FormatException or NotSupportedException or System.ComponentModel.Win32Exception) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot open link", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotOpenLink, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -232,7 +232,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (deliveryStop.IsCancellationRequested) {
 				return;
 			} catch (Exception ex) when (IsConnectionError (ex) || OpenPgpProfile.IsKeyError (ex) || ex is PrivateKeyNotFoundException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot edit draft", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotEditDraft, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				if (preparing) {
 					preparingResponse = false;
@@ -387,7 +387,7 @@ namespace DoodleMail.Desktop {
 					await ShowComposerAsync (identities, preferred, initial, target, response: true, replyTo: replying ? original : null);
 				}
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or JsonException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot prepare message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotPrepareMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				if (preparing) {
 					preparingResponse = false;

@@ -35,8 +35,8 @@ namespace DoodleMail.Desktop {
 		/// <param name="label">Readable label of the parent mailbox.</param>
 		internal void ConfigureSubfolder (string label)
 		{
-			Title = $"Create subfolder: {label}";
-			AcceptButton.Content = "Create subfolder";
+			Title = string.Format (Localization.Folders.CreateSubfolder, label);
+			AcceptButton.Content = Localization.Folders.CreateSubfolderLabel;
 
 			ParentFolder.IsVisible = ParentLabel.IsVisible = false;
 		}

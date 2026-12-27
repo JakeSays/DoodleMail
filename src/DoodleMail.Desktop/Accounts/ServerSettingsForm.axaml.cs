@@ -83,7 +83,7 @@ namespace DoodleMail.Desktop {
 		{
 			bool passwordLogin = account.Provider is MailHost.Other or MailHost.Pop3;
 			IncomingUser.IsReadOnly = IncomingHost.IsReadOnly = true;
-			IncomingHeading.Text = account.Provider == MailHost.Pop3 ? "Incoming mail (POP3)" : "Incoming mail (IMAP)";
+			IncomingHeading.Text = account.Provider == MailHost.Pop3 ? Localization.Accounts.IncomingMailPOP3 : Localization.Accounts.IncomingMailIMAP;
 			IncomingUser.Text = account.Login;
 			IncomingHost.Text = account.Host;
 			IncomingPort.Text = account.Port.ToString ();

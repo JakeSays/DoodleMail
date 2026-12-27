@@ -105,11 +105,11 @@ namespace DoodleMail.Desktop {
 			try {
 				var current = store.GetPreferredFingerprint (account.Id);
 
-				CurrentKey.Text = current == null ? "No preferred key for this account." : $"Current preferred key: {current}. Changing it keeps the old key.";
+				CurrentKey.Text = current == null ? Localization.Security.NoPreferredKeyForThisAccount : string.Format (Localization.Security.CurrentPreferredKeyChangingItKeepsTheOld, current);
 				Apply.IsEnabled = true;
 				Feedback.Text = "";
 			} catch (Exception ex) when (OpenPgpProfile.IsKeyError (ex)) {
-				Feedback.Text = "Cannot read the account's preference: " + ex.Message;
+				Feedback.Text = string.Format (Localization.Security.CannotReadTheAccountsPreference, ex.Message);
 				Apply.IsEnabled = false;
 			}
 		}
@@ -127,7 +127,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				if (action != PersonalKeyAction.Select && passphrase.Length == 0) {
-					Feedback.Text = "Enter the key's passphrase.";
+					Feedback.Text = Localization.Security.EnterTheKeysPassphrase;
 					return;
 				}
 
@@ -136,7 +136,7 @@ namespace DoodleMail.Desktop {
 
 					try {
 						if (passphrase.All (char.IsWhiteSpace) || !passphrase.AsSpan ().SequenceEqual (confirmation)) {
-							Feedback.Text = "Enter the same nonblank passphrase in both fields.";
+							Feedback.Text = Localization.Security.EnterTheSameNonblankPassphraseInBothFields;
 							return;
 						}
 					} finally {
@@ -150,10 +150,10 @@ namespace DoodleMail.Desktop {
 				if (action == PersonalKeyAction.Generate) {
 					DateTime? expires = Lifetime.SelectedIndex == 3 ? null : DateTime.UtcNow.AddYears (Lifetime.SelectedIndex + 1);
 
-					Feedback.Text = "Generating your personal key...";
+					Feedback.Text = Localization.Security.GeneratingYourPersonalKey;
 					Fingerprint = await Task.Run (() => store.GeneratePersonalKey (account.Id, name, address, passphrase, expires, OpenPgpProfile.ProtectSecret));
 				} else if (action == PersonalKeyAction.Import) {
-					Feedback.Text = "Checking the key and passphrase...";
+					Feedback.Text = Localization.Security.CheckingTheKeyAndPassphrase;
 					Fingerprint = await Task.Run (() => store.ImportPersonalKey (account.Id, address, secretKey!, passphrase, OpenPgpProfile.ProtectSecret));
 				} else {
 					store.SetPreferredFingerprint (account.Id, address, Fingerprint!);

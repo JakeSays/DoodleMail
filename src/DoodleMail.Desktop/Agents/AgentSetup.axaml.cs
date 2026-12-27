@@ -32,7 +32,7 @@ namespace DoodleMail.Desktop {
 			public string? ActionName => Action == null ? null : $"{Action}: {Client.Name}";
 		}
 
-		const string MissingBridge = "The bridge is missing. Reinstall Doodle Mail or build DoodleMail.Mcp.";
+		static string MissingBridge => Localization.Agents.TheBridgeIsMissingReinstallDoodleMailOr;
 		readonly Func<IEnumerable<AgentClient>> discover;
 		readonly string bridge;
 		int refresh;
@@ -67,7 +67,7 @@ namespace DoodleMail.Desktop {
 
 			Copy.IsEnabled = available;
 			Command.Text = available ? bridge : MissingBridge;
-			Feedback.Text = Clients.Items.Count == 0 ? "Checking setup..." : null;
+			Feedback.Text = Clients.Items.Count == 0 ? Localization.Agents.CheckingSetup : null;
 
 			var rows = await Task.Run (() => discover ().OrderByDescending (client => client.Detected)
 				.Select (client => Inspect (client, available)).ToArray ());
@@ -84,12 +84,12 @@ namespace DoodleMail.Desktop {
 		AssistantRow Inspect (AgentClient client, bool available)
 		{
 			if (!client.Detected)
-				return new AssistantRow (client, "Not detected");
+				return new AssistantRow (client, Localization.Agents.NotDetected);
 
 			if (client.Profile == null)
 				return File.Exists (AgentClient.Bundle) ?
-					new AssistantRow (client, "Managed in Claude's Extensions settings", "Open in Claude") :
-					new AssistantRow (client, "The Claude extension is missing. Use manual setup or reinstall Doodle Mail.");
+					new AssistantRow (client, Localization.Agents.ManagedInClaudesExtensionsSettings, Localization.Agents.OpenInClaude) :
+					new AssistantRow (client, Localization.Agents.TheClaudeExtensionIsMissingUseManualSetup);
 
 			try {
 				var snapshot = new AgentRegistration (client.Profile, bridge);
@@ -97,15 +97,15 @@ namespace DoodleMail.Desktop {
 				if (!available)
 					return new AssistantRow (client, MissingBridge, Registration: snapshot);
 				if (snapshot.Configured)
-					return new AssistantRow (client, snapshot.CanRemove ? "Configured" : "Configured. Manage this custom entry in the app.", Registration: snapshot);
+					return new AssistantRow (client, snapshot.CanRemove ? Localization.Agents.Configured : Localization.Agents.ConfiguredManageThisCustomEntryInTheApp, Registration: snapshot);
 				if (snapshot.CanConnect)
 					return snapshot.CanRemove ?
-						new AssistantRow (client, "Configured for a different Doodle Mail installation", "Repair", snapshot) :
-						new AssistantRow (client, "Not configured", "Connect", snapshot);
+						new AssistantRow (client, Localization.Agents.ConfiguredForADifferentDoodleMailInstallation, Localization.Agents.Repair, snapshot) :
+						new AssistantRow (client, Localization.Agents.NotConfigured, Localization.Agents.Connect, snapshot);
 
-				return new AssistantRow (client, "An existing entry may conflict with Doodle Mail. Manage it in the app.");
+				return new AssistantRow (client, Localization.Agents.AnExistingEntryMayConflictWithDoodleMail);
 			} catch (Exception ex) when (IsProfileError (ex)) {
-				return new AssistantRow (client, "Cannot check setup: " + ex.Message);
+				return new AssistantRow (client, string.Format (Localization.Agents.CannotCheckSetup, ex.Message));
 			}
 		}
 
@@ -124,18 +124,18 @@ namespace DoodleMail.Desktop {
 
 			if (client.Profile == null) {
 				Feedback.Text = DesktopLauncher.Open (AgentClient.Bundle) ?
-					"Finish installation in Claude Desktop, then restart Claude." :
-					$"Open this file from Claude's Extensions settings: {AgentClient.Bundle}";
+					Localization.Agents.FinishInstallationInClaudeDesktopThenRestartClaude :
+					string.Format (Localization.Agents.OpenThisFileFromClaudesExtensionsSettings, AgentClient.Bundle);
 				return;
 			}
 
 			if (row.Registration is not { } snapshot)
 				return;
 
-			string question = remove ? $"Remove Doodle Mail from {client}?" :
-				snapshot.CanRemove ? $"Update the Doodle Mail command for {client}?" : $"Connect Doodle Mail to {client}?";
-			string detail = remove ? "This does not end current sessions. To revoke permissions now, use Disconnect all." :
-				$"The assistant can run this command to request access. You still decide what mail to share.\n{bridge}";
+			string question = remove ? string.Format (Localization.Agents.RemoveDoodleMailFromPrompt, client) :
+				snapshot.CanRemove ? string.Format (Localization.Agents.UpdateTheDoodleMailCommandFor, client) : string.Format (Localization.Agents.ConnectDoodleMailTo, client);
+			string detail = remove ? Localization.Agents.ThisDoesNotEndCurrentSessionsToRevoke :
+				string.Format (Localization.Agents.TheAssistantCanRunThisCommandToRequest, bridge);
 			string feedback;
 
 			// Returning from the confirmation dialog also activates Settings.
@@ -143,15 +143,15 @@ namespace DoodleMail.Desktop {
 			IsEnabled = false;
 
 			try {
-				if (await MessageBox.ShowAsync (owner, $"{question}\n\n{detail}\n\nChanges take effect immediately in:\n{client.Profile}",
-					"Agent access", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+				if (await MessageBox.ShowAsync (owner, string.Format (Localization.Agents.ChangesTakeEffectImmediatelyIn, question, detail, client.Profile),
+					Localization.Agents.AgentAccess, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
 				try {
 					await Task.Run (() => snapshot.Save (remove));
-					feedback = $"Restart {client.Name} to apply the change.";
+					feedback = string.Format (Localization.Agents.RestartToApplyTheChange, client.Name);
 				} catch (Exception ex) when (IsProfileError (ex)) {
-					feedback = $"Cannot change setup for {client.Name}: {ex.Message}";
+					feedback = string.Format (Localization.Agents.CannotChangeSetupFor, client.Name, ex.Message);
 				}
 
 				await LoadRowsAsync ();
@@ -164,18 +164,18 @@ namespace DoodleMail.Desktop {
 		void OnGetApp (object? sender, RoutedEventArgs e)
 		{
 			if (sender is Button { DataContext: AssistantRow row })
-				Feedback.Text = DesktopLauncher.Open (row.Client.Download) ? "Return to Settings after installing the app." : $"Open {row.Client.Download} in your browser.";
+				Feedback.Text = DesktopLauncher.Open (row.Client.Download) ? Localization.Agents.ReturnToSettingsAfterInstallingTheApp : string.Format (Localization.Agents.OpenInYourBrowser, row.Client.Download);
 		}
 
 		async void OnCopy (object? sender, RoutedEventArgs e)
 		{
 			try {
-				var clipboard = TopLevel.GetTopLevel (this)?.Clipboard ?? throw new NotSupportedException ("The clipboard is unavailable.");
+				var clipboard = TopLevel.GetTopLevel (this)?.Clipboard ?? throw new NotSupportedException (Localization.Agents.TheClipboardIsUnavailable);
 
 				await clipboard.SetTextAsync (Command.Text);
-				Feedback.Text = "Command copied.";
+				Feedback.Text = Localization.Agents.CommandCopied;
 			} catch (Exception ex) when (ex is ExternalException or NotSupportedException or InvalidOperationException or IOException) {
-				Feedback.Text = "Cannot copy the command: " + ex.Message;
+				Feedback.Text = string.Format (Localization.Agents.CannotCopyTheCommand, ex.Message);
 			}
 		}
 	}

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AdditionalTextOutsideTheBlockIsUnsigned" xml:space="preserve">
+    <value>Additional text outside the block is unsigned.</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="CannotSaveAttachment" xml:space="preserve">
+    <value>Cannot save attachment</value>
+  </data>
+  <data name="CannotUnlockMessage" xml:space="preserve">
+    <value>Cannot unlock message</value>
+  </data>
+  <data name="Forward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="ForwardAccessKey" xml:space="preserve">
+    <value>_Forward</value>
+  </data>
+  <data name="ForwardAsAttachment" xml:space="preserve">
+    <value>Forward as _attachment</value>
+  </data>
+  <data name="KeyVerificationNotCheckedForThisSignature" xml:space="preserve">
+    <value>Key verification: Not checked for this signature.</value>
+  </data>
+  <data name="LoadingMessage" xml:space="preserve">
+    <value>Loading message...</value>
+  </data>
+  <data name="MessageContent" xml:space="preserve">
+    <value>Message content</value>
+  </data>
+  <data name="MessageDetails" xml:space="preserve">
+    <value>Message details</value>
+  </data>
+  <data name="MessagesAfterTheOpenMessage" xml:space="preserve">
+    <value>Messages after the open message</value>
+  </data>
+  <data name="MessagesBeforeTheOpenMessage" xml:space="preserve">
+    <value>Messages before the open message</value>
+  </data>
+  <data name="NotSigned" xml:space="preserve">
+    <value>Not signed.</value>
+  </data>
+  <data name="OpenPGPSignature" xml:space="preserve">
+    <value>OpenPGP signature</value>
+  </data>
+  <data name="PrimaryFingerprint" xml:space="preserve">
+    <value>Primary fingerprint</value>
+  </data>
+  <data name="Reply" xml:space="preserve">
+    <value>Reply</value>
+  </data>
+  <data name="ReplyAll" xml:space="preserve">
+    <value>Reply all</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>_Save as...</value>
+  </data>
+  <data name="SaveAttachmentAs" xml:space="preserve">
+    <value>Save attachment as</value>
+  </data>
+  <data name="SaveMessageAs" xml:space="preserve">
+    <value>Save message as</value>
+  </data>
+  <data name="SelectAMessageToRead" xml:space="preserve">
+    <value>Select a message to read</value>
+  </data>
+  <data name="ThisCheckCoversOnlyTheInlineBlockNot" xml:space="preserve">
+    <value>This check covers only the inline block, not HTML alternatives or attachments.</value>
+  </data>
+  <data name="UnlockMessage" xml:space="preserve">
+    <value>Unlock message</value>
+  </data>
+  <data name="UnlockTheMessageToCheckItsSignature" xml:space="preserve">
+    <value>Unlock the message to check its signature.</value>
+  </data>
+</root>

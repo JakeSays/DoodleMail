@@ -116,7 +116,7 @@ namespace DoodleMail.Desktop {
 			Servers.OutgoingSection.IsVisible = next == SetupPage.Outgoing;
 			Back.IsVisible = next != SetupPage.Address;
 			Continue.IsVisible = next != SetupPage.Provider;
-			Continue.Content = next == SetupPage.Outgoing ? "_Finish" : "C_ontinue";
+			Continue.Content = next == SetupPage.Outgoing ? Localization.Accounts.Finish : Localization.Accounts.Continue;
 
 			UpdateContinue ();
 		}
@@ -160,10 +160,10 @@ namespace DoodleMail.Desktop {
 			try {
 				if (!AccountSignIn.HasRegistration (host)) {
 					if (host == MailHost.Gmail) {
-						Info.Text = "To sign in with Google, save gmail_secret.json in your Doodle Mail profile, then choose Gmail.";
+						Info.Text = Localization.Accounts.ToSignInWithGoogleSaveGmailsecretJson;
 						GmailSetupHelp.IsVisible = true;
 					} else if (page == SetupPage.Provider) {
-						SetErrorText ("Browser sign-in is not configured for this provider. Check the desktop app registration or choose Other mail provider.");
+						SetErrorText (Localization.Accounts.BrowserSignInIsNotConfiguredForThis);
 					}
 
 					return false;
@@ -178,7 +178,7 @@ namespace DoodleMail.Desktop {
 				EmailAddress = address
 			};
 
-			Info.Text = host == MailHost.Gmail ? "Signing in with Google..." : "Signing in with Microsoft...";
+			Info.Text = host == MailHost.Gmail ? Localization.Accounts.SigningInWithGoogle : Localization.Accounts.SigningInWithMicrosoft;
 
 			await ConnectAccountAsync (account, "");
 
@@ -202,7 +202,7 @@ namespace DoodleMail.Desktop {
 			preparedAddress = null;
 			Protocol.SelectedIndex = 0;
 
-			Info.Text = "Looking up IMAP and SMTP services...";
+			Info.Text = Localization.Accounts.LookingUpIMAPAndSMTPServices;
 
 			var (profile, _) = await IspDatabase.Default.LookupAsync (address, stop.Token);
 
@@ -247,7 +247,7 @@ namespace DoodleMail.Desktop {
 			string note = string.Empty;
 
 			if (profile is not { Imap: not null, Smtp: not null }) {
-				Info.Text = "Looking up IMAP and SMTP services...";
+				Info.Text = Localization.Accounts.LookingUpIMAPAndSMTPServices;
 
 				var results = await Task.WhenAll (
 					MailDiscovery.SuggestEndpointAsync (address, false, stop.Token),
@@ -292,13 +292,13 @@ namespace DoodleMail.Desktop {
 					try {
 						endpoint = await MailDiscovery.FindAsync (address, true, stop.Token);
 					} catch (Exception ex) when (ex is DnsClient.DnsResponseException or SocketException or InvalidOperationException) {
-						Info.Text = $"POP3 lookup failed: {ex.Message} Enter the settings from your provider.";
+						Info.Text = string.Format (Localization.Accounts.POP3LookupFailedEnterTheSettingsFromYour, ex.Message);
 					}
 				}
 
 				stop.Token.ThrowIfCancellationRequested ();
 				Servers.IncomingPassword.Clear ();
-				Servers.IncomingHeading.Text = pop ? "Incoming mail (POP3)" : "Incoming mail (IMAP)";
+				Servers.IncomingHeading.Text = pop ? Localization.Accounts.IncomingMailPOP3 : Localization.Accounts.IncomingMailIMAP;
 				Servers.IncomingUser.Text = server?.Username ?? address;
 				Servers.IncomingHost.Text = server?.Host ?? endpoint?.Host ?? "";
 				Servers.IncomingPort.Text = (server?.Port ?? endpoint?.Port ?? (pop ? 995 : 993)).ToString ();
@@ -323,18 +323,18 @@ namespace DoodleMail.Desktop {
 			};
 
 			if (account.Security == ConnectionSecurity.None && await MessageBox.ShowAsync (this,
-				"Without TLS, someone on the network may read your incoming password and mail. Connect anyway?",
-				"Unencrypted connection", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+				Localization.Accounts.WithoutTLSSomeoneOnTheNetworkMayRead,
+				Localization.Accounts.UnencryptedConnection, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
-			Info.Text = "Verifying incoming mail sign-in...";
+			Info.Text = Localization.Accounts.VerifyingIncomingMailSignIn;
 
 			await AccountSignIn.VerifyIncomingAsync (account, Servers.IncomingPassword.Password, stop.Token);
 
 			stop.Token.ThrowIfCancellationRequested ();
 
 			verified = account;
-			Info.Text = "Incoming sign-in verified. Review the outgoing mail settings.";
+			Info.Text = Localization.Accounts.IncomingSignInVerifiedReviewTheOutgoingMail;
 
 			ShowPage (SetupPage.Outgoing);
 		}
@@ -347,7 +347,7 @@ namespace DoodleMail.Desktop {
 				ServerSavesSent = verified.Provider != MailHost.Pop3 && AccountSignIn.IsMicrosoftSubmissionHost (smtp?.Host)
 			};
 
-			Info.Text = "Finishing account setup...";
+			Info.Text = Localization.Accounts.FinishingAccountSetup;
 
 			(Connected, MessageCount, InboxPage) = await AccountSignIn.ConnectAsync (book, account, Servers.IncomingPassword.Password, false,
 				ChooseFolders, null, stop.Token,
@@ -359,7 +359,7 @@ namespace DoodleMail.Desktop {
 
 		void ShowVerificationError (Exception error)
 		{
-			string text = "Could not add the account: " + error.Message;
+			string text = string.Format (Localization.Accounts.CouldNotAddTheAccount, error.Message);
 
 			for (Exception? ex = error; ex != null; ex = ex.InnerException) {
 				switch (ex) {
@@ -369,20 +369,20 @@ namespace DoodleMail.Desktop {
 					break;
 				case SslHandshakeException or TlsAuthenticationException or NotSupportedException:
 					invalid = Servers.SecurityBorder;
-					text = "Could not establish the selected secure connection. Check the security type, port, and server certificate.";
+					text = Localization.Accounts.CouldNotEstablishTheSelectedSecureConnectionCheck;
 					break;
 				case AuthenticationException:
 					invalid = Servers.PasswordBorder;
-					text = "Incoming sign-in was rejected. Check your password and the authentication methods supported by your provider.";
+					text = Localization.Accounts.IncomingSignInWasRejectedCheckYourPassword;
 					break;
 				case SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain or SocketError.NoRecovery }:
 				case IOException io when io.Message.StartsWith ("Failed to resolve host:", StringComparison.Ordinal):
 					invalid = Servers.HostBorder;
-					text = "The incoming hostname could not be resolved. Check the incoming server name.";
+					text = Localization.Accounts.TheIncomingHostnameCouldNotBeResolvedCheck;
 					break;
 				case SocketException or TimeoutException:
 					invalid = Servers.PortBorder;
-					text = "Could not connect to the incoming port. Check the port and network connection.";
+					text = Localization.Accounts.CouldNotConnectToTheIncomingPortCheck;
 					break;
 				}
 
@@ -430,9 +430,9 @@ namespace DoodleMail.Desktop {
 				}
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 			} catch (OperationCanceledException) {
-				Info.Text = "Sign-in canceled. No account was added.";
+				Info.Text = Localization.Accounts.SignInCanceledNoAccountWasAdded;
 			} catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067) {
-				SetErrorText ("This mailbox is already in your account list.");
+				SetErrorText (Localization.Accounts.ThisMailboxIsAlreadyInYourAccountList);
 			} catch (Exception ex) when (ex is SocketException or IOException or TimeoutException or ProtocolException or CommandException or
 				AuthenticationException or SslHandshakeException or TlsAuthenticationException or
 				InvalidOperationException or NotSupportedException or SqliteException or CryptographicException or UnauthorizedAccessException or FormatException or ArgumentException) {

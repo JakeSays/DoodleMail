@@ -34,12 +34,10 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal static WelcomeFeature CreateOffer ()
 		{
-			return new WelcomeFeature ("agentAccess", "Find email with your AI assistant",
-				"Ask an assistant on this computer to find a message or summarize a conversation.",
-				"Allow local apps to request access and open setup",
-				"Any local app can ask while Doodle Mail is running. You choose which accounts and read-only actions to approve. " +
-				"An assistant may send results to its AI provider. No app is connected automatically.\n\n" +
-				"You can change this in Settings > AI > Agent access.",
+			return new WelcomeFeature ("agentAccess", Localization.Agents.FindEmailWithYourAIAssistant,
+				Localization.Agents.AskAnAssistantOnThisComputerToFind,
+				Localization.Agents.AllowLocalAppsToRequestAccessAndOpen,
+				Localization.Agents.AnyLocalAppCanAskWhileDoodleMail,
 				"agentAccess", () => false, null, (edit, _) => edit.Set ("agentAccess", true)) {
 				Available = () => File.Exists (Bridge) && Discover ().Any (client => client.Detected)
 			};
@@ -118,10 +116,10 @@ namespace DoodleMail.Desktop {
 
 			yield return new AgentClient ("GitHub Copilot", "githubcopilot", Path.Combine (copilot, "mcp-config.json"),
 				Directory.Exists (copilot) || Directory.Exists (Path.Combine (config, "Code", "User")) || HasLauncher ("copilot") || HasLauncher ("code"),
-				"https://github.com/features/copilot") { Details = "Desktop, CLI and VS Code" };
+				"https://github.com/features/copilot") { Details = Localization.Agents.DesktopCLIAndVSCode };
 
 			yield return new AgentClient ("ChatGPT Desktop", "openai", Path.Combine (codex, "config.toml"),
-				Directory.Exists (codex) || HasLauncher ("codex"), "https://chatgpt.com/codex") { Details = "Shared with OpenAI Codex" };
+				Directory.Exists (codex) || HasLauncher ("codex"), "https://chatgpt.com/codex") { Details = Localization.Agents.SharedWithOpenAICodex };
 
 			yield return new AgentClient ("Google Antigravity", "antigravity", Path.Combine (google, "mcp_config.json"),
 				File.Exists (Path.Combine (google, "mcp_config.json")) || Directory.Exists (Path.Combine (config, "Antigravity")) ||

@@ -221,7 +221,7 @@ namespace DoodleMail.Desktop {
 					categories.IsVisible = categories.Focusable = false;
 					starred.Classes.Add ("favorites");
 					lists.Classes.Add ("lists");
-					ToolTip.SetTip (root, profile?.Login ?? "Stored only on this device");
+					ToolTip.SetTip (root, profile?.Login ?? Localization.Contacts.StoredOnlyOnThisDevice);
 					root.Items.Add (folder);
 					root.Items.Add (starred);
 					root.Items.Add (lists);
@@ -536,9 +536,9 @@ namespace DoodleMail.Desktop {
 			ToolbarNew.IsEnabled = Search.IsEnabled;
 			Card.EditContact.IsVisible = add || target is { Id.Length: > 0 };
 			Card.EditContact.IsEnabled = !add || ready;
-			Card.EditContact.Content = add ? "Add to contacts" : "Edit";
+			Card.EditContact.Content = add ? Localization.Contacts.AddToContacts : Localization.Contacts.Edit;
 			Card.EditContact.Tag = App.Current.Resource (add ? "Person" : "Compose");
-			AutomationProperties.SetName (Card.EditContact, add ? "Add to contacts" : "Edit contact");
+			AutomationProperties.SetName (Card.EditContact, add ? Localization.Contacts.AddToContacts : Localization.Contacts.EditContact);
 			ToolbarEdit.IsEnabled = ShowingLists ? canEditList : target != null && saved;
 			ToolbarShare.IsEnabled = ToolbarFavorite.IsEnabled = saved && selection.Count > 0;
 			ToolbarEmail.IsEnabled = listSelected || (multiple
@@ -549,7 +549,7 @@ namespace DoodleMail.Desktop {
 			NewContactList.IsEnabled = ready && saved;
 			ToolbarCategories.IsEnabled = !ShowingLists && ready && saved;
 			ToolbarDelete.IsEnabled = ShowingLists ? canEditList : saved && selection.Count > 0;
-			ToolbarFavorite.Content = allFavorites ? "Remove from Favorites" : "Add to Favorites";
+			ToolbarFavorite.Content = allFavorites ? Localization.Common.RemoveFromFavorites : Localization.Common.AddToFavorites;
 			ToolbarFavorite.Tag = App.Current.Resource (allFavorites ? "FilledStar" : "Star");
 		}
 
@@ -572,7 +572,7 @@ namespace DoodleMail.Desktop {
 				Filter ();
 			} catch (Exception ex) when (MainWindow.IsConnectionError (ex)) {
 				if (TopLevel.GetTopLevel (this) is Window window)
-					await MessageBox.ShowAsync (window, ex.Message, "Cannot change favorite", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (window, ex.Message, Localization.Contacts.CannotChangeFavorite, MessageBoxButton.OK, MessageBoxImage.Error);
 				else
 					ShowNotice ("Cannot change favorite: " + ex.Message);
 			}
@@ -775,7 +775,7 @@ namespace DoodleMail.Desktop {
 			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
 			bool byDate = sort.Field == SortField.RecentlyAdded;
 
-			menu.Items.Add (new MenuItem { Header = "Sort by", IsEnabled = false });
+			menu.Items.Add (new MenuItem { Header = Localization.Contacts.SortBy, IsEnabled = false });
 
 			foreach (var field in Enum.GetValues<SortField> ()) {
 				var item = new MenuItem { Header = FieldLabel (field), ToggleType = MenuItemToggleType.CheckBox, IsChecked = sort.Field == field };
@@ -789,7 +789,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			menu.Items.Add (new Separator ());
-			menu.Items.Add (new MenuItem { Header = "Sort order", IsEnabled = false });
+			menu.Items.Add (new MenuItem { Header = Localization.Contacts.SortOrder, IsEnabled = false });
 
 			foreach (bool descending in new[] { byDate, !byDate }) {
 				var label = byDate ? (descending ? "Newest on top" : "Oldest on top") : (descending ? "Z-A" : "A-Z");
@@ -1069,7 +1069,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				var files = await owner.StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-					Title = $"Import contacts into {destination}",
+					Title = string.Format (Localization.Contacts.ImportContactsInto, destination),
 					FileTypeFilter = [
 						new FilePickerFileType ("Contact files") { Patterns = ["*.vcf", "*.csv"], MimeTypes = ["text/vcard", "text/x-vcard", "text/csv"] }
 					]
@@ -1099,16 +1099,15 @@ namespace DoodleMail.Desktop {
 					cards = await Task.Run (() => ContactCardImport.Read (stream, stop.Token), stop.Token);
 				}
 
-				var count = cards.Count == 1 ? "1 new contact" : $"{cards.Count} new contacts";
 				var photoNotice = selected.Account != null && cards.Any (card => card.Photo != null)
-					? " Embedded photos will also be uploaded to this account." : string.Empty;
+					? " " + Localization.Contacts.UploadPictures : string.Empty;
 
 				if (photoNotice.Length > 0 && selected.Account?.Provider == MailHost.Microsoft365)
-					photoNotice += " Microsoft only supports contact photos for work or school accounts.";
+					photoNotice += " " + Localization.Contacts.MicrosoftPhotoNotice;
 
 				if (request != version || !IsEffectivelyVisible || await MessageBox.ShowAsync (owner,
-					$"Import {count} into {destination}?\r\n\r\nExisting contacts will not be merged or replaced.{photoNotice}",
-					"Import contacts", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+					Plural.Format (nameof (Localization.Counts.ImportContactsOther), cards.Count, destination) + photoNotice,
+					Localization.Contacts.ImportContacts, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
 				var token = selected.Account == null ? null : await AddressSuggestions.GetContactTokenAsync (selected.Account, stop.Token);
@@ -1119,7 +1118,7 @@ namespace DoodleMail.Desktop {
 					if (request != version || !IsEffectivelyVisible)
 						throw new InvalidOperationException ("The contact folder changed. Import stopped.");
 
-					CheckedStatus.Text = $"Importing contact {saved + 1} of {cards.Count}...";
+					CheckedStatus.Text = string.Format (Localization.Contacts.ImportingContactOf, saved + 1, cards.Count);
 					attempted = true;
 
 					lastId = (await AddressSuggestions.SaveNewContactAsync (store, selected.Account, token, card)).Id;
@@ -1146,7 +1145,7 @@ namespace DoodleMail.Desktop {
 					else if (selected.Account != null && attempted)
 						result += " Sync this address book before retrying to avoid duplicates.";
 
-					await MessageBox.ShowAsync (owner, result + "\n\n" + ex.Message, "Cannot complete import", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (owner, result + "\n\n" + ex.Message, Localization.Contacts.CannotCompleteImport, MessageBoxButton.OK, MessageBoxImage.Error);
 				}
 			} finally {
 				owner.Closed -= closed;
@@ -1200,7 +1199,7 @@ namespace DoodleMail.Desktop {
 			owner.Closed += closed;
 
 			try {
-				CheckedStatus.Text = $"Preparing to delete {targets.Length} contacts…";
+				CheckedStatus.Text = string.Format (Localization.Contacts.PreparingToDeleteContacts, targets.Length);
 				string? token = null;
 
 				if (selected.Account != null) {
@@ -1222,8 +1221,8 @@ namespace DoodleMail.Desktop {
 				string destination = selected.Account == null ? "this device" : selected.Account.Login + " and all devices that sync it";
 
 				if (version != request || !IsEffectivelyVisible || await MessageBox.ShowAsync (owner,
-					$"Delete {targets.Length} checked contacts from {destination}?\n\n{names}",
-					"Delete contacts", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+					string.Format (Localization.Contacts.DeleteCheckedContactsFrom, targets.Length, destination, names),
+					Localization.Contacts.DeleteContacts, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
 				if (selected.Account == null) {
@@ -1243,7 +1242,7 @@ namespace DoodleMail.Desktop {
 						throw new InvalidOperationException ("The contact folder changed. Deletion stopped.");
 
 					attempted = true;
-					CheckedStatus.Text = $"Deleting contact {deleted + 1} of {targets.Length}…";
+					CheckedStatus.Text = string.Format (Localization.Contacts.DeletingContactOf, deleted + 1, targets.Length);
 					await AddressSuggestions.DeleteContactAsync (selected.Account, token!, snapshot, CancellationToken.None);
 					deleted++;
 				}
@@ -1252,7 +1251,7 @@ namespace DoodleMail.Desktop {
 					string result = attempted && selected.Account != null ? $"{deleted} of {targets.Length} deletions confirmed. Refresh contacts before trying again." : "No contacts were deleted.";
 
 					await MessageBox.ShowAsync (owner, result + "\n\n" + ex.Message + (selected.Account == null ? string.Empty : " If contact permissions are missing, reconnect this account in Mail."),
-						"Cannot complete bulk delete", MessageBoxButton.OK, MessageBoxImage.Error);
+						Localization.Contacts.CannotCompleteBulkDelete, MessageBoxButton.OK, MessageBoxImage.Error);
 				}
 			} finally {
 				owner.Closed -= closed;

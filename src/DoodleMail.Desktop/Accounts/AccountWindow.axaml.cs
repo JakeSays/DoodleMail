@@ -90,9 +90,9 @@ namespace DoodleMail.Desktop {
 				AddressPage.IsVisible = false;
 				EditFolders.IsVisible = existing.Provider != MailHost.Pop3;
 				DownloadPop.IsVisible = existing.Provider == MailHost.Pop3;
-				Info.Text = $"Reconnect to {existing.Label} and check the Inbox.";
+				Info.Text = string.Format (Localization.Accounts.ReconnectToAndCheckTheInbox, existing.Label);
 			} else {
-				Title = "Add account";
+				Title = Localization.Accounts.AddAccount;
 				Connect.IsVisible = false;
 				Opened += (_, _) => Email.Focus ();
 			}
@@ -118,7 +118,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			Connect.IsEnabled = false;
-			Info.Text = "Connecting securely...";
+			Info.Text = Localization.Accounts.ConnectingSecurely;
 
 			try {
 				await ConnectAccountAsync (existing, "");
@@ -132,7 +132,7 @@ namespace DoodleMail.Desktop {
 			e.Handled = true;
 
 			if ((sender as Control)?.Tag is string url && !DesktopLauncher.Open (url))
-				await MessageBox.ShowAsync (this, "Cannot open the help page in a web browser.", Title ?? "", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, Localization.Accounts.CannotOpenTheHelpPageInAWeb, Title ?? "", MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		async Task ConnectAccountAsync (MailAccount account, string password)
@@ -145,21 +145,21 @@ namespace DoodleMail.Desktop {
 				if (IsVisible)
 					Close (true);
 			} catch (OperationCanceledException) {
-				Info.Text = "Sign-in canceled.";
+				Info.Text = Localization.Accounts.SignInCanceled;
 			} catch (InvalidOperationException ex) {
 				SetErrorText (ex.Message);
 			} catch (SqliteException ex) when (ex.SqliteExtendedErrorCode == 2067) {
-				SetErrorText ("This mailbox is already in your account list.");
+				SetErrorText (Localization.Accounts.ThisMailboxIsAlreadyInYourAccountList);
 			} catch (AuthenticationException) when (account.Provider == MailHost.Microsoft365) {
-				Info.Text = "Microsoft's IMAP server rejected the sign-in. Check access for your mailbox:";
+				Info.Text = Localization.Accounts.MicrosoftsIMAPServerRejectedTheSignInCheck;
 				MicrosoftImapHelp.IsVisible = true;
 			} catch (AuthenticationException) when (account.Provider == MailHost.Gmail) {
-				Info.Text = "Gmail's IMAP server rejected the sign-in.";
+				Info.Text = Localization.Accounts.GmailsIMAPServerRejectedTheSignIn;
 				GmailImapHelp.IsVisible = true;
 			} catch (Exception ex) when (ex is IOException or SocketException or HttpRequestException or MsalException or GoogleTokenException or
 				AuthenticationException or SslHandshakeException or TimeoutException or TlsAuthenticationException or CommandException or ProtocolException or
 				CryptographicException or SqliteException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException or FormatException or HttpListenerException or Win32Exception) {
-				SetErrorText ($"Could not connect ({ex.GetType ().Name}). Check the account, app registration, IMAP access, and TLS settings.");
+				SetErrorText (string.Format (Localization.Accounts.CouldNotConnectCheckTheAccountAppRegistration, ex.GetType ().Name));
 			}
 		}
 	}

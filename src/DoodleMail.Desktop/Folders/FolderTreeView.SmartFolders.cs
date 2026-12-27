@@ -113,8 +113,8 @@ namespace DoodleMail.Desktop {
 		ContextMenu SmartFolderMenu (SavedSearch saved)
 		{
 			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedRight };
-			var shortcut = new MenuItem { Header = "Keyboard shortcut" };
-			var unpin = new MenuItem { Header = "Unpin from Smart Folders", Icon = FilledIcon ("UnpinGlyph") };
+			var shortcut = new MenuItem { Header = Localization.Folders.KeyboardShortcut };
+			var unpin = new MenuItem { Header = Localization.Folders.UnpinFromSmartFolders, Icon = FilledIcon ("UnpinGlyph") };
 
 			menu.Opened += (_, _) => PopulateShortcuts (shortcut, saved);
 			unpin.Click += (_, _) => SmartFolderChanged?.Invoke (saved, null);

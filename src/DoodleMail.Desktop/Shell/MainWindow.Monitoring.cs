@@ -30,7 +30,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		void UpdateTaskbarEnvelope ()
 		{
-			Title = badgedAccounts.Count == 0 ? WindowTitle : "New mail - " + WindowTitle;
+			Title = badgedAccounts.Count == 0 ? WindowTitle : string.Format (Localization.Shell.NewMailTitle, WindowTitle);
 		}
 
 		static bool IsDisplayedInbox (Location? selected, MailAccount account)
@@ -199,7 +199,7 @@ namespace DoodleMail.Desktop {
 						if (Messages.SelectedCount == 0 && Messages.SelectedResult == null)
 							StartSortedList (string.Empty, preserveViewport: true);
 						else
-							Status.Text = "Unified Inbox has changed. Refresh to see the latest messages.";
+							Status.Text = Localization.Shell.UnifiedInboxHasChangedRefreshToSeeThe;
 					}
 				} finally {
 					if (statusPoll == request)
@@ -262,7 +262,7 @@ namespace DoodleMail.Desktop {
 				attempt?.Mark ($"sync.stopped.{ex.GetType ().Name}");
 
 				if (state == search && !cancellationToken.IsCancellationRequested)
-					Status.Text = $"Cannot finish background summary download: {ex.Message}";
+					Status.Text = string.Format (Localization.Shell.CannotFinishBackgroundSummaryDownload, ex.Message);
 			} finally {
 				state.CoreReady.TrySetResult ();
 				state.Indexing = null;
@@ -463,13 +463,13 @@ namespace DoodleMail.Desktop {
 			double percent = total > 0 ? 100d * done / total : 0;
 
 			CoverageBar.Value = Math.Min (100, percent);
-			CoverageLabel.Text = indexed.HasValue ? "Indexing folder..." : cached > total ? "Cached summaries out of date" : "Synchronizing folder...";
+			CoverageLabel.Text = indexed.HasValue ? Localization.Shell.IndexingFolder : cached > total ? Localization.Shell.CachedSummariesOutOfDate : Localization.Shell.SynchronizingFolder;
 			CoverageBar.IsVisible = done < total;
 			CoveragePercent.IsVisible = done < total;
 			CoveragePercent.Text = $"{percent:F2}%";
-			ToolTip.SetTip (CoveragePanel, indexed.HasValue ? $"{done:N0} of {total:N0} message IDs indexed" :
-				cached > total ? $"{cached:N0} cached; {total:N0} on server" :
-				$"{cached:N0} of {total:N0} message {(total == 1 ? "summary" : "summaries")} synchronized");
+			ToolTip.SetTip (CoveragePanel, indexed.HasValue ? string.Format (Localization.Shell.OfMessageIDsIndexed, done, total) :
+				cached > total ? string.Format (Localization.Shell.CachedOnServer, cached, total) :
+				Plural.Format (nameof (Localization.Counts.SynchronizedOther), total, cached));
 		}
 
 		async Task<int> UpdateCoverageAsync (FolderSearch state, IMailFolder folder,
@@ -523,7 +523,7 @@ namespace DoodleMail.Desktop {
 
 			folderWork = ImapWatchRecovery.WaitForReleaseAsync (folderWork, operation, ex => {
 				System.Diagnostics.Trace.TraceError ("Folder operation failed ({0}).", ex.GetType ().Name);
-				Status.Text = $"Folder operation failed: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.FolderOperationFailed, ex.Message);
 			});
 		}
 
@@ -559,7 +559,7 @@ namespace DoodleMail.Desktop {
 						connection.Dispose ();
 
 						if (!stop.IsCancellationRequested)
-							Status.Text = $"Lost connection to {target.Folder}. Retrying in {delay.TotalSeconds:0}s: {ex.Message}";
+							Status.Text = string.Format (Localization.Shell.LostConnectionToRetryingInS, target.Folder, delay.TotalSeconds, ex.Message);
 					}, stop);
 				} finally {
 					activeWatchCommand = null;
@@ -567,7 +567,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 			} catch (Exception ex) when (IsConnectionError (ex)) {
 				if (!stop.IsCancellationRequested)
-					Status.Text = $"Stopped watching {target.Folder}: {ex.Message}";
+					Status.Text = string.Format (Localization.Shell.StoppedWatching, target.Folder, ex.Message);
 			} finally {
 				if (watching == watch)
 					watching = null;
@@ -696,7 +696,7 @@ namespace DoodleMail.Desktop {
 			var client = connection.For (target.Account!.Id);
 
 			if (client == null) {
-				Status.Text = $"Reconnecting to {target.Folder}...";
+				Status.Text = string.Format (Localization.Shell.ReconnectingTo, target.Folder);
 				client = await Task.Run (() => SearchClientAsync (target, cancellationToken), cancellationToken);
 
 				cancellationToken.ThrowIfCancellationRequested ();
@@ -795,7 +795,7 @@ namespace DoodleMail.Desktop {
 					} catch (Exception ex) when (!cancellationToken.IsCancellationRequested && client.IsConnected &&
 						!ImapWatchRecovery.IsTransportFailure (ex) && IsConnectionError (ex)) {
 						allowBackfill = false;
-						Status.Text = $"Paused background summary caching: {ex.Message}";
+						Status.Text = string.Format (Localization.Shell.PausedBackgroundSummaryCaching, ex.Message);
 					}
 
 					continue;

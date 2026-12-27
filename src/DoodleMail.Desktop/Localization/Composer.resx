@@ -1,0 +1,617 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ActionsFor" xml:space="preserve">
+    <value>Actions for {0}</value>
+  </data>
+  <data name="AddASubject" xml:space="preserve">
+    <value>Add a subject</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>_Address</value>
+  </data>
+  <data name="Align" xml:space="preserve">
+    <value>Align</value>
+  </data>
+  <data name="AlignCenter" xml:space="preserve">
+    <value>Align center</value>
+  </data>
+  <data name="AlignLeft" xml:space="preserve">
+    <value>Align left</value>
+  </data>
+  <data name="AlignRight" xml:space="preserve">
+    <value>Align right</value>
+  </data>
+  <data name="AllFiles" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="ApplyAsYouType" xml:space="preserve">
+    <value>Apply as you type</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>Attach file</value>
+  </data>
+  <data name="AttachOneOfYourEmailSignaturesToThis" xml:space="preserve">
+    <value>Attach one of your email signatures to this message.</value>
+  </data>
+  <data name="AttachmentActions" xml:space="preserve">
+    <value>Attachment actions</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="AutoFormatOptions" xml:space="preserve">
+    <value>Auto format options</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="AutomaticOpenPGPAutocrypt" xml:space="preserve">
+    <value>Automatic (OpenPGP / Autocrypt)</value>
+  </data>
+  <data name="AutomaticallyCreateBulletedList" xml:space="preserve">
+    <value>Automatically create bulleted list.</value>
+  </data>
+  <data name="AutomaticallyCreateHorizontalLines" xml:space="preserve">
+    <value>Automatically create horizontal lines.</value>
+  </data>
+  <data name="AutomaticallyCreateNumberedList" xml:space="preserve">
+    <value>Automatically create numbered list.</value>
+  </data>
+  <data name="AutomaticallyEncryptWithOpenPGP" xml:space="preserve">
+    <value>Automatically encrypt with OpenPGP.</value>
+  </data>
+  <data name="Bcc" xml:space="preserve">
+    <value>_Bcc</value>
+  </data>
+  <data name="BccLabel" xml:space="preserve">
+    <value>Bcc</value>
+  </data>
+  <data name="Bold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="BoldCtrlB" xml:space="preserve">
+    <value>Bold (Ctrl+B)</value>
+  </data>
+  <data name="Bullets" xml:space="preserve">
+    <value>Bullets</value>
+  </data>
+  <data name="CanceledYourMessageIsStillOpen" xml:space="preserve">
+    <value>Canceled. Your message is still open.</value>
+  </data>
+  <data name="CannotAddList" xml:space="preserve">
+    <value>Cannot add list</value>
+  </data>
+  <data name="CannotAttachFile" xml:space="preserve">
+    <value>Cannot attach file: {0}</value>
+  </data>
+  <data name="CannotCheckOpenPGPKeys" xml:space="preserve">
+    <value>Cannot check OpenPGP keys: {0}</value>
+  </data>
+  <data name="CannotConvertTheFormattedBody" xml:space="preserve">
+    <value>Cannot convert the formatted body: {0}</value>
+  </data>
+  <data name="CannotExportMessage" xml:space="preserve">
+    <value>Cannot export message: {0}</value>
+  </data>
+  <data name="CannotInsertPicture" xml:space="preserve">
+    <value>Cannot insert picture: {0}</value>
+  </data>
+  <data name="CannotInsertSignature" xml:space="preserve">
+    <value>Cannot insert signature: {0}</value>
+  </data>
+  <data name="CannotLoadTheDefaultSignature" xml:space="preserve">
+    <value>Cannot load the default signature: {0}</value>
+  </data>
+  <data name="CannotOpenEmojiPicker" xml:space="preserve">
+    <value>Cannot open emoji picker: {0}</value>
+  </data>
+  <data name="CannotOpenEmojiPickerTheNativeWebView" xml:space="preserve">
+    <value>Cannot open emoji picker: the native web view could not load.</value>
+  </data>
+  <data name="CannotPrintDraftTheMessageCouldNotBe" xml:space="preserve">
+    <value>Cannot print draft: the message could not be prepared for printing.</value>
+  </data>
+  <data name="CannotReadSignatures" xml:space="preserve">
+    <value>Cannot read signatures: {0}</value>
+  </data>
+  <data name="CannotReloadSendingIdentities" xml:space="preserve">
+    <value>Cannot reload sending identities: {0}</value>
+  </data>
+  <data name="CannotSaveAutoFormatOptions" xml:space="preserve">
+    <value>Cannot save auto format options: {0}</value>
+  </data>
+  <data name="Cc" xml:space="preserve">
+    <value>_Cc</value>
+  </data>
+  <data name="CcLabel" xml:space="preserve">
+    <value>Cc</value>
+  </data>
+  <data name="ChooseFilingFolders" xml:space="preserve">
+    <value>Choose filing folders…</value>
+  </data>
+  <data name="ClearFormatting" xml:space="preserve">
+    <value>Clear formatting</value>
+  </data>
+  <data name="CloseEmojiPane" xml:space="preserve">
+    <value>Close emoji pane</value>
+  </data>
+  <data name="ColorRRGGBB" xml:space="preserve">
+    <value>_Color (#RRGGBB)</value>
+  </data>
+  <data name="Confidential" xml:space="preserve">
+    <value>Confidential</value>
+  </data>
+  <data name="DecreaseColumns" xml:space="preserve">
+    <value>Decrease columns</value>
+  </data>
+  <data name="DecreaseIndent" xml:space="preserve">
+    <value>Decrease indent</value>
+  </data>
+  <data name="DecreaseRows" xml:space="preserve">
+    <value>Decrease rows</value>
+  </data>
+  <data name="DigitalSignature" xml:space="preserve">
+    <value>Digital signature</value>
+  </data>
+  <data name="DigitallySignUsingOpenPGP" xml:space="preserve">
+    <value>Digitally sign using OpenPGP.</value>
+  </data>
+  <data name="DigitallySignUsingSMIME" xml:space="preserve">
+    <value>Digitally sign using S/MIME.</value>
+  </data>
+  <data name="DiscardEdits" xml:space="preserve">
+    <value>_Discard edits</value>
+  </data>
+  <data name="DisplayText" xml:space="preserve">
+    <value>_Display text</value>
+  </data>
+  <data name="DontEncrypt" xml:space="preserve">
+    <value>Don't encrypt</value>
+  </data>
+  <data name="DontSign" xml:space="preserve">
+    <value>Don't sign</value>
+  </data>
+  <data name="DraftSavedAt" xml:space="preserve">
+    <value>Draft saved at {0:t}</value>
+  </data>
+  <data name="EditingSavedDraft" xml:space="preserve">
+    <value>Editing saved draft.</value>
+  </data>
+  <data name="EncryptWithOpenPGP" xml:space="preserve">
+    <value>Encrypt with OpenPGP.</value>
+  </data>
+  <data name="EncryptWithSMIME" xml:space="preserve">
+    <value>Encrypt with S/MIME.</value>
+  </data>
+  <data name="Encryption" xml:space="preserve">
+    <value>Encryption</value>
+  </data>
+  <data name="EncryptionIsRequiredYourMessageHasNotBeen" xml:space="preserve">
+    <value>Encryption is required. Your message has not been queued.</value>
+  </data>
+  <data name="EnterAnHttpHttpsFtpOrMailtoAddress" xml:space="preserve">
+    <value>Enter an http, https, ftp, or mailto address.</value>
+  </data>
+  <data name="ExportCanceled" xml:space="preserve">
+    <value>Export canceled.</value>
+  </data>
+  <data name="ExportingMessage" xml:space="preserve">
+    <value>Exporting message…</value>
+  </data>
+  <data name="File" xml:space="preserve">
+    <value>_File</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="FontColor" xml:space="preserve">
+    <value>Font color</value>
+  </data>
+  <data name="FontSizeInPoints" xml:space="preserve">
+    <value>Font size in points</value>
+  </data>
+  <data name="FontSizePoints" xml:space="preserve">
+    <value>Font size (points)</value>
+  </data>
+  <data name="From" xml:space="preserve">
+    <value>_From</value>
+  </data>
+  <data name="FromAddress" xml:space="preserve">
+    <value>From address</value>
+  </data>
+  <data name="Graphics" xml:space="preserve">
+    <value>Graphics</value>
+  </data>
+  <data name="Heading1" xml:space="preserve">
+    <value>Heading 1</value>
+  </data>
+  <data name="Heading2" xml:space="preserve">
+    <value>Heading 2</value>
+  </data>
+  <data name="Heading3" xml:space="preserve">
+    <value>Heading 3</value>
+  </data>
+  <data name="HighImportance" xml:space="preserve">
+    <value>High importance</value>
+  </data>
+  <data name="IncreaseColumns" xml:space="preserve">
+    <value>Increase columns</value>
+  </data>
+  <data name="IncreaseIndent" xml:space="preserve">
+    <value>Increase indent</value>
+  </data>
+  <data name="IncreaseRows" xml:space="preserve">
+    <value>Increase rows</value>
+  </data>
+  <data name="InsertAPictureFromThisDevice" xml:space="preserve">
+    <value>Insert a picture from this device</value>
+  </data>
+  <data name="InsertEmoji" xml:space="preserve">
+    <value>Insert emoji</value>
+  </data>
+  <data name="InsertHyperlink" xml:space="preserve">
+    <value>Insert hyperlink</value>
+  </data>
+  <data name="InsertLink" xml:space="preserve">
+    <value>Insert link</value>
+  </data>
+  <data name="InsertOrEditLink" xml:space="preserve">
+    <value>Insert or edit link</value>
+  </data>
+  <data name="InsertOrEditLinkCtrlK" xml:space="preserve">
+    <value>Insert or edit link (Ctrl+K)</value>
+  </data>
+  <data name="InsertPicture" xml:space="preserve">
+    <value>Insert picture</value>
+  </data>
+  <data name="InsertTable" xml:space="preserve">
+    <value>Insert table</value>
+  </data>
+  <data name="InsertTableLabel" xml:space="preserve">
+    <value>Insert table...</value>
+  </data>
+  <data name="Italic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="ItalicCtrlI" xml:space="preserve">
+    <value>Italic (Ctrl+I)</value>
+  </data>
+  <data name="Justify" xml:space="preserve">
+    <value>Justify</value>
+  </data>
+  <data name="KeepSourceFormatting" xml:space="preserve">
+    <value>_Keep source formatting</value>
+  </data>
+  <data name="LeftToRight" xml:space="preserve">
+    <value>Left-to-right</value>
+  </data>
+  <data name="LineSpacing" xml:space="preserve">
+    <value>Line spacing</value>
+  </data>
+  <data name="LinkOptions" xml:space="preserve">
+    <value>Link options</value>
+  </data>
+  <data name="LowImportance" xml:space="preserve">
+    <value>Low importance</value>
+  </data>
+  <data name="MergeFormatting" xml:space="preserve">
+    <value>_Merge formatting</value>
+  </data>
+  <data name="MessageActions" xml:space="preserve">
+    <value>Message actions</value>
+  </data>
+  <data name="MessageExported" xml:space="preserve">
+    <value>Message exported.</value>
+  </data>
+  <data name="MessageFormat" xml:space="preserve">
+    <value>Message format</value>
+  </data>
+  <data name="MessageOptions" xml:space="preserve">
+    <value>_Message options</value>
+  </data>
+  <data name="MessageOptionsLabel" xml:space="preserve">
+    <value>Message options</value>
+  </data>
+  <data name="MessageSecurity" xml:space="preserve">
+    <value>Message security</value>
+  </data>
+  <data name="MessageSecurityLabel" xml:space="preserve">
+    <value>Message security:</value>
+  </data>
+  <data name="MoreColors" xml:space="preserve">
+    <value>More colors...</value>
+  </data>
+  <data name="MoreFontColors" xml:space="preserve">
+    <value>More font colors</value>
+  </data>
+  <data name="MoreFormattingOptions" xml:space="preserve">
+    <value>More formatting options</value>
+  </data>
+  <data name="MoreMessageOptions" xml:space="preserve">
+    <value>More message options</value>
+  </data>
+  <data name="MoreOptions" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="NewMail" xml:space="preserve">
+    <value>New mail</value>
+  </data>
+  <data name="NewerEditsAreNotSavedYet" xml:space="preserve">
+    <value>Newer edits are not saved yet.</value>
+  </data>
+  <data name="NoColor" xml:space="preserve">
+    <value>No color</value>
+  </data>
+  <data name="NoEncryptionOrDigitalSignature" xml:space="preserve">
+    <value>No encryption or digital signature.</value>
+  </data>
+  <data name="NoSendingAccountIsConfiguredYouCanStill" xml:space="preserve">
+    <value>No sending account is configured. You can still save a local draft.</value>
+  </data>
+  <data name="Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="NumberOfColumns" xml:space="preserve">
+    <value>Number of _columns:</value>
+  </data>
+  <data name="NumberOfColumnsLabel" xml:space="preserve">
+    <value>Number of columns</value>
+  </data>
+  <data name="NumberOfRows" xml:space="preserve">
+    <value>Number of _rows:</value>
+  </data>
+  <data name="NumberOfRowsLabel" xml:space="preserve">
+    <value>Number of rows</value>
+  </data>
+  <data name="Numbering" xml:space="preserve">
+    <value>Numbering</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="ParagraphDirection" xml:space="preserve">
+    <value>Paragraph direction</value>
+  </data>
+  <data name="Paste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="PasteCtrlV" xml:space="preserve">
+    <value>Paste (Ctrl+V)</value>
+  </data>
+  <data name="PasteOptions" xml:space="preserve">
+    <value>Paste options</value>
+  </data>
+  <data name="PasteTextOnly" xml:space="preserve">
+    <value>Paste _text only</value>
+  </data>
+  <data name="Personal" xml:space="preserve">
+    <value>Personal</value>
+  </data>
+  <data name="Pictures" xml:space="preserve">
+    <value>Pictures</value>
+  </data>
+  <data name="PlainText" xml:space="preserve">
+    <value>Plain text</value>
+  </data>
+  <data name="PlainTextMessageBody" xml:space="preserve">
+    <value>Plain text message body</value>
+  </data>
+  <data name="PreparingToSend" xml:space="preserve">
+    <value>Preparing to send…</value>
+  </data>
+  <data name="PressEnterOrTypeASemicolonToFinish" xml:space="preserve">
+    <value>Press Enter or type a semicolon to finish an address. Comma-separated addresses are also supported. Press Backspace in an empty field to edit the last address.</value>
+  </data>
+  <data name="Print" xml:space="preserve">
+    <value>_Print</value>
+  </data>
+  <data name="PrintDraft" xml:space="preserve">
+    <value>Print draft</value>
+  </data>
+  <data name="PrintLabel" xml:space="preserve">
+    <value>Print</value>
+  </data>
+  <data name="Private" xml:space="preserve">
+    <value>Private</value>
+  </data>
+  <data name="Quote" xml:space="preserve">
+    <value>Quote</value>
+  </data>
+  <data name="RecipientSuggestions" xml:space="preserve">
+    <value>Recipient suggestions</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>_Remove attachment</value>
+  </data>
+  <data name="RemoveHyperlink" xml:space="preserve">
+    <value>Remove hyperlink</value>
+  </data>
+  <data name="ReplaceAsYouType" xml:space="preserve">
+    <value>Replace as you type</value>
+  </data>
+  <data name="ReplaceFractions12WithFractionCharacters" xml:space="preserve">
+    <value>Replace fractions (1/2) with fraction characters (½).</value>
+  </data>
+  <data name="ReplaceHyphensWithDash" xml:space="preserve">
+    <value>Replace hyphens (--) with dash (—).</value>
+  </data>
+  <data name="ReplaceOrdinal1stWithSuperscript" xml:space="preserve">
+    <value>Replace ordinal (1st) with superscript.</value>
+  </data>
+  <data name="RequestADeliveryReceipt" xml:space="preserve">
+    <value>Request a delivery receipt</value>
+  </data>
+  <data name="RequestAReadReceipt" xml:space="preserve">
+    <value>Request a read receipt</value>
+  </data>
+  <data name="RequireOpenPGPEncryption" xml:space="preserve">
+    <value>Require OpenPGP encryption</value>
+  </data>
+  <data name="RequireSMIMEEncryption" xml:space="preserve">
+    <value>Require S/MIME encryption</value>
+  </data>
+  <data name="Review" xml:space="preserve">
+    <value>_Review</value>
+  </data>
+  <data name="RichTextMessageBody" xml:space="preserve">
+    <value>Rich text message body</value>
+  </data>
+  <data name="RightToLeft" xml:space="preserve">
+    <value>Right-to-left</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>Save _as...</value>
+  </data>
+  <data name="SaveAsLabel" xml:space="preserve">
+    <value>Save as...</value>
+  </data>
+  <data name="SaveChangesBeforeClosingDiscardKeepsTheLast" xml:space="preserve">
+    <value>Save changes before closing? Discard keeps the last saved version.</value>
+  </data>
+  <data name="SaveDraft" xml:space="preserve">
+    <value>_Save draft</value>
+  </data>
+  <data name="SaveDraftCtrlS" xml:space="preserve">
+    <value>Save draft (Ctrl+S)</value>
+  </data>
+  <data name="SaveDraftLabel" xml:space="preserve">
+    <value>Save draft</value>
+  </data>
+  <data name="SaveMessageAs" xml:space="preserve">
+    <value>Save message as</value>
+  </data>
+  <data name="SavingDraft" xml:space="preserve">
+    <value>Saving draft…</value>
+  </data>
+  <data name="ScheduleSend" xml:space="preserve">
+    <value>S_chedule Send</value>
+  </data>
+  <data name="SchedulingMessage" xml:space="preserve">
+    <value>Scheduling message…</value>
+  </data>
+  <data name="Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="SendAccessKey" xml:space="preserve">
+    <value>_Send</value>
+  </data>
+  <data name="SendAnyway" xml:space="preserve">
+    <value>Send _anyway</value>
+  </data>
+  <data name="SendCanceled" xml:space="preserve">
+    <value>Send canceled.</value>
+  </data>
+  <data name="SendNow" xml:space="preserve">
+    <value>Send now</value>
+  </data>
+  <data name="SendOptions" xml:space="preserve">
+    <value>Send options</value>
+  </data>
+  <data name="Sensitivity" xml:space="preserve">
+    <value>_Sensitivity</value>
+  </data>
+  <data name="SensitivityLabel" xml:space="preserve">
+    <value>Sensitivity</value>
+  </data>
+  <data name="SettingsAccessKey" xml:space="preserve">
+    <value>Se_ttings</value>
+  </data>
+  <data name="ShowBlindCopyRecipients" xml:space="preserve">
+    <value>Show blind copy recipients</value>
+  </data>
+  <data name="SignWithOpenPGP" xml:space="preserve">
+    <value>Sign with OpenPGP</value>
+  </data>
+  <data name="SignWithSMIME" xml:space="preserve">
+    <value>Sign with S/MIME</value>
+  </data>
+  <data name="Signatures" xml:space="preserve">
+    <value>Signatures</value>
+  </data>
+  <data name="SignaturesLabel" xml:space="preserve">
+    <value>Signatures...</value>
+  </data>
+  <data name="SigningCanceledYourMessageHasNotBeenQueued" xml:space="preserve">
+    <value>Signing canceled. Your message has not been queued.</value>
+  </data>
+  <data name="StoppingPreparationIfTheMessageHasNotYet" xml:space="preserve">
+    <value>Stopping preparation if the message has not yet been filed…</value>
+  </data>
+  <data name="Strikethrough" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="Styles" xml:space="preserve">
+    <value>Styles</value>
+  </data>
+  <data name="Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="Subscript" xml:space="preserve">
+    <value>Subscript</value>
+  </data>
+  <data name="SuggestEmojiAsYouType" xml:space="preserve">
+    <value>Suggest emoji as you type.</value>
+  </data>
+  <data name="Superscript" xml:space="preserve">
+    <value>Superscript</value>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="TextHighlightColor" xml:space="preserve">
+    <value>Text highlight color</value>
+  </data>
+  <data name="TextStyles" xml:space="preserve">
+    <value>Text styles</value>
+  </data>
+  <data name="To" xml:space="preserve">
+    <value>_To</value>
+  </data>
+  <data name="ToLabel" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="Underline" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="UnderlineCtrlU" xml:space="preserve">
+    <value>Underline (Ctrl+U)</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="UndoCtrlZ" xml:space="preserve">
+    <value>Undo (Ctrl+Z)</value>
+  </data>
+  <data name="UndoOptions" xml:space="preserve">
+    <value>Undo options</value>
+  </data>
+  <data name="XTable" xml:space="preserve">
+    <value>{0} x {1} table</value>
+  </data>
+  <data name="CannotSaveDraft" xml:space="preserve">
+    <value>Cannot save draft: {0}</value>
+  </data>
+  <data name="CannotScheduleMessage" xml:space="preserve">
+    <value>Cannot schedule message: {0}</value>
+  </data>
+  <data name="CannotSendMessage" xml:space="preserve">
+    <value>Cannot send message: {0}</value>
+  </data>
+  <data name="EnterColumns" xml:space="preserve">
+    <value>Enter a whole number from 1 to {0} for columns.</value>
+  </data>
+  <data name="EnterRows" xml:space="preserve">
+    <value>Enter a whole number from 1 to {0} for rows.</value>
+  </data>
+</root>

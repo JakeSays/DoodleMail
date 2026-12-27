@@ -40,11 +40,11 @@ namespace DoodleMail.Desktop {
 
 			Card.ShowContact (display);
 			Card.AddressRequested += (contact, address) => Close (new ContactAddress (contact.Name, address));
-			Card.Notice += async text => await MessageBox.ShowAsync (this, text, "Contact details");
+			Card.Notice += async text => await MessageBox.ShowAsync (this, text, Localization.Contacts.ContactDetails);
 			Card.EditContact.IsVisible = person != null;
 			Card.EditContact.Click += async (_, _) => await OpenEditorAsync (account);
 
-			SourceLabel.Text = person == null ? "New contact in: " + source : source;
+			SourceLabel.Text = person == null ? string.Format (Localization.Contacts.NewContactIn, source) : source;
 			AddActions.IsVisible = person == null;
 			AddWithChoice.IsVisible = account != null;
 			AddLocalOnly.IsVisible = account == null;

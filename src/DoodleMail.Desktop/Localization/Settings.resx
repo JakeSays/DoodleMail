@@ -1,0 +1,1591 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AI" xml:space="preserve">
+    <value>A_I</value>
+  </data>
+  <data name="ASignatureAlreadyUsesThatName" xml:space="preserve">
+    <value>A signature already uses that name.</value>
+  </data>
+  <data name="AboutDoodleMail" xml:space="preserve">
+    <value>About Doodle Mail</value>
+  </data>
+  <data name="AccentColor" xml:space="preserve">
+    <value>Accent color</value>
+  </data>
+  <data name="AccessIsOffEnableItAboveToUse" xml:space="preserve">
+    <value>Access is off. Enable it above to use configured assistants.</value>
+  </data>
+  <data name="Accessibility" xml:space="preserve">
+    <value>Accessibility</value>
+  </data>
+  <data name="AccountDescription" xml:space="preserve">
+    <value>Account description</value>
+  </data>
+  <data name="Accounts" xml:space="preserve">
+    <value>_Accounts</value>
+  </data>
+  <data name="ActionConfirmations" xml:space="preserve">
+    <value>Action confirmations</value>
+  </data>
+  <data name="ActiveConnections" xml:space="preserve">
+    <value>Active connections</value>
+  </data>
+  <data name="AddASignatureName" xml:space="preserve">
+    <value>Add a signature name</value>
+  </data>
+  <data name="AddAccount" xml:space="preserve">
+    <value>Add account</value>
+  </data>
+  <data name="AddAccountAccessKey" xml:space="preserve">
+    <value>_Add account</value>
+  </data>
+  <data name="AddDomain" xml:space="preserve">
+    <value>_Add domain</value>
+  </data>
+  <data name="AddEditOrRemoveAddressesUnderSendMail" xml:space="preserve">
+    <value>Add, edit or remove addresses under Send mail as. Verify new addresses, then refresh here.</value>
+  </data>
+  <data name="AddSignature" xml:space="preserve">
+    <value>Add signature</value>
+  </data>
+  <data name="AddSignatureAccessKey" xml:space="preserve">
+    <value>_Add signature</value>
+  </data>
+  <data name="AdvancedSettings" xml:space="preserve">
+    <value>Advanced settings</value>
+  </data>
+  <data name="AfterMovingOrDeletingTheMessageYoureReading" xml:space="preserve">
+    <value>After moving or deleting the message you're reading</value>
+  </data>
+  <data name="AgentAccess" xml:space="preserve">
+    <value>Agent access</value>
+  </data>
+  <data name="AllowLocalAppsToRequestReadOnlyAccess" xml:space="preserve">
+    <value>Allow local apps to request read-only access to your mail</value>
+  </data>
+  <data name="AllowedImageDomains" xml:space="preserve">
+    <value>Allowed image domains</value>
+  </data>
+  <data name="AlsoUseCommasAsRecipientSeparators" xml:space="preserve">
+    <value>Also use commas as recipient separators</value>
+  </data>
+  <data name="AlwaysKeepItemsUnreadUnlessIExplicitlyMark" xml:space="preserve">
+    <value>Always keep items unread unless I explicitly mark them as read</value>
+  </data>
+  <data name="AlwaysSendAResponse" xml:space="preserve">
+    <value>Always send a response</value>
+  </data>
+  <data name="AlwaysShowBcc" xml:space="preserve">
+    <value>Always show Bcc</value>
+  </data>
+  <data name="AlwaysShowFrom" xml:space="preserve">
+    <value>Always show From</value>
+  </data>
+  <data name="AnyLocalAppCanAskWhileDoodleMail" xml:space="preserve">
+    <value>Any local app can ask while Doodle Mail is running. Deny requests you didn't initiate.</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="AppliesToTheMessageListAndFolderTree" xml:space="preserve">
+    <value>Applies to the message list and folder tree.</value>
+  </data>
+  <data name="ApproveJustTheCurrentRequestOrChoosePermissions" xml:space="preserve">
+    <value>Approve just the current request, or choose permissions for the connection. To let an assistant search and read results without a second prompt, select both permissions until it disconnects.</value>
+  </data>
+  <data name="ArchiveJustTheMessageUnderThePointer" xml:space="preserve">
+    <value>Archive just the message under the pointer.</value>
+  </data>
+  <data name="AskMeBeforeSendingAResponse" xml:space="preserve">
+    <value>Ask me before sending a response</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="AutomaticallyEncryptWhenAutocryptRecommendsIt" xml:space="preserve">
+    <value>Automatically encrypt when Autocrypt recommends it</value>
+  </data>
+  <data name="AutomaticallyIndexNewlyAddedAccounts" xml:space="preserve">
+    <value>Automatically index newly added accounts</value>
+  </data>
+  <data name="AvaloniaVersion" xml:space="preserve">
+    <value>Avalonia version:</value>
+  </data>
+  <data name="BackToList" xml:space="preserve">
+    <value>_Back to list</value>
+  </data>
+  <data name="Bold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="BoldCtrlB" xml:space="preserve">
+    <value>Bold (Ctrl+B)</value>
+  </data>
+  <data name="Bottom" xml:space="preserve">
+    <value>_Bottom</value>
+  </data>
+  <data name="CacheSizePerAccountMiB" xml:space="preserve">
+    <value>Cache size per account (MiB)</value>
+  </data>
+  <data name="CancelDownload" xml:space="preserve">
+    <value>Cancel download</value>
+  </data>
+  <data name="CancellationPeriod" xml:space="preserve">
+    <value>Cancellation period</value>
+  </data>
+  <data name="CannotChangeTheSearchIndex" xml:space="preserve">
+    <value>Cannot change the search index: {0}</value>
+  </data>
+  <data name="CannotCopyVersionDetailsToTheClipboard" xml:space="preserve">
+    <value>Cannot copy version details to the clipboard.</value>
+  </data>
+  <data name="CannotDeleteAccount" xml:space="preserve">
+    <value>Cannot delete account: {0}</value>
+  </data>
+  <data name="CannotDeleteSignature" xml:space="preserve">
+    <value>Cannot delete signature: {0}</value>
+  </data>
+  <data name="CannotEditSignature" xml:space="preserve">
+    <value>Cannot edit signature: {0}</value>
+  </data>
+  <data name="CannotImportTheDigitalID" xml:space="preserve">
+    <value>Cannot import the digital ID: {0}</value>
+  </data>
+  <data name="CannotInstallMiniLM" xml:space="preserve">
+    <value>Cannot install MiniLM: {0}</value>
+  </data>
+  <data name="CannotLoadTheSavedAccountSettings" xml:space="preserve">
+    <value>Cannot load the saved account settings: {0}</value>
+  </data>
+  <data name="CannotLoadTheSavedFolderList" xml:space="preserve">
+    <value>Cannot load the saved folder list: {0}</value>
+  </data>
+  <data name="CannotOpenWindowsDateTimeSettings" xml:space="preserve">
+    <value>Cannot open Windows Date &amp; time settings.</value>
+  </data>
+  <data name="CannotReadSignature" xml:space="preserve">
+    <value>Cannot read signature: {0}</value>
+  </data>
+  <data name="CannotRefreshSendingIdentities" xml:space="preserve">
+    <value>Cannot refresh sending identities: {0}</value>
+  </data>
+  <data name="CannotRemoveAllSearchIndexes" xml:space="preserve">
+    <value>Cannot remove all search indexes: {0}</value>
+  </data>
+  <data name="CannotRemoveTheModelAndSearchIndexes" xml:space="preserve">
+    <value>Cannot remove the model and search indexes: {0}</value>
+  </data>
+  <data name="CannotRunMiniLMOnThisComputer" xml:space="preserve">
+    <value>Cannot run MiniLM on this computer: {0}</value>
+  </data>
+  <data name="CannotSaveAccountOrder" xml:space="preserve">
+    <value>Cannot save account order</value>
+  </data>
+  <data name="CannotSaveAccountSettings" xml:space="preserve">
+    <value>Cannot save account settings: {0}</value>
+  </data>
+  <data name="CannotSaveSettings" xml:space="preserve">
+    <value>Cannot save settings: {0}</value>
+  </data>
+  <data name="CannotSaveSignature" xml:space="preserve">
+    <value>Cannot save signature: {0}</value>
+  </data>
+  <data name="CannotSaveTheDefaultSignature" xml:space="preserve">
+    <value>Cannot save the default signature: {0}</value>
+  </data>
+  <data name="ChangeInWindows" xml:space="preserve">
+    <value>Change in Windows</value>
+  </data>
+  <data name="ChangeThisForAnIndividualMessageUnderSecurity" xml:space="preserve">
+    <value>Change this for an individual message under Security. Sending and scheduling require a trusted email encryption certificate for you and each recipient. Send to blind recipients separately.</value>
+  </data>
+  <data name="Checkboxes" xml:space="preserve">
+    <value>Checkboxes</value>
+  </data>
+  <data name="CheckingForUnsyncedChanges" xml:space="preserve">
+    <value>Checking for unsynced changes...</value>
+  </data>
+  <data name="ChecksMessageAuthenticationUsingDNSAndDownloadsThe" xml:space="preserve">
+    <value>Checks message authentication using DNS and downloads the logo from the site specified by the sender's domain. That site can learn your IP address and when you view mail.</value>
+  </data>
+  <data name="ChooseADestinationForJustTheMessageUnder" xml:space="preserve">
+    <value>Choose a destination for just the message under the pointer.</value>
+  </data>
+  <data name="ChooseADigitalID" xml:space="preserve">
+    <value>Choose a digital ID</value>
+  </data>
+  <data name="ChooseAPfxOrP12FileContainingYour" xml:space="preserve">
+    <value>Choose a .pfx or .p12 file containing your certificate and private key. Enter its export password, or leave it blank if it has none. Import adds it to your personal certificate store.</value>
+  </data>
+  <data name="ChooseColor" xml:space="preserve">
+    <value>Choose color</value>
+  </data>
+  <data name="ChooseHighlightColor" xml:space="preserve">
+    <value>Choose highlight color</value>
+  </data>
+  <data name="ChooseHowToRespondToRequestsForRead" xml:space="preserve">
+    <value>Choose how to respond to requests for read receipts.</value>
+  </data>
+  <data name="ChooseHowToWriteSearchesInAnyFolder" xml:space="preserve">
+    <value>Choose how to write searches in any folder, regardless of the account.</value>
+  </data>
+  <data name="ChooseRefreshAfterMakingChangesInGmail" xml:space="preserve">
+    <value>Choose Refresh after making changes in Gmail.</value>
+  </data>
+  <data name="ChooseRefreshToRetrieveYourSendingIdentities" xml:space="preserve">
+    <value>Choose Refresh to retrieve your sending identities.</value>
+  </data>
+  <data name="ChooseSound" xml:space="preserve">
+    <value>Choose sound</value>
+  </data>
+  <data name="ChooseUpToFourActionsToShowWhen" xml:space="preserve">
+    <value>Choose up to four actions to show when you hover over a message. To choose another, clear one first.</value>
+  </data>
+  <data name="ChooseYourMode" xml:space="preserve">
+    <value>Choose your mode</value>
+  </data>
+  <data name="CloseSettingsAndKeepDoodleMailRunningWhile" xml:space="preserve">
+    <value>Close Settings and keep Doodle Mail running while using your assistants.</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="Compose" xml:space="preserve">
+    <value>Compose</value>
+  </data>
+  <data name="ComposerAndSignatureEditor" xml:space="preserve">
+    <value>Composer and signature editor</value>
+  </data>
+  <data name="ComposerShortcuts" xml:space="preserve">
+    <value>Ctrl+S in the composer: Save the draft.
+Ctrl+B, Ctrl+I, Ctrl+U in rich text: Toggle bold, italic, or underline.
+Ctrl+K in rich text: Insert or edit a link.
+Alt+N in the signature editor: Focus the signature name.
+Alt+T in the signature editor: Focus the signature body.</value>
+  </data>
+  <data name="CompositionFont" xml:space="preserve">
+    <value>Composition font</value>
+  </data>
+  <data name="CompositionFontSizeInPoints" xml:space="preserve">
+    <value>Composition font size in points</value>
+  </data>
+  <data name="ConfiguredAccounts" xml:space="preserve">
+    <value>Configured accounts</value>
+  </data>
+  <data name="ConnectingToHuggingFace" xml:space="preserve">
+    <value>Connecting to Hugging Face...</value>
+  </data>
+  <data name="CopyAll" xml:space="preserve">
+    <value>Copy all</value>
+  </data>
+  <data name="CopyVersionDetailsIncludingTheNativeWebViewBindingVersion" xml:space="preserve">
+    <value>Copy version details, including the NativeWebView binding version</value>
+  </data>
+  <data name="CouldNotOpenGmailSettingsInYourBrowser" xml:space="preserve">
+    <value>Could not open Gmail settings in your browser.</value>
+  </data>
+  <data name="CustomizeActions" xml:space="preserve">
+    <value>Customize actions</value>
+  </data>
+  <data name="CutCopyAndPaste" xml:space="preserve">
+    <value>Cut, copy, and paste</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="DateFormatExampleSeptember12027" xml:space="preserve">
+    <value>Date format (example: September 1, 2027)</value>
+  </data>
+  <data name="DecreaseFontSize" xml:space="preserve">
+    <value>Decrease font size</value>
+  </data>
+  <data name="DefaultCompositionFont" xml:space="preserve">
+    <value>Default composition font</value>
+  </data>
+  <data name="DefaultCompositionFormat" xml:space="preserve">
+    <value>Default composition format</value>
+  </data>
+  <data name="DefaultForNewMessages" xml:space="preserve">
+    <value>Default for _new messages</value>
+  </data>
+  <data name="DefaultForNewMessagesLabel" xml:space="preserve">
+    <value>Default for new messages</value>
+  </data>
+  <data name="DefaultForRepliesAndForwards" xml:space="preserve">
+    <value>Default for _replies and forwards</value>
+  </data>
+  <data name="DefaultForRepliesAndForwardsLabel" xml:space="preserve">
+    <value>Default for replies and forwards</value>
+  </data>
+  <data name="DefaultFromAddress" xml:space="preserve">
+    <value>Default From address</value>
+  </data>
+  <data name="DefaultFromAddressOnThisDevice" xml:space="preserve">
+    <value>Default From address on this device</value>
+  </data>
+  <data name="DefaultPasteInHTMLMessages" xml:space="preserve">
+    <value>Default paste in HTML messages</value>
+  </data>
+  <data name="DelaySendingSoYouCanUndoASend" xml:space="preserve">
+    <value>Delay sending so you can undo a send and edit the message. Scheduled messages keep their selected time.</value>
+  </data>
+  <data name="DeleteAccount" xml:space="preserve">
+    <value>Delete account</value>
+  </data>
+  <data name="DeleteJustTheMessageUnderThePointer" xml:space="preserve">
+    <value>Delete just the message under the pointer.</value>
+  </data>
+  <data name="DeleteSignature" xml:space="preserve">
+    <value>Delete signature</value>
+  </data>
+  <data name="DeleteSignatureLabel" xml:space="preserve">
+    <value>Delete signature: {0}</value>
+  </data>
+  <data name="DeleteTheSignature" xml:space="preserve">
+    <value>Delete the signature "{0}"?</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="DigitalIDExportedTheOriginalRemainsInYour" xml:space="preserve">
+    <value>Digital ID exported. The original remains in your personal certificate store.</value>
+  </data>
+  <data name="DigitalIDImportedIntoYourPersonalCertificateStore" xml:space="preserve">
+    <value>Digital ID imported into your personal certificate store.</value>
+  </data>
+  <data name="DigitalIDsCertificates" xml:space="preserve">
+    <value>Digital IDs (Certificates)</value>
+  </data>
+  <data name="DigitalIdFiles" xml:space="preserve">
+    <value>Digital IDs (*.pfx;*.p12)</value>
+  </data>
+  <data name="DigitallySignNewMessagesByDefault" xml:space="preserve">
+    <value>Digitally sign new messages by default</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="DiscardAccessKey" xml:space="preserve">
+    <value>_Discard</value>
+  </data>
+  <data name="DisconnectAll" xml:space="preserve">
+    <value>Disconnect all</value>
+  </data>
+  <data name="DisconnectAllAssistantsAndRevokeTheirCurrentPermissions" xml:space="preserve">
+    <value>Disconnect all assistants and revoke their current permissions without removing their setup.</value>
+  </data>
+  <data name="DisplayContactsAs" xml:space="preserve">
+    <value>Display contacts as</value>
+  </data>
+  <data name="DisplayLanguage" xml:space="preserve">
+    <value>Display language</value>
+  </data>
+  <data name="DisplayNameForOutgoingMail" xml:space="preserve">
+    <value>Display name for outgoing mail</value>
+  </data>
+  <data name="DoNotGroupMessages" xml:space="preserve">
+    <value>Do not group messages</value>
+  </data>
+  <data name="DontAutomaticallyMarkItemsAsRead" xml:space="preserve">
+    <value>Don't automatically mark items as read</value>
+  </data>
+  <data name="DontOpenAnotherItem" xml:space="preserve">
+    <value>Don't open another item</value>
+  </data>
+  <data name="DoodleMailAutomaticallySelectsASigningCertificateFrom" xml:space="preserve">
+    <value>Doodle Mail automatically selects a signing certificate from your personal certificate store. It must be trusted, match your From address, and have a private key. If signing fails, the message stays open and is not queued. When encryption is also selected, Doodle Mail signs first, then encrypts.</value>
+  </data>
+  <data name="DoodleMailVersion" xml:space="preserve">
+    <value>Doodle Mail version:</value>
+  </data>
+  <data name="DownloadCanceledOrTimedOut" xml:space="preserve">
+    <value>Download canceled or timed out.</value>
+  </data>
+  <data name="DownloadFromHuggingFace23MBNoAccount" xml:space="preserve">
+    <value>Download from Hugging Face (23 MB). No account or separate app needed. Downloading the model does not enable semantic search. Removing it disables semantic search and deletes its saved indexes.</value>
+  </data>
+  <data name="DownloadMiniLM" xml:space="preserve">
+    <value>Download MiniLM</value>
+  </data>
+  <data name="DownloadMiniLMInAISettingsToUseSemantic" xml:space="preserve">
+    <value>Download MiniLM in AI settings to use semantic search.</value>
+  </data>
+  <data name="DownloadSmallIMAPMessagesInTheBackground" xml:space="preserve">
+    <value>Download small IMAP messages in the background</value>
+  </data>
+  <data name="DownloadingMiniLM" xml:space="preserve">
+    <value>Downloading MiniLM...</value>
+  </data>
+  <data name="DownloadingTheModel" xml:space="preserve">
+    <value>Downloading the model: {0}%</value>
+  </data>
+  <data name="DragOrUseTheUpAndDownArrow" xml:space="preserve">
+    <value>Drag or use the up and down arrow keys to reorder accounts</value>
+  </data>
+  <data name="EditSignature" xml:space="preserve">
+    <value>Edit signature</value>
+  </data>
+  <data name="EditSignatureLabel" xml:space="preserve">
+    <value>Edit signature: {0}</value>
+  </data>
+  <data name="EmailAccounts" xml:space="preserve">
+    <value>Email accounts</value>
+  </data>
+  <data name="EmailSignatures" xml:space="preserve">
+    <value>Email signatures</value>
+  </data>
+  <data name="EmbeddingModel" xml:space="preserve">
+    <value>Embedding model</value>
+  </data>
+  <data name="EmbeddingModelMiniLM" xml:space="preserve">
+    <value>Embedding model: MiniLM</value>
+  </data>
+  <data name="EnableSemanticSearch" xml:space="preserve">
+    <value>Enable semantic search</value>
+  </data>
+  <data name="EnableSemanticSearchAndChooseWhichAccountsTo" xml:space="preserve">
+    <value>Enable semantic search and choose which accounts to index in </value>
+  </data>
+  <data name="EncryptNewMessagesAndTheirAttachmentsByDefault" xml:space="preserve">
+    <value>Encrypt new messages and their attachments by default</value>
+  </data>
+  <data name="EnterAnExactDomainSuchAsImagesExample" xml:space="preserve">
+    <value>Enter an exact domain such as images.example.com, not a URL or wildcard.</value>
+  </data>
+  <data name="EnterSignatureText" xml:space="preserve">
+    <value>Enter signature text.</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export...</value>
+  </data>
+  <data name="FilingFolders" xml:space="preserve">
+    <value>Filing folders</value>
+  </data>
+  <data name="FindMessagesByMeaningEvenWhenTheyDont" xml:space="preserve">
+    <value>Find messages by meaning, even when they don't contain the exact words you searched for. Try unread emails from Jeff last month about roof repairs. A sparkle marks semantic search. Click the magnifying glass or sparkle to change modes for the current search.</value>
+  </data>
+  <data name="FirstNameFirstFirstLast" xml:space="preserve">
+    <value>First name first (First Last)</value>
+  </data>
+  <data name="Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="FolderPane" xml:space="preserve">
+    <value>Folder Pane</value>
+  </data>
+  <data name="FollowReadingPaneLayout" xml:space="preserve">
+    <value>Follow reading pane layout</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="FontSizeInPoints" xml:space="preserve">
+    <value>Font size in points</value>
+  </data>
+  <data name="FontSizePoints" xml:space="preserve">
+    <value>Font size (points)</value>
+  </data>
+  <data name="FormatText" xml:space="preserve">
+    <value>Format text</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>_General</value>
+  </data>
+  <data name="GmailStyleEGIsUnread" xml:space="preserve">
+    <value>Gmail-style (e.g. is:unread)</value>
+  </data>
+  <data name="GroupMessagesByConversation" xml:space="preserve">
+    <value>Group messages by conversation</value>
+  </data>
+  <data name="GroupMessagesByConversationOrByThreadTo" xml:space="preserve">
+    <value>Group messages by conversation or by thread to use these options.</value>
+  </data>
+  <data name="GroupMessagesByThread" xml:space="preserve">
+    <value>Group messages by thread</value>
+  </data>
+  <data name="HTMLWithAPlainTextAlternative" xml:space="preserve">
+    <value>_HTML with a plain-text alternative</value>
+  </data>
+  <data name="HighlightColor" xml:space="preserve">
+    <value>Highlight color</value>
+  </data>
+  <data name="HowAccessWorks" xml:space="preserve">
+    <value>How access works</value>
+  </data>
+  <data name="HowDoYouWantMessagesToAppearIn" xml:space="preserve">
+    <value>How do you want messages to appear in the message list?</value>
+  </data>
+  <data name="HowDoYouWantTheMessageListOrganized" xml:space="preserve">
+    <value>How do you want the message list organized?</value>
+  </data>
+  <data name="HowDoYouWantTheReadingPaneOrganized" xml:space="preserve">
+    <value>How do you want the reading pane organized?</value>
+  </data>
+  <data name="HowDoYouWantYourMessagesToBe" xml:space="preserve">
+    <value>How do you want your messages to be displayed?</value>
+  </data>
+  <data name="HowDoYouWantYourMessagesToBeLabel" xml:space="preserve">
+    <value>How do you want your messages to be ordered?</value>
+  </data>
+  <data name="ImageDomainToAllow" xml:space="preserve">
+    <value>Image domain to allow</value>
+  </data>
+  <data name="ImagesAndPrivacy" xml:space="preserve">
+    <value>Images and privacy</value>
+  </data>
+  <data name="ImagesDownloadAutomaticallyIfTheOriginalDomainMatches" xml:space="preserve">
+    <value>Images download automatically if the original domain matches a listed domain exactly. Downloads may redirect to other sites, which can also learn when you open a message.</value>
+  </data>
+  <data name="ImagesExampleCom" xml:space="preserve">
+    <value>images.example.com</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Import...</value>
+  </data>
+  <data name="ImportDigitalID" xml:space="preserve">
+    <value>Import Digital ID</value>
+  </data>
+  <data name="ImportFile" xml:space="preserve">
+    <value>_Import file</value>
+  </data>
+  <data name="ImportLabel" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="ImportingDigitalID" xml:space="preserve">
+    <value>Importing digital ID...</value>
+  </data>
+  <data name="InSearchResults" xml:space="preserve">
+    <value> in search results.</value>
+  </data>
+  <data name="InTheUnreadFilter" xml:space="preserve">
+    <value>In the unread filter</value>
+  </data>
+  <data name="IncreaseFontSize" xml:space="preserve">
+    <value>Increase font size</value>
+  </data>
+  <data name="IndexForSemanticSearch" xml:space="preserve">
+    <value>Index {0} for semantic search</value>
+  </data>
+  <data name="IndexSize" xml:space="preserve">
+    <value>{0:N2} MB</value>
+  </data>
+  <data name="IndexesTakeUpDiskSpaceAndCanReveal" xml:space="preserve">
+    <value>Indexes take up disk space and can reveal private topics. Turning off semantic search pauses indexing but keeps saved indexes.</value>
+  </data>
+  <data name="Inline" xml:space="preserve">
+    <value>Inline</value>
+  </data>
+  <data name="Insert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="InsertAPictureFromThisDevice" xml:space="preserve">
+    <value>Insert a picture from this device</value>
+  </data>
+  <data name="InsertHyperlink" xml:space="preserve">
+    <value>Insert hyperlink</value>
+  </data>
+  <data name="InsertOrEditLink" xml:space="preserve">
+    <value>Insert or edit link</value>
+  </data>
+  <data name="InsertOrEditLinkCtrlK" xml:space="preserve">
+    <value>Insert or edit link (Ctrl+K)</value>
+  </data>
+  <data name="InsertPicture" xml:space="preserve">
+    <value>Insert picture</value>
+  </data>
+  <data name="InsertTable" xml:space="preserve">
+    <value>Insert table</value>
+  </data>
+  <data name="InstalledOnThisComputer" xml:space="preserve">
+    <value>Installed on this computer.</value>
+  </data>
+  <data name="Italic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="ItalicCtrlI" xml:space="preserve">
+    <value>Italic (Ctrl+I)</value>
+  </data>
+  <data name="KeepSourceFormatting" xml:space="preserve">
+    <value>Keep source formatting</value>
+  </data>
+  <data name="KeyboardShortcuts" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Keys" xml:space="preserve">
+    <value>Keys</value>
+  </data>
+  <data name="KeywordsAccessibilityNav" xml:space="preserve">
+    <value>keyboard shortcuts view supported shortcuts hotkeys</value>
+  </data>
+  <data name="KeywordsActionConfirmations" xml:space="preserve">
+    <value>move delete archive successful status</value>
+  </data>
+  <data name="KeywordsAddAccountButton" xml:space="preserve">
+    <value>email add manage mailbox reorder drag sort</value>
+  </data>
+  <data name="KeywordsAgentAccess" xml:space="preserve">
+    <value>connect assistant setup register install repair remove local MCP stdio Claude GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
+  </data>
+  <data name="KeywordsAlphabeticalFolders" xml:space="preserve">
+    <value>alphabetical A to Z custom order move up down</value>
+  </data>
+  <data name="KeywordsAlwaysShowBcc" xml:space="preserve">
+    <value>message format blind carbon copy recipients field</value>
+  </data>
+  <data name="KeywordsAlwaysShowFrom" xml:space="preserve">
+    <value>message format sending account sender field</value>
+  </data>
+  <data name="KeywordsAppVersion" xml:space="preserve">
+    <value>app version build Avalonia MailKit MimeKit WebView2 WebKit native browser copy all</value>
+  </data>
+  <data name="KeywordsAppearanceNav" xml:space="preserve">
+    <value>choose mode theme light dark use system settings accent color swatches Windows</value>
+  </data>
+  <data name="KeywordsArchiveQuickAction" xml:space="preserve">
+    <value>quick action file message row hover</value>
+  </data>
+  <data name="KeywordsAskReceipt" xml:space="preserve">
+    <value>ask always never send response</value>
+  </data>
+  <data name="KeywordsAutoEncryptOpenPgp" xml:space="preserve">
+    <value>email security autocrypt automatic encrypt pgp signing encryption</value>
+  </data>
+  <data name="KeywordsAutoShowRefinements" xml:space="preserve">
+    <value>automatically show filters folder pane tab</value>
+  </data>
+  <data name="KeywordsBimiLogos" xml:space="preserve">
+    <value>sender photos BIMI authentication</value>
+  </data>
+  <data name="KeywordsChooseSearchHighlight" xml:space="preserve">
+    <value>matching text search results magenta background</value>
+  </data>
+  <data name="KeywordsCommaRecipientSeparator" xml:space="preserve">
+    <value>comma semicolon addresses To Cc Bcc</value>
+  </data>
+  <data name="KeywordsComposeFamily" xml:space="preserve">
+    <value>family size points typography preview</value>
+  </data>
+  <data name="KeywordsContactFirstName" xml:space="preserve">
+    <value>contact list name order first last given family</value>
+  </data>
+  <data name="KeywordsDateFormat" xml:space="preserve">
+    <value>language and time received message list date</value>
+  </data>
+  <data name="KeywordsDateHeaders" xml:space="preserve">
+    <value>day headings today yesterday</value>
+  </data>
+  <data name="KeywordsDeleteQuickAction" xml:space="preserve">
+    <value>quick action trash message row hover</value>
+  </data>
+  <data name="KeywordsDisplayLanguage" xml:space="preserve">
+    <value>language and time English</value>
+  </data>
+  <data name="KeywordsDownloadForSearch" xml:space="preserve">
+    <value>download small IMAP messages background cache size limit MiB account bodies</value>
+  </data>
+  <data name="KeywordsEncryptByDefault" xml:space="preserve">
+    <value>email security outgoing encryption certificate attachments</value>
+  </data>
+  <data name="KeywordsFlagQuickAction" xml:space="preserve">
+    <value>quick action message row hover</value>
+  </data>
+  <data name="KeywordsGmailSearch" xml:space="preserve">
+    <value>folder query operators Gmail Outlook</value>
+  </data>
+  <data name="KeywordsGravatarPhotos" xml:space="preserve">
+    <value>gravatar initials pictures</value>
+  </data>
+  <data name="KeywordsGroupConversations" xml:space="preserve">
+    <value>message list threaded group messages by conversation do not group</value>
+  </data>
+  <data name="KeywordsGroupThreads" xml:space="preserve">
+    <value>classic indented view indentation replies depth conversation</value>
+  </data>
+  <data name="KeywordsHtmlFormat" xml:space="preserve">
+    <value>message format html plain text</value>
+  </data>
+  <data name="KeywordsHtmlPasteChoice" xml:space="preserve">
+    <value>cut copy clipboard text only merge keep source formatting</value>
+  </data>
+  <data name="KeywordsImageHostName" xml:space="preserve">
+    <value>automatic download pictures allowed trusted domains hosts privacy block</value>
+  </data>
+  <data name="KeywordsImmediateRead" xml:space="preserve">
+    <value>automatic delay seconds unread</value>
+  </data>
+  <data name="KeywordsKeepUnreadInFilter" xml:space="preserve">
+    <value>always keep items unread explicitly mark read</value>
+  </data>
+  <data name="KeywordsKeysHeading" xml:space="preserve">
+    <value>key manager personal public private import export backup fingerprint verification trust publish keyserver</value>
+  </data>
+  <data name="KeywordsMediumDensity" xml:space="preserve">
+    <value>density small medium large folder tree</value>
+  </data>
+  <data name="KeywordsMoveQuickAction" xml:space="preserve">
+    <value>quick action file message row</value>
+  </data>
+  <data name="KeywordsNewSignatureDefault" xml:space="preserve">
+    <value>signature compose</value>
+  </data>
+  <data name="KeywordsNotificationsNav" xml:space="preserve">
+    <value>mail new email notification style desktop none show envelope badge taskbar choose sound test Windows</value>
+  </data>
+  <data name="KeywordsOpenDigitalIdExport" xml:space="preserve">
+    <value>certificate backup private key pfx</value>
+  </data>
+  <data name="KeywordsOpenDigitalIdImport" xml:space="preserve">
+    <value>certificate private key pfx p12</value>
+  </data>
+  <data name="KeywordsOpenNeither" xml:space="preserve">
+    <value>move delete archive open next previous none</value>
+  </data>
+  <data name="KeywordsPreviewChoice" xml:space="preserve">
+    <value>layout snippet off inline one two lines</value>
+  </data>
+  <data name="KeywordsReadQuickAction" xml:space="preserve">
+    <value>quick action envelope message row</value>
+  </data>
+  <data name="KeywordsReaderNewestTop" xml:space="preserve">
+    <value>conversation reader newest on top bottom</value>
+  </data>
+  <data name="KeywordsReaderShowAll" xml:space="preserve">
+    <value>reader show all messages only selected message</value>
+  </data>
+  <data name="KeywordsReadingFamily" xml:space="preserve">
+    <value>plain text html size typography</value>
+  </data>
+  <data name="KeywordsResponseSignatureDefault" xml:space="preserve">
+    <value>signature reply forward</value>
+  </data>
+  <data name="KeywordsRightPane" xml:space="preserve">
+    <value>position right bottom below</value>
+  </data>
+  <data name="KeywordsSemanticHeading" xml:space="preserve">
+    <value>AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages</value>
+  </data>
+  <data name="KeywordsSemanticSetup" xml:space="preserve">
+    <value>embedding model semantic search local private CPU download remove Hugging Face</value>
+  </data>
+  <data name="KeywordsSenderFavicons" xml:space="preserve">
+    <value>sender domain logos Google favicons</value>
+  </data>
+  <data name="KeywordsSenderFirstChoice" xml:space="preserve">
+    <value>layout sender name first subject first</value>
+  </data>
+  <data name="KeywordsSenderImages" xml:space="preserve">
+    <value>sender images initials checkboxes name only</value>
+  </data>
+  <data name="KeywordsShowFavorites" xml:space="preserve">
+    <value>layout favorite folders shortcuts hide</value>
+  </data>
+  <data name="KeywordsSignByDefault" xml:space="preserve">
+    <value>email security signing digital signature private key certificate</value>
+  </data>
+  <data name="KeywordsSignatureList" xml:space="preserve">
+    <value>email signature</value>
+  </data>
+  <data name="KeywordsTimeFormat" xml:space="preserve">
+    <value>language and time received message list 12-hour 24-hour clock AM PM</value>
+  </data>
+  <data name="KeywordsUndoSendDelay" xml:space="preserve">
+    <value>delay sending cancellation period seconds outbox</value>
+  </data>
+  <data name="KeywordsWarnMissingAttachment" xml:space="preserve">
+    <value>warn forgotten file before sending</value>
+  </data>
+  <data name="KeywordsWindowsTimeZone" xml:space="preserve">
+    <value>language and time local timezone</value>
+  </data>
+  <data name="Label1Line" xml:space="preserve">
+    <value>1 Line</value>
+  </data>
+  <data name="Label2Lines" xml:space="preserve">
+    <value>2 Lines</value>
+  </data>
+  <data name="LanguageAndTime" xml:space="preserve">
+    <value>Language and time</value>
+  </data>
+  <data name="Large" xml:space="preserve">
+    <value>_Large</value>
+  </data>
+  <data name="LastNameFirstLastFirst" xml:space="preserve">
+    <value>Last name first (Last, First)</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="LinkOptions" xml:space="preserve">
+    <value>Link options</value>
+  </data>
+  <data name="LocalDrafts" xml:space="preserve">
+    <value>Local drafts</value>
+  </data>
+  <data name="LocalFoldersIncludingPOP3" xml:space="preserve">
+    <value>Local Folders (including POP3)</value>
+  </data>
+  <data name="Mail" xml:space="preserve">
+    <value>_Mail</value>
+  </data>
+  <data name="MailAndSearch" xml:space="preserve">
+    <value>Mail and search</value>
+  </data>
+  <data name="MailKitVersion" xml:space="preserve">
+    <value>MailKit version:</value>
+  </data>
+  <data name="MailOnTheServerMessagesInLocalInbox" xml:space="preserve">
+    <value>
+
+Mail on the server, messages in Local Inbox, and queued Outbox messages will not be deleted.</value>
+  </data>
+  <data name="MailSearch" xml:space="preserve">
+    <value>Mail search</value>
+  </data>
+  <data name="MailSearchLabel" xml:space="preserve">
+    <value>Mail &gt; Search</value>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="ManageAIModels" xml:space="preserve">
+    <value>Manage AI models</value>
+  </data>
+  <data name="ManageAccount" xml:space="preserve">
+    <value>Manage account</value>
+  </data>
+  <data name="ManageInGmail" xml:space="preserve">
+    <value>Manage in Gmail</value>
+  </data>
+  <data name="MarkAsReadDelayInSeconds" xml:space="preserve">
+    <value>Mark as read delay in seconds</value>
+  </data>
+  <data name="MarkAsReadOrUnread" xml:space="preserve">
+    <value>Mark as read or unread</value>
+  </data>
+  <data name="MarkDisplayedItemsAsReadAfter" xml:space="preserve">
+    <value>Mark displayed items as read after</value>
+  </data>
+  <data name="MarkDisplayedItemsAsReadAsSoonAs" xml:space="preserve">
+    <value>Mark displayed items as read as soon as they're selected</value>
+  </data>
+  <data name="MarkDisplayedItemsAsReadWhenTheSelection" xml:space="preserve">
+    <value>Mark displayed items as read when the selection changes</value>
+  </data>
+  <data name="MatchingSettings" xml:space="preserve">
+    <value>Matching settings</value>
+  </data>
+  <data name="MatchingText" xml:space="preserve">
+    <value>matching text</value>
+  </data>
+  <data name="Medium" xml:space="preserve">
+    <value>_Medium</value>
+  </data>
+  <data name="MergeFormatting" xml:space="preserve">
+    <value>Merge formatting</value>
+  </data>
+  <data name="MessageFormat" xml:space="preserve">
+    <value>Message format</value>
+  </data>
+  <data name="MessageHandling" xml:space="preserve">
+    <value>Message handling</value>
+  </data>
+  <data name="MessageList" xml:space="preserve">
+    <value>Message list</value>
+  </data>
+  <data name="MessageListLabel" xml:space="preserve">
+    <value>Message List</value>
+  </data>
+  <data name="MessageOrganization" xml:space="preserve">
+    <value>Message organization</value>
+  </data>
+  <data name="MessageShortcuts" xml:space="preserve">
+    <value>Ctrl+A: Select all messages in the current results.
+Shift+Up or Shift+Down: Extend the selection.
+Delete: Delete the selected messages.
+Enter on a draft: Open it for editing.</value>
+  </data>
+  <data name="MicrosoftListsTheAliasesOnYourMailboxYour" xml:space="preserve">
+    <value>Microsoft lists the aliases on your mailbox. Your organization must allow sending from aliases or Exchange may use your primary address instead.</value>
+  </data>
+  <data name="MimeKitVersion" xml:space="preserve">
+    <value>MimeKit version:</value>
+  </data>
+  <data name="MiniLMComparesTextByMeaningOnYourCPU" xml:space="preserve">
+    <value>MiniLM compares text by meaning on your CPU. It works best in English. Your mail and searches stay on this computer.</value>
+  </data>
+  <data name="MiniLMDownload" xml:space="preserve">
+    <value>MiniLM download</value>
+  </data>
+  <data name="Minimum10MiBReducingTheSizeRemovesOlder" xml:space="preserve">
+    <value>Minimum 10 MiB. Reducing the size removes older automatic copies on the next background sync.</value>
+  </data>
+  <data name="Models" xml:space="preserve">
+    <value>Models</value>
+  </data>
+  <data name="MoreFormattingOptions" xml:space="preserve">
+    <value>More formatting options</value>
+  </data>
+  <data name="MoveToAFolder" xml:space="preserve">
+    <value>Move to a folder</value>
+  </data>
+  <data name="NameOnly" xml:space="preserve">
+    <value>Name only</value>
+  </data>
+  <data name="NeverSendAResponse" xml:space="preserve">
+    <value>Never send a response</value>
+  </data>
+  <data name="NewEmail" xml:space="preserve">
+    <value>New email</value>
+  </data>
+  <data name="NewEmailNotificationStyle" xml:space="preserve">
+    <value>New email notification style</value>
+  </data>
+  <data name="NewMailSound" xml:space="preserve">
+    <value>New mail sound</value>
+  </data>
+  <data name="NewPOP3AccountsUseTheLocalFoldersSetting" xml:space="preserve">
+    <value>New POP3 accounts use the Local Folders setting below.</value>
+  </data>
+  <data name="NewestOnBottom" xml:space="preserve">
+    <value>Newest on bottom</value>
+  </data>
+  <data name="NewestOnTop" xml:space="preserve">
+    <value>Newest on top</value>
+  </data>
+  <data name="NoAccountsYetChooseAddAccountToGet" xml:space="preserve">
+    <value>No accounts yet. Choose Add account to get started.</value>
+  </data>
+  <data name="NoDomainsAreAllowedYet" xml:space="preserve">
+    <value>No domains are allowed yet.</value>
+  </data>
+  <data name="NoFoldersHaveBeenSyncedReconnectToThis" xml:space="preserve">
+    <value>No folders have been synced. Reconnect to this account to refresh the folder list.</value>
+  </data>
+  <data name="NoMatchingSettings" xml:space="preserve">
+    <value>No matching settings</value>
+  </data>
+  <data name="NoSignature" xml:space="preserve">
+    <value>(No signature)</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="NotInitialized" xml:space="preserve">
+    <value>Not initialized</value>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>Not installed.</value>
+  </data>
+  <data name="NotificationStyle" xml:space="preserve">
+    <value>Notification style</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="OfflineSearch" xml:space="preserve">
+    <value>Offline search</value>
+  </data>
+  <data name="OpenGmailsAccountsSettingsInYourBrowser" xml:space="preserve">
+    <value>Open Gmail's Accounts settings in your browser</value>
+  </data>
+  <data name="OpenMessageGroupingSettings" xml:space="preserve">
+    <value>Open message grouping settings</value>
+  </data>
+  <data name="OpenTheNextItem" xml:space="preserve">
+    <value>Open the next item</value>
+  </data>
+  <data name="OpenThePreviousItem" xml:space="preserve">
+    <value>Open the previous item</value>
+  </data>
+  <data name="OpenWindowsDateTimeSettings" xml:space="preserve">
+    <value>Open Windows Date &amp; time settings</value>
+  </data>
+  <data name="OutlookStyleEGReadNo" xml:space="preserve">
+    <value>Outlook-style (e.g. read:no)</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>_Password</value>
+  </data>
+  <data name="Paste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="PasteCtrlV" xml:space="preserve">
+    <value>Paste (Ctrl+V)</value>
+  </data>
+  <data name="PasteOptions" xml:space="preserve">
+    <value>Paste options</value>
+  </data>
+  <data name="People" xml:space="preserve">
+    <value>_People</value>
+  </data>
+  <data name="PersonalizeYourMessageListLayout" xml:space="preserve">
+    <value>Personalize your message list layout</value>
+  </data>
+  <data name="Pictures" xml:space="preserve">
+    <value>Pictures</value>
+  </data>
+  <data name="PlainText" xml:space="preserve">
+    <value>_Plain text</value>
+  </data>
+  <data name="PlainTextReadingFont" xml:space="preserve">
+    <value>Plain-text reading font</value>
+  </data>
+  <data name="PleaseEnterASignatureName" xml:space="preserve">
+    <value>Please enter a signature name.</value>
+  </data>
+  <data name="PreviewText" xml:space="preserve">
+    <value>Preview text</value>
+  </data>
+  <data name="QuickActions" xml:space="preserve">
+    <value>Quick actions</value>
+  </data>
+  <data name="ReadReceipts" xml:space="preserve">
+    <value>Read receipts</value>
+  </data>
+  <data name="ReadingFont" xml:space="preserve">
+    <value>Reading font</value>
+  </data>
+  <data name="ReadingFontSizeInPoints" xml:space="preserve">
+    <value>Reading font size in points</value>
+  </data>
+  <data name="ReadingPane" xml:space="preserve">
+    <value>Reading Pane</value>
+  </data>
+  <data name="RecipientSeparators" xml:space="preserve">
+    <value>Recipient separators</value>
+  </data>
+  <data name="RefineResults" xml:space="preserve">
+    <value>Refine results</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>_Refresh</value>
+  </data>
+  <data name="RefreshSendingIdentities" xml:space="preserve">
+    <value>Refresh sending identities</value>
+  </data>
+  <data name="RefreshingSendingIdentitiesFollowAnyPromptsInYour" xml:space="preserve">
+    <value>Refreshing sending identities... Follow any prompts in your browser.</value>
+  </data>
+  <data name="RemoteImages" xml:space="preserve">
+    <value>Remote images</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="RemoveAllSearchIndexes" xml:space="preserve">
+    <value>Remove all search indexes</value>
+  </data>
+  <data name="RemoveFromDoodleMailAndPermanentlyDeleteIts" xml:space="preserve">
+    <value>Remove {0} ({1}) from Doodle Mail and permanently delete its offline cache?</value>
+  </data>
+  <data name="RemoveHyperlink" xml:space="preserve">
+    <value>Remove hyperlink</value>
+  </data>
+  <data name="RemoveMiniLM" xml:space="preserve">
+    <value>Remove MiniLM</value>
+  </data>
+  <data name="RemovingAccountAndClearingItsOfflineCache" xml:space="preserve">
+    <value>Removing account and clearing its offline cache...</value>
+  </data>
+  <data name="RemovingAnAssistantsSetupDoesntEndActiveConnections" xml:space="preserve">
+    <value>Removing an assistant's setup doesn't end active connections. Disconnecting can't take back data already shared.</value>
+  </data>
+  <data name="Reorder" xml:space="preserve">
+    <value>Reorder {0}</value>
+  </data>
+  <data name="RequiredEncryptionProtectsDraftBodiesAndAttachmentsFor" xml:space="preserve">
+    <value>Required encryption protects draft bodies and attachments for your sending account. Subjects and address headers remain visible. Reopened encrypted drafts stay encrypted when saved or exported.</value>
+  </data>
+  <data name="RequiresUsableKeysForYouAndAllRecipients" xml:space="preserve">
+    <value>Requires usable keys for you and all recipients. An advertised key is not a verified identity. Automatic mode alone does not encrypt new drafts.</value>
+  </data>
+  <data name="RestartDoodleMailToApplyALanguageChange" xml:space="preserve">
+    <value>Restart Doodle Mail to apply a language change.</value>
+  </data>
+  <data name="ReturnToTheAccountListWithoutSavingChanges" xml:space="preserve">
+    <value>Return to the account list without saving changes</value>
+  </data>
+  <data name="Right" xml:space="preserve">
+    <value>_Right</value>
+  </data>
+  <data name="SaveYourChangesBeforeLeavingThisPageChoose" xml:space="preserve">
+    <value>Save your changes before leaving this page?
+Choose No to discard them, or Cancel to keep editing.</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchAccessibilityNav" xml:space="preserve">
+    <value>General → Accessibility</value>
+  </data>
+  <data name="SearchActionConfirmations" xml:space="preserve">
+    <value>Mail → Message handling → Action confirmations</value>
+  </data>
+  <data name="SearchAddAccountButton" xml:space="preserve">
+    <value>Accounts → Your accounts</value>
+  </data>
+  <data name="SearchAgentAccess" xml:space="preserve">
+    <value>AI → Agent access</value>
+  </data>
+  <data name="SearchAlphabeticalFolders" xml:space="preserve">
+    <value>Mail → Folder Pane → Sort folders</value>
+  </data>
+  <data name="SearchAlwaysShowBcc" xml:space="preserve">
+    <value>Mail → Compose → Always show Bcc</value>
+  </data>
+  <data name="SearchAlwaysShowFrom" xml:space="preserve">
+    <value>Mail → Compose → Always show From</value>
+  </data>
+  <data name="SearchAppVersion" xml:space="preserve">
+    <value>General → About Doodle Mail</value>
+  </data>
+  <data name="SearchAppearanceNav" xml:space="preserve">
+    <value>General → Appearance</value>
+  </data>
+  <data name="SearchArchiveQuickAction" xml:space="preserve">
+    <value>Mail → Customize actions → Archive</value>
+  </data>
+  <data name="SearchAskReceipt" xml:space="preserve">
+    <value>Mail → Message handling → Read receipts</value>
+  </data>
+  <data name="SearchAutoEncryptOpenPgp" xml:space="preserve">
+    <value>Mail → OpenPGP → Automatic encryption</value>
+  </data>
+  <data name="SearchAutoShowRefinements" xml:space="preserve">
+    <value>Mail → Search → Switch to Refine results when a search starts</value>
+  </data>
+  <data name="SearchBimiLogos" xml:space="preserve">
+    <value>Mail → Images and privacy → Brand logos</value>
+  </data>
+  <data name="SearchChooseSearchHighlight" xml:space="preserve">
+    <value>Mail → Search → Highlight color</value>
+  </data>
+  <data name="SearchCommaRecipientSeparator" xml:space="preserve">
+    <value>Mail → Compose → Recipient separators</value>
+  </data>
+  <data name="SearchComposeFamily" xml:space="preserve">
+    <value>Mail → Compose → Default composition font</value>
+  </data>
+  <data name="SearchContactFirstName" xml:space="preserve">
+    <value>People → View → Display contacts as</value>
+  </data>
+  <data name="SearchDateFormat" xml:space="preserve">
+    <value>General → Date format</value>
+  </data>
+  <data name="SearchDateHeaders" xml:space="preserve">
+    <value>Mail → Message List → Show date headers</value>
+  </data>
+  <data name="SearchDeleteQuickAction" xml:space="preserve">
+    <value>Mail → Customize actions → Delete</value>
+  </data>
+  <data name="SearchDisplayLanguage" xml:space="preserve">
+    <value>General → Display language</value>
+  </data>
+  <data name="SearchDownloadForSearch" xml:space="preserve">
+    <value>Mail → Search → Offline search</value>
+  </data>
+  <data name="SearchEncryptByDefault" xml:space="preserve">
+    <value>Mail → S/MIME → Encrypt new messages</value>
+  </data>
+  <data name="SearchFlagQuickAction" xml:space="preserve">
+    <value>Mail → Customize actions → Flag for follow-up</value>
+  </data>
+  <data name="SearchGmailSearch" xml:space="preserve">
+    <value>Mail → Search → Search syntax</value>
+  </data>
+  <data name="SearchGravatarPhotos" xml:space="preserve">
+    <value>Mail → Images and privacy → Sender photos</value>
+  </data>
+  <data name="SearchGroupConversations" xml:space="preserve">
+    <value>Mail → Message List → Message organization</value>
+  </data>
+  <data name="SearchGroupThreads" xml:space="preserve">
+    <value>Mail → Message List → Group messages by thread</value>
+  </data>
+  <data name="SearchHtmlFormat" xml:space="preserve">
+    <value>Mail → Compose → Default composition format</value>
+  </data>
+  <data name="SearchHtmlPasteChoice" xml:space="preserve">
+    <value>Mail → Compose → Default paste in HTML messages</value>
+  </data>
+  <data name="SearchImageHostName" xml:space="preserve">
+    <value>Mail → Images and privacy → Remote images</value>
+  </data>
+  <data name="SearchImmediateRead" xml:space="preserve">
+    <value>Mail → Message handling → Mark as read</value>
+  </data>
+  <data name="SearchIndexesRemoved" xml:space="preserve">
+    <value>Search indexes removed.</value>
+  </data>
+  <data name="SearchKeepUnreadInFilter" xml:space="preserve">
+    <value>Mail → Message handling → In the unread filter</value>
+  </data>
+  <data name="SearchKeysHeading" xml:space="preserve">
+    <value>Mail → OpenPGP → Keys</value>
+  </data>
+  <data name="SearchMediumDensity" xml:space="preserve">
+    <value>Mail → Message List → Text size and spacing</value>
+  </data>
+  <data name="SearchMoveQuickAction" xml:space="preserve">
+    <value>Mail → Customize actions → Move to folder</value>
+  </data>
+  <data name="SearchNewSignatureDefault" xml:space="preserve">
+    <value>Accounts → Default for new messages</value>
+  </data>
+  <data name="SearchNotificationsNav" xml:space="preserve">
+    <value>General → Notifications</value>
+  </data>
+  <data name="SearchOpenDigitalIdExport" xml:space="preserve">
+    <value>Mail → S/MIME → Export Digital ID</value>
+  </data>
+  <data name="SearchOpenDigitalIdImport" xml:space="preserve">
+    <value>Mail → S/MIME → Import Digital ID</value>
+  </data>
+  <data name="SearchOpenNeither" xml:space="preserve">
+    <value>Mail → Reading Pane → After moving or deleting a message</value>
+  </data>
+  <data name="SearchPreviewChoice" xml:space="preserve">
+    <value>Mail → Message List → Preview text</value>
+  </data>
+  <data name="SearchReadQuickAction" xml:space="preserve">
+    <value>Mail → Customize actions → Mark as read or unread</value>
+  </data>
+  <data name="SearchReaderNewestTop" xml:space="preserve">
+    <value>Mail → Reading Pane → Message order</value>
+  </data>
+  <data name="SearchReaderShowAll" xml:space="preserve">
+    <value>Mail → Reading Pane → Conversation display</value>
+  </data>
+  <data name="SearchReadingFamily" xml:space="preserve">
+    <value>Mail → Reading Pane → Plain-text reading font</value>
+  </data>
+  <data name="SearchResponseSignatureDefault" xml:space="preserve">
+    <value>Accounts → Default for replies and forwards</value>
+  </data>
+  <data name="SearchResults" xml:space="preserve">
+    <value>Search results</value>
+  </data>
+  <data name="SearchRightPane" xml:space="preserve">
+    <value>Mail → Reading Pane → Layout</value>
+  </data>
+  <data name="SearchSemanticHeading" xml:space="preserve">
+    <value>Mail → Search → Semantic search</value>
+  </data>
+  <data name="SearchSemanticSetup" xml:space="preserve">
+    <value>AI → Models → MiniLM</value>
+  </data>
+  <data name="SearchSenderFavicons" xml:space="preserve">
+    <value>Mail → Images and privacy → Website icons</value>
+  </data>
+  <data name="SearchSenderFirstChoice" xml:space="preserve">
+    <value>Mail → Message List → Display order</value>
+  </data>
+  <data name="SearchSenderImages" xml:space="preserve">
+    <value>Mail → Message List → Layout</value>
+  </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Search settings</value>
+  </data>
+  <data name="SearchShowFavorites" xml:space="preserve">
+    <value>Mail → Folder Pane → Show favorites</value>
+  </data>
+  <data name="SearchSignByDefault" xml:space="preserve">
+    <value>Mail → S/MIME → Digitally sign new messages</value>
+  </data>
+  <data name="SearchSignatureList" xml:space="preserve">
+    <value>Accounts → Signatures</value>
+  </data>
+  <data name="SearchSyntax" xml:space="preserve">
+    <value>Search syntax</value>
+  </data>
+  <data name="SearchTheContentsOfMessagesUpTo16" xml:space="preserve">
+    <value>Search the contents of messages up to 16 KiB each, even when offline. Doodle Mail replaces the oldest automatic copies first. Messages on the server are not affected.</value>
+  </data>
+  <data name="SearchTimeFormat" xml:space="preserve">
+    <value>General → Time format</value>
+  </data>
+  <data name="SearchUndoSendDelay" xml:space="preserve">
+    <value>Mail → Compose → Undo send</value>
+  </data>
+  <data name="SearchWarnMissingAttachment" xml:space="preserve">
+    <value>Mail → Attachments → Missing attachment reminder</value>
+  </data>
+  <data name="SearchWindowsTimeZone" xml:space="preserve">
+    <value>General → Time zone</value>
+  </data>
+  <data name="SearchesUseCachedMailApprovingARequestTo" xml:space="preserve">
+    <value>Searches use cached mail. Approving a request to read one message can download it from your mail server.</value>
+  </data>
+  <data name="Seconds" xml:space="preserve">
+    <value>seconds</value>
+  </data>
+  <data name="SelectAccountsToSpeedUpSearchesWithA" xml:space="preserve">
+    <value>Select accounts to speed up searches with a local index of subjects, previews and cached message bodies. You can still search unchecked accounts without saving an index.</value>
+  </data>
+  <data name="SemanticSearch" xml:space="preserve">
+    <value>Semantic search</value>
+  </data>
+  <data name="SemanticSearchIndexing" xml:space="preserve">
+    <value>Semantic search indexing</value>
+  </data>
+  <data name="SemanticSearchRunsLocallyOnSubjectsPreviewsAnd" xml:space="preserve">
+    <value>Semantic search runs locally on subjects, previews and cached message bodies. It also enables Find related &gt; Semantically similar.</value>
+  </data>
+  <data name="SenderImages" xml:space="preserve">
+    <value>Sender images</value>
+  </data>
+  <data name="SenderNameFirst" xml:space="preserve">
+    <value>Sender name first</value>
+  </data>
+  <data name="SenderPhotos" xml:space="preserve">
+    <value>Sender photos</value>
+  </data>
+  <data name="SendingIdentities" xml:space="preserve">
+    <value>Sending identities</value>
+  </data>
+  <data name="SendingIdentitiesRefreshed" xml:space="preserve">
+    <value>Sending identities refreshed.</value>
+  </data>
+  <data name="SendsAHashOfTheEmailAddressTo" xml:space="preserve">
+    <value>Sends a hash of the email address to Gravatar.</value>
+  </data>
+  <data name="SendsTheSendersEmailDomainToGoogleNot" xml:space="preserve">
+    <value>Sends the sender's email domain to Google, not the full address. Google can learn which domains send you mail.</value>
+  </data>
+  <data name="SetDefaultForNewMessages" xml:space="preserve">
+    <value>Set default for new messages</value>
+  </data>
+  <data name="SetDefaultForRepliesAndForwards" xml:space="preserve">
+    <value>Set default for replies and forwards</value>
+  </data>
+  <data name="SettingsCategories" xml:space="preserve">
+    <value>Settings categories</value>
+  </data>
+  <data name="SharingPreferences" xml:space="preserve">
+    <value>Sharing preferences</value>
+  </data>
+  <data name="ShowAConfirmationAfterIMoveDeleteOr" xml:space="preserve">
+    <value>Show a confirmation after I move, delete, or archive a message</value>
+  </data>
+  <data name="ShowAFlagButtonOnHoverExistingFlags" xml:space="preserve">
+    <value>Show a flag button on hover. Existing flags remain visible when this is off.</value>
+  </data>
+  <data name="ShowAllMessagesFromSelectedConversation" xml:space="preserve">
+    <value>Show all messages from selected conversation</value>
+  </data>
+  <data name="ShowAnEnvelopeBadgeInTheTaskbar" xml:space="preserve">
+    <value>Show an envelope badge in the taskbar</value>
+  </data>
+  <data name="ShowAnEnvelopeButtonBesideEachMessageTo" xml:space="preserve">
+    <value>Show an envelope button beside each message to change its read state without opening it.</value>
+  </data>
+  <data name="ShowBrandLogosFromBIMI" xml:space="preserve">
+    <value>Show brand logos from _BIMI</value>
+  </data>
+  <data name="ShowDateHeaders" xml:space="preserve">
+    <value>Show date headers</value>
+  </data>
+  <data name="ShowDayHeadingsWhenMessagesAreSortedBy" xml:space="preserve">
+    <value>Show day headings when messages are sorted by date and not grouped by conversation.</value>
+  </data>
+  <data name="ShowFavorites" xml:space="preserve">
+    <value>Show favorites</value>
+  </data>
+  <data name="ShowOnlySelectedMessage" xml:space="preserve">
+    <value>Show only selected message</value>
+  </data>
+  <data name="ShowSenderPhotosFromGravatar" xml:space="preserve">
+    <value>Show sender photos from _Gravatar</value>
+  </data>
+  <data name="ShowWebsiteIconsFaviconsFromGoogle" xml:space="preserve">
+    <value>Show website icons (_favicons) from Google</value>
+  </data>
+  <data name="SignatureAccount" xml:space="preserve">
+    <value>Signature account</value>
+  </data>
+  <data name="SignatureName" xml:space="preserve">
+    <value>Signature name</value>
+  </data>
+  <data name="SignatureText" xml:space="preserve">
+    <value>Signature text</value>
+  </data>
+  <data name="Signatures" xml:space="preserve">
+    <value>Signatures</value>
+  </data>
+  <data name="Small" xml:space="preserve">
+    <value>_Small</value>
+  </data>
+  <data name="SortFolders" xml:space="preserve">
+    <value>Sort folders</value>
+  </data>
+  <data name="SortFoldersAToZ" xml:space="preserve">
+    <value>Sort folders A to Z</value>
+  </data>
+  <data name="SoundError" xml:space="preserve">
+    <value>{0} Check your sound settings and audio output.</value>
+  </data>
+  <data name="Strikethrough" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="SubjectFirst" xml:space="preserve">
+    <value>Subject first</value>
+  </data>
+  <data name="SummaryIndexSize" xml:space="preserve">
+    <value>Subjects and previews only. Check to include cached bodies. {0:N2} MB</value>
+  </data>
+  <data name="SwitchTo" xml:space="preserve">
+    <value>Switch to </value>
+  </data>
+  <data name="SystemDefault" xml:space="preserve">
+    <value>System default</value>
+  </data>
+  <data name="Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="Test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="TestMailSound" xml:space="preserve">
+    <value>Test mail sound</value>
+  </data>
+  <data name="TextHighlightColor" xml:space="preserve">
+    <value>Text highlight color</value>
+  </data>
+  <data name="TextOnly" xml:space="preserve">
+    <value>Text only</value>
+  </data>
+  <data name="TextSizeAndSpacing" xml:space="preserve">
+    <value>Text size and spacing</value>
+  </data>
+  <data name="TheMessageListHighlights" xml:space="preserve">
+    <value>The message list highlights </value>
+  </data>
+  <data name="ThisCacheContainsUnsyncedChangesDeletingItWill" xml:space="preserve">
+    <value>
+
+This cache contains unsynced changes. Deleting it will discard those changes permanently.</value>
+  </data>
+  <data name="ThisDomainIsAlreadyOnTheList" xml:space="preserve">
+    <value>This domain is already on the list.</value>
+  </data>
+  <data name="ThisIsHowYourTextWillLookAs" xml:space="preserve">
+    <value>This is how your text will look as you compose a message.</value>
+  </data>
+  <data name="TimeFormat" xml:space="preserve">
+    <value>Time format</value>
+  </data>
+  <data name="TimeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="ToChangeMessageOrderSelectShowAllMessages" xml:space="preserve">
+    <value>To change message order, select "Show all messages from selected conversation" above.</value>
+  </data>
+  <data name="TypingACommaLikeASemicolonFinishesA" xml:space="preserve">
+    <value>Typing a comma, like a semicolon, finishes a complete recipient in To, Cc, or Bcc.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="UncheckAnAccountAndSaveToDeleteIts" xml:space="preserve">
+    <value>Uncheck an account and save to delete its index, not your mail. Changing indexed accounts clears the current semantic search.</value>
+  </data>
+  <data name="Underline" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="UnderlineCtrlU" xml:space="preserve">
+    <value>Underline (Ctrl+U)</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="UndoCtrlZ" xml:space="preserve">
+    <value>Undo (Ctrl+Z)</value>
+  </data>
+  <data name="UndoOptions" xml:space="preserve">
+    <value>Undo options</value>
+  </data>
+  <data name="UndoSend" xml:space="preserve">
+    <value>Undo send</value>
+  </data>
+  <data name="UnencryptedConnection" xml:space="preserve">
+    <value>Unencrypted connection</value>
+  </data>
+  <data name="UseCustomOrder" xml:space="preserve">
+    <value>Use custom order</value>
+  </data>
+  <data name="UseGmailDefault" xml:space="preserve">
+    <value>Use Gmail default</value>
+  </data>
+  <data name="UsePrimaryAddress" xml:space="preserve">
+    <value>Use primary address</value>
+  </data>
+  <data name="UseSystemSettings" xml:space="preserve">
+    <value>Use system settings</value>
+  </data>
+  <data name="UseThisFontForHTMLMessages" xml:space="preserve">
+    <value>Use this font for HTML messages</value>
+  </data>
+  <data name="UseThisSizeForHTMLMessages" xml:space="preserve">
+    <value>Use this size for HTML messages</value>
+  </data>
+  <data name="VerifyingTheModel" xml:space="preserve">
+    <value>Verifying the model...</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="ViewSupportedShortcuts" xml:space="preserve">
+    <value>View supported shortcuts</value>
+  </data>
+  <data name="WarnMeWhenAMessageMayBeMissing" xml:space="preserve">
+    <value>Warn me when a message may be missing an attachment</value>
+  </data>
+  <data name="WebRenderingEngine" xml:space="preserve">
+    <value>Web rendering engine:</value>
+  </data>
+  <data name="WebViewVersion" xml:space="preserve">
+    <value>NativeWebView binding version: {0}</value>
+  </data>
+  <data name="WhenASearchStarts" xml:space="preserve">
+    <value> when a search starts</value>
+  </data>
+  <data name="WhenNoContactPhotoIsAvailableDoodleMail" xml:space="preserve">
+    <value>When no contact photo is available, Doodle Mail tries the sources below in order, then shows colored initials. A logo does not verify the sender's identity.</value>
+  </data>
+  <data name="WhereDoYouWantTheReadingPane" xml:space="preserve">
+    <value>Where do you want the reading pane?</value>
+  </data>
+  <data name="WindowShortcuts" xml:space="preserve">
+    <value>Alt+F: Open the main window menu.
+Enter in the search box: Run the search.
+Esc in the search box: Clear the search.</value>
+  </data>
+  <data name="WithoutTLSSomeoneOnTheNetworkMayRead" xml:space="preserve">
+    <value>Without TLS, someone on the network may read your mail and password. Save anyway?</value>
+  </data>
+  <data name="YouChooseWhichAccountsAndActionsToApprove" xml:space="preserve">
+    <value>You choose which accounts and actions to approve. Assistants may send results to their AI providers.</value>
+  </data>
+  <data name="YourAccounts" xml:space="preserve">
+    <value>Your accounts</value>
+  </data>
+  <data name="YourMessageListIsUngrouped" xml:space="preserve">
+    <value>Your message list is ungrouped</value>
+  </data>
+</root>

@@ -2,6 +2,7 @@
 
 <TextBox x:Class="DoodleMail.Desktop.PortBox"
          xmlns="https://github.com/avaloniaui"
+         xmlns:loc="using:DoodleMail.Desktop.Localization"
          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
          MaxLength="5" MinHeight="24" InputMethod.IsInputMethodEnabled="False"
          VerticalContentAlignment="Center">
@@ -10,13 +11,13 @@
       <RepeatButton Click="OnIncrement" Focusable="False" Padding="0" MinHeight="0" Background="Transparent"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                    AutomationProperties.Name="Increase port">
+                    AutomationProperties.Name="{x:Static loc:Accounts.IncreasePort}">
         <Path Data="M0,4 L4,0 8,4 Z" Fill="{Binding $parent[RepeatButton].Foreground}"/>
       </RepeatButton>
       <RepeatButton Click="OnDecrement" Focusable="False" Padding="0" MinHeight="0" Background="Transparent"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                    AutomationProperties.Name="Decrease port">
+                    AutomationProperties.Name="{x:Static loc:Accounts.DecreasePort}">
         <Path Data="M0,0 L4,4 8,0 Z" Fill="{Binding $parent[RepeatButton].Foreground}"/>
       </RepeatButton>
     </UniformGrid>

@@ -94,7 +94,7 @@ namespace DoodleMail.Desktop {
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) {
 				browser.Close ();
 				CloseEmojiPane ();
-				Status.Text = "Cannot open emoji picker: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotOpenEmojiPicker, ex.Message);
 				return;
 			}
 
@@ -105,7 +105,7 @@ namespace DoodleMail.Desktop {
 
 				DisposeEmojiBrowser ();
 				CloseEmojiPane ();
-				Status.Text = "Cannot open emoji picker: the native web view could not load.";
+				Status.Text = Localization.Composer.CannotOpenEmojiPickerTheNativeWebView;
 			};
 			browser.MessageReceived += OnEmojiMessage;
 			emojiBrowser = browser;

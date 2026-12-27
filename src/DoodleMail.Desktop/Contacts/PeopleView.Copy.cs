@@ -31,7 +31,7 @@ namespace DoodleMail.Desktop {
 		MenuItem CopyMenu (CachedContact[] selected, Func<bool> current)
 		{
 			var icon = new PathIcon { Width = 16, Height = 16, Data = (Geometry?) App.Current.Resource ("Copy") };
-			var menu = new MenuItem { Header = "Copy to...", Icon = icon };
+			var menu = new MenuItem { Header = Localization.Contacts.CopyToLabel, Icon = icon };
 
 			foreach (var root in Folders.Items.OfType<TreeViewItem> ()) {
 				if (root.Tag is not ContactSource target || target.Id == source?.Id)
@@ -57,9 +57,8 @@ namespace DoodleMail.Desktop {
 				return;
 
 			string destination = BookLabel (target);
-			string count = contacts.Length == 1 ? "1 contact" : $"{contacts.Length} contacts";
 			string photoNotice = target.Account?.Provider == MailHost.Microsoft365
-				? " Microsoft only supports saving pictures for work or school accounts." : string.Empty;
+				? " " + Localization.Contacts.MicrosoftPictureNotice : string.Empty;
 			int request = version, saved = 0, skipped = 0;
 			bool writing = false, updatingLists = false, uploading = false, photosChanged = false, canceled = false;
 			using var stop = new CancellationTokenSource ();
@@ -69,15 +68,15 @@ namespace DoodleMail.Desktop {
 			owner.Closed += closed;
 
 			try {
-				if (await MessageBox.ShowAsync (owner, $"Copy {count} from {BookLabel (from)} to {destination}?\n\n" +
-					"You can review possible duplicates before changing the destination. Originals will not change." + photoNotice,
-					"Copy contacts", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+				if (await MessageBox.ShowAsync (owner, Plural.Format (nameof (Localization.Counts.CopyContactsOther), contacts.Length, BookLabel (from), destination) +
+					"\n\n" + Localization.Contacts.YouCanReviewPossibleDuplicatesBeforeChangingThe + photoNotice,
+					Localization.Contacts.CopyContacts, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
 				if (version != request || !IsEffectivelyVisible)
 					return;
 
-				CheckedStatus.Text = $"Checking contacts in {destination}...";
+				CheckedStatus.Text = string.Format (Localization.Contacts.CheckingContactsIn, destination);
 
 				var index = await AddressSuggestions.ReadCopyIndexAsync (store, target.Account, stop.Token);
 				var readToken = from.Account == null ? null : await AddressSuggestions.GetContactTokenAsync (from.Account, stop.Token);
@@ -89,7 +88,7 @@ namespace DoodleMail.Desktop {
 					if (version != request || !IsEffectivelyVisible)
 						throw new InvalidOperationException ("The contact folder changed. Copy stopped.");
 
-					CheckedStatus.Text = $"Copying contact {saved + skipped + 1} of {contacts.Length} to {destination}...";
+					CheckedStatus.Text = string.Format (Localization.Contacts.CopyingContactOfTo, saved + skipped + 1, contacts.Length, destination);
 
 					var details = await AddressSuggestions.ReadCopyAsync (store, from.Account, readToken, person, stop.Token);
 					ReviewedContact? reviewed = null;
@@ -165,8 +164,9 @@ namespace DoodleMail.Desktop {
 				}
 
 				if (version == request && owner.IsVisible)
-					ShowNotice ((canceled ? "Copy canceled. " : string.Empty) + $"{saved} of {count} copied to {destination}." +
-						(skipped > 0 ? $" Skipped {skipped}." : string.Empty));
+					ShowNotice ((canceled ? Localization.Contacts.CopyCanceled + " " : string.Empty) +
+						Plural.Format (nameof (Localization.Counts.CopiedContactsOther), contacts.Length, saved, destination) +
+						(skipped > 0 ? " " + string.Format (Localization.Contacts.Skipped, skipped) : string.Empty));
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				// Closing the owner stops new copies, never replays an in-flight write.
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
@@ -180,7 +180,7 @@ namespace DoodleMail.Desktop {
 					else if (writing && target.Account != null)
 						result += " Sync the destination before retrying; the last change may already have been applied.";
 
-					await MessageBox.ShowAsync (owner, result + "\n\n" + ex.Message, "Cannot complete copy", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (owner, result + "\n\n" + ex.Message, Localization.Contacts.CannotCompleteCopy, MessageBoxButton.OK, MessageBoxImage.Error);
 				}
 			} finally {
 				owner.Closed -= closed;

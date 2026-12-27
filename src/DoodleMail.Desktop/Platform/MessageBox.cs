@@ -239,10 +239,10 @@ namespace DoodleMail.Desktop {
 		static string Label (MessageBoxResult choice)
 		{
 			return choice switch {
-				MessageBoxResult.OK => "OK",
-				MessageBoxResult.Cancel => "Cancel",
-				MessageBoxResult.Yes => "_Yes",
-				MessageBoxResult.No => "_No",
+				MessageBoxResult.OK => Localization.Common.OK,
+				MessageBoxResult.Cancel => Localization.Common.Cancel,
+				MessageBoxResult.Yes => Localization.Common.Yes,
+				MessageBoxResult.No => Localization.Common.No,
 				_ => choice.ToString ()
 			};
 		}

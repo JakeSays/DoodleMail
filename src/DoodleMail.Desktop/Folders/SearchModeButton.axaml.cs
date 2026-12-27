@@ -85,10 +85,10 @@ namespace DoodleMail.Desktop {
 		internal void ShowMode (SearchInputMode mode)
 		{
 			bool locked = mode.Override.HasValue;
-			string name = mode.Semantic ? "Semantic" : "Keyword";
+			string name = mode.Semantic ? Localization.Folders.Semantic : Localization.Folders.Keyword;
 			string shortcut = OperatingSystem.IsMacOS () ? "Cmd+Shift+S" : "Ctrl+Shift+S";
-			string hint = mode.Semantic ? "Semantic search: finds messages by meaning. Processed on this device." :
-				"Keyword search: supports operators like from: and subject:";
+			string hint = mode.Semantic ? Localization.Folders.SemanticSearchFindsMessagesByMeaningProcessedOn :
+				Localization.Folders.KeywordSearchSupportsOperatorsLikeFromAndSubject;
 
 			Automatic.IsChecked = !locked;
 			Semantic.IsChecked = mode.Override == true;
@@ -98,12 +98,12 @@ namespace DoodleMail.Desktop {
 			Chip.Classes.Set ("semantic", mode.Semantic);
 			Chip.Classes.Set ("pill", mode.Semantic || locked);
 
-			AutomationProperties.SetName (this, $"Search mode: {name}, {(locked ? "set manually" : "automatic")}. Change search mode.");
-			ToolTip.SetTip (this, $"{hint}{(locked ? " (set manually)" : "")}\nClick to change or press {shortcut}.");
+			AutomationProperties.SetName (this, string.Format (locked ? Localization.Folders.ManualMode : Localization.Folders.AutomaticMode, name));
+			ToolTip.SetTip (this, string.Format (locked ? Localization.Folders.ManualModeTip : Localization.Folders.AutomaticModeTip, hint, shortcut));
 
 			if (semantic != mode.Semantic) {
 				semantic = mode.Semantic;
-				Announcement.Text = name + " search";
+				Announcement.Text = mode.Semantic ? Localization.Folders.SemanticAnnouncement : Localization.Folders.KeywordAnnouncement;
 			}
 		}
 
@@ -115,7 +115,7 @@ namespace DoodleMail.Desktop {
 			bool motion = Chip.Classes.Contains ("motion");
 
 			Chip.Classes.Set ("loading", loading && motion);
-			Label.Text = loading && !motion ? "Fetching…" : semantic ? "Semantic" : "Keyword";
+			Label.Text = loading && !motion ? Localization.Folders.Fetching : semantic ? Localization.Folders.Semantic : Localization.Folders.Keyword;
 		}
 	}
 }

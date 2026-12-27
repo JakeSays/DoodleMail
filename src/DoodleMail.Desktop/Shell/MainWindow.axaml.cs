@@ -192,7 +192,7 @@ namespace DoodleMail.Desktop {
 				var timing = App.Current.BeginClose ();
 				IsEnabled = false;
 
-				Status.Text = "Closing Doodle Mail...";
+				Status.Text = Localization.Shell.ClosingDoodleMail;
 				deliveryStop.Cancel ();
 				previewIdle.Stop ();
 				autoReadTimer.Stop ();
@@ -416,7 +416,7 @@ namespace DoodleMail.Desktop {
 				Preferences.User.ListGrouping = grouping;
 			} catch (Exception ex) when (IsMailError (ex)) {
 				ShowMessageGrouping (saved);
-				Status.Text = $"Cannot save message grouping: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveMessageGrouping, ex.Message);
 				return;
 			}
 
@@ -444,7 +444,7 @@ namespace DoodleMail.Desktop {
 			try {
 				Preferences.User.Set ("readingPaneBelow", below);
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot save reading pane preference: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveReadingPanePreference, ex.Message);
 			}
 		}
 
@@ -459,7 +459,7 @@ namespace DoodleMail.Desktop {
 				await Task.Run (() => store.RunSearchIndexerAsync (cancellationToken), cancellationToken);
 			} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Local indexing stopped. Searches will scan unindexed messages. {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.LocalIndexingStoppedSearchesWillScanUnindexedMessages, ex.Message);
 			}
 		}
 
@@ -479,7 +479,7 @@ namespace DoodleMail.Desktop {
 				await ImapCacheLease.RunIndexerAsync (ImapInbox.DirectoryFor (account), account.Id.ToString ("N"), cancellationToken);
 			} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"IMAP indexing stopped. Searches will scan cached messages. {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.IMAPIndexingStoppedSearchesWillScanCachedMessages, ex.Message);
 			}
 		}
 
@@ -542,7 +542,7 @@ namespace DoodleMail.Desktop {
 
 				UpdateNotificationStyle ();
 			} catch (Exception ex) when (IsMailError (ex)) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot open Doodle Mail archive");
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotOpenDoodleMailArchive);
 				Close ();
 				return;
 			}
@@ -558,8 +558,8 @@ namespace DoodleMail.Desktop {
 					if (await feature.ShowAsync (this, Preferences.User, notificationAccounts))
 						refresh ();
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-					await MessageBox.ShowAsync (this, "Cannot save your welcome choice: " + ex.Message,
-						"Welcome to Doodle Mail", MessageBoxButton.OK, MessageBoxImage.Warning);
+					await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CannotSaveYourWelcomeChoice, ex.Message),
+						Localization.Shell.WelcomeToDoodleMail, MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 			}
 
@@ -631,8 +631,8 @@ namespace DoodleMail.Desktop {
 
 					Preferences.User.InitializeSignatures (added.Id, image);
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException) {
-					await MessageBox.ShowAsync (owner, $"The account was added, but its signature could not be saved.\n\n{ex.Message}",
-						"Signatures", MessageBoxButton.OK, MessageBoxImage.Warning);
+					await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasAddedButItsSignatureCould, ex.Message),
+						Localization.Shell.Signatures, MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 			}
 
@@ -661,7 +661,7 @@ namespace DoodleMail.Desktop {
 						if (feature.AccountAdded?.Invoke (Preferences.User, created) == true)
 							refresh ();
 					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-						await MessageBox.ShowAsync (owner, $"The account was added, but its feature settings could not be applied.\n\n{ex.Message}",
+						await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasAddedButItsFeatureSettings, ex.Message),
 							feature.Heading, MessageBoxButton.OK, MessageBoxImage.Warning);
 					}
 				}
@@ -709,8 +709,8 @@ namespace DoodleMail.Desktop {
 			singleContextMessage = Messages.SelectedResult == null && Messages.SelectedCount == 1;
 			ContextFindRelated.IsEnabled = search?.Target == location && findingSimilar == null;
 			ContextFindByMeaning.IsEnabled = singleContextMessage && ModePicker.IsVisible;
-			ToolTip.SetTip (ContextFindByMeaning, !ModePicker.IsVisible ? "Enable semantic search in Settings > Mail > Search." :
-				!singleContextMessage ? "Select one message to compare." : "Compare the subject, preview and cached body with other cached mail.");
+			ToolTip.SetTip (ContextFindByMeaning, !ModePicker.IsVisible ? Localization.Shell.EnableSemanticSearchInSettingsMailSearch :
+				!singleContextMessage ? Localization.Shell.SelectOneMessageToCompare : Localization.Shell.CompareTheSubjectPreviewAndCachedBodyWith);
 			contextMessage = row;
 			UpdateMarkContextActions ();
 			UpdateResponseButtons ();
@@ -724,7 +724,7 @@ namespace DoodleMail.Desktop {
 			try {
 				PopulateFilingActions (ContextCopy, ContextMove);
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				Status.Text = $"Cannot list folders: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotListFolders, ex.Message);
 			}
 		}
 
@@ -741,7 +741,7 @@ namespace DoodleMail.Desktop {
 				var modern = new FilePickerFileType ("vCard 4.0") { Patterns = ["*.vcf"], MimeTypes = ["text/vcard"] };
 				var compatible = new FilePickerFileType ("vCard 3.0 (compatibility)") { Patterns = ["*.vcf"], MimeTypes = ["text/vcard"] };
 				var result = await StorageProvider.SaveFilePickerWithResultAsync (new FilePickerSaveOptions {
-					Title = contacts.Length == 1 ? "Export contact" : "Export contacts",
+					Title = contacts.Length == 1 ? Localization.Shell.ExportContact : Localization.Shell.ExportContacts,
 					SuggestedFileName = contacts.Length == 1 ? ReaderAttachment.ContactFileName (contacts[0]) : "contacts.vcf",
 					DefaultExtension = "vcf",
 					ShowOverwritePrompt = true,
@@ -768,7 +768,7 @@ namespace DoodleMail.Desktop {
 				}
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 				if (!stop.IsCancellationRequested)
-					await MessageBox.ShowAsync (this, ex.Message, "Cannot export contacts", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotExportContacts, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -779,7 +779,7 @@ namespace DoodleMail.Desktop {
 			try {
 				await Body.SaveMessageAsync (this);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot save message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotSaveMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -795,7 +795,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			if (error != null)
-				await MessageBox.ShowAsync (this, error, "Cannot print message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, error, Localization.Shell.CannotPrintMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		void OnSettings (object sender, RoutedEventArgs e)
@@ -882,7 +882,7 @@ namespace DoodleMail.Desktop {
 				opening?.Mark ("failed");
 				opening?.Dispose ();
 				opening = null;
-				await MessageBox.ShowAsync (owner, ex.Message, "Cannot open settings", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (owner, ex.Message, Localization.Shell.CannotOpenSettings, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				opening?.Dispose ();
 			}
@@ -950,16 +950,16 @@ namespace DoodleMail.Desktop {
 				try {
 					Preferences.User.SetSignatures (account.Id, null);
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-					await MessageBox.ShowAsync (owner, $"The account was removed, but its signatures could not be deleted.\n\n{ex.Message}",
-						"Signatures", MessageBoxButton.OK, MessageBoxImage.Warning);
+					await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasRemovedButItsSignaturesCould, ex.Message),
+						Localization.Shell.Signatures, MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 
 				if (staged != null) {
 					try {
 						await Task.Run (() => Directory.Delete (staged, true));
 					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-						await MessageBox.ShowAsync (owner, $"The account was removed, but some cache files remain at {staged}.\n\n{ex.Message}",
-							"Incomplete cache cleanup", MessageBoxButton.OK, MessageBoxImage.Warning);
+						await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasRemovedButSomeCacheFiles, staged, ex.Message),
+							Localization.Shell.IncompleteCacheCleanup, MessageBoxButton.OK, MessageBoxImage.Warning);
 					}
 				}
 
@@ -1111,14 +1111,14 @@ namespace DoodleMail.Desktop {
 			var account = (e.Source as MenuItem)?.DataContext as MailAccount;
 
 			if (outbox && account == null) {
-				Status.Text = "Select a sending account before queuing mail.";
+				Status.Text = Localization.Shell.SelectASendingAccountBeforeQueuingMail;
 
 				return;
 			}
 
 			var folder = GetLocalFolder (location);
 			var files = await StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-				Title = outbox ? $"Send messages using {account!.Label}" : $"Import messages to {folder.Name}",
+				Title = outbox ? string.Format (Localization.Shell.SendMessagesUsing, account!.Label) : string.Format (Localization.Shell.ImportMessagesTo, folder.Name),
 				AllowMultiple = true,
 				FileTypeFilter = [new FilePickerFileType ("Email messages") { Patterns = ["*.eml"] }]
 			});
@@ -1127,8 +1127,8 @@ namespace DoodleMail.Desktop {
 			if (paths.Length == 0)
 				return;
 
-			if (outbox && await MessageBox.ShowAsync (this, $"Send {paths.Length} message(s) to the recipients in the selected files using {account!.Label}?",
-				"Send messages", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+			if (outbox && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.SendMessageSToTheRecipientsInThe, paths.Length, account!.Label),
+				Localization.Shell.SendMessages, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
 			Import.IsEnabled = false;
@@ -1152,7 +1152,7 @@ namespace DoodleMail.Desktop {
 					count++;
 				}
 			} catch (Exception ex) when (IsMailError (ex)) {
-				await MessageBox.ShowAsync (this, $"Imported {count} before stopping: {ex.Message}", "Doodle Mail");
+				await MessageBox.ShowAsync (this, string.Format (Localization.Shell.ImportedBeforeStopping, count, ex.Message), "Doodle Mail");
 			} finally {
 				try {
 					OnRefreshFolder (this, e);

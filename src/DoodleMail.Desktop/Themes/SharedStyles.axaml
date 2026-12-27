@@ -4,6 +4,7 @@
   (WPF keyed styles for elements that have no control theme, such as Border, became style classes.)
 -->
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:DoodleMail.Desktop">
   <Style Selector="Button">
@@ -39,7 +40,7 @@
   </Style>
   <Style Selector=".search-dates CalendarDayButton">
     <Style Selector="^:today">
-      <Setter Property="ToolTip.Tip" Value="Today"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.Today}"/>
     </Style>
     <Style Selector="^:today /template/ Border#Root">
       <Setter Property="Background" Value="Transparent"/>
@@ -105,13 +106,13 @@
           </Track.Transitions>
           <Track.DecreaseButton>
             <RepeatButton Name="PART_PageUpButton" Theme="{StaticResource FluentScrollBarPageButton}"
-                          Focusable="False" AutomationProperties.Name="Previous page"/>
+                          Focusable="False" AutomationProperties.Name="{x:Static loc:Common.PreviousPage}"/>
           </Track.DecreaseButton>
           <Track.IncreaseButton>
             <RepeatButton Name="PART_PageDownButton" Theme="{StaticResource FluentScrollBarPageButton}"
-                          Focusable="False" AutomationProperties.Name="Next page"/>
+                          Focusable="False" AutomationProperties.Name="{x:Static loc:Common.NextPage}"/>
           </Track.IncreaseButton>
-          <Thumb AutomationProperties.Name="Position">
+          <Thumb AutomationProperties.Name="{x:Static loc:Common.Position}">
             <Thumb.Template>
               <ControlTemplate>
                 <!-- Keep the whole gutter draggable; only the narrow, rounded grip is painted. -->

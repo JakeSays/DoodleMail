@@ -39,6 +39,23 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (limit, Is.EqualTo (new WindowDimensions (width, height)));
 		}
 
+		/// <summary>
+		/// A build without the saved language must not discard the user's preference.
+		/// </summary>
+		[Test]
+		public void DisplayLanguageSurvivesRestartAndAnUnavailableLanguageFollowsTheSystem ()
+		{
+			var preferences = new Preferences (path);
+
+			Assert.That (preferences.DisplayLanguage, Is.Empty);
+			preferences.Update (edit => edit.DisplayLanguage = "en");
+			Assert.That (new Preferences (path).DisplayLanguage, Is.EqualTo ("en"));
+
+			preferences.Set ("displayLanguage", "unavailable");
+			Assert.That (new Preferences (path).DisplayLanguage, Is.Empty);
+			Assert.That (preferences.Get<string> ("displayLanguage"), Is.EqualTo ("unavailable"));
+		}
+
 		[Test]
 		public void FirstRunReadsDefaultsWithoutMissingFileExceptions ()
 		{

@@ -126,7 +126,7 @@ namespace DoodleMail.Desktop {
 			if (!replacing && refinements.Count == 0 && refining is { IsCancellationRequested: false }) {
 				// Keep the list live. The running count will pick up the latest batch when it finishes.
 				BindCombined (state, matches);
-				Messages.RefinedCount.Text = $"{matches.Length:N0} matches";
+				Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), matches.Length);
 			} else {
 				RefreshRefinements (state);
 			}
@@ -377,7 +377,7 @@ namespace DoodleMail.Desktop {
 
 			int total = local?.Count ?? (encoder == null ? exact.Count : best.Count);
 			if (total == 0 && failures.Count == 0 && Messages.ModeRecovery.IsVisible)
-				Messages.RecoveryText.Text = "Couldn't sniff that one out. Try different words or";
+				Messages.RecoveryText.Text = Localization.Shell.CouldntSniffThatOneOutTryDifferentWords;
 
 			var summary = encoder == null ? $"{total:N0} cached messages match the filters." :
 				scored == 0 && example != null ? "No other cached messages to compare in this scope." :
@@ -403,7 +403,7 @@ namespace DoodleMail.Desktop {
 			state.MissingAccounts = missing.Length > 0;
 			Messages.SetSearchFolders (folders.Select (folder => folder.Target).ToArray (), FolderTree.FolderLabel);
 			Messages.SetSearchFeedback ($"Searching {folders.Length:N0} folders...", true);
-			Status.Text = "Searching cached mail...";
+			Status.Text = Localization.Shell.SearchingCachedMail;
 			UpdateFilingButtons ();
 
 			QueueFolderWork (async previous => {
@@ -423,7 +423,7 @@ namespace DoodleMail.Desktop {
 						} catch (Exception ex) when (ex is not OperationCanceledException && (IsConnectionError (ex) || ex is FolderNotFoundException || SemanticModel.IsRuntimeError (ex))) {
 							state.Timing.Mark ("failed");
 							if (search == state && !token.IsCancellationRequested) {
-								Status.Text = "Semantic search failed: " + ex.Message;
+								Status.Text = string.Format (Localization.Shell.SemanticSearchFailed, ex.Message);
 								Messages.SetSearchFeedback (Status.Text);
 							}
 						}

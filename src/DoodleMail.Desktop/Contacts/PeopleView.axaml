@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <UserControl x:Class="DoodleMail.Desktop.PeopleView"
-             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:DoodleMail.Desktop"
+             xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:DoodleMail.Desktop"
              xmlns:storage="using:DoodleMail.Storage">
   <UserControl.Resources>
     <ResourceDictionary>
@@ -10,7 +10,7 @@
     <local:ContactListNameConverter x:Key="ContactListName"/>
     <StreamGeometry x:Key="ContactColumnsGlyph">F0 M1,1 H15 V15 H1 Z M2,2 V14 H5 V2 Z M6,2 V14 H10 V2 Z M11,2 V14 H14 V2 Z</StreamGeometry>
     <local:ToolbarMenu x:Key="ContactColumnsMenu" Placement="BottomEdgeAlignedLeft" Preparing="OnPrepareColumnsMenu">
-      <MenuItem Header="Categories" ToggleType="CheckBox" Click="OnToggleCategoryColumn"/>
+      <MenuItem Header="{x:Static loc:Contacts.Categories}" ToggleType="CheckBox" Click="OnToggleCategoryColumn"/>
     </local:ToolbarMenu>
     <StreamGeometry x:Key="CategoryTag">F0 M1,9 L9,1 H14 Q16,1 16,3 V8 L8,16 Q7,17 6,16 L1,11 Q0,10 1,9 Z M2,10 L7,15 L14.8,7.5 V3 Q14.8,2.2 14,2.2 H9.5 Z M13.6,4.6 A1.2,1.2 0 1 1 11.2,4.6 A1.2,1.2 0 1 1 13.6,4.6 Z</StreamGeometry>
     <ControlTheme x:Key="ColoredCategoryTag" TargetType="PathIcon">
@@ -126,12 +126,12 @@
       <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
     </Style>
     <Style Selector="Button.favoriteAction">
-      <Setter Property="AutomationProperties.Name" Value="Add to Favorites"/>
-      <Setter Property="ToolTip.Tip" Value="Add to Favorites"/>
+      <Setter Property="AutomationProperties.Name" Value="{x:Static loc:Common.AddToFavorites}"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.AddToFavorites}"/>
     </Style>
     <Style Selector="Grid.favorite Button.favoriteAction">
-      <Setter Property="AutomationProperties.Name" Value="Remove from Favorites"/>
-      <Setter Property="ToolTip.Tip" Value="Remove from Favorites"/>
+      <Setter Property="AutomationProperties.Name" Value="{x:Static loc:Common.RemoveFromFavorites}"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.RemoveFromFavorites}"/>
     </Style>
     <Style Selector="Button.emailAction Path">
       <Setter Property="Stroke" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -145,7 +145,7 @@
     </Style>
     <Style Selector="Grid.noAddress">
       <Setter Property="Cursor" Value="No"/>
-      <Setter Property="ToolTip.Tip" Value="No email address"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Contacts.NoEmailAddress}"/>
     </Style>
     <Style Selector="Grid.noAddress Button.emailAction">
       <Setter Property="IsHitTestVisible" Value="False"/>
@@ -189,8 +189,8 @@
   <Grid RowDefinitions="Auto,Auto,*" Background="{DynamicResource MailNavigationBackground}">
     <Border Classes="EditorToolbarSurface" Padding="6,3" Margin="8,0,8,6" BoxShadow="0 1 3 0 #18000000">
       <Grid>
-      <local:ResponsiveToolbar x:Name="ContactActions" Classes="peopleHomeActions" AutomationProperties.Name="Contact actions">
-        <SplitButton x:Name="ToolbarNew" Content="New contact" Tag="{StaticResource Person}" Click="OnNewContact" AutomationProperties.Name="New contact">
+      <local:ResponsiveToolbar x:Name="ContactActions" Classes="peopleHomeActions" AutomationProperties.Name="{x:Static loc:Contacts.ContactActions}">
+        <SplitButton x:Name="ToolbarNew" Content="{x:Static loc:Contacts.NewContact}" Tag="{StaticResource Person}" Click="OnNewContact" AutomationProperties.Name="{x:Static loc:Contacts.NewContact}">
           <SplitButton.Template>
             <ControlTemplate>
               <Grid ColumnDefinitions="Auto,24" ColumnSpacing="1">
@@ -199,7 +199,7 @@
                   <Button.Resources><CornerRadius x:Key="ButtonCorners">4,0,0,4</CornerRadius></Button.Resources>
                 </Button>
                 <Button Name="PART_SecondaryButton" Grid.Column="1" Theme="{StaticResource AccentActionButton}" Focusable="False"
-                        Padding="0" AutomationProperties.Name="New contact options">
+                        Padding="0" AutomationProperties.Name="{x:Static loc:Contacts.NewContactOptions}">
                   <Button.Resources><CornerRadius x:Key="ButtonCorners">0,4,4,0</CornerRadius></Button.Resources>
                   <Path Theme="{StaticResource ToolbarMenuChevron}" Margin="0"/>
                 </Button>
@@ -208,10 +208,10 @@
           </SplitButton.Template>
           <SplitButton.Flyout>
             <MenuFlyout>
-              <MenuItem Header="New contact" Click="OnNewContact">
+              <MenuItem Header="{x:Static loc:Contacts.NewContact}" Click="OnNewContact">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Person}"/></MenuItem.Icon>
               </MenuItem>
-              <MenuItem x:Name="NewContactList" Header="New contact list" Click="OnNewContactList">
+              <MenuItem x:Name="NewContactList" Header="{x:Static loc:Contacts.NewContactList}" Click="OnNewContactList">
                 <MenuItem.Icon><PathIcon Data="{StaticResource PeopleWorkspaceGlyph}"/></MenuItem.Icon>
               </MenuItem>
             </MenuFlyout>
@@ -219,23 +219,23 @@
         </SplitButton>
         <Border Classes="ActionDivider"/>
         <Button x:Name="ToolbarEdit" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Compose}"
-                Content="Edit" Click="OnEdit"/>
+                Content="{x:Static loc:Contacts.Edit}" Click="OnEdit"/>
         <Button x:Name="ToolbarDelete" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Delete}"
-                Content="Delete" Click="OnDelete"/>
+                Content="{x:Static loc:Common.Delete}" Click="OnDelete"/>
         <Border Classes="ActionDivider"/>
-        <Button x:Name="ToolbarEmail" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Mail}" Content="Email" Click="OnEmail"/>
+        <Button x:Name="ToolbarEmail" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Mail}" Content="{x:Static loc:Contacts.Email}" Click="OnEmail"/>
         <Button x:Name="ToolbarShare" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Forward}"
-                Content="Share as vCard" Click="OnShare"/>
+                Content="{x:Static loc:Contacts.ShareAsVCard}" Click="OnShare"/>
         <Border Classes="ActionDivider"/>
         <Button x:Name="ToolbarFavorite" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Star}"
-                Content="Add to Favorites" Click="OnFavorite"/>
+                Content="{x:Static loc:Common.AddToFavorites}" Click="OnFavorite"/>
         <Button x:Name="ToolbarCategories" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource CategoryTag}"
-                Content="Add category">
+                Content="{x:Static loc:Contacts.AddCategory}">
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedLeft" Opening="OnCategoryOpening" Opened="OnCategoryOpened">
               <StackPanel Width="318" Spacing="4">
-                <TextBlock Text="Create or find a category" FontSize="12" FontWeight="SemiBold"/>
-                <TextBox x:Name="CategorySearch" PlaceholderText="Type a category name" AutomationProperties.Name="Category name"
+                <TextBlock Text="{x:Static loc:Contacts.CreateOrFindACategory}" FontSize="12" FontWeight="SemiBold"/>
+                <TextBox x:Name="CategorySearch" PlaceholderText="{x:Static loc:Contacts.TypeACategoryName}" AutomationProperties.Name="{x:Static loc:Contacts.CategoryName}"
                          TextChanged="OnCategorySearch" KeyDown="OnCategoryKeyDown"/>
                 <ScrollViewer MaxHeight="288" HorizontalScrollBarVisibility="Disabled">
                   <ItemsControl x:Name="CategoryChoices">
@@ -255,14 +255,14 @@
                   </ItemsControl>
                 </ScrollViewer>
                 <StackPanel x:Name="NewCategory" IsVisible="False">
-                  <TextBlock x:Name="NoCategories" Text="We didn't find any matches" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite"/>
-                  <UniformGrid x:Name="CategoryColors" Columns="10" AutomationProperties.Name="Category color"/>
+                  <TextBlock x:Name="NoCategories" Text="{x:Static loc:Contacts.WeDidntFindAnyMatches}" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite"/>
+                  <UniformGrid x:Name="CategoryColors" Columns="10" AutomationProperties.Name="{x:Static loc:Contacts.CategoryColor}"/>
                   <Button x:Name="CreateCategory" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                           FontWeight="SemiBold" Click="OnChooseCategory">
                     <TextBlock x:Name="CreateCategoryLabel" TextTrimming="CharacterEllipsis"/>
                   </Button>
                 </StackPanel>
-                <Button x:Name="SyncCategories" Content="Sync Outlook categories..." Click="OnSyncCategories"
+                <Button x:Name="SyncCategories" Content="{x:Static loc:Contacts.SyncOutlookCategories}" Click="OnSyncCategories"
                         Theme="{StaticResource EditorToolbarButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
               </StackPanel>
             </Flyout>
@@ -270,23 +270,23 @@
         </Button>
         <Border Classes="ActionDivider"/>
         <Button x:Name="ToolbarImport" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ImportGlyph}"
-                Content="Import" Click="OnImport" IsEnabled="False"/>
+                Content="{x:Static loc:Contacts.Import}" Click="OnImport" IsEnabled="False"/>
         <Button x:Name="ToolbarExport" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ExportGlyph}"
-                Content="Export" IsEnabled="{Binding #ToolbarShare.IsEnabled}"/>
+                Content="{x:Static loc:Contacts.Export}" IsEnabled="{Binding #ToolbarShare.IsEnabled}"/>
       </local:ResponsiveToolbar>
-      <local:ResponsiveToolbar Classes="peopleViewActions" AutomationProperties.Name="People view actions">
-        <Button Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Settings}" Content="People settings"
+      <local:ResponsiveToolbar Classes="peopleViewActions" AutomationProperties.Name="{x:Static loc:Contacts.PeopleViewActions}">
+        <Button Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Settings}" Content="{x:Static loc:Contacts.PeopleSettings}"
                 Click="OnSettings"/>
         <Border Classes="ActionDivider"/>
         <Button x:Name="PeopleDensityButton" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{DynamicResource DensityGlyph}"
-                Content="Density">
+                Content="{x:Static loc:Contacts.Density}">
           <Button.ContextMenu><local:ToolbarMenu x:Name="PeopleDensityMenu" Placement="BottomEdgeAlignedLeft"/></Button.ContextMenu>
         </Button>
         <Button Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ContactColumnsGlyph}"
-                Content="Columns" IsEnabled="{Binding !#ListOverview.IsVisible}" ContextMenu="{StaticResource ContactColumnsMenu}" Click="OnColumnsMenu"/>
+                Content="{x:Static loc:Contacts.Columns}" IsEnabled="{Binding !#ListOverview.IsVisible}" ContextMenu="{StaticResource ContactColumnsMenu}" Click="OnColumnsMenu"/>
         <Border Classes="ActionDivider"/>
-        <Button x:Name="PeopleSync" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ArrowSync}" Content="Sync"
-                Click="OnRefresh" ToolTip.Tip="Refresh the current address book"/>
+        <Button x:Name="PeopleSync" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ArrowSync}" Content="{x:Static loc:Contacts.Sync}"
+                Click="OnRefresh" ToolTip.Tip="{x:Static loc:Contacts.RefreshTheCurrentAddressBook}"/>
       </local:ResponsiveToolbar>
       </Grid>
     </Border>
@@ -298,11 +298,11 @@
         <ColumnDefinition Width="5"/>
         <ColumnDefinition Width="*" MinWidth="300"/>
       </Grid.ColumnDefinitions>
-      <TreeView x:Name="Folders" AutomationProperties.Name="Contact folders" Margin="4" Background="Transparent" BorderThickness="0"
+      <TreeView x:Name="Folders" AutomationProperties.Name="{x:Static loc:Contacts.ContactFolders}" Margin="4" Background="Transparent" BorderThickness="0"
                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" FontSize="{DynamicResource ListTextSize}"
                 SelectionChanged="OnFolderSelected" ContextRequested="OnFolderContextRequested"/>
       <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeDirection="Columns" DragCompleted="OnFolderResized" KeyUp="OnFolderResizeKeyUp"
-                    Background="{DynamicResource MailNavigationBackground}" AutomationProperties.Name="Resize contact folders"/>
+                    Background="{DynamicResource MailNavigationBackground}" AutomationProperties.Name="{x:Static loc:Contacts.ResizeContactFolders}"/>
       <Grid Grid.Column="2" x:Name="Panes" SizeChanged="OnPaneSizeChanged"
             Background="{DynamicResource MailSurfaceBackground}">
         <Grid.ColumnDefinitions>
@@ -312,10 +312,10 @@
         <Grid x:Name="ListPane" RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="12" SizeChanged="OnListPaneSizeChanged">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <CheckBox x:Name="SelectAllContacts" IsVisible="{Binding !#ListOverview.IsVisible}" Padding="0" MinWidth="0" Margin="6,0,8,0" VerticalAlignment="Center" IsEnabled="False"
-                      ToolTip.Tip="Select all contacts in this list" AutomationProperties.Name="Select all contacts in this list" Click="OnSelectAllContacts"/>
-            <TextBlock x:Name="FolderTitle" Grid.Column="1" Text="Your contacts" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      ToolTip.Tip="{x:Static loc:Contacts.SelectAllContactsInThisList}" AutomationProperties.Name="{x:Static loc:Contacts.SelectAllContactsInThisList}" Click="OnSelectAllContacts"/>
+            <TextBlock x:Name="FolderTitle" Grid.Column="1" Text="{x:Static loc:Contacts.YourContacts}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             <Button x:Name="SortButton" Grid.Column="2" Background="Transparent" BorderThickness="0" Click="OnSortMenu"
-                    AutomationProperties.Name="Sort contacts" ToolTip.Tip="Sort contacts">
+                    AutomationProperties.Name="{x:Static loc:Contacts.SortContacts}" ToolTip.Tip="{x:Static loc:Contacts.SortContacts}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Grid ColumnDefinitions="9,10" ColumnSpacing="1" VerticalAlignment="Center">
                   <Path x:Name="AlphabeticGlyph" Width="9" Height="20" Data="M1,9 L4.5,1.5 L8,9 M2.3,6.3 H6.7 M1,11 H8 L1,18.5 H8"
@@ -327,27 +327,27 @@
                   <Path x:Name="SortGlyph" Grid.Column="1" Width="10" Height="20" Data="M5,1 V18 M1,14 L5,18 L9,14"
                         Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.25"/>
                 </Grid>
-                <TextBlock x:Name="SortLabel" Text="First Name" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SortLabel" Text="{x:Static loc:Contacts.FirstNameLabel}" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
           </Grid>
-          <TextBox x:Name="Search" Grid.Row="1" Margin="0,8" IsEnabled="False" PlaceholderText="Search by name or email"
+          <TextBox x:Name="Search" Grid.Row="1" Margin="0,8" IsEnabled="False" PlaceholderText="{x:Static loc:Contacts.SearchByNameOrEmail}"
                    AutomationProperties.Name="{Binding #Search.PlaceholderText}" TextChanged="OnSearch"/>
           <Border Grid.Row="2" Background="{DynamicResource MailColumnHeaderBackground}" Padding="{DynamicResource CardPadding}"
                   ContextRequested="OnHeaderContextRequested">
             <Grid ColumnDefinitions="*,*,Auto" Margin="1,0">
-              <TextBlock x:Name="NameHeader" Text="Name" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <TextBlock x:Name="InfoHeader" Grid.Column="1" Margin="4,0,24,0" Text="Contact Info" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Classes="categoryHeader" Text="Categories" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NameHeader" Text="{x:Static loc:Contacts.Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <TextBlock x:Name="InfoHeader" Grid.Column="1" Margin="4,0,24,0" Text="{x:Static loc:Contacts.ContactInfo}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Classes="categoryHeader" Text="{x:Static loc:Contacts.Categories}" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <Button x:Name="HeaderColumns" Grid.ColumnSpan="3" HorizontalAlignment="Right" Classes="moreActions" Theme="{StaticResource RowGlyphButton}"
-                      IsVisible="{Binding !#ListOverview.IsVisible}" Focusable="True" AutomationProperties.Name="Choose columns" ToolTip.Tip="Choose columns"
+                      IsVisible="{Binding !#ListOverview.IsVisible}" Focusable="True" AutomationProperties.Name="{x:Static loc:Contacts.ChooseColumns}" ToolTip.Tip="{x:Static loc:Contacts.ChooseColumns}"
                       ContextMenu="{StaticResource ContactColumnsMenu}" Click="OnColumnsMenu">
                 <PathIcon Width="16" Height="16" Data="{StaticResource More}"/>
               </Button>
             </Grid>
           </Border>
           <TextBlock Grid.Row="3" x:Name="Status" Margin="8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-          <ListBox Grid.Row="4" x:Name="ListOverview" IsVisible="False" AutomationProperties.Name="Your contact lists"
+          <ListBox Grid.Row="4" x:Name="ListOverview" IsVisible="False" AutomationProperties.Name="{x:Static loc:Contacts.YourContactLists}"
                    SelectionChanged="OnListSelected" Tapped="OnContactTapped" KeyDown="OnContactKey" ItemContainerTheme="{StaticResource MailListRow}"
                    Background="Transparent" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource MailRowDivider}"
                    FontSize="{DynamicResource ListTextSize}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -362,7 +362,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                      <TextBlock Text="{Binding Members.Count, StringFormat='Members: {0}'}" TextTrimming="CharacterEllipsis"
+                      <TextBlock Text="{Binding Members.Count, StringFormat={x:Static loc:Contacts.Members}}" TextTrimming="CharacterEllipsis"
                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource ListSecondarySize}"/>
                     </StackPanel>
                   </Grid>
@@ -370,15 +370,15 @@
                     <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" MaxLines="2"/>
                     <Grid Grid.Column="1" Classes="actionSlot" ColumnDefinitions="Auto,Auto,Auto" VerticalAlignment="Center" Tapped="OnActionTapped">
                       <Button Classes="moreActions" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnEmailList"
-                              AutomationProperties.Name="Email list" ToolTip.Tip="Email list">
+                              AutomationProperties.Name="{x:Static loc:Contacts.EmailList}" ToolTip.Tip="{x:Static loc:Contacts.EmailList}">
                         <PathIcon Width="16" Height="16" Data="{StaticResource Mail}"/>
                       </Button>
                       <Button Grid.Column="1" Classes="moreActions" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnEditGroup"
-                              IsVisible="{Binding !IsReadOnly}" AutomationProperties.Name="Edit list" ToolTip.Tip="Edit list">
+                              IsVisible="{Binding !IsReadOnly}" AutomationProperties.Name="{x:Static loc:Contacts.EditList}" ToolTip.Tip="{x:Static loc:Contacts.EditList}">
                         <PathIcon Width="16" Height="16" Data="{StaticResource Compose}"/>
                       </Button>
                       <Button Grid.Column="2" Classes="moreActions" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnDeleteGroup"
-                              IsVisible="{Binding !IsReadOnly}" AutomationProperties.Name="Delete list" ToolTip.Tip="Delete list">
+                              IsVisible="{Binding !IsReadOnly}" AutomationProperties.Name="{x:Static loc:Contacts.DeleteList}" ToolTip.Tip="{x:Static loc:Contacts.DeleteList}">
                         <PathIcon Width="16" Height="16" Data="{StaticResource Delete}"/>
                       </Button>
                     </Grid>
@@ -387,7 +387,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <ListBox Grid.Row="4" x:Name="Contacts" IsVisible="{Binding !#ListOverview.IsVisible}" AutomationProperties.Name="Contacts" SelectionMode="Multiple" SelectionChanged="OnContactSelected"
+          <ListBox Grid.Row="4" x:Name="Contacts" IsVisible="{Binding !#ListOverview.IsVisible}" AutomationProperties.Name="{x:Static loc:Contacts.ContactsLabel}" SelectionMode="Multiple" SelectionChanged="OnContactSelected"
                    Tapped="OnContactTapped" KeyDown="OnContactKey" ContextRequested="OnContactContextRequested" ItemContainerTheme="{StaticResource MailListRow}"
                    Background="Transparent" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource MailRowDivider}"
                    FontSize="{DynamicResource ListTextSize}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -396,7 +396,7 @@
                 <Grid ColumnDefinitions="*,*,Auto" RowDefinitions="Auto,Auto" Margin="6,2">
                   <Grid ColumnDefinitions="Auto,24,Auto,*,24,24" Margin="0,0,4,0">
                     <CheckBox Padding="0" MinWidth="0" Margin="0,0,4,0" VerticalAlignment="Center"
-                              AutomationProperties.Name="{Binding #RowName.Text, StringFormat='Select {0}'}"
+                              AutomationProperties.Name="{Binding #RowName.Text, StringFormat={x:Static loc:Contacts.Select}}"
                               IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=TwoWay}" Tapped="OnActionTapped"/>
                     <Grid Grid.Column="1" Classes="actionSlot" Classes.favorite="{Binding IsFavorite}" Tapped="OnActionTapped"
                           IsVisible="{Binding Id, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -417,7 +417,7 @@
                         </TextBlock.Text>
                       </TextBlock>
                       <Panel IsVisible="{DynamicResource ContactShowSubtitle}">
-                        <TextBlock Text="Not in contacts" IsVisible="{Binding Id, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                        <TextBlock Text="{x:Static loc:Contacts.NotInContacts}" IsVisible="{Binding Id, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource ListSecondarySize}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Classes="contactSubtitle" Classes.noTitle="{Binding JobTitle, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                    IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -427,7 +427,7 @@
                     <Grid Grid.Column="4" Classes="actionSlot" Classes.noAddress="{Binding !HasEmailAddress}" Background="Transparent"
                           VerticalAlignment="Center" PointerPressed="OnEmailSlotPressed" Tapped="OnActionTapped">
                       <Button Classes="emailAction" Theme="{StaticResource RowGlyphButton}" Focusable="True" IsEnabled="{Binding HasEmailAddress}"
-                              AutomationProperties.Name="Compose email" ToolTip.Tip="Compose email" Click="OnEmail">
+                              AutomationProperties.Name="{x:Static loc:Contacts.ComposeEmail}" ToolTip.Tip="{x:Static loc:Contacts.ComposeEmail}" Click="OnEmail">
                         <Canvas Width="16" Height="16">
                           <Path Classes="envelope" Data="{StaticResource ClosedEnvelope}" StrokeThickness="1" StrokeJoin="Round"/>
                           <Path Classes="seam" Data="M1.5,6 L8,10 14.5,6" StrokeThickness="1" StrokeJoin="Round"/>
@@ -436,7 +436,7 @@
                     </Grid>
                     <Grid Grid.Column="5" Classes="actionSlot" VerticalAlignment="Center" Tapped="OnActionTapped">
                       <Button Classes="moreActions" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnContactMenu"
-                              AutomationProperties.Name="More contact actions" ToolTip.Tip="More contact actions">
+                              AutomationProperties.Name="{x:Static loc:Contacts.MoreContactActions}" ToolTip.Tip="{x:Static loc:Contacts.MoreContactActions}">
                         <PathIcon Width="16" Height="16" Data="{StaticResource More}"/>
                       </Button>
                     </Grid>
@@ -500,8 +500,8 @@
                 BorderBrush="{DynamicResource MailRowDivider}" Padding="18">
           <ScrollViewer x:Name="DetailScroll" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="12">
-              <Button x:Name="Back" Content="Back to contacts" IsVisible="False" Click="OnBack"/>
-              <TextBlock x:Name="DetailHint" Text="Select a contact to see their details." TextWrapping="Wrap"/>
+              <Button x:Name="Back" Content="{x:Static loc:Contacts.BackToContacts}" IsVisible="False" Click="OnBack"/>
+              <TextBlock x:Name="DetailHint" Text="{x:Static loc:Contacts.SelectAContactToSeeTheirDetails}" TextWrapping="Wrap"/>
               <StackPanel x:Name="ListDetails" IsVisible="False" Spacing="12" x:DataType="storage:ContactGroup">
                 <Grid ColumnDefinitions="56,*" ColumnSpacing="12">
                   <Border Width="56" Height="56" CornerRadius="28" Background="{Binding Name, Converter={StaticResource Badge}, ConverterParameter=background}">
@@ -510,19 +510,19 @@
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="Contact list" IsVisible="{Binding !IsReadOnly}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                    <TextBlock Text="Read-only contact list" IsVisible="{Binding IsReadOnly}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="{x:Static loc:Contacts.ContactList}" IsVisible="{Binding !IsReadOnly}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="{x:Static loc:Contacts.ReadOnlyContactList}" IsVisible="{Binding IsReadOnly}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                   </StackPanel>
                 </Grid>
                 <WrapPanel x:Name="ListActions">
-                  <Button Content="Email list" Theme="{StaticResource AccentActionButton}" Click="OnEmailList" Margin="0,0,6,4"/>
-                  <Button Content="Edit" Click="OnEditGroup" IsVisible="{Binding !IsReadOnly}" Margin="0,0,6,4"/>
-                  <Button Content="Delete" Click="OnDeleteGroup" IsVisible="{Binding !IsReadOnly}" Margin="0,0,0,4"/>
+                  <Button Content="{x:Static loc:Contacts.EmailList}" Theme="{StaticResource AccentActionButton}" Click="OnEmailList" Margin="0,0,6,4"/>
+                  <Button Content="{x:Static loc:Contacts.Edit}" Click="OnEditGroup" IsVisible="{Binding !IsReadOnly}" Margin="0,0,6,4"/>
+                  <Button Content="{x:Static loc:Common.Delete}" Click="OnDeleteGroup" IsVisible="{Binding !IsReadOnly}" Margin="0,0,0,4"/>
                 </WrapPanel>
                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
                            IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <TextBlock Text="{Binding Members.Count, StringFormat='Members ({0})'}" FontWeight="SemiBold"/>
-                <ItemsControl x:Name="ListMembers" ItemTemplate="{StaticResource RecipientRow}" AutomationProperties.Name="List members"/>
+                <TextBlock Text="{Binding Members.Count, StringFormat={x:Static loc:Contacts.MembersLabel}}" FontWeight="SemiBold"/>
+                <ItemsControl x:Name="ListMembers" ItemTemplate="{StaticResource RecipientRow}" AutomationProperties.Name="{x:Static loc:Contacts.ListMembers}"/>
               </StackPanel>
               <local:ContactCardView x:Name="Card" IsVisible="False" Margin="0,20" MaxWidth="520"/>
             </StackPanel>

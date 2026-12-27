@@ -68,7 +68,7 @@ namespace DoodleMail.Desktop {
 				Preferences.User.ExpandedRefinements = refinementSections.Where (pair => pair.Value.IsExpanded)
 					.Select (pair => pair.Key.ToString ()).ToArray ();
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot save search sections: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveSearchSections, ex.Message);
 			}
 		}
 
@@ -107,7 +107,7 @@ namespace DoodleMail.Desktop {
 			RefinementPane.IsVisible = show;
 			FolderTree.IsVisible = !show;
 			RefinementTabs.IsVisible = Messages.RefinementBar.IsVisible = enabled;
-			Messages.RefinedCount.Text = "Search results";
+			Messages.RefinedCount.Text = Localization.Shell.SearchResults;
 			PartialRefinementCounts.IsVisible = false;
 			NoRefinements.IsVisible = false;
 			allowAccountRefinement = scope == SearchScope.AllAccounts || location.Kind == Destination.UnifiedInbox;
@@ -278,18 +278,18 @@ namespace DoodleMail.Desktop {
 			if (sender is CalendarDatePicker picker)
 				picker.SelectedDate = null;
 
-			DateRangeError.Text = "Enter a valid date or choose one from the calendar.";
+			DateRangeError.Text = Localization.Shell.EnterAValidDateOrChooseOneFrom;
 		}
 
 		void OnApplyDateRange (object? sender, RoutedEventArgs e)
 		{
 			if (RefinementStart.SelectedDate is not DateTime start || RefinementEnd.SelectedDate is not DateTime end) {
-				DateRangeError.Text = "Choose a start and end date.";
+				DateRangeError.Text = Localization.Shell.ChooseAStartAndEndDate;
 				return;
 			}
 
 			if (end.Date < start.Date) {
-				DateRangeError.Text = "The end date must be on or after the start date.";
+				DateRangeError.Text = Localization.Shell.TheEndDateMustBeOnOrAfter;
 				return;
 			}
 
@@ -360,7 +360,7 @@ namespace DoodleMail.Desktop {
 
 					RefinementDateBackLabel.Text = $"\u2039 {name}";
 					RefinementDateBack.Tag = parent;
-					AutomationProperties.SetName (RefinementDateBack, $"Back to {name}");
+					AutomationProperties.SetName (RefinementDateBack, string.Format (Localization.Shell.BackTo, name));
 					RefinementDateBack.IsVisible = true;
 				}
 
@@ -516,7 +516,7 @@ namespace DoodleMail.Desktop {
 				ShowDateHistogram (counts);
 
 			if (page.Length > limit) {
-				var more = new Button { Content = "Show more", Margin = new Thickness (0, 4) };
+				var more = new Button { Content = Localization.Shell.ShowMore, Margin = new Thickness (0, 4) };
 
 				more.Click += (_, _) => {
 					refinementLimits[field] = limit + RefinementPage;
@@ -588,7 +588,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			state.PartialDetails = result.Partial;
-			NoRefinements.Text = shown == 0 ? "No matches." : "No filters can narrow these results.";
+			NoRefinements.Text = shown == 0 ? Localization.Shell.NoMatches : Localization.Shell.NoFiltersCanNarrowTheseResults;
 			UpdateRefinementFeedback (state);
 		}
 
@@ -741,7 +741,7 @@ namespace DoodleMail.Desktop {
 
 			if (remote != null && state.CachedKeys.Count > (state.FullResult?.Count ?? 0)) {
 				if (!RefinementPane.IsVisible && refinements.Count == 0 && state.Cached == null) {
-					Messages.RefinedCount.Text = $"{state.CachedKeys.Count:N0} matches";
+					Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), state.CachedKeys.Count);
 					return;
 				}
 
@@ -775,7 +775,7 @@ namespace DoodleMail.Desktop {
 
 				int total = remote != null ? state.CachedKeys.Count : state.AllHits?.Length ?? state.FullResult?.Count ?? 0;
 
-				Messages.RefinedCount.Text = $"{total:N0} matches";
+				Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), total);
 
 				if (!RefinementPane.IsVisible)
 					return;
@@ -859,7 +859,7 @@ namespace DoodleMail.Desktop {
 				int shown = result.filtered.Positions?.Count ?? total;
 
 				if (selected.Count > 0)
-					Messages.RefinedCount.Text = $"{shown:N0} of {total:N0} matches";
+					Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.ShownMatchesOther), total, shown);
 
 				if (count && RefinementPane.IsVisible)
 					ShowSections (state, result.filtered, shown);
@@ -884,8 +884,8 @@ namespace DoodleMail.Desktop {
 					refinements.UnionWith (appliedRefinements);
 					ShowRefinementDates (refinements.SingleOrDefault (choice => choice.Field == Field.Dates).Range);
 					ShowRefinementChips ();
-					Messages.RefinedCount.Text = $"{state.Count:N0} matches";
-					Status.Text = $"Cannot update filters: {ex.Message}";
+					Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), state.Count);
+					Status.Text = string.Format (Localization.Shell.CannotUpdateFilters, ex.Message);
 				}
 			} finally {
 				if (refining == request) {

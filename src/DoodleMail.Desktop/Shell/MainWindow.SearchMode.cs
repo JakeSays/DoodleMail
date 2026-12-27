@@ -32,7 +32,7 @@ namespace DoodleMail.Desktop {
 		{
 			searchMode.Syntax = syntax;
 			CloseSearchSuggestions ();
-			SearchBox.PlaceholderText = ModePicker.IsVisible ? "Search mail, or just describe what you're looking for…" : "Search mail";
+			SearchBox.PlaceholderText = ModePicker.IsVisible ? Localization.Shell.SearchMailOrJustDescribeWhatYoureLooking : Localization.Shell.SearchMail;
 			searchMode.Evaluate (refresh: true);
 			if (!ModePicker.IsVisible)
 				Messages.ModeRecovery.IsVisible = false;
@@ -45,8 +45,8 @@ namespace DoodleMail.Desktop {
 			SemanticFocus.IsVisible = semantic && SearchBox.IsFocused;
 			SearchOptionsButton.IsEnabled = !semantic;
 			ToolTip.SetTip (SearchBox, semantic ?
-				"Try 'unread emails from Jeff last month about roof repairs'. Press Enter to search cached mail, then remove any unwanted filters." :
-				$"Type a word or phrase, use Tab to complete a {searchSyntax}-style operator or value, or open Search options.");
+				Localization.Shell.TryUnreadEmailsFromJeffLastMonthAbout :
+				string.Format (Localization.Shell.TypeAWordOrPhraseUseTabTo, searchSyntax));
 			UpdateSearchActivity ();
 
 			if (semantic) {
@@ -63,7 +63,7 @@ namespace DoodleMail.Desktop {
 
 			ModePicker.ShowLoading (loading);
 			EnterHint.IsVisible = ModePicker.IsVisible && SearchField.Bounds.Width >= 460 && !string.IsNullOrWhiteSpace (SearchBox.Text);
-			EnterHint.Content = searchMode.Semantic ? "↵ Ask" : "↵ Search";
+			EnterHint.Content = searchMode.Semantic ? Localization.Shell.Ask : Localization.Shell.Search;
 		}
 
 		void SetSearchText (string text, bool byMeaning)
@@ -88,8 +88,8 @@ namespace DoodleMail.Desktop {
 			if (!Messages.ModeRecovery.IsVisible)
 				return;
 
-			Messages.RecoveryText.Text = semantic ? $"Showing results related to \"{state.Text}\"" : $"Keyword results for \"{state.Text}\"";
-			Messages.ChangeResultMode.Content = semantic ? "Search as keywords instead" : "Try semantic search";
+			Messages.RecoveryText.Text = semantic ? string.Format (Localization.Shell.ShowingResultsRelatedTo, state.Text) : string.Format (Localization.Shell.KeywordResultsFor, state.Text);
+			Messages.ChangeResultMode.Content = semantic ? Localization.Shell.SearchAsKeywordsInstead : Localization.Shell.TrySemanticSearch;
 		}
 	}
 }

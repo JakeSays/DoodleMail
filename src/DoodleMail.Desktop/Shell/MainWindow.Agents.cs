@@ -33,7 +33,7 @@ namespace DoodleMail.Desktop {
 				if (Preferences.User.Get<bool> ("agentAccess"))
 					agents = new AgentServer (AgentPipe.Name, HandleAgentAsync);
 			} catch (Exception ex) when (IsMailError (ex) || ex is ArgumentException or System.Net.Sockets.SocketException) {
-				Status.Text = "Cannot start agent access: " + ex.Message;
+				Status.Text = string.Format (Localization.Shell.CannotStartAgentAccess, ex.Message);
 			}
 		}
 
@@ -69,10 +69,10 @@ namespace DoodleMail.Desktop {
 				if (enabled)
 					StartAgents ();
 
-				settings.AgentStatus.Text = !enabled ? "Agent access is off." : agents == null ? "Cannot start agent access. Check the Doodle Mail status bar." :
-					revoke ? "Disconnected. New connections will need your approval." : "Ready for local requests.";
+				settings.AgentStatus.Text = !enabled ? Localization.Shell.AgentAccessIsOff : agents == null ? Localization.Shell.CannotStartAgentAccessCheckTheDoodleMail :
+					revoke ? Localization.Shell.DisconnectedNewConnectionsWillNeedYourApproval : Localization.Shell.ReadyForLocalRequests;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				settings.AgentStatus.Text = "Access stopped, but the setting could not be saved: " + ex.Message;
+				settings.AgentStatus.Text = string.Format (Localization.Shell.AccessStoppedButTheSettingCouldNotBe, ex.Message);
 				settings.AgentAccess.IsChecked = false;
 			} finally {
 				settings.AgentAccess.IsEnabled = true;
@@ -148,7 +148,7 @@ namespace DoodleMail.Desktop {
 				TextWrapping = TextWrapping.Wrap, Margin = new Thickness (24)
 			};
 			var preview = new Window {
-				Title = "Doodle Mail - Cached message (read-only)", Icon = Icon,
+				Title = Localization.Shell.DoodleMailCachedMessageReadOnly, Icon = Icon,
 				Width = 760, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
 				Content = new ScrollViewer { Content = body }
 			};

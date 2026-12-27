@@ -37,7 +37,7 @@ namespace DoodleMail.Desktop {
 
 			ShowAccounts.Click += (_, _) => {
 				Accounts.IsVisible = !Accounts.IsVisible;
-				ShowAccounts.Content = Accounts.IsVisible ? "Hide accounts" : "Show accounts";
+				ShowAccounts.Content = Accounts.IsVisible ? Localization.Agents.HideAccounts : Localization.Agents.ShowAccounts;
 			};
 			AllAccounts.Click += (_, _) => {
 				bool check = selected.Count != Accounts.Children.Count;
@@ -65,7 +65,7 @@ namespace DoodleMail.Desktop {
 			int count = Accounts.Children.Count;
 			bool partial = selected.Count > 0 && selected.Count < count;
 
-			AllAccounts.Content = partial ? $"{selected.Count} of {count} accounts" : $"All accounts ({count})";
+			AllAccounts.Content = partial ? string.Format (Localization.Agents.OfAccounts, selected.Count, count) : string.Format (Localization.Agents.AllAccounts, count);
 			AllAccounts.IsChecked = partial ? null : selected.Count == count;
 			Allow.IsEnabled = selected.Count > 0;
 		}
@@ -111,7 +111,7 @@ namespace DoodleMail.Desktop {
 		{
 			var label = new string (name.Where (c => char.IsAsciiLetterOrDigit (c) || " ._-".Contains (c)).ToArray ());
 
-			Client.Text = $"Reported name (not verified): {label}";
+			Client.Text = string.Format (Localization.Agents.ReportedNameNotVerified, label);
 			Permission.Text = request.Description;
 			Details.IsVisible = detail != null;
 			Detail.Text = detail;

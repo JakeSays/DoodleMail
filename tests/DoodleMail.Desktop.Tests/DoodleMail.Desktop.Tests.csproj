@@ -8,6 +8,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="..\..\src\DoodleMail.Desktop\Localization\*.resx" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\DoodleMail.Desktop\DoodleMail.Desktop.csproj" />
     <PackageReference Include="Avalonia.Headless.NUnit" Version="12.2.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />

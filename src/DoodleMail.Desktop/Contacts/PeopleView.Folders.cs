@@ -55,7 +55,7 @@ namespace DoodleMail.Desktop {
 
 			AutomationProperties.SetName (row, name);
 			AutomationProperties.SetName (more, "More actions for " + name);
-			ToolTip.SetTip (more, "More actions");
+			ToolTip.SetTip (more, Localization.Contacts.MoreActions);
 			more.Click += (_, _) => OpenFolderMenu (row, more, PlacementMode.BottomEdgeAlignedRight);
 			Grid.SetColumn (label, 1);
 			Grid.SetColumn (more, 1);
@@ -134,7 +134,7 @@ namespace DoodleMail.Desktop {
 				}
 			} else {
 				if (!account && !categories && !lists) {
-					var open = new MenuItem { Header = "Open" };
+					var open = new MenuItem { Header = Localization.Contacts.Open };
 
 					open.Click += (_, _) => Folders.SelectedItem = row;
 					menu.Items.Add (open);
@@ -157,7 +157,7 @@ namespace DoodleMail.Desktop {
 					AddFolderCommand (menu, owner, null, owner.Account == null ? "Refresh" : "Sync", "ArrowSync", OnRefresh);
 
 				if (!categories && !lists && row.ItemCount > 0) {
-					var toggle = new MenuItem { Header = row.IsExpanded ? "Collapse" : "Expand" };
+					var toggle = new MenuItem { Header = row.IsExpanded ? Localization.Contacts.Collapse : Localization.Contacts.Expand };
 
 					toggle.Click += (_, _) => row.IsExpanded = !row.IsExpanded;
 					menu.Items.Add (toggle);
@@ -276,12 +276,12 @@ namespace DoodleMail.Desktop {
 			var editor = new StackPanel { Width = 310, Spacing = 6 };
 			var name = new TextBox { Text = group.Name, IsReadOnly = folder.Source.Account?.Provider == MailHost.Microsoft365 };
 			var colors = new UniformGrid { Columns = 10 };
-			var save = new Button { Content = "Save", HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
+			var save = new Button { Content = Localization.Common.Save, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
 			var request = version;
 			var color = group.Color;
 
-			AutomationProperties.SetName (name, "Category name");
-			AutomationProperties.SetName (colors, "Category color");
+			AutomationProperties.SetName (name, Localization.Contacts.CategoryName);
+			AutomationProperties.SetName (colors, Localization.Contacts.CategoryColor);
 			AddCategoryColors (colors);
 
 			foreach (var tile in colors.Children.OfType<RadioButton> ()) {
@@ -308,7 +308,7 @@ namespace DoodleMail.Desktop {
 					await SaveGroupAsync (group, replacement, false);
 			};
 
-			editor.Children.Add (new TextBlock { Text = "Edit category", FontWeight = FontWeight.SemiBold });
+			editor.Children.Add (new TextBlock { Text = Localization.Contacts.EditCategory, FontWeight = FontWeight.SemiBold });
 			editor.Children.Add (name);
 			editor.Children.Add (colors);
 			editor.Children.Add (save);

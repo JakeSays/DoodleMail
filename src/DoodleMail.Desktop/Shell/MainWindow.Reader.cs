@@ -166,7 +166,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested || !ReferenceEquals (Messages.CollapsedSelection, branch)) {
 			} catch (Exception ex) when (IsConnectionError (ex)) {
 				if (!stop.IsCancellationRequested)
-					Status.Text = $"Cannot update conversation: {ex.Message}";
+					Status.Text = string.Format (Localization.Shell.CannotUpdateConversation, ex.Message);
 			} finally {
 				if (refreshingMembers == stop)
 					refreshingMembers = null;
@@ -408,7 +408,7 @@ namespace DoodleMail.Desktop {
 					ComposeToContact (recipient.Account, [address]);
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex) || ex is NotSupportedException) {
 				if (IsVisible)
-					await MessageBox.ShowAsync (this, "Cannot open contact details: " + ex.Message, "Contact details");
+					await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CannotOpenContactDetails, ex.Message), Localization.Shell.ContactDetails);
 			} finally {
 				showingRecipient = false;
 			}
@@ -599,8 +599,8 @@ namespace DoodleMail.Desktop {
 				if (archive.HasReadReceiptDecision (account, key))
 					return;
 
-				if (confirm && await MessageBox.ShowAsync (this, $"Send a read receipt from {identity.Address} to {request.Destination.Address}?",
-					"Read receipt", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) {
+				if (confirm && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.SendAReadReceiptFromTo, identity.Address, request.Destination.Address),
+					Localization.Shell.ReadReceipt, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) {
 					archive.DecideReadReceipt (account, key, null);
 					return;
 				}
@@ -612,7 +612,7 @@ namespace DoodleMail.Desktop {
 				bytes.Position = 0;
 				archive.DecideReadReceipt (account, key, bytes);
 			} catch (Exception ex) when (IsMailError (ex) || ex is InvalidOperationException) {
-				Status.Text = "Could not process the read receipt: " + ex.Message;
+				Status.Text = string.Format (Localization.Shell.CouldNotProcessTheReadReceipt, ex.Message);
 			}
 		}
 

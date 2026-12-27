@@ -1,0 +1,802 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="AddADescription" xml:space="preserve">
+    <value>Add a description</value>
+  </data>
+  <data name="AddAddress" xml:space="preserve">
+    <value>Add address</value>
+  </data>
+  <data name="AddAnEmailAddressBeforeAddingThisContact" xml:space="preserve">
+    <value>Add an email address before adding this contact to a list.</value>
+  </data>
+  <data name="AddCategory" xml:space="preserve">
+    <value>Add category</value>
+  </data>
+  <data name="AddContacts" xml:space="preserve">
+    <value>Add contacts</value>
+  </data>
+  <data name="AddEmail" xml:space="preserve">
+    <value>Add email</value>
+  </data>
+  <data name="AddPhone" xml:space="preserve">
+    <value>Add phone</value>
+  </data>
+  <data name="AddRecipients" xml:space="preserve">
+    <value>Add recipients</value>
+  </data>
+  <data name="AddSeparately" xml:space="preserve">
+    <value>Add separately</value>
+  </data>
+  <data name="AddToContacts" xml:space="preserve">
+    <value>Add to contacts</value>
+  </data>
+  <data name="AddToExistingContact" xml:space="preserve">
+    <value>Add to existing contact...</value>
+  </data>
+  <data name="AddToExistingContactLabel" xml:space="preserve">
+    <value>Add to existing contact</value>
+  </data>
+  <data name="AddToList" xml:space="preserve">
+    <value>Add to list</value>
+  </data>
+  <data name="AddToLocalContacts" xml:space="preserve">
+    <value>Add to Local Contacts</value>
+  </data>
+  <data name="AddWebsite" xml:space="preserve">
+    <value>Add website</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>_Address</value>
+  </data>
+  <data name="AddressLabel" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="AddressType" xml:space="preserve">
+    <value>Address type</value>
+  </data>
+  <data name="Anniversary" xml:space="preserve">
+    <value>Anniversary</value>
+  </data>
+  <data name="AnniversaryEditingIsUnavailableForMicrosoft365Contacts" xml:space="preserve">
+    <value>Anniversary editing is unavailable for Microsoft 365 contacts.</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BackToContactLists" xml:space="preserve">
+    <value>Back to contact lists</value>
+  </data>
+  <data name="BackToContacts" xml:space="preserve">
+    <value>Back to contacts</value>
+  </data>
+  <data name="BeforeRetrying" xml:space="preserve">
+    <value>{0} {1} before retrying.
+
+{2}</value>
+  </data>
+  <data name="Birthday" xml:space="preserve">
+    <value>Birthday</value>
+  </data>
+  <data name="BusinessWebsite" xml:space="preserve">
+    <value>Business website</value>
+  </data>
+  <data name="CSVColumnAndSampleValue" xml:space="preserve">
+    <value>CSV column and sample value</value>
+  </data>
+  <data name="CancelCopy" xml:space="preserve">
+    <value>Cancel copy</value>
+  </data>
+  <data name="CannotChangeFavorite" xml:space="preserve">
+    <value>Cannot change favorite</value>
+  </data>
+  <data name="CannotChoosePicture" xml:space="preserve">
+    <value>Cannot choose picture: {0}</value>
+  </data>
+  <data name="CannotCompleteBulkDelete" xml:space="preserve">
+    <value>Cannot complete bulk delete</value>
+  </data>
+  <data name="CannotCompleteCopy" xml:space="preserve">
+    <value>Cannot complete copy</value>
+  </data>
+  <data name="CannotCompleteImport" xml:space="preserve">
+    <value>Cannot complete import</value>
+  </data>
+  <data name="CannotLoadContacts" xml:space="preserve">
+    <value>Cannot load contacts: {0}</value>
+  </data>
+  <data name="CannotLoadPicture" xml:space="preserve">
+    <value>Cannot load picture: {0}</value>
+  </data>
+  <data name="CannotLoadThisContact" xml:space="preserve">
+    <value>Cannot load this contact: {0}</value>
+  </data>
+  <data name="CannotReviewThisDestinationContact" xml:space="preserve">
+    <value>Cannot review this destination contact: {0}</value>
+  </data>
+  <data name="CannotSaveChanges" xml:space="preserve">
+    <value>Cannot save changes</value>
+  </data>
+  <data name="Categories" xml:space="preserve">
+    <value>Categories</value>
+  </data>
+  <data name="CategoryColor" xml:space="preserve">
+    <value>Category color</value>
+  </data>
+  <data name="CategoryMembers" xml:space="preserve">
+    <value>Category members</value>
+  </data>
+  <data name="CategoryName" xml:space="preserve">
+    <value>Category name</value>
+  </data>
+  <data name="ChangeContactPicture" xml:space="preserve">
+    <value>Change contact picture</value>
+  </data>
+  <data name="ChangePicture" xml:space="preserve">
+    <value>Change picture</value>
+  </data>
+  <data name="CheckingContactsIn" xml:space="preserve">
+    <value>Checking contacts in {0}...</value>
+  </data>
+  <data name="ChooseAContactFieldForEachColumnYou" xml:space="preserve">
+    <value>Choose a contact field for each column you want to import. English headers are matched automatically.</value>
+  </data>
+  <data name="ChooseAContactPicture" xml:space="preserve">
+    <value>Choose a contact picture</value>
+  </data>
+  <data name="ChooseADestinationContactToCompareAddA" xml:space="preserve">
+    <value>Choose a destination contact to compare, add a separate contact, or skip this one.</value>
+  </data>
+  <data name="ChooseADestinationContactToReview" xml:space="preserve">
+    <value>Choose a destination contact to review</value>
+  </data>
+  <data name="ChooseADifferentTypeForEachMicrosoftPostal" xml:space="preserve">
+    <value>Choose a different type for each Microsoft postal address: Home, Work or Other.</value>
+  </data>
+  <data name="ChooseASavedContactFromTheSuggestions" xml:space="preserve">
+    <value>Choose a saved contact from the suggestions.</value>
+  </data>
+  <data name="ChooseASavedGoogleContactLabelsCantContain" xml:space="preserve">
+    <value>Choose a saved Google contact. Labels can't contain standalone addresses.</value>
+  </data>
+  <data name="ChooseATypeOrEnterACustomLabel" xml:space="preserve">
+    <value>Choose a type or enter a custom label.</value>
+  </data>
+  <data name="ChooseAtLeastOneContactField" xml:space="preserve">
+    <value>Choose at least one contact field.</value>
+  </data>
+  <data name="ChooseColumns" xml:space="preserve">
+    <value>Choose columns</value>
+  </data>
+  <data name="City" xml:space="preserve">
+    <value>City</value>
+  </data>
+  <data name="ClearCategories" xml:space="preserve">
+    <value>Clear categories</value>
+  </data>
+  <data name="ClearCategory" xml:space="preserve">
+    <value>Clear category</value>
+  </data>
+  <data name="ClearDate" xml:space="preserve">
+    <value>Clear date</value>
+  </data>
+  <data name="Collapse" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="Columns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="Company" xml:space="preserve">
+    <value>Company</value>
+  </data>
+  <data name="CompanyNamePronunciation" xml:space="preserve">
+    <value>Company name pronunciation</value>
+  </data>
+  <data name="ComposeEmail" xml:space="preserve">
+    <value>Compose email</value>
+  </data>
+  <data name="ContactActions" xml:space="preserve">
+    <value>Contact actions</value>
+  </data>
+  <data name="ContactDeleted" xml:space="preserve">
+    <value>Contact deleted</value>
+  </data>
+  <data name="ContactDetails" xml:space="preserve">
+    <value>Contact details</value>
+  </data>
+  <data name="ContactField" xml:space="preserve">
+    <value>Contact field</value>
+  </data>
+  <data name="ContactFieldFor" xml:space="preserve">
+    <value>Contact field for {0}</value>
+  </data>
+  <data name="ContactFolders" xml:space="preserve">
+    <value>Contact folders</value>
+  </data>
+  <data name="ContactInfo" xml:space="preserve">
+    <value>Contact Info</value>
+  </data>
+  <data name="ContactInformation" xml:space="preserve">
+    <value>Contact _information</value>
+  </data>
+  <data name="ContactList" xml:space="preserve">
+    <value>Contact list</value>
+  </data>
+  <data name="ContactListLabel" xml:space="preserve">
+    <value>contact list</value>
+  </data>
+  <data name="ContactListName" xml:space="preserve">
+    <value>Contact list name</value>
+  </data>
+  <data name="ContactLists" xml:space="preserve">
+    <value>Contact lists</value>
+  </data>
+  <data name="ContactPicture" xml:space="preserve">
+    <value>Contact picture</value>
+  </data>
+  <data name="ContactSaved" xml:space="preserve">
+    <value>Contact saved</value>
+  </data>
+  <data name="ContactSections" xml:space="preserve">
+    <value>Contact sections</value>
+  </data>
+  <data name="ContactSuggestions" xml:space="preserve">
+    <value>Contact suggestions</value>
+  </data>
+  <data name="ContactsLabel" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="ContactsWithoutAnEmailAddressWereSkipped" xml:space="preserve">
+    <value>Contacts without an email address were skipped.</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="CopyContacts" xml:space="preserve">
+    <value>Copy contacts</value>
+  </data>
+  <data name="CopyCanceled" xml:space="preserve">
+    <value>Copy canceled.</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Skipped {0}.</value>
+  </data>
+  <data name="CopyTo" xml:space="preserve">
+    <value>Copy {0} to {1}</value>
+  </data>
+  <data name="CopyToLabel" xml:space="preserve">
+    <value>Copy to...</value>
+  </data>
+  <data name="CopyingContactOfTo" xml:space="preserve">
+    <value>Copying contact {0} of {1} to {2}...</value>
+  </data>
+  <data name="CountryRegion" xml:space="preserve">
+    <value>Country/Region</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="CreateFormat" xml:space="preserve">
+    <value>Create '{0}'</value>
+  </data>
+  <data name="CreateNewContact" xml:space="preserve">
+    <value>Create new contact</value>
+  </data>
+  <data name="CreateOrFindACategory" xml:space="preserve">
+    <value>Create or find a category</value>
+  </data>
+  <data name="Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="DeleteCategory" xml:space="preserve">
+    <value>Delete category</value>
+  </data>
+  <data name="DeleteCheckedContactsFrom" xml:space="preserve">
+    <value>Delete {0} checked contacts from {1}?
+
+{2}</value>
+  </data>
+  <data name="DeleteContact" xml:space="preserve">
+    <value>Delete contact</value>
+  </data>
+  <data name="DeleteContacts" xml:space="preserve">
+    <value>Delete contacts</value>
+  </data>
+  <data name="DeleteFrom" xml:space="preserve">
+    <value>Delete "{0}" from {1}?
+
+{2}</value>
+  </data>
+  <data name="DeleteList" xml:space="preserve">
+    <value>Delete list</value>
+  </data>
+  <data name="DeleteThisContactFromThisDevice" xml:space="preserve">
+    <value>Delete this contact from this device?</value>
+  </data>
+  <data name="DeletingContactOf" xml:space="preserve">
+    <value>Deleting contact {0} of {1}…</value>
+  </data>
+  <data name="DeletingLocalContact" xml:space="preserve">
+    <value>Deleting local contact...</value>
+  </data>
+  <data name="Density" xml:space="preserve">
+    <value>Density</value>
+  </data>
+  <data name="Department" xml:space="preserve">
+    <value>Department</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="DescriptionOnlyOnThisDevice" xml:space="preserve">
+    <value>Description (only on this device)</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>Destination</value>
+  </data>
+  <data name="DragAndDropAJPEGOrPNG" xml:space="preserve">
+    <value>Drag and drop a JPEG or PNG</value>
+  </data>
+  <data name="DragThePictureOrUseTheArrowKeys" xml:space="preserve">
+    <value>Drag the picture or use the arrow keys to position it inside the circle.</value>
+  </data>
+  <data name="DropOneJPEGOrPNGFile" xml:space="preserve">
+    <value>Drop one JPEG or PNG file.</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="EditCategory" xml:space="preserve">
+    <value>Edit category</value>
+  </data>
+  <data name="EditContact" xml:space="preserve">
+    <value>Edit contact</value>
+  </data>
+  <data name="EditList" xml:space="preserve">
+    <value>Edit list</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="EmailAddress" xml:space="preserve">
+    <value>Email address</value>
+  </data>
+  <data name="EmailAddresses" xml:space="preserve">
+    <value>Email addresses</value>
+  </data>
+  <data name="EmailList" xml:space="preserve">
+    <value>Email list</value>
+  </data>
+  <data name="EmailType" xml:space="preserve">
+    <value>Email type</value>
+  </data>
+  <data name="EnterANameWithoutControlCharacters" xml:space="preserve">
+    <value>Enter a name without control characters.</value>
+  </data>
+  <data name="EnterASingleEmailAddressInEachRow" xml:space="preserve">
+    <value>Enter a single email address in each row.</value>
+  </data>
+  <data name="Expand" xml:space="preserve">
+    <value>Expand</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="Favorites" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="FindASavedGoogleContact" xml:space="preserve">
+    <value>Find a saved Google contact</value>
+  </data>
+  <data name="FirstName" xml:space="preserve">
+    <value>First name</value>
+  </data>
+  <data name="FirstNameLabel" xml:space="preserve">
+    <value>First Name</value>
+  </data>
+  <data name="GooglesBuiltInListsAreReadOnly" xml:space="preserve">
+    <value>Google's built-in lists are read-only.</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="ImportContacts" xml:space="preserve">
+    <value>Import contacts</value>
+  </data>
+  <data name="ImportContactsInto" xml:space="preserve">
+    <value>Import contacts into {0}</value>
+  </data>
+  <data name="ImportingContactOf" xml:space="preserve">
+    <value>Importing contact {0} of {1}...</value>
+  </data>
+  <data name="Incoming" xml:space="preserve">
+    <value>Incoming</value>
+  </data>
+  <data name="JPEGOrPNGPicture" xml:space="preserve">
+    <value>JPEG or PNG picture</value>
+  </data>
+  <data name="JobTitle" xml:space="preserve">
+    <value>Job title</value>
+  </data>
+  <data name="LastName" xml:space="preserve">
+    <value>Last name</value>
+  </data>
+  <data name="ListDescription" xml:space="preserve">
+    <value>List description</value>
+  </data>
+  <data name="ListMembers" xml:space="preserve">
+    <value>List members</value>
+  </data>
+  <data name="ListName" xml:space="preserve">
+    <value>List name</value>
+  </data>
+  <data name="ListRecipients" xml:space="preserve">
+    <value>List recipients</value>
+  </data>
+  <data name="ListsAndCategories" xml:space="preserve">
+    <value>Lists and categories</value>
+  </data>
+  <data name="ListsAndCategoriesAccessKey" xml:space="preserve">
+    <value>_Lists and categories</value>
+  </data>
+  <data name="LoadingContacts" xml:space="preserve">
+    <value>Loading contacts...</value>
+  </data>
+  <data name="LoadingPicture" xml:space="preserve">
+    <value>Loading picture...</value>
+  </data>
+  <data name="LoadingTheLatestContact" xml:space="preserve">
+    <value>Loading the latest contact...</value>
+  </data>
+  <data name="LocalContactsOnThisDevice" xml:space="preserve">
+    <value>Local contacts · On this device</value>
+  </data>
+  <data name="MapCSVColumns" xml:space="preserve">
+    <value>Map CSV columns</value>
+  </data>
+  <data name="Members" xml:space="preserve">
+    <value>Members: {0}</value>
+  </data>
+  <data name="MembersLabel" xml:space="preserve">
+    <value>Members ({0})</value>
+  </data>
+  <data name="Merge" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="MergeUsesTheChoicesAboveReplaceUsesAll" xml:space="preserve">
+    <value>Merge uses the choices above. Replace uses all incoming fields, including blanks. If the incoming contact has no picture, the saved picture stays.</value>
+  </data>
+  <data name="MicrosoftContactsCanHaveOnlyOneMobileNumber" xml:space="preserve">
+    <value>Microsoft contacts can have only one mobile number.</value>
+  </data>
+  <data name="MicrosoftPhotoNotice" xml:space="preserve">
+    <value>Microsoft only supports contact photos for work or school accounts.</value>
+  </data>
+  <data name="MicrosoftPictureNotice" xml:space="preserve">
+    <value>Microsoft only supports saving pictures for work or school accounts.</value>
+  </data>
+  <data name="Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="MoreActions" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="MoreContactActions" xml:space="preserve">
+    <value>More contact actions</value>
+  </data>
+  <data name="MoreThanOneColumnMapsToChooseA" xml:space="preserve">
+    <value>More than one column maps to {0}. Choose a different field or skip a column.</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="NewCategory" xml:space="preserve">
+    <value>New category...</value>
+  </data>
+  <data name="NewContact" xml:space="preserve">
+    <value>New contact</value>
+  </data>
+  <data name="NewContactList" xml:space="preserve">
+    <value>New contact list</value>
+  </data>
+  <data name="NewContactListLabel" xml:space="preserve">
+    <value>New contact list...</value>
+  </data>
+  <data name="NewContactOptions" xml:space="preserve">
+    <value>New contact options</value>
+  </data>
+  <data name="NoEditableFieldDiffers" xml:space="preserve">
+    <value>{0}. No editable field differs.</value>
+  </data>
+  <data name="NoEmailAddress" xml:space="preserve">
+    <value>No email address</value>
+  </data>
+  <data name="NoMatchingContacts" xml:space="preserve">
+    <value>No matching contacts.</value>
+  </data>
+  <data name="NoSavedContactsInTheAvailableAddressBooks" xml:space="preserve">
+    <value>No saved contacts in the available address books.</value>
+  </data>
+  <data name="NotInContacts" xml:space="preserve">
+    <value>Not in contacts</value>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="NotesAccessKey" xml:space="preserve">
+    <value>_Notes</value>
+  </data>
+  <data name="OfColumnsWillBeImported" xml:space="preserve">
+    <value>{0} of {1} columns will be imported.</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="OptionalYearError" xml:space="preserve">
+    <value>Choose a valid {0} month and day; the year is optional.</value>
+  </data>
+  <data name="Or" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="Other" xml:space="preserve">
+    <value>_Other</value>
+  </data>
+  <data name="PeopleSettings" xml:space="preserve">
+    <value>People settings</value>
+  </data>
+  <data name="PeopleViewActions" xml:space="preserve">
+    <value>People view actions</value>
+  </data>
+  <data name="Phone" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="PhoneNumbers" xml:space="preserve">
+    <value>Phone numbers</value>
+  </data>
+  <data name="PictureCropDragOrUseArrowKeysTo" xml:space="preserve">
+    <value>Picture crop. Drag or use arrow keys to reposition.</value>
+  </data>
+  <data name="PictureZoom" xml:space="preserve">
+    <value>Picture zoom</value>
+  </data>
+  <data name="PossibleDestinationContacts" xml:space="preserve">
+    <value>Possible destination contacts</value>
+  </data>
+  <data name="PostalAddresses" xml:space="preserve">
+    <value>Postal addresses</value>
+  </data>
+  <data name="PostalCodeZIPCode" xml:space="preserve">
+    <value>Postal code/ZIP code</value>
+  </data>
+  <data name="PreparingToDeleteContacts" xml:space="preserve">
+    <value>Preparing to delete {0} contacts…</value>
+  </data>
+  <data name="ReadOnlyContactList" xml:space="preserve">
+    <value>Read-only contact list</value>
+  </data>
+  <data name="ReadingTheDestinationContact" xml:space="preserve">
+    <value>Reading the destination contact...</value>
+  </data>
+  <data name="RecipientSuggestions" xml:space="preserve">
+    <value>Recipient suggestions</value>
+  </data>
+  <data name="RefreshTheCurrentAddressBook" xml:space="preserve">
+    <value>Refresh the current address book</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="RemoveAddress" xml:space="preserve">
+    <value>Remove address</value>
+  </data>
+  <data name="RemoveEmailAddress" xml:space="preserve">
+    <value>Remove email address</value>
+  </data>
+  <data name="RemoveFromCategory" xml:space="preserve">
+    <value>Remove from category</value>
+  </data>
+  <data name="RemoveFromCategoryLabel" xml:space="preserve">
+    <value>Remove {0} from category</value>
+  </data>
+  <data name="RemoveLabel" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="ReopenThisContactBeforeTryingAgain" xml:space="preserve">
+    <value>Reopen this contact before trying again.
+
+{0}</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="RequiredYearError" xml:space="preserve">
+    <value>Choose a valid {0} month and day, including the year.</value>
+  </data>
+  <data name="ResizeContactFolders" xml:space="preserve">
+    <value>Resize contact folders</value>
+  </data>
+  <data name="ReviewPossibleDuplicate" xml:space="preserve">
+    <value>Review possible duplicate</value>
+  </data>
+  <data name="ReviewTheDifferencesBelow" xml:space="preserve">
+    <value>{0}. Review the differences below.</value>
+  </data>
+  <data name="SavingChanges" xml:space="preserve">
+    <value>Saving changes...</value>
+  </data>
+  <data name="SavingContactPicture" xml:space="preserve">
+    <value>Saving contact picture...</value>
+  </data>
+  <data name="SavingListsAndCategories" xml:space="preserve">
+    <value>Saving lists and categories...</value>
+  </data>
+  <data name="SavingLocalContact" xml:space="preserve">
+    <value>Saving local contact...</value>
+  </data>
+  <data name="SearchByNameOrEmail" xml:space="preserve">
+    <value>Search by name or email</value>
+  </data>
+  <data name="SearchContactLists" xml:space="preserve">
+    <value>Search contact lists</value>
+  </data>
+  <data name="SearchContacts" xml:space="preserve">
+    <value>Search contacts</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>Select {0}</value>
+  </data>
+  <data name="SelectAContactToSeeTheirDetails" xml:space="preserve">
+    <value>Select a contact to see their details.</value>
+  </data>
+  <data name="SelectAListToSeeItsMembers" xml:space="preserve">
+    <value>Select a list to see its members.</value>
+  </data>
+  <data name="SelectAllContactsInThisList" xml:space="preserve">
+    <value>Select all contacts in this list</value>
+  </data>
+  <data name="ShareAsVCard" xml:space="preserve">
+    <value>Share as vCard</value>
+  </data>
+  <data name="SignificantOther" xml:space="preserve">
+    <value>Significant other</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="SortBy" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="SortContacts" xml:space="preserve">
+    <value>Sort contacts</value>
+  </data>
+  <data name="SortOrder" xml:space="preserve">
+    <value>Sort order</value>
+  </data>
+  <data name="StateProvince" xml:space="preserve">
+    <value>State/Province</value>
+  </data>
+  <data name="StoredOnlyOnThisDevice" xml:space="preserve">
+    <value>Stored only on this device</value>
+  </data>
+  <data name="Street" xml:space="preserve">
+    <value>Street</value>
+  </data>
+  <data name="Sync" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="SyncOutlookCategories" xml:space="preserve">
+    <value>Sync Outlook categories...</value>
+  </data>
+  <data name="TheSameEmailAddressAppearsMoreThanOnce" xml:space="preserve">
+    <value>The same email address appears more than once.</value>
+  </data>
+  <data name="ThisContactAlreadyHasThisEmailAddress" xml:space="preserve">
+    <value>This contact already has this email address.</value>
+  </data>
+  <data name="ThisContactChangedAndNoLongerMatchesIt" xml:space="preserve">
+    <value>This contact changed and no longer matches. It will not be overwritten.</value>
+  </data>
+  <data name="ThisContactIsAlreadyInTheCategory" xml:space="preserve">
+    <value>This contact is already in the category.</value>
+  </data>
+  <data name="ThisRecipientIsAlreadyOnTheList" xml:space="preserve">
+    <value>This recipient is already on the list.</value>
+  </data>
+  <data name="TypeACategoryName" xml:space="preserve">
+    <value>Type a category name</value>
+  </data>
+  <data name="TypeANameOrEmailAddress" xml:space="preserve">
+    <value>Type a name or email address</value>
+  </data>
+  <data name="UploadPicture" xml:space="preserve">
+    <value>Upload picture</value>
+  </data>
+  <data name="UploadPictures" xml:space="preserve">
+    <value>Embedded photos will also be uploaded to this account.</value>
+  </data>
+  <data name="UseForMerge" xml:space="preserve">
+    <value>Use for merge</value>
+  </data>
+  <data name="WeDidntFindAnyMatches" xml:space="preserve">
+    <value>We didn't find any matches</value>
+  </data>
+  <data name="Website" xml:space="preserve">
+    <value>Website</value>
+  </data>
+  <data name="Websites" xml:space="preserve">
+    <value>Websites</value>
+  </data>
+  <data name="Work" xml:space="preserve">
+    <value>Work</value>
+  </data>
+  <data name="WorkAccessKey" xml:space="preserve">
+    <value>_Work</value>
+  </data>
+  <data name="WorkLocation" xml:space="preserve">
+    <value>Work location</value>
+  </data>
+  <data name="Year" xml:space="preserve">
+    <value>Year</value>
+  </data>
+  <data name="YouCanReviewPossibleDuplicatesBeforeChangingThe" xml:space="preserve">
+    <value>You can review possible duplicates before changing the destination. Originals will not change.</value>
+  </data>
+  <data name="YourContactLists" xml:space="preserve">
+    <value>Your contact lists</value>
+  </data>
+  <data name="YourContactListsFormat" xml:space="preserve">
+    <value>Your contact lists ({0})</value>
+  </data>
+  <data name="YourContacts" xml:space="preserve">
+    <value>Your contacts</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="NewContactIn" xml:space="preserve">
+    <value>New contact in: {0}</value>
+  </data>
+  <data name="DeleteAccountContact" xml:space="preserve">
+    <value>Delete this contact from {0} and all devices that sync it?</value>
+  </data>
+  <data name="DeleteNamedContact" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="ContactAccount" xml:space="preserve">
+    <value>Account: {0}</value>
+  </data>
+  <data name="LocalDeleteFailed" xml:space="preserve">
+    <value>Could not delete the local contact: {0}</value>
+  </data>
+  <data name="LocalSaveFailed" xml:space="preserve">
+    <value>Could not save the local contact: {0}</value>
+  </data>
+  <data name="DeletingContact" xml:space="preserve">
+    <value>Deleting contact from {0}...</value>
+  </data>
+  <data name="SavingContact" xml:space="preserve">
+    <value>Saving contact to {0}...</value>
+  </data>
+  <data name="ProviderContactChanged" xml:space="preserve">
+    <value>The contact changed at the provider. Refresh contacts and review the latest version.</value>
+  </data>
+  <data name="ProviderChangeUnconfirmed" xml:space="preserve">
+    <value>Could not confirm the change: {0} Refresh contacts before trying again. If contact permissions are missing, reconnect this account in Mail.</value>
+  </data>
+  <data name="RemoveFromGroup" xml:space="preserve">
+    <value>Remove from {0}</value>
+  </data>
+  <data name="AddToGroup" xml:space="preserve">
+    <value>Add to {0}</value>
+  </data>
+</root>

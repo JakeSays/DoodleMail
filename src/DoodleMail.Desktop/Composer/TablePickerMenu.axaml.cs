@@ -69,7 +69,7 @@ namespace DoodleMail.Desktop {
 
 				for (int row = 1; row <= TablePickerSize; row++) {
 					for (int column = 1; column <= TablePickerSize; column++) {
-						var item = new MenuItem { Header = $"{column} x {row} table", Theme = theme };
+						var item = new MenuItem { Header = string.Format (Localization.Composer.XTable, column, row), Theme = theme };
 
 						item.PointerEntered += (_, _) => Preview (Items.IndexOf (item));
 						item.GotFocus += (_, _) => Preview (Items.IndexOf (item));

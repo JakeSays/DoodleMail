@@ -1149,6 +1149,36 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Gets the cultures offered by the language picker, including the English fallback.
+		/// </summary>
+		internal static IReadOnlyList<string> DisplayLanguages { get; } = ["en"];
+
+		/// <summary>
+		/// Gets or sets the UI culture name to use at startup, or an empty string to follow the system.
+		/// </summary>
+		/// <remarks>
+		/// This does not change regional formatting. A preference from a build with more languages
+		/// is left on disk but ignored if this build does not offer it.
+		/// </remarks>
+		internal string DisplayLanguage {
+			get {
+				var name = Get<string> ("displayLanguage") ?? "";
+
+				if (name.Length == 0 || DisplayLanguages.Contains (name))
+					return name;
+
+				Trace.TraceWarning ("Unavailable display language; using the system language.");
+				return "";
+			}
+			set {
+				if (value.Length != 0 && !DisplayLanguages.Contains (value))
+					throw new ArgumentOutOfRangeException (nameof (value));
+
+				Set ("displayLanguage", value);
+			}
+		}
+
+		/// <summary>
 		/// Gets the date patterns offered in Settings, in display order with the default first.
 		/// </summary>
 		/// <value>The selectable format strings, excluding legacy patterns still accepted in saved settings.</value>

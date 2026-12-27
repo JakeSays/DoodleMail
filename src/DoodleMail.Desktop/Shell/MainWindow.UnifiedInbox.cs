@@ -126,7 +126,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			Messages.SetSearchFeedback (null);
-			Status.Text = "Loading Unified Inbox...";
+			Status.Text = Localization.Shell.LoadingUnifiedInbox;
 			UpdateFilingButtons ();
 
 			QueueFolderWork (async previous => {

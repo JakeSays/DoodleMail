@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AccountDescription" xml:space="preserve">
+    <value>Account _description</value>
+  </data>
+  <data name="AddAccount" xml:space="preserve">
+    <value>Add account</value>
+  </data>
+  <data name="AddAnEmailAccount" xml:space="preserve">
+    <value>Add an email account</value>
+  </data>
+  <data name="ArchiveAccessKey" xml:space="preserve">
+    <value>_Archive</value>
+  </data>
+  <data name="AskYourAdministratorToCheckThatIMAPIs" xml:space="preserve">
+    <value> Ask your administrator to check that IMAP is enabled for your mailbox using </value>
+  </data>
+  <data name="AskYourGoogleWorkspaceAdministratorToCheckThat" xml:space="preserve">
+    <value> Ask your Google Workspace administrator to check that IMAP is enabled for your mailbox and that Doodle Mail is allowed. See </value>
+  </data>
+  <data name="BrowserSignInIsNotConfiguredForThis" xml:space="preserve">
+    <value>Browser sign-in is not configured for this provider. Check the desktop app registration or choose Other mail provider.</value>
+  </data>
+  <data name="CannotOpenTheHelpPageInAWeb" xml:space="preserve">
+    <value>Cannot open the help page in a web browser.</value>
+  </data>
+  <data name="ChooseFilingFoldersForThisIMAPAccountSent" xml:space="preserve">
+    <value>Choose filing folders for this IMAP account. Sent and Drafts can be left unassigned; Archive defaults to the server's archive folder.</value>
+  </data>
+  <data name="ChooseYourEmailProvider" xml:space="preserve">
+    <value>Choose your email provider</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>_Connect</value>
+  </data>
+  <data name="ConnectingSecurely" xml:space="preserve">
+    <value>Connecting securely...</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>C_ontinue</value>
+  </data>
+  <data name="CouldNotAddTheAccount" xml:space="preserve">
+    <value>Could not add the account: {0}</value>
+  </data>
+  <data name="CouldNotConnectCheckTheAccountAppRegistration" xml:space="preserve">
+    <value>Could not connect ({0}). Check the account, app registration, IMAP access, and TLS settings.</value>
+  </data>
+  <data name="CouldNotConnectToTheIncomingPortCheck" xml:space="preserve">
+    <value>Could not connect to the incoming port. Check the port and network connection.</value>
+  </data>
+  <data name="CouldNotEstablishTheSelectedSecureConnectionCheck" xml:space="preserve">
+    <value>Could not establish the selected secure connection. Check the security type, port, and server certificate.</value>
+  </data>
+  <data name="DecreasePort" xml:space="preserve">
+    <value>Decrease port</value>
+  </data>
+  <data name="DisplayNameForOutgoingMail" xml:space="preserve">
+    <value>Display _name for outgoing mail</value>
+  </data>
+  <data name="DoodleMailWillLookUpTheMailServers" xml:space="preserve">
+    <value>Doodle Mail will look up the mail servers for your address.</value>
+  </data>
+  <data name="DownloadNewMessagesToLocalInboxLeaveOriginals" xml:space="preserve">
+    <value>Download new messages to Local Inbox (leave originals on server)</value>
+  </data>
+  <data name="Drafts" xml:space="preserve">
+    <value>_Drafts</value>
+  </data>
+  <data name="EmailAddress" xml:space="preserve">
+    <value>_Email address</value>
+  </data>
+  <data name="Finish" xml:space="preserve">
+    <value>_Finish</value>
+  </data>
+  <data name="FinishingAccountSetup" xml:space="preserve">
+    <value>Finishing account setup...</value>
+  </data>
+  <data name="ForwardingAndIMAPSettings" xml:space="preserve">
+    <value>Forwarding and IMAP settings</value>
+  </data>
+  <data name="GmailOrGoogleWorkspace" xml:space="preserve">
+    <value>Gmail or Google Workspace</value>
+  </data>
+  <data name="GmailsIMAPServerRejectedTheSignIn" xml:space="preserve">
+    <value>Gmail's IMAP server rejected the sign-in.</value>
+  </data>
+  <data name="GoogleWorkspaceOrPersonalGmail" xml:space="preserve">
+    <value>Google Workspace or personal Gmail</value>
+  </data>
+  <data name="GooglesGmailSignInGuide" xml:space="preserve">
+    <value>Google's Gmail sign-in guide</value>
+  </data>
+  <data name="GooglesInstructionsForAdministrators" xml:space="preserve">
+    <value>Google's instructions for administrators</value>
+  </data>
+  <data name="Hostname" xml:space="preserve">
+    <value>_Hostname</value>
+  </data>
+  <data name="HostnameLabel" xml:space="preserve">
+    <value>Hostname</value>
+  </data>
+  <data name="HowToSetUpGmailInDoodleMail" xml:space="preserve">
+    <value>How to set up Gmail in Doodle Mail</value>
+  </data>
+  <data name="IMAPIsAlwaysOnSee" xml:space="preserve">
+    <value> IMAP is always on. See </value>
+  </data>
+  <data name="IfCheckedDoodleMailWontUploadASecond" xml:space="preserve">
+    <value>If checked, Doodle Mail won't upload a second copy after sending.</value>
+  </data>
+  <data name="IncomingMailIMAP" xml:space="preserve">
+    <value>Incoming mail (IMAP)</value>
+  </data>
+  <data name="IncomingMailPOP3" xml:space="preserve">
+    <value>Incoming mail (POP3)</value>
+  </data>
+  <data name="IncomingSignInVerifiedReviewTheOutgoingMail" xml:space="preserve">
+    <value>Incoming sign-in verified. Review the outgoing mail settings.</value>
+  </data>
+  <data name="IncomingSignInWasRejectedCheckYourPassword" xml:space="preserve">
+    <value>Incoming sign-in was rejected. Check your password and the authentication methods supported by your provider.</value>
+  </data>
+  <data name="IncreasePort" xml:space="preserve">
+    <value>Increase port</value>
+  </data>
+  <data name="LookingUpIMAPAndSMTPServices" xml:space="preserve">
+    <value>Looking up IMAP and SMTP services...</value>
+  </data>
+  <data name="MailAccount" xml:space="preserve">
+    <value>Mail account</value>
+  </data>
+  <data name="Microsoft365Office365OrOutlookCom" xml:space="preserve">
+    <value>Microsoft 365, Office 365 or Outlook.com</value>
+  </data>
+  <data name="MicrosoftsExchangeInstructions" xml:space="preserve">
+    <value>Microsoft's Exchange instructions</value>
+  </data>
+  <data name="MicrosoftsIMAPServerRejectedTheSignInCheck" xml:space="preserve">
+    <value>Microsoft's IMAP server rejected the sign-in. Check access for your mailbox:</value>
+  </data>
+  <data name="MyServerAutomaticallySavesACopyInSent" xml:space="preserve">
+    <value>My server automatically saves a copy in Sent</value>
+  </data>
+  <data name="Office365OutlookComOrHotmail" xml:space="preserve">
+    <value>Office 365, Outlook.com or Hotmail</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value> Open </value>
+  </data>
+  <data name="OtherMailProvider" xml:space="preserve">
+    <value>Other mail provider</value>
+  </data>
+  <data name="OtherMailProviderIMAPOrPOP3" xml:space="preserve">
+    <value>Other mail provider, IMAP or POP3</value>
+  </data>
+  <data name="OutgoingMailSMTP" xml:space="preserve">
+    <value>Outgoing mail (SMTP)</value>
+  </data>
+  <data name="POP3LookupFailedEnterTheSettingsFromYour" xml:space="preserve">
+    <value>POP3 lookup failed: {0} Enter the settings from your provider.</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>_Password</value>
+  </data>
+  <data name="PasswordOptional" xml:space="preserve">
+    <value>Password (optional)</value>
+  </data>
+  <data name="PersonalGmailAccount" xml:space="preserve">
+    <value>Personal Gmail account:</value>
+  </data>
+  <data name="PersonalOutlookComAccount" xml:space="preserve">
+    <value>Personal Outlook.com account:</value>
+  </data>
+  <data name="Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="ReconnectToAndCheckTheInbox" xml:space="preserve">
+    <value>Reconnect to {0} and check the Inbox.</value>
+  </data>
+  <data name="ReviewSentDraftsAndArchiveFolders" xml:space="preserve">
+    <value>Review Sent, Drafts and Archive folders</value>
+  </data>
+  <data name="SecureConnectionType" xml:space="preserve">
+    <value>Secure connection type</value>
+  </data>
+  <data name="SentMessages" xml:space="preserve">
+    <value>_Sent messages</value>
+  </data>
+  <data name="ServerType" xml:space="preserve">
+    <value>Server _type</value>
+  </data>
+  <data name="SetUpIMAPOrPOP3" xml:space="preserve">
+    <value>Set up IMAP or POP3</value>
+  </data>
+  <data name="SignInCanceled" xml:space="preserve">
+    <value>Sign-in canceled.</value>
+  </data>
+  <data name="SignInCanceledNoAccountWasAdded" xml:space="preserve">
+    <value>Sign-in canceled. No account was added.</value>
+  </data>
+  <data name="SigningInWithGoogle" xml:space="preserve">
+    <value>Signing in with Google...</value>
+  </data>
+  <data name="SigningInWithMicrosoft" xml:space="preserve">
+    <value>Signing in with Microsoft...</value>
+  </data>
+  <data name="TheIncomingHostnameCouldNotBeResolvedCheck" xml:space="preserve">
+    <value>The incoming hostname could not be resolved. Check the incoming server name.</value>
+  </data>
+  <data name="ThisAccountUsesBrowserSignInNotA" xml:space="preserve">
+    <value>This account uses browser sign-in, not a saved password.</value>
+  </data>
+  <data name="ThisMailboxIsAlreadyInYourAccountList" xml:space="preserve">
+    <value>This mailbox is already in your account list.</value>
+  </data>
+  <data name="ToSignInWithGoogleSaveGmailsecretJson" xml:space="preserve">
+    <value>To sign in with Google, save gmail_secret.json in your Doodle Mail profile, then choose Gmail.</value>
+  </data>
+  <data name="TurnOnLetDevicesAndAppsUseIMAP" xml:space="preserve">
+    <value>, turn on "Let devices and apps use IMAP", select Save, then retry.</value>
+  </data>
+  <data name="UnencryptedConnection" xml:space="preserve">
+    <value>Unencrypted connection</value>
+  </data>
+  <data name="Username" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="VerifyingIncomingMailSignIn" xml:space="preserve">
+    <value>Verifying incoming mail sign-in...</value>
+  </data>
+  <data name="WithoutTLSSomeoneOnTheNetworkMayRead" xml:space="preserve">
+    <value>Without TLS, someone on the network may read your incoming password and mail. Connect anyway?</value>
+  </data>
+  <data name="WorkOrSchoolAccount" xml:space="preserve">
+    <value>Work or school account:</value>
+  </data>
+</root>

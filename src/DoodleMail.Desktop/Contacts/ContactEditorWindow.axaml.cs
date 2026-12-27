@@ -89,21 +89,21 @@ namespace DoodleMail.Desktop {
 			Anniversary.Changed += UpdateSave;
 
 			if (contact == null) {
-				Title = Heading.Text = "New contact";
-				Save.Content = "Create";
+				Title = Heading.Text = Localization.Contacts.NewContact;
+				Save.Content = Localization.Contacts.Create;
 			} else if (delete) {
 				Width = 540;
 				Height = 360;
 				MinWidth = 400;
 				MinHeight = 320;
-				Title = "Delete contact";
-				Heading.Text = "Delete " + contact.Name;
-				Save.Content = "Delete contact";
+				Title = Localization.Contacts.DeleteContact;
+				Heading.Text = string.Format (Localization.Contacts.DeleteNamedContact, contact.Name);
+				Save.Content = Localization.Contacts.DeleteContact;
 			} else {
-				Heading.Text = "Edit contact";
+				Heading.Text = Localization.Contacts.EditContact;
 			}
 
-			OwnerLabel.Text = account == null ? "Local contacts · On this device" : "Account: " + account.Login;
+			OwnerLabel.Text = account == null ? Localization.Contacts.LocalContactsOnThisDevice : string.Format (Localization.Contacts.ContactAccount, account.Login);
 			Opened += OnOpened;
 			Closed += (_, _) => (StagedPicture.Source as Bitmap)?.Dispose ();
 
@@ -187,7 +187,7 @@ namespace DoodleMail.Desktop {
 			using var request = new CancellationTokenSource ();
 
 			connecting = request;
-			Status.Text = "Loading the latest contact...";
+			Status.Text = Localization.Contacts.LoadingTheLatestContact;
 
 			try {
 				if (account != null && contact != null) {
@@ -207,7 +207,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (request.IsCancellationRequested) {
 				// Closing the editor cancels the read, never a submitted write.
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
-				Status.Text = "Cannot load this contact: " + ex.Message +
+				Status.Text = string.Format (Localization.Contacts.CannotLoadThisContact, ex.Message) +
 					(account == null ? string.Empty : " If contact permissions are missing, reconnect this account in Mail.");
 			} finally {
 				connecting = null;
@@ -271,7 +271,7 @@ namespace DoodleMail.Desktop {
 
 				DeleteSummary.Text = string.Join (Environment.NewLine, new[] { name }.Concat (addresses).Where (line => line.Length > 0));
 				DeleteSummary.IsVisible = true;
-				Status.Text = account == null ? "Delete this contact from this device?" : "Delete this contact from " + account.Login + " and all devices that sync it?";
+				Status.Text = account == null ? Localization.Contacts.DeleteThisContactFromThisDevice : string.Format (Localization.Contacts.DeleteAccountContact, account.Login);
 				Save.IsEnabled = true;
 				CancelEdit.Focus ();
 				return;
@@ -310,7 +310,7 @@ namespace DoodleMail.Desktop {
 				if (baseline.Websites.Count == 0)
 					AddDetailRow (Websites, new ContactField ("Work", string.Empty));
 			} else {
-				WebsiteHeading.Text = "Business website";
+				WebsiteHeading.Text = Localization.Contacts.BusinessWebsite;
 				BusinessWebsite.Text = baseline.Websites.SingleOrDefault ()?.Value;
 			}
 
@@ -327,7 +327,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			Fields.IsVisible = true;
-			Status.Text = AddressToAdd != null && addresses.Count == savedCount ? "This contact already has this email address." : string.Empty;
+			Status.Text = AddressToAdd != null && addresses.Count == savedCount ? Localization.Contacts.ThisContactAlreadyHasThisEmailAddress : string.Empty;
 			UpdateSave ();
 
 			if (addresses.Count > savedCount)
@@ -399,7 +399,7 @@ namespace DoodleMail.Desktop {
 			var remove = RemoveButton ("email");
 			int index = slots.Count;
 
-			AutomationProperties.SetName (field, "Email address");
+			AutomationProperties.SetName (field, Localization.Contacts.EmailAddress);
 
 			if (SupportsCustomFields) {
 				var label = index < baseline.EmailFields.Count ? baseline.EmailFields[index].Label : "Work";
@@ -413,7 +413,7 @@ namespace DoodleMail.Desktop {
 					Width = 145, Margin = new Thickness (0, 0, 6, 0)
 				};
 
-				AutomationProperties.SetName (picker, "Email type");
+				AutomationProperties.SetName (picker, Localization.Contacts.EmailType);
 				emailTypes.Add (picker);
 				row.Children.Add (picker);
 			}
@@ -556,7 +556,7 @@ namespace DoodleMail.Desktop {
 
 				if (editable) {
 					Text = initialCaption;
-					ToolTip.SetTip (this, "Choose a type or enter a custom label.");
+					ToolTip.SetTip (this, Localization.Contacts.ChooseATypeOrEnterACustomLabel);
 				} else {
 					SelectedItem = initialCaption;
 				}
@@ -665,26 +665,26 @@ namespace DoodleMail.Desktop {
 
 				OtherTab.IsSelected = true;
 				field.Month.Focus ();
-				Status.Text = $"Choose a valid {name} month and day" + (SupportsCustomFields ? "; the year is optional." : ", including the year.");
+				Status.Text = string.Format (SupportsCustomFields ? Localization.Contacts.OptionalYearError : Localization.Contacts.RequiredYearError, name);
 				return false;
 			}
 
 			if (!SupportsCustomFields && details.Phones.Count (phone => phone.Label == "Mobile") > 1) {
 				InformationTab.IsSelected = true;
-				Status.Text = "Microsoft contacts can have only one mobile number.";
+				Status.Text = Localization.Contacts.MicrosoftContactsCanHaveOnlyOneMobileNumber;
 				return false;
 			}
 
 			if (!SupportsCustomFields && details.PostalAddresses.GroupBy (address => address.Label).Any (group => group.Count () > 1)) {
 				AddressTab.IsSelected = true;
-				Status.Text = "Choose a different type for each Microsoft postal address: Home, Work or Other.";
+				Status.Text = Localization.Contacts.ChooseADifferentTypeForEachMicrosoftPostal;
 				return false;
 			}
 
 			if (!slots.Any (field => !string.IsNullOrWhiteSpace (field.Text)) &&
 				(InitialListMember != null || memberships.Any (choice => !choice.Group.IsCategory && !choice.Assigned && choice.Button.IsChecked == true))) {
 				InformationTab.IsSelected = true;
-				Status.Text = "Add an email address before adding this contact to a list.";
+				Status.Text = Localization.Contacts.AddAnEmailAddressBeforeAddingThisContact;
 				return false;
 			}
 
@@ -714,7 +714,7 @@ namespace DoodleMail.Desktop {
 			var names = string.Join (Environment.NewLine, lists.Select (list => "• " + list.Name));
 			var message = $"Removing this contact's last email address will remove them from the following contact lists:\n\n{names}\n\n" +
 				"Are you sure you want to remove this contact's email address?";
-			var answer = await MessageBox.ShowAsync (owner, message, "Remove email address", MessageBoxButton.YesNo,
+			var answer = await MessageBox.ShowAsync (owner, message, Localization.Contacts.RemoveEmailAddress, MessageBoxButton.YesNo,
 				MessageBoxImage.Warning, MessageBoxResult.No);
 
 			return answer == MessageBoxResult.Yes;
@@ -745,7 +745,7 @@ namespace DoodleMail.Desktop {
 				AccountId = account?.Id ?? Guid.Empty
 			};
 
-			Status.Text = "Saving lists and categories...";
+			Status.Text = Localization.Contacts.SavingListsAndCategories;
 
 			try {
 				if (account != null && removedLists.Length > 0)
@@ -769,7 +769,7 @@ namespace DoodleMail.Desktop {
 
 				var review = account == null ? "Review your lists and categories" : "Sync this address book and review your lists and categories";
 
-				await MessageBox.ShowAsync (this, $"{notice} {review} before retrying.\n\n{ex.Message}", "Lists and categories");
+				await MessageBox.ShowAsync (this, string.Format (Localization.Contacts.BeforeRetrying, notice, review, ex.Message), Localization.Contacts.ListsAndCategories);
 			}
 		}
 
@@ -787,7 +787,7 @@ namespace DoodleMail.Desktop {
 		/// <returns>A task that completes when the editor closes or reports a save error.</returns>
 		async Task SaveLocalAsync (string given, string family, ContactChange details, ContactGroup[] removedLists)
 		{
-			Status.Text = deleting ? "Deleting local contact..." : "Saving local contact...";
+			Status.Text = deleting ? Localization.Contacts.DeletingLocalContact : Localization.Contacts.SavingLocalContact;
 
 			try {
 				if (deleting) {
@@ -805,7 +805,7 @@ namespace DoodleMail.Desktop {
 				}
 			} catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException or UnauthorizedAccessException or
 				InvalidOperationException or ArgumentException or JsonException or FormatException or NotSupportedException) {
-				Status.Text = "Could not " + (deleting ? "delete" : "save") + " the local contact: " + ex.Message;
+				Status.Text = string.Format (deleting ? Localization.Contacts.LocalDeleteFailed : Localization.Contacts.LocalSaveFailed, ex.Message);
 				Fields.IsEnabled = Save.IsEnabled = CancelEdit.IsEnabled = true;
 				saving = false;
 				return;
@@ -836,14 +836,14 @@ namespace DoodleMail.Desktop {
 				if (!MailboxAddress.TryParse (value, out var mailbox) || mailbox.Address != value || string.IsNullOrEmpty (mailbox.Domain) || value.Any (char.IsControl)) {
 					InformationTab.IsSelected = true;
 					slots[i].Focus ();
-					Status.Text = "Enter a single email address in each row.";
+					Status.Text = Localization.Contacts.EnterASingleEmailAddressInEachRow;
 					return;
 				}
 
 				if (values.Count (item => item.Equals (value, StringComparison.OrdinalIgnoreCase)) > 1) {
 					InformationTab.IsSelected = true;
 					slots[i].Focus ();
-					Status.Text = "The same email address appears more than once.";
+					Status.Text = Localization.Contacts.TheSameEmailAddressAppearsMoreThanOnce;
 					return;
 				}
 			}
@@ -877,7 +877,7 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			Status.Text = (deleting ? "Deleting contact from " : "Saving contact to ") + account.Login + "...";
+			Status.Text = string.Format (deleting ? Localization.Contacts.DeletingContact : Localization.Contacts.SavingContact, account.Login);
 			ContactChange change;
 			string token;
 
@@ -892,22 +892,22 @@ namespace DoodleMail.Desktop {
 					change = await ProviderContactsApi.SaveEditAsync (account.Provider, token, original, given, family, values, details, CancellationToken.None);
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 				Status.Text = ex is HttpRequestException { StatusCode: HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict }
-					? "The contact changed at the provider. Refresh contacts and review the latest version."
-					: "Could not confirm the change: " + ex.Message + " Refresh contacts before trying again. If contact permissions are missing, reconnect this account in Mail.";
-				CancelEdit.Content = "Close";
+					? Localization.Contacts.ProviderContactChanged
+					: string.Format (Localization.Contacts.ProviderChangeUnconfirmed, ex.Message);
+				CancelEdit.Content = Localization.Common.Close;
 				CancelEdit.IsEnabled = true;
 				saving = false;
 				return;
 			}
 
 			if (!deleting && details.Photo != null) {
-				Status.Text = "Saving contact picture...";
+				Status.Text = Localization.Contacts.SavingContactPicture;
 
 				try {
 					await AddressSuggestions.UploadContactPhotoAsync (account, token, change.Id, details.Photo, CancellationToken.None);
 				} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 					await MessageBox.ShowAsync (this, "The contact was saved, but the picture update was not confirmed. " +
-						"Reopen this contact before trying again.\n\n" + ex.Message, "Contact picture");
+						string.Format (Localization.Contacts.ReopenThisContactBeforeTryingAgain, ex.Message), Localization.Contacts.ContactPicture);
 				}
 
 				App.Current.RestartPhotos ();
@@ -921,7 +921,7 @@ namespace DoodleMail.Desktop {
 					SavedContactId = change.Id;
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 				await MessageBox.ShowAsync (this, "The provider accepted the change, but the local cache could not be updated: " +
-					ex.Message + " Use Refresh in People.", deleting ? "Contact deleted" : "Contact saved");
+					ex.Message + " Use Refresh in People.", deleting ? Localization.Contacts.ContactDeleted : Localization.Contacts.ContactSaved);
 			}
 
 			if (SavedContactId != null)

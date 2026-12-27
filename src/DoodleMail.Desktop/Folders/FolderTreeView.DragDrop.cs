@@ -101,7 +101,8 @@ namespace DoodleMail.Desktop {
 					messageDrop = (target, move);
 				} else {
 					SetDropCue (row, DropZone.Inside);
-					FolderHeading.Text = $"{(move ? "Move" : "Copy")} {messageCount:N0} {(messageCount == 1 ? "message" : "messages")} to {TextSearch.GetText (row)}";
+					FolderHeading.Text = Plural.Format (move ? nameof (Localization.Counts.MoveOther) : nameof (Localization.Counts.CopyOther),
+						messageCount, TextSearch.GetText (row));
 					return true;
 				}
 			}
@@ -258,15 +259,19 @@ namespace DoodleMail.Desktop {
 			cueZone = zone;
 
 			if (row == null) {
-				FolderHeading.Text = "Folders";
+				FolderHeading.Text = Localization.Folders.FoldersLabel;
 				return;
 			}
 
 			row.Classes.Add (CueClass (zone));
 
-			var verb = zone switch { DropZone.Before => "Place before", DropZone.After => "Place after", _ => "Move into" };
+			var format = zone switch {
+				DropZone.Before => Localization.Folders.PlaceBefore,
+				DropZone.After => Localization.Folders.PlaceAfter,
+				_ => Localization.Folders.MoveInto
+			};
 
-			FolderHeading.Text = $"{verb} {TextSearch.GetText (row)}";
+			FolderHeading.Text = string.Format (format, TextSearch.GetText (row));
 
 			if (zone == DropZone.Inside && !row.IsExpanded && row.ItemCount > 0)
 				expandDelay = DispatcherTimer.RunOnce (() => row.IsExpanded = true, TimeSpan.FromMilliseconds (650));

@@ -40,8 +40,8 @@ namespace DoodleMail.Desktop {
 
 		void OnSourceChanged (object? sender, SelectionChangedEventArgs e)
 		{
-			QueryLabel.Content = Provider.SelectedItem == Domain ? "Exact _email address" :
-				Provider.SelectedItem == Ubuntu ? "_Name, email address, or fingerprint" : "Exact _email address or full fingerprint";
+			QueryLabel.Content = Provider.SelectedItem == Domain ? Localization.Security.ExactEmailAddress :
+				Provider.SelectedItem == Ubuntu ? Localization.Security.NameEmailAddressOrFingerprint : Localization.Security.ExactEmailAddressOrFullFingerprint;
 			ResetResults ();
 		}
 
@@ -68,24 +68,24 @@ namespace DoodleMail.Desktop {
 			bool filter = unnamed > 0 && matches.Count > 1;
 
 			ShowUnnamed.IsVisible = filter;
-			ShowUnnamed.Content = $"Show keys without a listed identity ({unnamed})";
+			ShowUnnamed.Content = string.Format (Localization.Security.ShowKeysWithoutAListedIdentityFormat, unnamed);
 
 			var visible = filter && ShowUnnamed.IsChecked != true ? matches.Where (match => match.Identities.Length != 0).ToList () : matches;
 
 			Results.ItemsSource = visible;
 
 			if (Provider.SelectedItem == Domain)
-				Status.Text = matches.Count == 0 ? "The domain returned no key for this address. Try keys.openpgp.org." : $"Published by the email domain: {matches.Count}. Compare the fingerprint before importing.";
+				Status.Text = matches.Count == 0 ? Localization.Security.TheDomainReturnedNoKeyForThisAddress : string.Format (Localization.Security.PublishedByTheEmailDomainCompareTheFingerprint, matches.Count);
 			else if (Provider.SelectedItem == Directory)
-				Status.Text = matches.Count != 0 ? "Found on keys.openpgp.org. Compare the fingerprint before importing." :
-					KeyserverLookup.IsDomainQuery ((Query.Text ?? "").Trim ()) ? "No match on keys.openpgp.org. Try Email domain (WKD) or the Ubuntu keyserver." : "No match on keys.openpgp.org. Try the Ubuntu keyserver.";
+				Status.Text = matches.Count != 0 ? Localization.Security.FoundOnKeysOpenpgpOrgCompareTheFingerprint :
+					KeyserverLookup.IsDomainQuery ((Query.Text ?? "").Trim ()) ? Localization.Security.NoMatchOnKeysOpenpgpOrgTryEmail : Localization.Security.NoMatchOnKeysOpenpgpOrgTryThe;
 			else if (matches.Count == 0)
-				Status.Text = "No match on the Ubuntu keyserver. Try keys.openpgp.org with an exact email address or fingerprint.";
+				Status.Text = Localization.Security.NoMatchOnTheUbuntuKeyserverTryKeys;
 			else if (visible.Count < matches.Count)
-				Status.Text = $"Keyserver returned {matches.Count} keys; {visible.Count} have a listed identity. " +
-					(KeyserverLookup.IsDomainQuery ((Query.Text ?? "").Trim ()) ? "Try Email domain (WKD), or search for a known full fingerprint." : "Try searching for a known full fingerprint.");
+				Status.Text = string.Format (Localization.Security.KeyserverResults, matches.Count, visible.Count) + " " +
+					(KeyserverLookup.IsDomainQuery ((Query.Text ?? "").Trim ()) ? Localization.Security.TryEmailDomainWKDOrSearchForA : Localization.Security.TrySearchingForAKnownFullFingerprint);
 			else
-				Status.Text = $"Keyserver returned {matches.Count} key(s). Select a key to import.";
+				Status.Text = Plural.Format (nameof (Localization.Counts.KeyserverOther), matches.Count);
 		}
 
 		async void OnImport (object? sender, RoutedEventArgs e)
@@ -109,7 +109,7 @@ namespace DoodleMail.Desktop {
 					Results.ItemsSource = null;
 					ShowUnnamed.IsVisible = false;
 					ShowUnnamed.IsChecked = false;
-					Status.Text = $"Searching {(Provider.SelectedItem as ComboBoxItem)?.Content}...";
+					Status.Text = string.Format (Localization.Security.SearchingProvider, (Provider.SelectedItem as ComboBoxItem)?.Content);
 
 					var query = (Query.Text ?? "").Trim ();
 
@@ -120,7 +120,7 @@ namespace DoodleMail.Desktop {
 
 					DisplayMatches ();
 				} else {
-					Status.Text = "Downloading the selected public key...";
+					Status.Text = Localization.Security.DownloadingTheSelectedPublicKey;
 
 					var bytes = selected.Certificate ?? await KeyserverLookup.DownloadAsync (selected, request.Token);
 
@@ -131,9 +131,9 @@ namespace DoodleMail.Desktop {
 				}
 			} catch (OperationCanceledException) {
 				if (!request.IsCancellationRequested)
-					Status.Text = "The lookup timed out. Try again.";
+					Status.Text = Localization.Security.TheLookupTimedOutTryAgain;
 			} catch (Exception ex) when (ex is HttpRequestException || OpenPgpProfile.IsKeyError (ex)) {
-				Status.Text = "Public key lookup failed: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.PublicKeyLookupFailed, ex.Message);
 			} finally {
 				active = null;
 				Query.IsEnabled = Search.IsEnabled = Provider.IsEnabled = ShowUnnamed.IsEnabled = Results.IsEnabled = true;

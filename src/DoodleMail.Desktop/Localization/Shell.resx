@@ -1,0 +1,1114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AboutDoodleMail" xml:space="preserve">
+    <value>A_bout Doodle Mail</value>
+  </data>
+  <data name="AccessStoppedButTheSettingCouldNotBe" xml:space="preserve">
+    <value>Access stopped, but the setting could not be saved: {0}</value>
+  </data>
+  <data name="AccountInfo" xml:space="preserve">
+    <value>_Account info</value>
+  </data>
+  <data name="Accounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="ActionMessages" xml:space="preserve">
+    <value>{0} messages</value>
+  </data>
+  <data name="AddressedTo" xml:space="preserve">
+    <value>Addressed to</value>
+  </data>
+  <data name="AgentAccessIsOff" xml:space="preserve">
+    <value>Agent access is off.</value>
+  </data>
+  <data name="AllAttachmentTypes" xml:space="preserve">
+    <value>‹ All attachment types</value>
+  </data>
+  <data name="AllMessagesInThisResult" xml:space="preserve">
+    <value>{0} all {1:N0} messages in this result?</value>
+  </data>
+  <data name="AllMessagesTo" xml:space="preserve">
+    <value>{0} all {1:N0} messages to {2}?</value>
+  </data>
+  <data name="ArchivingSelectedMessages" xml:space="preserve">
+    <value>Archiving selected messages...</value>
+  </data>
+  <data name="Ask" xml:space="preserve">
+    <value>↵ Ask</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="AvailableAfterMailingListHeadersHaveSyncedFor" xml:space="preserve">
+    <value>Available after mailing list headers have synced for the entire folder</value>
+  </data>
+  <data name="BackTo" xml:space="preserve">
+    <value>Back to {0}</value>
+  </data>
+  <data name="CacheSearchFailed" xml:space="preserve">
+    <value>Cache search failed: {0}</value>
+  </data>
+  <data name="CachedMessagesSortingAllOf" xml:space="preserve">
+    <value>{0:N0} cached messages. Sorting all of {1}...</value>
+  </data>
+  <data name="CachedOnServer" xml:space="preserve">
+    <value>{0:N0} cached; {1:N0} on server</value>
+  </data>
+  <data name="CachedSummariesOutOfDate" xml:space="preserve">
+    <value>Cached summaries out of date</value>
+  </data>
+  <data name="CancelDownload" xml:space="preserve">
+    <value>_Cancel download</value>
+  </data>
+  <data name="IncompleteArchive" xml:space="preserve">
+    <value>Cannot archive an incomplete conversation. Wait for conversations to finish loading or refresh the folder.</value>
+  </data>
+  <data name="IncompleteDelete" xml:space="preserve">
+    <value>Cannot delete an incomplete conversation. Wait for conversations to finish loading or refresh the folder.</value>
+  </data>
+  <data name="CannotChangeConversationReader" xml:space="preserve">
+    <value>Cannot change conversation reader: {0}</value>
+  </data>
+  <data name="CannotChangeSmartFolder" xml:space="preserve">
+    <value>Cannot change smart folder</value>
+  </data>
+  <data name="CannotChangeView" xml:space="preserve">
+    <value>Cannot change view: {0}</value>
+  </data>
+  <data name="CannotComposeMessage" xml:space="preserve">
+    <value>Cannot compose message</value>
+  </data>
+  <data name="CannotCreateLocalFolder" xml:space="preserve">
+    <value>Cannot create local folder</value>
+  </data>
+  <data name="CannotDeleteMessage" xml:space="preserve">
+    <value>Cannot delete message</value>
+  </data>
+  <data name="CannotDeleteSavedSearch" xml:space="preserve">
+    <value>Cannot delete saved search</value>
+  </data>
+  <data name="CannotEditDraft" xml:space="preserve">
+    <value>Cannot edit draft</value>
+  </data>
+  <data name="CannotExportContacts" xml:space="preserve">
+    <value>Cannot export contacts</value>
+  </data>
+  <data name="CannotFileMessage" xml:space="preserve">
+    <value>Cannot file message</value>
+  </data>
+  <data name="CannotFindSimilarMessages" xml:space="preserve">
+    <value>Cannot find similar messages: {0}</value>
+  </data>
+  <data name="CannotFinishBackgroundSummaryDownload" xml:space="preserve">
+    <value>Cannot finish background summary download: {0}</value>
+  </data>
+  <data name="CannotListFolders" xml:space="preserve">
+    <value>Cannot list folders: {0}</value>
+  </data>
+  <data name="CannotLoadAdditionalMessageDetails" xml:space="preserve">
+    <value>Cannot load additional message details: {0}</value>
+  </data>
+  <data name="CannotLoadMessageRows" xml:space="preserve">
+    <value>Cannot load message rows: {0}</value>
+  </data>
+  <data name="CannotLoadSmartFolders" xml:space="preserve">
+    <value>Cannot load smart folders: {0}</value>
+  </data>
+  <data name="CannotMoveAFolderWhileAnotherFolderOperation" xml:space="preserve">
+    <value>Cannot move a folder while another folder operation is in progress.</value>
+  </data>
+  <data name="CannotOpenContactDetails" xml:space="preserve">
+    <value>Cannot open contact details: {0}</value>
+  </data>
+  <data name="CannotOpenDoodleMailArchive" xml:space="preserve">
+    <value>Cannot open Doodle Mail archive</value>
+  </data>
+  <data name="CannotOpenLink" xml:space="preserve">
+    <value>Cannot open link</value>
+  </data>
+  <data name="CannotOpenSavedSearch" xml:space="preserve">
+    <value>Cannot open saved search</value>
+  </data>
+  <data name="CannotOpenSettings" xml:space="preserve">
+    <value>Cannot open settings</value>
+  </data>
+  <data name="CannotPrepareMessage" xml:space="preserve">
+    <value>Cannot prepare message</value>
+  </data>
+  <data name="CannotPrintMessage" xml:space="preserve">
+    <value>Cannot print message</value>
+  </data>
+  <data name="CannotReadDeliveryStatus" xml:space="preserve">
+    <value>Cannot read delivery status: {0}</value>
+  </data>
+  <data name="CannotReadSavedFolderCounts" xml:space="preserve">
+    <value>Cannot read saved folder counts: {0}</value>
+  </data>
+  <data name="CannotReadSavedSearches" xml:space="preserve">
+    <value>Cannot read saved searches</value>
+  </data>
+  <data name="CannotRefreshDeliveryStatus" xml:space="preserve">
+    <value>Cannot refresh delivery status: {0}</value>
+  </data>
+  <data name="CannotRenameThisFolderRightNow" xml:space="preserve">
+    <value>Cannot rename this folder right now.</value>
+  </data>
+  <data name="CannotRetryDelivery" xml:space="preserve">
+    <value>Cannot retry delivery</value>
+  </data>
+  <data name="CannotRunMiniLMOnThisComputer" xml:space="preserve">
+    <value>Cannot run MiniLM on this computer. {0}</value>
+  </data>
+  <data name="CannotSaveFolderExpansion" xml:space="preserve">
+    <value>Cannot save folder expansion: {0}</value>
+  </data>
+  <data name="CannotSaveMessage" xml:space="preserve">
+    <value>Cannot save message</value>
+  </data>
+  <data name="CannotSaveMessageGrouping" xml:space="preserve">
+    <value>Cannot save message grouping: {0}</value>
+  </data>
+  <data name="CannotSaveReadingPanePreference" xml:space="preserve">
+    <value>Cannot save reading pane preference: {0}</value>
+  </data>
+  <data name="CannotSaveSearch" xml:space="preserve">
+    <value>Cannot save search</value>
+  </data>
+  <data name="CannotSaveSearchSections" xml:space="preserve">
+    <value>Cannot save search sections: {0}</value>
+  </data>
+  <data name="CannotSaveYourWelcomeChoice" xml:space="preserve">
+    <value>Cannot save your welcome choice: {0}</value>
+  </data>
+  <data name="CannotSendNow" xml:space="preserve">
+    <value>Cannot send now</value>
+  </data>
+  <data name="CannotShareContact" xml:space="preserve">
+    <value>Cannot share contact</value>
+  </data>
+  <data name="CannotStartAgentAccess" xml:space="preserve">
+    <value>Cannot start agent access: {0}</value>
+  </data>
+  <data name="CannotStartAgentAccessCheckTheDoodleMail" xml:space="preserve">
+    <value>Cannot start agent access. Check the Doodle Mail status bar.</value>
+  </data>
+  <data name="CannotUndoSend" xml:space="preserve">
+    <value>Cannot undo send</value>
+  </data>
+  <data name="CannotUpdateConversation" xml:space="preserve">
+    <value>Cannot update conversation: {0}</value>
+  </data>
+  <data name="CannotUpdateFilters" xml:space="preserve">
+    <value>Cannot update filters: {0}</value>
+  </data>
+  <data name="CheckOutboxOrSentBeforeSendingAgain" xml:space="preserve">
+    <value>Check Outbox or Sent before sending again. {0}</value>
+  </data>
+  <data name="CheckingFlaggedMessages" xml:space="preserve">
+    <value>Checking flagged messages...</value>
+  </data>
+  <data name="CheckingIMAPForFlaggedMessages" xml:space="preserve">
+    <value>Checking IMAP for flagged messages...</value>
+  </data>
+  <data name="CheckingTheMailingListSignature" xml:space="preserve">
+    <value>Checking the mailing list signature...</value>
+  </data>
+  <data name="ChooseAStartAndEndDate" xml:space="preserve">
+    <value>Choose a start and end date.</value>
+  </data>
+  <data name="ClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="ClearFlag" xml:space="preserve">
+    <value>Clear flag</value>
+  </data>
+  <data name="ClearSearch" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="ClearSearchEsc" xml:space="preserve">
+    <value>Clear search (Esc)</value>
+  </data>
+  <data name="ClosingDoodleMail" xml:space="preserve">
+    <value>Closing Doodle Mail...</value>
+  </data>
+  <data name="CollapseConversation" xml:space="preserve">
+    <value>Collapse conversation</value>
+  </data>
+  <data name="CompareTheSubjectPreviewAndCachedBodyWith" xml:space="preserve">
+    <value>Compare the subject, preview and cached body with other cached mail.</value>
+  </data>
+  <data name="CompletedForMessages" xml:space="preserve">
+    <value>{0} completed for {1:N0} messages.</value>
+  </data>
+  <data name="ContactDetails" xml:space="preserve">
+    <value>Contact details</value>
+  </data>
+  <data name="Contacts" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="ContinueEditingThisDraft" xml:space="preserve">
+    <value>Continue editing this draft</value>
+  </data>
+  <data name="Conversations" xml:space="preserve">
+    <value>Conversations</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="CopyingSelectedMessages" xml:space="preserve">
+    <value>Copying selected messages...</value>
+  </data>
+  <data name="CouldNotCheckTheMailingListSignature" xml:space="preserve">
+    <value>Could not check the mailing list signature</value>
+  </data>
+  <data name="CouldNotCountMailingListMessagesInThis" xml:space="preserve">
+    <value>Could not count mailing list messages in this folder</value>
+  </data>
+  <data name="CouldNotEnableThisFeatureRetryOrUncheck" xml:space="preserve">
+    <value>Could not enable this feature: {0}
+Retry or uncheck the option to continue.</value>
+  </data>
+  <data name="CouldNotFinishEmptying" xml:space="preserve">
+    <value>Could not finish emptying {0}: {1}</value>
+  </data>
+  <data name="CouldNotPrepareTheMessageDeletion" xml:space="preserve">
+    <value>Could not prepare the message deletion</value>
+  </data>
+  <data name="CouldNotProcessTheReadReceipt" xml:space="preserve">
+    <value>Could not process the read receipt: {0}</value>
+  </data>
+  <data name="CouldNotRefreshTheUnreadCountFor" xml:space="preserve">
+    <value>Could not refresh the unread count for {0}: {1}</value>
+  </data>
+  <data name="CouldNotSaveRecentFolders" xml:space="preserve">
+    <value>Could not save recent folders: {0}</value>
+  </data>
+  <data name="CouldntFinishLoadingTheSortedList" xml:space="preserve">
+    <value>Couldn't finish loading the sorted list: {0}</value>
+  </data>
+  <data name="CouldntFinishSearching" xml:space="preserve">
+    <value>Couldn't finish searching {0}: {1}</value>
+  </data>
+  <data name="CouldntJumpTo" xml:space="preserve">
+    <value>Couldn't jump to {0:d}: {1}</value>
+  </data>
+  <data name="CouldntSniffThatOneOutTryDifferentWords" xml:space="preserve">
+    <value>Couldn't sniff that one out. Try different words or</value>
+  </data>
+  <data name="CountingMailingListMessagesInThisFolder" xml:space="preserve">
+    <value>Counting mailing list messages in this folder...</value>
+  </data>
+  <data name="CountsMayBeIncompleteBecauseSomeMessagesOr" xml:space="preserve">
+    <value>Counts may be incomplete because some messages or their details aren't available yet.</value>
+  </data>
+  <data name="DateRange" xml:space="preserve">
+    <value>Date range</value>
+  </data>
+  <data name="DeclaredMIMEProtectionOnlySignaturesAreNotVerified" xml:space="preserve">
+    <value>Declared MIME protection only. Signatures are not verified and encrypted content is not inspected.</value>
+  </data>
+  <data name="DeleteAllMessagesFromThisListInThe" xml:space="preserve">
+    <value>Delete all messages from this list in the current folder</value>
+  </data>
+  <data name="DeleteAllMessagesInThisFolderWithoutRemoving" xml:space="preserve">
+    <value>Delete all messages in this folder without removing the folder</value>
+  </data>
+  <data name="DeleteFolder" xml:space="preserve">
+    <value>Delete folder</value>
+  </data>
+  <data name="DeleteLocalMessage" xml:space="preserve">
+    <value>Delete local message</value>
+  </data>
+  <data name="DeleteOnlyTheOpenMessage" xml:space="preserve">
+    <value>Delete only the open message</value>
+  </data>
+  <data name="DeleteSavedSearch" xml:space="preserve">
+    <value>Delete saved search</value>
+  </data>
+  <data name="DeleteTheSavedSearchNoMessagesWillBe" xml:space="preserve">
+    <value>Delete the saved search "{0}"? No messages will be deleted.</value>
+  </data>
+  <data name="DeletingSelectedMessages" xml:space="preserve">
+    <value>Deleting selected messages...</value>
+  </data>
+  <data name="Density" xml:space="preserve">
+    <value>Density</value>
+  </data>
+  <data name="DisconnectedNewConnectionsWillNeedYourApproval" xml:space="preserve">
+    <value>Disconnected. New connections will need your approval.</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="DoNotGroupMessages" xml:space="preserve">
+    <value>_Do not group messages</value>
+  </data>
+  <data name="DomainArtworkDoesNotVerifyIndividualMessages" xml:space="preserve">
+    <value>Domain artwork does not verify individual messages.</value>
+  </data>
+  <data name="DoodleMailCachedMessageReadOnly" xml:space="preserve">
+    <value>Doodle Mail - Cached message (read-only)</value>
+  </data>
+  <data name="DoodleMailCouldNotVerifyOneClickUnsubscribe" xml:space="preserve">
+    <value>Doodle Mail could not verify one-click unsubscribe.</value>
+  </data>
+  <data name="DoodleMailDownloadsMiniLMFromHuggingFaceSearches" xml:space="preserve">
+    <value>Doodle Mail downloads MiniLM from Hugging Face. Searches run on this computer without sending your mail to an AI service.
+
+Doodle Mail will index Local Folders, your current accounts and any accounts you add later. Indexing runs in the background. Saved indexes can reveal private topics.
+
+You can change these choices in Settings &gt; Mail &gt; Search.</value>
+  </data>
+  <data name="DownloadAndEnable" xml:space="preserve">
+    <value>_Download and enable</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>Downloading: {0}%</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="EmptyFolder" xml:space="preserve">
+    <value>Empty folder</value>
+  </data>
+  <data name="Emptying" xml:space="preserve">
+    <value>Emptying {0}...</value>
+  </data>
+  <data name="Enable" xml:space="preserve">
+    <value>_Enable</value>
+  </data>
+  <data name="EnableSemanticSearchInSettingsMailSearch" xml:space="preserve">
+    <value>Enable semantic search in Settings &gt; Mail &gt; Search.</value>
+  </data>
+  <data name="EnableSemanticSearchMBDownload" xml:space="preserve">
+    <value>Enable semantic search ({0:N0} MB download)</value>
+  </data>
+  <data name="EnterAValidDateOrChooseOneFrom" xml:space="preserve">
+    <value>Enter a valid date or choose one from the calendar.</value>
+  </data>
+  <data name="ExistingMessagesWillNotBeDeleted" xml:space="preserve">
+    <value>{0}
+
+{1}
+
+Existing messages will not be deleted.</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>E_xit</value>
+  </data>
+  <data name="ExpandConversation" xml:space="preserve">
+    <value>Expand conversation</value>
+  </data>
+  <data name="ExportContact" xml:space="preserve">
+    <value>Export contact</value>
+  </data>
+  <data name="ExportContacts" xml:space="preserve">
+    <value>Export contacts</value>
+  </data>
+  <data name="ExportMessageAsEml" xml:space="preserve">
+    <value>_Export message as .eml...</value>
+  </data>
+  <data name="File" xml:space="preserve">
+    <value>_File</value>
+  </data>
+  <data name="FilterNotApplied" xml:space="preserve">
+    <value>Filter not applied. {0}</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="FindMessagesByMeaning" xml:space="preserve">
+    <value>Find messages by meaning</value>
+  </data>
+  <data name="FindRelated" xml:space="preserve">
+    <value>Find related</value>
+  </data>
+  <data name="FindingTheLatestMessageOnOrBefore" xml:space="preserve">
+    <value>Finding the latest message on or before {0:d}...</value>
+  </data>
+  <data name="Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="FlagUnflag" xml:space="preserve">
+    <value>Flag / Unflag</value>
+  </data>
+  <data name="FolderAction" xml:space="preserve">
+    <value>Folder action</value>
+  </data>
+  <data name="FolderListsUnavailable" xml:space="preserve">
+    <value>Folder lists unavailable</value>
+  </data>
+  <data name="FolderOperationFailed" xml:space="preserve">
+    <value>Folder operation failed: {0}</value>
+  </data>
+  <data name="FolderPane" xml:space="preserve">
+    <value>Folder pane</value>
+  </data>
+  <data name="Folders" xml:space="preserve">
+    <value>Folders</value>
+  </data>
+  <data name="Forward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="ForwardAccessKey" xml:space="preserve">
+    <value>_Forward</value>
+  </data>
+  <data name="ForwardAsAttachment" xml:space="preserve">
+    <value>Forward as _attachment</value>
+  </data>
+  <data name="From" xml:space="preserve">
+    <value>_From</value>
+  </data>
+  <data name="FullCoverage" xml:space="preserve">
+    <value>{0} · {1}.</value>
+  </data>
+  <data name="GroupMessagesByConversation" xml:space="preserve">
+    <value>_Group messages by conversation</value>
+  </data>
+  <data name="GroupMessagesByThread" xml:space="preserve">
+    <value>Group messages by _thread</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>_Home</value>
+  </data>
+  <data name="IMAPIndexingStoppedSearchesWillScanCachedMessages" xml:space="preserve">
+    <value>IMAP indexing stopped. Searches will scan cached messages. {0}</value>
+  </data>
+  <data name="IfTheSMTPConnectionWasInterruptedTheServer" xml:space="preserve">
+    <value>If the SMTP connection was interrupted, the server may already have accepted this message. Send it now?</value>
+  </data>
+  <data name="ImportEml" xml:space="preserve">
+    <value>_Import .eml...</value>
+  </data>
+  <data name="ImportMessagesTo" xml:space="preserve">
+    <value>Import messages to {0}</value>
+  </data>
+  <data name="Importance" xml:space="preserve">
+    <value>Importance</value>
+  </data>
+  <data name="ImportedBeforeStopping" xml:space="preserve">
+    <value>Imported {0} before stopping: {1}</value>
+  </data>
+  <data name="IncompleteCacheCleanup" xml:space="preserve">
+    <value>Incomplete cache cleanup</value>
+  </data>
+  <data name="IndexingFolder" xml:space="preserve">
+    <value>Indexing folder...</value>
+  </data>
+  <data name="Inline" xml:space="preserve">
+    <value>Inline</value>
+  </data>
+  <data name="Junk" xml:space="preserve">
+    <value>Junk</value>
+  </data>
+  <data name="KeywordResultsFor" xml:space="preserve">
+    <value>Keyword results for "{0}"</value>
+  </data>
+  <data name="Label1Line" xml:space="preserve">
+    <value>1 Line</value>
+  </data>
+  <data name="Label2Lines" xml:space="preserve">
+    <value>2 Lines</value>
+  </data>
+  <data name="LoadingAPageFrom" xml:space="preserve">
+    <value>Loading a page from {0}...</value>
+  </data>
+  <data name="LoadingUnifiedInbox" xml:space="preserve">
+    <value>Loading Unified Inbox...</value>
+  </data>
+  <data name="LocalIndexingStoppedSearchesWillScanUnindexedMessages" xml:space="preserve">
+    <value>Local indexing stopped. Searches will scan unindexed messages. {0}</value>
+  </data>
+  <data name="LookingUpSenderPhoto" xml:space="preserve">
+    <value>Looking up sender photo...</value>
+  </data>
+  <data name="LostConnectionToRetryingInS" xml:space="preserve">
+    <value>Lost connection to {0}. Retrying in {1:0}s: {2}</value>
+  </data>
+  <data name="Mail" xml:space="preserve">
+    <value>Mail</value>
+  </data>
+  <data name="MailActions" xml:space="preserve">
+    <value>Mail actions</value>
+  </data>
+  <data name="MailingLists" xml:space="preserve">
+    <value>Mailing lists</value>
+  </data>
+  <data name="MatchingFolders" xml:space="preserve">
+    <value>Matching Folders</value>
+  </data>
+  <data name="MessagePreview" xml:space="preserve">
+    <value>Message preview</value>
+  </data>
+  <data name="MessageProgress" xml:space="preserve">
+    <value>{0}: {1:N0} messages...</value>
+  </data>
+  <data name="MessageSize" xml:space="preserve">
+    <value>Message size</value>
+  </data>
+  <data name="MessageStatus" xml:space="preserve">
+    <value>Message status</value>
+  </data>
+  <data name="Messages" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="MessagesAcrossFolders" xml:space="preserve">
+    <value>{0} {1:N0} messages across folders?</value>
+  </data>
+  <data name="MessagesFormat" xml:space="preserve">
+    <value>Messages: {0:N0}</value>
+  </data>
+  <data name="MessagesLabel" xml:space="preserve">
+    <value>Messages: —</value>
+  </data>
+  <data name="MostRecent" xml:space="preserve">
+    <value>Most Recent</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="MoveAllMessagesToJunk" xml:space="preserve">
+    <value>Move all {0:N0} messages to Junk?</value>
+  </data>
+  <data name="MoveSelectedMessagesToAFolder" xml:space="preserve">
+    <value>Move selected messages to a folder</value>
+  </data>
+  <data name="MoveSelectedMessagesToArchive" xml:space="preserve">
+    <value>Move selected messages to Archive</value>
+  </data>
+  <data name="MoveTo" xml:space="preserve">
+    <value>Move to</value>
+  </data>
+  <data name="MoveToJunk" xml:space="preserve">
+    <value>Move to Junk</value>
+  </data>
+  <data name="MoveToLocalJunkMail" xml:space="preserve">
+    <value>Move to local Junk Mail</value>
+  </data>
+  <data name="MoveToTrashOrMarkForDeletionOn" xml:space="preserve">
+    <value>Move to Trash, or mark for deletion on servers without MOVE or UIDPLUS</value>
+  </data>
+  <data name="MovedTo" xml:space="preserve">
+    <value>Moved {0:N0} to {1}.</value>
+  </data>
+  <data name="MovingSelectedMessages" xml:space="preserve">
+    <value>Moving selected messages...</value>
+  </data>
+  <data name="NewMail" xml:space="preserve">
+    <value>New mail</value>
+  </data>
+  <data name="NewMailTitle" xml:space="preserve">
+    <value>New mail - {0}</value>
+  </data>
+  <data name="InboxAlert" xml:space="preserve">
+    <value>New mail has arrived in your Inbox.</value>
+  </data>
+  <data name="NoNotificationService" xml:space="preserve">
+    <value>This desktop has no notification service for new mail alerts.</value>
+  </data>
+  <data name="NotificationServiceUnavailable" xml:space="preserve">
+    <value>The desktop notification service is not available.</value>
+  </data>
+  <data name="NotificationFailed" xml:space="preserve">
+    <value>The desktop could not show the new mail notification.</value>
+  </data>
+  <data name="WindowsNotificationFailed" xml:space="preserve">
+    <value>Windows could not show the new mail notification.</value>
+  </data>
+  <data name="WindowsSoundFailed" xml:space="preserve">
+    <value>Windows could not play the new mail sound.</value>
+  </data>
+  <data name="NewestOnBottom" xml:space="preserve">
+    <value>Newest on bottom</value>
+  </data>
+  <data name="NewestOnTop" xml:space="preserve">
+    <value>Newest on top</value>
+  </data>
+  <data name="NoConfirmedMatches" xml:space="preserve">
+    <value>No confirmed matches</value>
+  </data>
+  <data name="NoFiltersCanNarrowTheseResults" xml:space="preserve">
+    <value>No filters can narrow these results.</value>
+  </data>
+  <data name="NoFoldersInScope" xml:space="preserve">
+    <value>No folders in scope</value>
+  </data>
+  <data name="NoMatches" xml:space="preserve">
+    <value>No matches.</value>
+  </data>
+  <data name="NoMatchesInThisFolder" xml:space="preserve">
+    <value>No matches in this folder.</value>
+  </data>
+  <data name="NoMatchesInThisScope" xml:space="preserve">
+    <value>No matches in this scope.</value>
+  </data>
+  <data name="NoMessageInThisViewOnOrBefore" xml:space="preserve">
+    <value>No message in this view on or before {0:d}.</value>
+  </data>
+  <data name="NoMessagesWereDeleted" xml:space="preserve">
+    <value>{0}
+
+No messages were deleted.</value>
+  </data>
+  <data name="NoSenderAddressToLookUp" xml:space="preserve">
+    <value>No sender address to look up.</value>
+  </data>
+  <data name="OfCheckedByServer" xml:space="preserve">
+    <value>{0:N0} of {1:N0} checked by server</value>
+  </data>
+  <data name="OfCheckedChanged" xml:space="preserve">
+    <value>{0:N0} of {1:N0} checked; {2:N0} changed.</value>
+  </data>
+  <data name="OfMessageIDsIndexed" xml:space="preserve">
+    <value>{0:N0} of {1:N0} message IDs indexed</value>
+  </data>
+  <data name="OfSaved" xml:space="preserve">
+    <value>{0:N0} of {1:N0} saved.</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="OnlyMessagesWithoutAListIdAndWith" xml:space="preserve">
+    <value>Only messages without a List-Id and with the exact same unsubscribe link are included.
+
+</value>
+  </data>
+  <data name="OpenAMessageToReviewAndSendThe" xml:space="preserve">
+    <value>Open a message to review and send the unsubscribe request?</value>
+  </data>
+  <data name="OpenAndExport" xml:space="preserve">
+    <value>_Open and export</value>
+  </data>
+  <data name="OpenInYourBrowserToFinishUnsubscribing" xml:space="preserve">
+    <value>Open {0} in your browser to finish unsubscribing?</value>
+  </data>
+  <data name="OutboxPendingSelectAMessageToSeeIts" xml:space="preserve">
+    <value>Outbox | {0:N0} pending. Select a message to see its delivery status.</value>
+  </data>
+  <data name="PartialCoverage" xml:space="preserve">
+    <value>{0} · {1} (partial).</value>
+  </data>
+  <data name="PartialFilterCounts" xml:space="preserve">
+    <value>Partial filter counts</value>
+  </data>
+  <data name="PartialResultsSelectIndividualRowsOnly" xml:space="preserve">
+    <value>{0}. Partial results · {1}. Select individual rows only. {2}</value>
+  </data>
+  <data name="PausedBackgroundSummaryCaching" xml:space="preserve">
+    <value>Paused background summary caching: {0}</value>
+  </data>
+  <data name="People" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="PermanentlyDeleteAllMessagesInNotJustThose" xml:space="preserve">
+    <value>Permanently delete all messages in {0}, not just those shown? Subfolders will not be changed.</value>
+  </data>
+  <data name="PermanentlyDeleteLocalMessage" xml:space="preserve">
+    <value>Permanently delete local message...</value>
+  </data>
+  <data name="PermanentlyDeleteTheFolderAndAllMessagesIn" xml:space="preserve">
+    <value>Permanently delete the folder {0} and all messages in it?</value>
+  </data>
+  <data name="PermanentlyRemoveFromThisLocalFolder" xml:space="preserve">
+    <value>Permanently remove “{0}” from this local folder?</value>
+  </data>
+  <data name="PinToSmartFolders" xml:space="preserve">
+    <value>Pin to Smart Folders</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Preparing...</value>
+  </data>
+  <data name="PreparingResults" xml:space="preserve">
+    <value>Preparing results...</value>
+  </data>
+  <data name="Print" xml:space="preserve">
+    <value>_Print...</value>
+  </data>
+  <data name="PrintLabel" xml:space="preserve">
+    <value>Print</value>
+  </data>
+  <data name="PrintTheDisplayedMessage" xml:space="preserve">
+    <value>Print the displayed message</value>
+  </data>
+  <data name="Processed" xml:space="preserve">
+    <value>{0:N0} processed.</value>
+  </data>
+  <data name="ReadReceipt" xml:space="preserve">
+    <value>Read receipt</value>
+  </data>
+  <data name="ReadUnread" xml:space="preserve">
+    <value>Read / Unread</value>
+  </data>
+  <data name="ReadingMailingListAndSenderHeaders" xml:space="preserve">
+    <value>Reading mailing list and sender headers...</value>
+  </data>
+  <data name="ReadingPane" xml:space="preserve">
+    <value>Reading pane</value>
+  </data>
+  <data name="ReadingPaneOrder" xml:space="preserve">
+    <value>Reading pane order</value>
+  </data>
+  <data name="ReadyForLocalRequests" xml:space="preserve">
+    <value>Ready for local requests.</value>
+  </data>
+  <data name="Recipients" xml:space="preserve">
+    <value>Recipients</value>
+  </data>
+  <data name="Reconnect" xml:space="preserve">
+    <value>Reconnect...</value>
+  </data>
+  <data name="ReconnectingTo" xml:space="preserve">
+    <value>Reconnecting to {0}...</value>
+  </data>
+  <data name="RefineResults" xml:space="preserve">
+    <value>Refine results</value>
+  </data>
+  <data name="RefreshTheCurrentFolder" xml:space="preserve">
+    <value>Refresh the current folder</value>
+  </data>
+  <data name="RefreshingFolder" xml:space="preserve">
+    <value>Refreshing folder...</value>
+  </data>
+  <data name="Reply" xml:space="preserve">
+    <value>Reply</value>
+  </data>
+  <data name="ReplyAll" xml:space="preserve">
+    <value>Reply All</value>
+  </data>
+  <data name="ReplyAllLabel" xml:space="preserve">
+    <value>Reply all</value>
+  </data>
+  <data name="ReportJunk" xml:space="preserve">
+    <value>Report junk</value>
+  </data>
+  <data name="RetryDelivery" xml:space="preserve">
+    <value>_Retry delivery</value>
+  </data>
+  <data name="RetryDeliveryLabel" xml:space="preserve">
+    <value>Retry delivery</value>
+  </data>
+  <data name="RunSearch" xml:space="preserve">
+    <value>Run search</value>
+  </data>
+  <data name="SameSenderOrMailingList" xml:space="preserve">
+    <value>Same sender or mailing list</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>_Save as...</value>
+  </data>
+  <data name="SaveAsLabel" xml:space="preserve">
+    <value>Save as...</value>
+  </data>
+  <data name="SaveCurrentSearch" xml:space="preserve">
+    <value>Save current search...</value>
+  </data>
+  <data name="SaveSearch" xml:space="preserve">
+    <value>Save search</value>
+  </data>
+  <data name="SavedLocallyOfChecked" xml:space="preserve">
+    <value>{0:N0} saved locally; {1:N0} of {2:N0} checked.</value>
+  </data>
+  <data name="SavedSearches" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SavingFollowUpFlagsLocally" xml:space="preserve">
+    <value>Saving follow-up flags locally...</value>
+  </data>
+  <data name="ScheduledFor" xml:space="preserve">
+    <value>Scheduled for {0:f}</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>↵ Search</value>
+  </data>
+  <data name="SearchAsKeywordsInstead" xml:space="preserve">
+    <value>Search as keywords instead</value>
+  </data>
+  <data name="SearchFolders" xml:space="preserve">
+    <value>Search folders</value>
+  </data>
+  <data name="SearchMail" xml:space="preserve">
+    <value>Search mail</value>
+  </data>
+  <data name="SearchMailOrJustDescribeWhatYoureLooking" xml:space="preserve">
+    <value>Search mail, or just describe what you're looking for…</value>
+  </data>
+  <data name="SearchNotApplied" xml:space="preserve">
+    <value>Search not applied. {0}</value>
+  </data>
+  <data name="SearchOptions" xml:space="preserve">
+    <value>Search options</value>
+  </data>
+  <data name="SearchResults" xml:space="preserve">
+    <value>Search results</value>
+  </data>
+  <data name="SearchingCachedMail" xml:space="preserve">
+    <value>Searching cached mail...</value>
+  </data>
+  <data name="SearchingCachedMailLabel" xml:space="preserve">
+    <value>Searching cached mail</value>
+  </data>
+  <data name="SearchingIMAP" xml:space="preserve">
+    <value>Searching IMAP · {0}</value>
+  </data>
+  <data name="SearchingIMAPLabel" xml:space="preserve">
+    <value>Searching IMAP</value>
+  </data>
+  <data name="SearchingThisFolder" xml:space="preserve">
+    <value>Searching this folder...</value>
+  </data>
+  <data name="Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="SelectADifferentFolder" xml:space="preserve">
+    <value>Select a different folder...</value>
+  </data>
+  <data name="SelectAFolderBeforeSavingTheSearch" xml:space="preserve">
+    <value>Select a folder before saving the search.</value>
+  </data>
+  <data name="SelectASendingAccountBeforeQueuingMail" xml:space="preserve">
+    <value>Select a sending account before queuing mail.</value>
+  </data>
+  <data name="SelectOneMessageToCompare" xml:space="preserve">
+    <value>Select one message to compare.</value>
+  </data>
+  <data name="SemanticSearchFailed" xml:space="preserve">
+    <value>Semantic search failed: {0}</value>
+  </data>
+  <data name="SemanticallySimilar" xml:space="preserve">
+    <value>Semantically similar</value>
+  </data>
+  <data name="SendAReadReceiptFromTo" xml:space="preserve">
+    <value>Send a read receipt from {0} to {1}?</value>
+  </data>
+  <data name="SendEmlUsing" xml:space="preserve">
+    <value>_Send .eml using</value>
+  </data>
+  <data name="SendMessageSToTheRecipientsInThe" xml:space="preserve">
+    <value>Send {0} message(s) to the recipients in the selected files using {1}?</value>
+  </data>
+  <data name="SendMessages" xml:space="preserve">
+    <value>Send messages</value>
+  </data>
+  <data name="SendMessagesUsing" xml:space="preserve">
+    <value>Send messages using {0}</value>
+  </data>
+  <data name="SenderDomains" xml:space="preserve">
+    <value>Sender domains</value>
+  </data>
+  <data name="Senders" xml:space="preserve">
+    <value>Senders</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>Sending…</value>
+  </data>
+  <data name="SendingUnsubscribeRequest" xml:space="preserve">
+    <value>Sending unsubscribe request...</value>
+  </data>
+  <data name="SentWaitingToFileInSent" xml:space="preserve">
+    <value>Sent; waiting to file in Sent.</value>
+  </data>
+  <data name="ServerSearchFailed" xml:space="preserve">
+    <value>Server search failed</value>
+  </data>
+  <data name="ServerSearchFailedShowingAvailableCachedMatches" xml:space="preserve">
+    <value>Server search failed. Showing available cached matches. {0}</value>
+  </data>
+  <data name="SettingsAccessKey" xml:space="preserve">
+    <value>Se_ttings</value>
+  </data>
+  <data name="SetupCanceledOrTimedOutRetryOrUncheck" xml:space="preserve">
+    <value>Setup canceled or timed out. Retry or uncheck the option to continue.</value>
+  </data>
+  <data name="ShowAllMessagesFromSelectedConversation" xml:space="preserve">
+    <value>Show all messages from selected conversation</value>
+  </data>
+  <data name="ShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="ShowOnTheBottom" xml:space="preserve">
+    <value>Show on the _bottom</value>
+  </data>
+  <data name="ShowOnTheRight" xml:space="preserve">
+    <value>Show on the _right</value>
+  </data>
+  <data name="ShowOnlySelectedMessage" xml:space="preserve">
+    <value>Show only selected message</value>
+  </data>
+  <data name="ShowingLoadedFlaggedMessagesCheckingIMAP" xml:space="preserve">
+    <value>Showing {0:N0} loaded flagged messages · Checking IMAP...</value>
+  </data>
+  <data name="ShowingRecentMessagesWhileSorting" xml:space="preserve">
+    <value>Showing recent messages while sorting {0}...</value>
+  </data>
+  <data name="ShowingResultsRelatedTo" xml:space="preserve">
+    <value>Showing results related to "{0}"</value>
+  </data>
+  <data name="Signatures" xml:space="preserve">
+    <value>Signatures</value>
+  </data>
+  <data name="SomeSelectedMessagesAreAlreadyInTheDestination" xml:space="preserve">
+    <value>Some selected messages are already in the destination folder.</value>
+  </data>
+  <data name="SortFolders" xml:space="preserve">
+    <value>Sort folders</value>
+  </data>
+  <data name="SortingByShowingMessagesInTheirPreviousOrder" xml:space="preserve">
+    <value>Sorting by {0}; showing messages in their previous order...</value>
+  </data>
+  <data name="SortingCachedMail" xml:space="preserve">
+    <value>Sorting cached mail...</value>
+  </data>
+  <data name="StoppedAfterConfirmedMessagesCheckTheAffectedFolders" xml:space="preserve">
+    <value>{0} stopped after {1:N0} confirmed messages. Check the affected folders before retrying. {2}</value>
+  </data>
+  <data name="StoppedWatching" xml:space="preserve">
+    <value>Stopped watching {0}: {1}</value>
+  </data>
+  <data name="Sync" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="SynchronizingFolder" xml:space="preserve">
+    <value>Synchronizing folder...</value>
+  </data>
+  <data name="TheAccountWasAddedButItsFeatureSettings" xml:space="preserve">
+    <value>The account was added, but its feature settings could not be applied.
+
+{0}</value>
+  </data>
+  <data name="TheAccountWasAddedButItsSignatureCould" xml:space="preserve">
+    <value>The account was added, but its signature could not be saved.
+
+{0}</value>
+  </data>
+  <data name="TheAccountWasRemovedButItsSignaturesCould" xml:space="preserve">
+    <value>The account was removed, but its signatures could not be deleted.
+
+{0}</value>
+  </data>
+  <data name="TheAccountWasRemovedButSomeCacheFiles" xml:space="preserve">
+    <value>The account was removed, but some cache files remain at {0}.
+
+{1}</value>
+  </data>
+  <data name="TheEndDateMustBeOnOrAfter" xml:space="preserve">
+    <value>The end date must be on or after the start date.</value>
+  </data>
+  <data name="TheListAcceptedTheUnsubscribeRequestTheFolder" xml:space="preserve">
+    <value>The list accepted the unsubscribe request. The folder or selection changed, so no messages were deleted.</value>
+  </data>
+  <data name="TheListAt" xml:space="preserve">
+    <value>the list at {0}</value>
+  </data>
+  <data name="TheListDidNotConfirmTheUnsubscribeRequest" xml:space="preserve">
+    <value>The list did not confirm the unsubscribe request.</value>
+  </data>
+  <data name="TheMailboxChangedDuringTheSearch" xml:space="preserve">
+    <value>The mailbox changed during the search</value>
+  </data>
+  <data name="TheOriginalFolderOrAccountIsUnavailable" xml:space="preserve">
+    <value>The original folder or account is unavailable.</value>
+  </data>
+  <data name="TheSelectedMessagesAreAlreadyIn" xml:space="preserve">
+    <value>The selected messages are already in {0}.</value>
+  </data>
+  <data name="TheSelectedMessagesAreNotAvailableRefreshThe" xml:space="preserve">
+    <value>The selected messages are not available. Refresh the folder and select them again.</value>
+  </data>
+  <data name="ThisIncludesMatchesHiddenByTheCurrentSearch" xml:space="preserve">
+    <value>This includes matches hidden by the current search or filter. Other folders will not be searched.</value>
+  </data>
+  <data name="ThisListRequiresAnotherStep" xml:space="preserve">
+    <value>This list requires another step.</value>
+  </data>
+  <data name="To" xml:space="preserve">
+    <value>_To</value>
+  </data>
+  <data name="ToggleTheFollowUpFlagOnSelectedMessages" xml:space="preserve">
+    <value>Toggle the follow-up flag on selected messages</value>
+  </data>
+  <data name="ToggleTheReadStateOfSelectedMessages" xml:space="preserve">
+    <value>Toggle the read state of selected messages</value>
+  </data>
+  <data name="TryASearchLikeTheEmailAboutGetting" xml:space="preserve">
+    <value>Try a search like "the email about getting the roof repaired" even if you don't remember the exact words.</value>
+  </data>
+  <data name="TrySemanticSearch" xml:space="preserve">
+    <value>Try semantic search</value>
+  </data>
+  <data name="TryUnreadEmailsFromJeffLastMonthAbout" xml:space="preserve">
+    <value>Try 'unread emails from Jeff last month about roof repairs'. Press Enter to search cached mail, then remove any unwanted filters.</value>
+  </data>
+  <data name="TypeAWordOrPhraseUseTabTo" xml:space="preserve">
+    <value>Type a word or phrase, use Tab to complete a {0}-style operator or value, or open Search options.</value>
+  </data>
+  <data name="UnifiedInboxHasChangedRefreshToSeeThe" xml:space="preserve">
+    <value>Unified Inbox has changed. Refresh to see the latest messages.</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Unread: {0:N0}</value>
+  </data>
+  <data name="UnreadLabel" xml:space="preserve">
+    <value>Unread: —</value>
+  </data>
+  <data name="Unsubscribe" xml:space="preserve">
+    <value>Unsubscribe</value>
+  </data>
+  <data name="UnsubscribeAndDelete" xml:space="preserve">
+    <value>Unsubscribe and delete</value>
+  </data>
+  <data name="UnsubscribeAndDeleteAll" xml:space="preserve">
+    <value>Unsubscribe and delete all</value>
+  </data>
+  <data name="UnsubscribeFailed" xml:space="preserve">
+    <value>{0}: {1}
+
+No unsubscribe request was sent.</value>
+  </data>
+  <data name="UnsubscribeOptions" xml:space="preserve">
+    <value>Unsubscribe options</value>
+  </data>
+  <data name="UnsubscribeRequestAccepted" xml:space="preserve">
+    <value>Unsubscribe request accepted.</value>
+  </data>
+  <data name="UnsubscribeWithoutDeletingMessages" xml:space="preserve">
+    <value>Unsubscribe without deleting messages</value>
+  </data>
+  <data name="VerifyingDownload" xml:space="preserve">
+    <value>Verifying download...</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>_View</value>
+  </data>
+  <data name="ViewActions" xml:space="preserve">
+    <value>View actions</value>
+  </data>
+  <data name="ViewSettings" xml:space="preserve">
+    <value>View settings</value>
+  </data>
+  <data name="WaitingToMarkSelected" xml:space="preserve">
+    <value>Waiting to mark {0:N0} selected...</value>
+  </data>
+  <data name="WaitingToSend" xml:space="preserve">
+    <value>Waiting to send</value>
+  </data>
+  <data name="WaitingToUpdateFollowUpFlags" xml:space="preserve">
+    <value>Waiting to update follow-up flags...</value>
+  </data>
+  <data name="WaitingToUpdateMessages" xml:space="preserve">
+    <value>Waiting to update {0:N0} messages...</value>
+  </data>
+  <data name="WelcomeToDoodleMail" xml:space="preserve">
+    <value>Welcome to Doodle Mail</value>
+  </data>
+  <data name="WorkspaceToolbarTabs" xml:space="preserve">
+    <value>Workspace toolbar tabs</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+</root>

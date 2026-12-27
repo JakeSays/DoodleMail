@@ -201,7 +201,7 @@ namespace DoodleMail.Desktop {
 					address = ComposerMessage.FormatRecipients (message.To);
 				} catch (FormatException ex) {
 					CloseRecipientSuggestions ();
-					_ = MessageBox.ShowAsync (this, ex.Message, "Cannot add list", MessageBoxButton.OK, MessageBoxImage.Error);
+					_ = MessageBox.ShowAsync (this, ex.Message, Localization.Composer.CannotAddList, MessageBoxButton.OK, MessageBoxImage.Error);
 					return;
 				}
 			}

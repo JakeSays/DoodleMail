@@ -34,6 +34,36 @@ About Doodle Mail**. Don't include private messages or credentials.
 MailKit and MimeKit sources. GitHub's automatic **Source code** downloads
 omit submodules.
 
+## Contributing a translation
+
+English strings live in [Localization](src/DoodleMail.Desktop/Localization),
+grouped by feature. Both Avalonia views and C# use the same resources.
+Partial translations are welcome. To start a new language:
+
+1. Copy a file such as `Common.resx` to `Common.fr.resx` for French, or use
+   a regional code such as `pt-BR`. Keep the English file unchanged. Use the
+   general language code when the translation applies across regions.
+2. Translate the `<value>` text inside `<data>` entries. Keep their names,
+   formatting placeholders such as `{0:N0}`, and any significant spaces.
+   Placeholders can change order. Move `_` to a suitable keyboard mnemonic.
+   Omit untranslated entries instead of leaving empty values or copying
+   English text. Do not translate the `<resheader>` metadata.
+3. Add the culture code once to `DisplayLanguages` in
+   [Preferences.cs](src/DoodleMail.Desktop/Settings/Preferences.cs).
+   The picker shows each language by its native name. Build normally; the
+   SDK generates the C# properties from the English files only.
+4. Run `dotnet test tests/DoodleMail.Desktop.Tests --filter FullyQualifiedName~LocalizationTests`.
+   Select the language in **Settings → General → Language and time**, save,
+   restart, and check for clipped labels and duplicate keyboard shortcuts.
+
+`Counts.resx` holds complete sentences. `{0}` is the count. Supply `Other`
+and the [CLDR cardinal forms](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
+your language uses for integers, such as `NewMessagesFew`. Check
+[`Plural.cs`](src/DoodleMail.Desktop/Localization/Plural.cs) when adding a
+language with rules other than singular for 1 and plural for everything else.
+Missing forms use the translation's `Other` form before falling back to the
+parent language and then English.
+
 ## Building installers
 
 CI builds the Release solution and runs the NUnit suite on Windows and Linux
@@ -1122,6 +1152,11 @@ actions and reply targets. Only one mail backend per account should replay
 queued writes or submit outgoing messages.
 
 ## Desktop preferences
+
+**Settings → General → Language and time** follows the system UI language
+by default. Choose a display language, save and restart Doodle Mail to
+override it. This does not change regional number, date or time formats.
+English is the fallback for missing translations.
 
 In **Settings → Mail**, choose separate fonts and point sizes for reading plain
 text and composing messages. HTML mail keeps its own typography unless you

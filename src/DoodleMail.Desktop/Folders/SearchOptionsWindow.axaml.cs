@@ -71,7 +71,7 @@ namespace DoodleMail.Desktop {
 			ScopePicker.SelectionChanged += OnScopeChanged;
 			IncludeJunkAndTrash.IsCheckedChanged += OnScopeChanged;
 
-			QueryLabel.Content = $"{syntax} query";
+			QueryLabel.Content = string.Format (Localization.Folders.Query, syntax);
 			BaseQuery.Text = text;
 			SenderText.Text = seed?.From ?? string.Empty;
 			ListIdText.Text = seed?.ListId ?? string.Empty;
@@ -106,7 +106,7 @@ namespace DoodleMail.Desktop {
 			UpdatePreview ();
 
 			if (seed is { From.Length: 0, ListId.Length: 0 } && text.Length == 0)
-				ErrorText.Text = "No mailing list ID or sender address was found. Enter your own search criteria.";
+				ErrorText.Text = Localization.Folders.NoMailingListIDOrSenderAddressWas;
 
 			Opened += (_, _) => (seed is { ListId.Length: > 0 } ? ListIdText : seed != null && text.Length != 0 ? BaseQuery : SenderText).Focus ();
 		}
@@ -169,7 +169,7 @@ namespace DoodleMail.Desktop {
 
 		async void OnInvalidDate (object? sender, CalendarDatePickerDateValidationErrorEventArgs e)
 		{
-			await MessageBox.ShowAsync (this, "Enter a valid received date or choose one from the calendar.", Title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Warning);
+			await MessageBox.ShowAsync (this, Localization.Folders.EnterAValidReceivedDateOrChooseOne, Title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Warning);
 		}
 
 		void OnCancel (object? sender, RoutedEventArgs e)
@@ -196,7 +196,7 @@ namespace DoodleMail.Desktop {
 
 			AdvancedOptions.IsVisible = !AdvancedOptions.IsVisible;
 			BasicOptions.IsVisible = !AdvancedOptions.IsVisible;
-			SwitchOptions.Content = AdvancedOptions.IsVisible ? "Basic options" : "Advanced options";
+			SwitchOptions.Content = AdvancedOptions.IsVisible ? Localization.Folders.BasicOptions : Localization.Folders.AdvancedOptions;
 			UpdatePreview ();
 		}
 
@@ -252,8 +252,8 @@ namespace DoodleMail.Desktop {
 			string? expression = null;
 			string? missingField = null;
 
-			OptionsHint.Text = AdvancedOptions.IsVisible ? "Only the current query and advanced rules apply." :
-				"Only the current query and basic filters apply.";
+			OptionsHint.Text = AdvancedOptions.IsVisible ? Localization.Folders.OnlyTheCurrentQueryAndAdvancedRulesApply :
+				Localization.Folders.OnlyTheCurrentQueryAndBasicFiltersApply;
 
 			try {
 				if (!Preview.IsReadOnly)
@@ -265,8 +265,8 @@ namespace DoodleMail.Desktop {
 
 				var query = FolderQuery.Parse (expression.Trim (), MailSortField.Date, false, FolderFilter.All, syntax, AllowsRemote, searches);
 
-				ErrorText.Text = missingField != null ? $"Enter a value for {missingField} or remove the condition." :
-					query.Unsupported != null ? "This search requires an online Gmail folder." :
+				ErrorText.Text = missingField != null ? string.Format (Localization.Folders.EnterAValueForOrRemoveTheCondition, missingField) :
+					query.Unsupported != null ? Localization.Folders.ThisSearchRequiresAnOnlineGmailFolder :
 					query.Plan?.RequiresFuzzy == true ? "This search requires an IMAP server with SEARCH=FUZZY." : string.Empty;
 				SearchButton.IsEnabled = missingField == null;
 			} catch (FormatException ex) {
