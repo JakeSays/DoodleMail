@@ -13,7 +13,7 @@ namespace DoodleMail.Desktop {
 	/// Collects visible text for a page of cached messages without a server connection.
 	/// Positions belong to the caller's page, never to an IMAP sequence.
 	/// </summary>
-	internal sealed class CachedBody
+	internal sealed partial class CachedBody
 	{
 		/// <summary>
 		/// Gets the decoded, non-attachment text parts available for each position.

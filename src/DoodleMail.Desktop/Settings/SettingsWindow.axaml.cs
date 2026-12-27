@@ -175,6 +175,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry ("Mail → Images and privacy → Remote images", "automatic download pictures allowed trusted domains hosts privacy block", MailTab, ImageHostName),
 				new SearchEntry ("Mail → Search → Search syntax", "folder query operators Gmail Outlook", MailTab, GmailSearch),
 				new SearchEntry ("AI → Models → MiniLM", "embedding model semantic search local private CPU download remove Hugging Face", AiTab, SemanticSetup),
+				new SearchEntry ("AI → Agent access", "local MCP stdio Claude Desktop GitHub Copilot CLI VS Code ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only", AiTab, AgentAccess),
 				new SearchEntry ("Mail → Search → Semantic search", "AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages", MailTab, SemanticHeading),
 				new SearchEntry ("Mail → Search → Offline search", "download small IMAP messages background cache size limit MiB account bodies", MailTab, DownloadForSearch),
 				new SearchEntry ("Mail → Search → Switch to Refine results when a search starts", "automatically show filters folder pane tab", MailTab, AutoShowRefinements),
@@ -342,7 +343,7 @@ namespace DoodleMail.Desktop {
 			return [
 				YourAccounts, SignaturesNav, LanguageNav, AppearanceNav, NotificationsNav, AccessibilityNav, AboutNav,
 				MessageListNav, ReadingPaneNav, FolderPaneNav, ComposeNav, AttachmentsNav, CustomizeActionsNav, MessageHandlingNav,
-				MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, PeopleViewNav
+				MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
 			];
 		}
 
@@ -435,7 +436,7 @@ namespace DoodleMail.Desktop {
 			} else if (entry.Page == PeopleTab) {
 				page = PeopleViewNav;
 			} else if (entry.Page == AiTab) {
-				page = ModelsNav;
+				page = entry.Target == AgentAccess ? AgentsNav : ModelsNav;
 			} else if (entry.Page == GeneralTab) {
 				if (entry.Target == AppearanceNav)
 					page = AppearanceNav;

@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<Window x:Class="DoodleMail.Desktop.AgentConsentWindow" x:ClassModifier="internal"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Agent access to Doodle Mail" Width="530" SizeToContent="Height"
+        CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Icon="/Assets/Icons/DoodleMail.ico">
+  <StackPanel Margin="24" Spacing="12">
+    <TextBlock FontSize="20" FontWeight="SemiBold" Text="Allow this local app to access mail?"/>
+    <TextBlock x:Name="Client" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Permission" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <Border x:Name="Details" CornerRadius="6" Background="{DynamicResource ControlAltFillColorTertiaryBrush}" Padding="10">
+      <ScrollViewer MaxHeight="100">
+        <SelectableTextBlock x:Name="Detail" TextWrapping="Wrap"/>
+      </ScrollViewer>
+    </Border>
+    <TextBlock Text="Choose which accounts to allow:"/>
+    <ScrollViewer MaxHeight="160">
+      <StackPanel x:Name="Accounts"/>
+    </ScrollViewer>
+    <TextBlock TextWrapping="Wrap">Only approve requests you started. The app may send results to external AI services. Doodle Mail cannot take back data already shared.</TextBlock>
+    <TextBlock TextWrapping="Wrap">Allow for connection covers future requests of this kind across all searchable folders in the selected accounts, until disconnect or revocation.</TextBlock>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="Deny" Content="_Deny" IsCancel="True"/>
+      <Button x:Name="Once" Content="Allow _once" IsEnabled="False"/>
+      <Button x:Name="Connection" Content="Allow for _connection" IsEnabled="False"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

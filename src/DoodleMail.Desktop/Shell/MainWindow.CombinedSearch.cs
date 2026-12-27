@@ -262,25 +262,9 @@ namespace DoodleMail.Desktop {
 			return (results, unknown == 0);
 		}
 
-		async Task<CachedBody> ReadCachedBodiesAsync (MailAccount? account, IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
+		Task<CachedBody> ReadCachedBodiesAsync (MailAccount? account, IReadOnlyDictionary<int, object> page, CancellationToken cancellationToken)
 		{
-			var bodies = new CachedBody ();
-
-			if (account == null) {
-				foreach (var (position, item) in page) {
-					if (item is ArchiveRow row)
-						bodies.AddLocal (archive!, position, row.EmailId, cancellationToken);
-				}
-			} else {
-				using var lease = SemanticIndexer.OpenCache (ImapInbox.DirectoryFor (account), account.Id, cancellationToken);
-
-				foreach (var (position, item) in page) {
-					if (item is InboxRow row)
-						await bodies.AddImapAsync (lease.Account, position, row.Key, cancellationToken).ConfigureAwait (false);
-				}
-			}
-
-			return bodies;
+			return CachedBody.ReadAsync (archive!, account, page, cancellationToken);
 		}
 
 		async Task<IEnumerable<(int Position, string Text)>> ReadPassagesAsync (MailAccount? account, ISemanticEncoder model,

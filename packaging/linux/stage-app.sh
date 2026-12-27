@@ -11,6 +11,6 @@ cp -R "$here/../../artifacts/linux-x64/." "$app/"
 chmod 755 "$stage" "$stage/opt" "$stage/usr" "$stage/usr/bin"
 find "$app" -type d -exec chmod 755 {} +
 find "$app" -type f -exec chmod 644 {} +
-chmod 755 "$app/DoodleMail.Desktop"
+chmod 755 "$app/DoodleMail.Desktop" "$app/DoodleMail.Mcp"
 ln -s /opt/doodlemail/DoodleMail.Desktop "$stage/usr/bin/doodlemail"
 DESTDIR="$stage" sh "$here/install-desktop-entry.sh" doodlemail

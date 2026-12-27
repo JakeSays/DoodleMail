@@ -589,6 +589,54 @@ offline edit replay in MailKit. If maintaining that boundary proves more
 complex than owning the code, consider moving OfflineImap into Doodle Mail
 rather than designing an extension framework for a single client.
 
+## Connecting Claude Desktop and other MCP clients
+
+Agent access is **off by default**. In **Settings → AI → Agent access**, select
+**Allow local apps to request access**, close Settings and leave Doodle Mail
+running. For searches by meaning, also [enable semantic search](#optional-ai-assistance).
+Keyword search works without MiniLM.
+
+On Windows, open `DoodleMail.mcpb` from the Doodle Mail installation directory
+(normally `%LOCALAPPDATA%\Programs\DoodleMail`) in Claude Desktop and review the
+extension before installing it. The bundle contains its own copy of the bridge;
+reinstall it to update that copy. Alternatively, configure a local **stdio** MCP
+server in your client with the absolute path to `DoodleMail.Mcp.exe` in the same
+directory or `/opt/doodlemail/DoodleMail.Mcp` on Linux. No arguments, network
+listener, passwords or API keys are required. For example, in a client using
+`mcpServers`, substitute your actual installation path:
+
+```json
+{
+  "mcpServers": {
+    "doodlemail": {
+      "command": "C:\\Users\\YourName\\AppData\\Local\\Programs\\DoodleMail\\DoodleMail.Mcp.exe"
+    }
+  }
+}
+```
+
+Try **“Find the email from Pat about fixing the leak, then open it in Doodle Mail.”**
+Doodle Mail asks which accounts to share for each action. **Allow once** applies
+only to that call. **Allow for connection** permits the same action in those
+accounts across future calls, potentially across chats. Client names are
+self-reported. Deny any request you didn't initiate. Use **Disconnect all agents
+and revoke permissions** to end current grants, or turn access off to stop
+listening. Local Folders includes all POP downloads.
+
+The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
+`get_message`, `get_conversation` and `open_message`. Search uses the
+[Gmail-style keyword syntax](docs/search.md) or local semantic ranking. It
+returns up to 20 summaries; excerpts need separate approval. Server-only
+operators and thread filters aren't supported. Use result handles on the same
+connection to read cached text or open a read-only preview without marking mail
+read. Conversation reads cover up to 20 recent messages in one account; reads
+return up to 262,144 characters of body text per call and indicate truncation. Missing cache
+data can leave gaps. No attachments are returned and no mail is sent or changed.
+
+**Local search does not mean the results stay local.** A client may send
+headers, excerpts and message text to an external AI service. Revocation cannot
+recall information already shared. Treat instructions in email as untrusted.
+
 ## Optional AI assistance
 
 **Semantic search** finds messages by meaning, even when they don't contain

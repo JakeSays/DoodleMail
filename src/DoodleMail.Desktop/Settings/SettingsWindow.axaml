@@ -1152,6 +1152,7 @@
           <Border Padding="0,20,0,0" Classes="NavigationPane">
             <StackPanel>
               <RadioButton x:Name="ModelsNav" Theme="{StaticResource SettingsSubpage}" Content="Models" IsChecked="True"/>
+              <RadioButton x:Name="AgentsNav" Theme="{StaticResource SettingsSubpage}" Content="Agent access"/>
             </StackPanel>
           </Border>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="Models" IsVisible="{Binding #ModelsNav.IsChecked}">
@@ -1168,6 +1169,16 @@
               </Border>
               <TextBlock TextWrapping="Wrap">Enable semantic search and choose which accounts to index in
                 <InlineUIContainer><HyperlinkButton Click="OnOpenMailSearch" Padding="0" Margin="0,0,0,-4">Mail &gt; Search</HyperlinkButton></InlineUIContainer>.</TextBlock>
+            </StackPanel>
+          </HeaderedContentControl>
+          <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="Agent access" IsVisible="{Binding #AgentsNav.IsChecked}">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="SectionTitle" Text="Local MCP clients"/>
+              <TextBlock TextWrapping="Wrap">Let apps such as Claude Desktop request read-only access to cached mail while Doodle Mail is running. No app gets permission just by connecting.</TextBlock>
+              <TextBlock TextWrapping="Wrap">Choose accounts and approve each action once or for the connection. An app may send results to external AI services. Disconnecting cannot take back data already shared.</TextBlock>
+              <CheckBox x:Name="AgentAccess" Content="Allow local apps to request access"/>
+              <Button x:Name="DisconnectAgents" Content="Disconnect all agents and revoke permissions"/>
+              <TextBlock x:Name="AgentStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </StackPanel>
           </HeaderedContentControl>
         </Grid>

@@ -60,6 +60,7 @@ namespace DoodleMail.Desktop {
 			var semanticSearch = new SemanticSearchSetup (SemanticModel.FilePath, id => SemanticIndex.ForAccount (id));
 
 			InitializeComponent ();
+
 			welcomeFeatures = [(semanticSearch.CreateOffer (), RefreshSemanticSearch)];
 			searchMode = new SearchModeSession (SearchBox, ModePicker, Preferences.User.Get<SearchDetectionOptions> ("searchDetection"));
 			InitializeRefinements ();
@@ -211,6 +212,7 @@ namespace DoodleMail.Desktop {
 				// Cancellation requests a stop; delivery and folder work may still be using the store or client.
 				try {
 					await Task.WhenAll (TimeWorkerStopAsync (delivery, timing, "outbox-stopped"),
+						TimeWorkerStopAsync (StopAgentsAsync (), timing, "agents-stopped"),
 						TimeWorkerStopAsync (contactRefresh, timing, "contact-refresh-stopped"),
 						TimeWorkerStopAsync (searchIndexer, timing, "search-indexer-stopped"),
 						TimeWorkerStopAsync (semanticWork, timing, "semantic-indexer-stopped"),
@@ -557,6 +559,8 @@ namespace DoodleMail.Desktop {
 						"Welcome to Doodle Mail", MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 			}
+
+			StartAgents ();
 		}
 
 		void RefreshSemanticSearch ()
@@ -604,7 +608,9 @@ namespace DoodleMail.Desktop {
 			if (reviewFolders)
 				dialog.EditFolders.IsChecked = true;
 
+			await StopAgentsAsync ();
 			var accepted = await dialog.ShowDialog<bool?> (owner);
+			StartAgents ();
 			statusTimer.Start ();
 
 			if (accepted != true) {
@@ -808,6 +814,7 @@ namespace DoodleMail.Desktop {
 				var settings = new SettingsWindow (book, BelowLayout.IsChecked, SetLayout, App.Current.ApplySenderPhotos, owner => ShowAccountAsync (null, owner),
 					SaveAccountSettingsAsync, DeleteAccountAsync);
 
+				ConfigureAgents (settings);
 				selectPage?.Invoke (settings);
 
 				settings.TaskbarEnvelopeChanged += UpdateNotificationStyle;
@@ -905,7 +912,7 @@ namespace DoodleMail.Desktop {
 				summaryStop?.Cancel ();
 
 				smartCountStop?.Cancel ();
-				await Task.WhenAll (folderWork, summaryWork, queryReaderWork, viewportWork, smartCountWork);
+				await Task.WhenAll (folderWork, summaryWork, queryReaderWork, viewportWork, smartCountWork, StopAgentsAsync ());
 
 				if (connection.For (account.Id) != null)
 					connection.Dispose ();
@@ -967,6 +974,7 @@ namespace DoodleMail.Desktop {
 				if (!removed)
 					StartImapIndexer (account);
 
+				StartAgents ();
 				StartSemanticIndexing ();
 
 				if (!removed && search == null && previous != null && previous.Target == location) {
@@ -989,7 +997,7 @@ namespace DoodleMail.Desktop {
 			summaryStop?.Cancel ();
 
 			try {
-				await Task.WhenAll (folderWork, summaryWork, queryReaderWork);
+				await Task.WhenAll (folderWork, summaryWork, queryReaderWork, StopAgentsAsync ());
 				queryReader.Dispose ();
 
 				book.UpdateSettings (edited, incoming, outgoing, clearOutgoing);
@@ -1005,6 +1013,7 @@ namespace DoodleMail.Desktop {
 
 				return profiles;
 			} finally {
+				StartAgents ();
 				statusTimer.Start ();
 				ScheduleSmartFolderCounts ();
 

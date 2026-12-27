@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.IO;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using DoodleMail.Agents;
+using DoodleMail.Storage;
+
+namespace DoodleMail.Desktop {
+	public partial class MainWindow
+	{
+		AgentServer? agents;
+		Task agentShutdown = Task.CompletedTask;
+
+		Task StopAgentsAsync ()
+		{
+			if (agents != null) {
+				agentShutdown = agents.StopAsync ();
+				agents = null;
+			}
+
+			return agentShutdown;
+		}
+
+		void StartAgents ()
+		{
+			if (deliveryStop.IsCancellationRequested || agents != null)
+				return;
+
+			try {
+				if (Preferences.User.Get<bool> ("agentAccess"))
+					agents = new AgentServer (AgentPipe.Name, HandleAgentAsync);
+			} catch (Exception ex) when (IsMailError (ex) || ex is ArgumentException or System.Net.Sockets.SocketException) {
+				Status.Text = "Cannot start agent access: " + ex.Message;
+			}
+		}
+
+		void ConfigureAgents (SettingsWindow settings)
+		{
+			settings.AgentAccess.IsChecked = Preferences.User.Get<bool> ("agentAccess");
+			settings.DisconnectAgents.IsEnabled = agents != null;
+			settings.AgentAccess.Click += async (_, _) => await ChangeAgentAccessAsync (settings, false);
+			settings.DisconnectAgents.Click += async (_, _) => await ChangeAgentAccessAsync (settings, true);
+		}
+
+		async Task ChangeAgentAccessAsync (SettingsWindow settings, bool revoke)
+		{
+			bool enabled = settings.AgentAccess.IsChecked == true;
+
+			settings.AgentAccess.IsEnabled = settings.DisconnectAgents.IsEnabled = false;
+			try {
+				await StopAgentsAsync ();
+				if (!revoke)
+					Preferences.User.Set ("agentAccess", enabled);
+
+				if (enabled)
+					StartAgents ();
+
+				settings.AgentStatus.Text = !enabled ? "Agent access is off." : agents == null ? "Cannot start agent access. Check the Doodle Mail status bar." :
+					revoke ? "Disconnected. New connections will need your approval." : "Ready for local requests.";
+			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+				settings.AgentStatus.Text = "Access stopped, but the setting could not be saved: " + ex.Message;
+				settings.AgentAccess.IsChecked = false;
+			} finally {
+				settings.AgentAccess.IsEnabled = true;
+				settings.DisconnectAgents.IsEnabled = agents != null;
+			}
+		}
+
+		Task<AgentGrant?> AskAgentAsync (string name, AgentRequest request, string? detail, Dictionary<string, string> accounts, CancellationToken cancellationToken)
+		{
+			var dialog = new AgentConsentWindow ();
+
+			return dialog.AskAsync (this, name, request, detail, accounts, cancellationToken);
+		}
+
+		Task<JsonObject> HandleAgentAsync (AgentSession session, JsonObject frame, CancellationToken cancellationToken)
+		{
+			if (!IsVisible || !IsEnabled || OwnedWindows.Any (window => window is SettingsWindow or AccountWindow))
+				return Task.FromResult (AgentSession.Error ("Doodle Mail is busy. Close account settings and try again."));
+
+			var accounts = notificationAccounts.Where (account => account.Provider != MailHost.Pop3)
+				.ToDictionary (account => account.Id.ToString ("N"), account => account.Label);
+			var folders = FolderTree.FilingDestinations ().Select (item => new AgentFolder (item.Target, item.Key, item.Path)).ToArray ();
+			var mailbox = new AgentMailbox (session, archive!, target => GetFolderSource (target), AgentQuery, OpenAgentMessage);
+
+			accounts.Add ("local", "Local Folders (including all POP downloads)");
+			return session.ExecuteAsync (frame, accounts, folders, AskAgentAsync, mailbox.ExecuteAsync, cancellationToken);
+		}
+
+		FolderQuery AgentQuery (Location target, FolderQuery query)
+		{
+			if (query.Plan?.RequiresIdentities == true && target.Account != null)
+				query = query with { Identities = book.GetSendingIdentities ([target.Account]) };
+
+			return FolderTree.QueryForFolder (target, query);
+		}
+
+		void OpenAgentMessage (SearchHit hit, string text)
+		{
+			// Selecting a row in the main reader would schedule automatic marking and could fetch missing content.
+			var body = new SelectableTextBlock {
+				Text = $"{hit.Subject}\n{hit.Sender}\n{hit.Received:g}   {hit.Path}\n\n{text}",
+				TextWrapping = TextWrapping.Wrap, Margin = new Thickness (24)
+			};
+			var preview = new Window {
+				Title = "Doodle Mail - Cached message (read-only)", Icon = Icon,
+				Width = 760, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+				Content = new ScrollViewer { Content = body }
+			};
+
+			preview.Show (this);
+		}
+	}
+}

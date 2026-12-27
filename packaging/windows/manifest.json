@@ -1,0 +1,16 @@
+{
+  "manifest_version": "0.3",
+  "name": "doodlemail",
+  "display_name": "Doodle Mail",
+  "version": "1.0.0",
+  "description": "Search cached mail and read conversations with permission from the running Doodle Mail desktop app.",
+  "author": { "name": "Doodle Mail" },
+  "license": "GPL-3.0-only",
+  "compatibility": { "platforms": ["win32"] },
+  "server": {
+    "type": "binary",
+    "entry_point": "DoodleMail.Mcp.exe",
+    "mcp_config": { "command": "${__dirname}/DoodleMail.Mcp.exe", "args": [] }
+  },
+  "tools_generated": true
+}
