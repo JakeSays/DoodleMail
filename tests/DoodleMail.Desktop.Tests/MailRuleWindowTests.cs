@@ -41,6 +41,95 @@ namespace DoodleMail.Desktop.Tests {
 		static void Click (Button button) => button.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
 
 		/// <summary>
+		/// The shortcut follows the underlying membership in mixed results, not the view containing it.
+		/// </summary>
+		[Test]
+		public void RuleShortcutRequiresOneEligibleLocalMessageAndAPopAccount ()
+		{
+			var imap = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var remote = new Location (Destination.Account, imap);
+			var inbox = new Location (Destination.Inbox);
+			var drafts = new Location (Destination.Local, LocalId: LocalMailbox.Drafts);
+			var row = archive.ReadPage ().Single ();
+			var localHit = new SearchHit (inbox, "Inbox", row, null);
+
+			Assert.That (MainWindow.RuleSource (row, inbox, true, [account]), Is.SameAs (row));
+			Assert.That (MainWindow.RuleSource (localHit, remote, true, [imap, account]), Is.SameAs (row));
+			Assert.That (MainWindow.RuleSource (localHit, new Location (Destination.UnifiedInbox), true, [account]), Is.SameAs (row));
+			Assert.That (MainWindow.RuleSource (new SearchHit (remote, "IMAP", row, null), inbox, true, [account]), Is.Null);
+			Assert.That (MainWindow.RuleSource (new SearchHit (drafts, "Drafts", row, null), inbox, true, [account]), Is.Null);
+			Assert.That (MainWindow.RuleSource (row, new Location (Destination.Outbox), true, [account]), Is.Null);
+			Assert.That (MainWindow.RuleSource (row, inbox, false, [account]), Is.Null);
+			Assert.That (MainWindow.RuleSource (row, inbox, true, [imap]), Is.Null);
+		}
+
+		/// <summary>
+		/// A valid list ID takes precedence over the sender, while the receipt alone sets the account scope.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MessageRulePrefersTheListAndUsesTheRecordedAccount ()
+		{
+			using var stream = new MemoryStream ("From: Ada <ada@example.org>\r\nList-Id: News <news.example.org>\r\nTo: other@example.net\r\nSubject: Update\r\n\r\nBody"u8.ToArray ());
+			var message = archive.ImportPop (account.Id, "2", stream)!;
+			var editor = await MailRuleWindow.FromMessageAsync (archive, book, message.EmailId, CancellationToken.None);
+			var owner = new Window ();
+
+			try {
+				owner.Show ();
+				var result = editor.ShowDialog<MailRule?> (owner);
+
+				editor.FlagState.SelectedIndex = 1;
+				Click (editor.SaveButton);
+				var rule = await result.WaitAsync (TimeSpan.FromSeconds (5));
+
+				Assert.That (rule!.AccountId, Is.EqualTo (account.Id));
+				Assert.That (rule.When, Is.EqualTo (new RuleCondition.Text (RuleField.ListId, RuleComparison.Is, "news.example.org")));
+				Assert.That (archive.PreviewRules (book, LocalMailbox.Inbox, rule.AccountId, rule).Matches.Single ().EmailId, Is.EqualTo (message.EmailId));
+				Assert.That (archive.LoadRules (), Is.Empty);
+				Assert.That (archive.ReadPage ().Any (row => row.Flagged), Is.False);
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Imported mail offers parsed addresses and subject without inferring a receiving account or using Bcc.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task ImportedMessageOffersEditableConditionsAcrossAllAccounts ()
+		{
+			using var stream = new MemoryStream ("From: \"Lovelace, Ada\" <ada@example.org>\r\nList-Id: malformed\r\nTo: me@example.org\r\nCc: Staff: team@example.org;\r\nBcc: hidden@example.org\r\nSubject: Update\r\n\r\n"u8.ToArray ());
+			var message = archive.Import (stream);
+			var editor = await MailRuleWindow.FromMessageAsync (archive, book, message.EmailId, CancellationToken.None);
+			var owner = new Window ();
+
+			try {
+				owner.Show ();
+				var result = editor.ShowDialog<MailRule?> (owner);
+				var choices = editor.MessageConditions.Items.Cast<RuleChoice<RuleCondition.Text>> ().ToArray ();
+				var domain = new RuleCondition.Text (RuleField.From, RuleComparison.DomainIs, "example.org");
+
+				Assert.That (choices[0].Value, Is.EqualTo (new RuleCondition.Text (RuleField.From, RuleComparison.Is, "ada@example.org")));
+				Assert.That (choices.Select (choice => choice.Value), Is.EquivalentTo (new[] {
+					choices[0].Value, domain, new RuleCondition.Text (RuleField.ToOrCc, RuleComparison.Is, "me@example.org"),
+					new RuleCondition.Text (RuleField.ToOrCc, RuleComparison.Is, "team@example.org"),
+					new RuleCondition.Text (RuleField.Subject, RuleComparison.Contains, "Update")
+				}));
+				editor.RuleName.Text = "Customers";
+				editor.MessageConditions.SelectedItem = choices.Single (choice => choice.Value == domain);
+				editor.ReadState.SelectedIndex = 1;
+				Click (editor.SaveButton);
+				var rule = await result.WaitAsync (TimeSpan.FromSeconds (5));
+
+				Assert.That (rule!.AccountId, Is.Null);
+				Assert.That (rule.Name, Is.EqualTo ("Customers"));
+				Assert.That (rule.When, Is.EqualTo (domain));
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		/// <summary>
 		/// Both condition and exception groups render the shared toolbar actions with distinct icons.
 		/// </summary>
 		[AvaloniaTest]

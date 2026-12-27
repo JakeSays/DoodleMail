@@ -30,7 +30,11 @@
           <CheckBox x:Name="Manual" Content="{x:Static loc:Rules.Manual}"/>
         </StackPanel>
         <Separator/>
-        <TextBlock Classes="Heading" Text="{x:Static loc:Rules.Conditions}"/>
+        <DockPanel>
+          <TextBlock Classes="Heading" Text="{x:Static loc:Rules.Conditions}"/>
+          <ComboBox x:Name="MessageConditions" IsVisible="False" HorizontalAlignment="Right" MaxWidth="480"
+                    PlaceholderText="{x:Static loc:Rules.SetFirstCondition}" AutomationProperties.Name="{x:Static loc:Rules.SetFirstCondition}"/>
+        </DockPanel>
         <ContentControl x:Name="Conditions" HorizontalContentAlignment="Stretch"/>
         <CheckBox x:Name="HasExceptions" Content="{x:Static loc:Rules.Except}"/>
         <ContentControl x:Name="Exceptions" HorizontalContentAlignment="Stretch" IsVisible="{Binding #HasExceptions.IsChecked}"/>

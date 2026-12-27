@@ -44,6 +44,39 @@
   <data name="Add" xml:space="preserve">
     <value>Add rule</value>
   </data>
+  <data name="CreateFromMessage" xml:space="preserve">
+    <value>Create rule…</value>
+  </data>
+  <data name="CreateError" xml:space="preserve">
+    <value>Could not create rule</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Rule saved. Manage it in Settings &gt; Mail &gt; Rules.</value>
+  </data>
+  <data name="SetFirstCondition" xml:space="preserve">
+    <value>Set first condition from message</value>
+  </data>
+  <data name="ListRule" xml:space="preserve">
+    <value>Mailing list: {0}</value>
+  </data>
+  <data name="FromRule" xml:space="preserve">
+    <value>From: {0}</value>
+  </data>
+  <data name="FromDomainRule" xml:space="preserve">
+    <value>From domain: {0}</value>
+  </data>
+  <data name="SenderRule" xml:space="preserve">
+    <value>Sender: {0}</value>
+  </data>
+  <data name="SenderDomainRule" xml:space="preserve">
+    <value>Sender domain: {0}</value>
+  </data>
+  <data name="RecipientRule" xml:space="preserve">
+    <value>To or Cc: {0}</value>
+  </data>
+  <data name="SubjectRule" xml:space="preserve">
+    <value>Subject contains: {0}</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit rule</value>
   </data>

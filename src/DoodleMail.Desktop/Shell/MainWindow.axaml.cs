@@ -745,12 +745,57 @@ namespace DoodleMail.Desktop {
 			DeleteLocalMessage.IsVisible = singleContextMessage && archive != null && Membership (row) is ArchiveRow;
 			ContextArchive.IsEnabled = CanMoveSelection (SpecialFolder.Archive);
 			ContextJunk.IsEnabled = singleContextMessage && CanFileSelected (junkTarget);
+			ContextCreateRule.IsVisible = archive != null && RuleSource (row, location, singleContextMessage, notificationAccounts) != null;
 			ContextCopy.IsEnabled = ContextMove.IsEnabled = false;
 
 			try {
 				PopulateFilingActions (ContextCopy, ContextMove);
 			} catch (Exception ex) when (IsConnectionError (ex)) {
 				Status.Text = string.Format (Localization.Shell.CannotListFolders, ex.Message);
+			}
+		}
+
+		/// <summary>
+		/// Gets the single local message eligible to seed a rule without opening its content.
+		/// </summary>
+		/// <remarks>
+		/// Search and Unified Inbox results belong to the source folder, not the displayed view.
+		/// POP3 account nodes display downloaded mail from the local Inbox.
+		/// </remarks>
+		internal static ArchiveRow? RuleSource (IFolderEntry row, Location current, bool single, IReadOnlyList<MailAccount> accounts)
+		{
+			var folder = (row as SearchHit)?.Folder ?? current;
+
+			if (!single || Membership (row) is not ArchiveRow message || folder.LocalId is LocalMailbox.Drafts or LocalMailbox.Outbox)
+				return null;
+
+			if (folder.Kind is not (Destination.Inbox or Destination.Local) && folder is not { Kind: Destination.Account, Account.Provider: MailHost.Pop3 })
+				return null;
+
+			return accounts.Any (account => account.Provider == MailHost.Pop3) ? message : null;
+		}
+
+		async void OnCreateRule (object? sender, RoutedEventArgs e)
+		{
+			if (archive is not { } store || FolderTree.SelectedLocation != location || contextMessage is not { } row ||
+				RuleSource (row, location, singleContextMessage, notificationAccounts) is not { } message)
+				return;
+
+			var stop = deliveryStop.Token;
+
+			try {
+				var editor = await MailRuleWindow.FromMessageAsync (store, book, message.EmailId, stop);
+
+				if (await editor.ShowDialog<MailRule?> (this) is not { } rule || stop.IsCancellationRequested)
+					return;
+
+				store.SaveRules (store.LoadRules ().Append (rule));
+				ShowTemporaryStatus (Localization.Rules.Created);
+			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+				return;
+			} catch (Exception ex) when (RuleChoices.IsRuleError (ex)) {
+				if (!stop.IsCancellationRequested)
+					await MessageBox.ShowAsync (this, ex.Message, Localization.Rules.CreateError, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 

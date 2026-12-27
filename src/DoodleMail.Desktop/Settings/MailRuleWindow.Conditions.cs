@@ -6,11 +6,99 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using DoodleMail.Storage;
 using MailKit;
+using MimeKit;
 using Texts = DoodleMail.Desktop.Localization.Rules;
 
 namespace DoodleMail.Desktop {
 	internal partial class MailRuleWindow
 	{
+		/// <summary>
+		/// Opens a new draft for an archived message, preferring a valid mailing list over the author.
+		/// </summary>
+		/// <remarks>
+		/// The caller owns the archive and displays the returned editor. Only the headers are read.
+		/// The archive-wide email ID identifies the receiving account across moves and copies.
+		/// Mail without a linked POP3 receipt defaults to all accounts, regardless of visible recipients.
+		/// </remarks>
+		internal static async Task<MailRuleWindow> FromMessageAsync (LocalStore archive, AccountBook book, Guid emailId, CancellationToken cancellationToken)
+		{
+			var (scope, suggestions) = await Task.Run (() => {
+				using var stream = archive.OpenMessage (emailId);
+				var headers = HeaderList.Load (stream, cancellationToken);
+
+				return (archive.GetReceivingAccount (emailId), MessageConditionsFor (headers).DistinctBy (item => item.Value).ToArray ());
+			}, cancellationToken);
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			var editor = new MailRuleWindow (archive, book, new RuleChoices (book, archive), null, scope);
+
+			if (suggestions.Length > 0)
+				editor.SuggestConditions (suggestions);
+
+			return editor;
+		}
+
+		void SuggestConditions (RuleChoice<RuleCondition.Text>[] suggestions)
+		{
+			var group = (ConditionGroup) Conditions.Content!;
+			var name = suggestions[0].Label;
+
+			RuleName.Text = name;
+			group.SetFirst (suggestions[0].Value);
+			MessageConditions.ItemsSource = suggestions;
+			MessageConditions.IsVisible = suggestions.Length > 1;
+			MessageConditions.SelectionChanged += (_, _) => {
+				if (MessageConditions.SelectedItem is not RuleChoice<RuleCondition.Text> selected)
+					return;
+
+				if (RuleName.Text == name)
+					RuleName.Text = selected.Label;
+
+				name = selected.Label;
+				group.SetFirst (selected.Value);
+				MessageConditions.SelectedIndex = -1;
+			};
+		}
+
+		static IEnumerable<RuleChoice<RuleCondition.Text>> MessageConditionsFor (HeaderList headers)
+		{
+			foreach (var header in headers) {
+				if (header.Id == HeaderId.ListId && MailingListId.FromHeader (header.Value) is { } id)
+					yield return new RuleChoice<RuleCondition.Text> (new RuleCondition.Text (RuleField.ListId, RuleComparison.Is, id),
+						string.Format (Texts.ListRule, id));
+			}
+
+			foreach (var field in new[] { HeaderId.From, HeaderId.Sender, HeaderId.To, HeaderId.Cc }) {
+				foreach (var header in headers) {
+					if (header.Id != field || !InternetAddressList.TryParse (header.RawValue, out var addresses))
+						continue;
+
+					foreach (var mailbox in addresses.Mailboxes) {
+						if (mailbox.Domain.Length == 0)
+							continue;
+
+						bool recipient = field is HeaderId.To or HeaderId.Cc;
+						var target = recipient ? RuleField.ToOrCc : field == HeaderId.From ? RuleField.From : RuleField.Sender;
+						var label = recipient ? Texts.RecipientRule : field == HeaderId.From ? Texts.FromRule : Texts.SenderRule;
+
+						yield return new RuleChoice<RuleCondition.Text> (new RuleCondition.Text (target, RuleComparison.Is, mailbox.Address),
+							string.Format (label, mailbox.Address));
+
+						if (!recipient && Uri.CheckHostName (mailbox.Domain) == UriHostNameType.Dns) {
+							yield return new RuleChoice<RuleCondition.Text> (new RuleCondition.Text (target, RuleComparison.DomainIs, mailbox.Domain),
+								string.Format (field == HeaderId.From ? Texts.FromDomainRule : Texts.SenderDomainRule, mailbox.Domain));
+						}
+					}
+				}
+			}
+
+			if (headers[HeaderId.Subject] is { } subject && !string.IsNullOrWhiteSpace (subject)) {
+				yield return new RuleChoice<RuleCondition.Text> (new RuleCondition.Text (RuleField.Subject, RuleComparison.Contains, subject),
+					string.Format (Texts.SubjectRule, subject));
+			}
+		}
+
 		static RuleCondition Unwrap (RuleCondition condition, out bool negated)
 		{
 			negated = false;
@@ -84,12 +172,29 @@ namespace DoodleMail.Desktop {
 					return;
 				}
 
+				rows.Children.Add (CreateRow (initial));
+			}
+
+			ConditionRow CreateRow (RuleCondition? initial)
+			{
 				var row = new ConditionRow (dialog, initial);
 				var remove = RemoveButton (Texts.RemoveCondition);
 
 				remove.Click += (_, _) => rows.Children.Remove (row);
 				row.Children.Add (remove);
-				rows.Children.Add (row);
+
+				return row;
+			}
+
+			/// <summary>
+			/// Replaces the first predicate without discarding additional conditions or a leading subgroup.
+			/// </summary>
+			internal void SetFirst (RuleCondition.Text condition)
+			{
+				if (rows.Children.FirstOrDefault () is ConditionRow)
+					rows.Children.RemoveAt (0);
+
+				rows.Children.Insert (0, CreateRow (condition));
 			}
 
 			/// <summary>
