@@ -1576,7 +1576,11 @@ namespace DoodleMail.Storage {
 			return false;
 		}
 
-		static IEnumerable<TextPart> SearchableBodyParts (MimeMessage message, CancellationToken cancellationToken)
+		/// <summary>
+		/// Enumerates text parts for local search and rule matching, skipping attachments and nested messages.
+		/// The caller keeps the message and its backing stream open during enumeration.
+		/// </summary>
+		internal static IEnumerable<TextPart> SearchableBodyParts (MimeMessage message, CancellationToken cancellationToken)
 		{
 			using var iter = new MimeIterator (message);
 
