@@ -83,22 +83,15 @@ namespace DoodleMail.Desktop {
 		/// moves the caret after the link so that subsequent typing is unlinked.
 		/// </remarks>
 		/// <param name="editor">The editor whose selection supplies the initial caption and link target.</param>
-		/// <returns>A task that completes after the dialog closes, or without an edit if the window or selection is unavailable.</returns>
+		/// <returns>A task that completes after the dialog closes, or without an edit if the window is unavailable.</returns>
 		internal static async Task EditAsync (HtmlEditor editor)
 		{
 			if (TopLevel.GetTopLevel (editor) is not Window owner)
 				return;
 
-			(string Text, string? Href) link;
-
-			try {
-				link = await editor.GetLinkAsync ();
-			} catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or InvalidOperationException) {
-				return;
-			}
-
-			var address = link.Href ?? (Uri.TryCreate (link.Text, UriKind.Absolute, out var uri) && Allowed (uri) ? uri.AbsoluteUri : "");
-			var dialog = new ComposerLinkWindow (link.Text, address);
+			var (text, href) = editor.GetLink ();
+			var address = href ?? (Uri.TryCreate (text, UriKind.Absolute, out var uri) && Allowed (uri) ? uri.AbsoluteUri : "");
+			var dialog = new ComposerLinkWindow (text, address);
 
 			if (await dialog.ShowDialog<bool?> (owner) == true)
 				editor.SetLink (dialog.DisplayText, dialog.Destination);

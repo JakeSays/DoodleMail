@@ -11,7 +11,7 @@ namespace DoodleMail.Desktop {
 		/// Sends the current auto format options to the HTML editor, which applies them while typing.
 		/// </summary>
 		/// <remarks>
-		/// The editor page implements the rules: ordinal superscripts, hyphen pairs to an em dash, common fractions,
+		/// The editor implements the rules: ordinal superscripts, hyphen pairs to an em dash, common fractions,
 		/// "*", "-" or "1." and a space to start a list, and "---" and Enter for a horizontal line. The plain-text body
 		/// applies only the dash and fraction rules, as before.
 		/// </remarks>

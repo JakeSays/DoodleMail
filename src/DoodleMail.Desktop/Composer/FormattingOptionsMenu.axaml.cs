@@ -82,8 +82,8 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="InvalidOperationException">
 		/// No editor has been attached to the menu.
 		/// </exception>
-		/// <exception cref="NotSupportedException">
-		/// The editor cannot serialize the command argument for its page.
+		/// <exception cref="ArgumentException">
+		/// The editor does not support the command or its argument.
 		/// </exception>
 		internal void Execute (string command, object? value = null)
 		{

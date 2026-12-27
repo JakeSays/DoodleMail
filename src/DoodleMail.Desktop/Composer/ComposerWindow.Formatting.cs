@@ -61,7 +61,7 @@ namespace DoodleMail.Desktop {
 			FormatMenu.UpdateFormatButtons (BoldButton, ItalicButton, UnderlineButton, StrikeButton);
 			RemoveLink.IsEnabled = state.Link;
 			FontList.SelectedItem = MailFontChoices.Families.FirstOrDefault (name => string.Equals (name, state.Family, StringComparison.OrdinalIgnoreCase));
-			SizeList.SelectedItem = MailFont.Sizes.Contains (state.Size) ? state.Size : null;
+			SizeList.SelectedItem = state.Size is { } points && MailFont.Sizes.Contains (points) ? points : null;
 			updatingFont = false;
 		}
 

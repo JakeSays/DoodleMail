@@ -14,13 +14,18 @@ namespace DoodleMail.Desktop {
 	/// Offers plain and formatted paste for the text box or HTML editor that had the keyboard focus.
 	/// </summary>
 	/// <remarks>
-	/// Pastes typed into the HTML editor arrive through <see cref="HtmlEditor.PasteRequested"/>; the owner passes them to
-	/// <see cref="PasteIntoEditor"/> with its paste preference. The menu's own commands read the system clipboard.
+	/// Pastes typed into the HTML editor arrive through <see cref="HtmlEditor.PasteRequested"/>; the owner calls
+	/// <see cref="PasteClipboardAsync"/> with its paste preference.
 	/// </remarks>
 	public partial class PasteOptionsMenu : ContextMenu
 	{
 		static readonly string[] htmlFormats = ["text/html", "HTML Format"];
 		static readonly string[] rtfFormats = ["text/rtf", "Rich Text Format"];
+
+		// The names that FormatNamesAsync adds for formats of Avalonia
+		const string Text = "Text";
+		const string Files = "Files";
+		const string Picture = "Picture";
 
 		HtmlEditor? editor;
 
@@ -50,7 +55,7 @@ namespace DoodleMail.Desktop {
 		/// Gets or sets the element that had the keyboard focus when the menu was opened.
 		/// </summary>
 		/// <remarks>
-		/// A text box receives plain text; anything else, including the editor page, targets the attached editor.
+		/// A text box receives plain text; anything else, including the document in the editor, targets the attached editor.
 		/// </remarks>
 		/// <value>The previously focused element, or null to use the attached editor if visible.</value>
 		internal IInputElement? Target { get; set; }
@@ -86,8 +91,8 @@ namespace DoodleMail.Desktop {
 			try {
 				var formats = await FormatNamesAsync (clipboard);
 
-				text = formats.Any (format => format is "text/plain" or "UTF8_STRING" or "STRING" or "TEXT" or "Text" or "UnicodeText" or "public.utf8-plain-text");
-				formatted = EditorTarget != null && formats.Any (format => htmlFormats.Contains (format) || rtfFormats.Contains (format));
+				text = formats.Any (format => format is "text/plain" or "UTF8_STRING" or "STRING" or "TEXT" or Text or "UnicodeText" or "public.utf8-plain-text");
+				formatted = EditorTarget != null && formats.Any (format => format is Files or Picture || htmlFormats.Contains (format) || rtfFormats.Contains (format));
 			} catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.ExternalException) {
 				PasteFailed?.Invoke ("Cannot read the clipboard: " + ex.Message);
 			}
@@ -127,8 +132,8 @@ namespace DoodleMail.Desktop {
 		/// Pastes the system clipboard into an editor with the given mode, falling back to plain text.
 		/// </summary>
 		/// <remarks>
-		/// Formatted paste prefers HTML and converts RTF if HTML is unavailable. Unsupported content and clipboard
-		/// read failures are reported through <see cref="PasteFailed"/>.
+		/// Formatted paste prefers files, then HTML, and converts RTF if HTML is unavailable. A picture is only pasted if there
+		/// is no text. Unsupported content and clipboard read failures are reported through <see cref="PasteFailed"/>.
 		/// </remarks>
 		/// <param name="target">The editor whose window supplies the clipboard and whose selection receives the paste.</param>
 		/// <param name="mode">Whether to preserve source formatting, merge formatting or insert only plain text.</param>
@@ -139,10 +144,22 @@ namespace DoodleMail.Desktop {
 				return;
 
 			try {
-				var html = mode == HtmlPasteMode.TextOnly ? null : await ReadHtmlAsync (clipboard);
+				var formats = await FormatNamesAsync (clipboard);
+				bool formatted = mode != HtmlPasteMode.TextOnly;
+
+				// File managers also offer the names of the files as text.
+				if (formatted && formats.Contains (Files)) {
+					await target.PasteFilesAsync ();
+					return;
+				}
+
+				var html = formatted ? await ReadHtmlAsync (clipboard, formats) : null;
 				var text = await clipboard.TryGetTextAsync ();
 
-				PasteIntoEditor (target, html ?? "", text ?? "", mode);
+				if (formatted && formats.Contains (Picture) && string.IsNullOrEmpty (text) && Document (html ?? "") == null)
+					await target.PasteFilesAsync ();
+				else
+					PasteIntoEditor (target, html ?? "", text ?? "", mode);
 			} catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or FormatException or System.Runtime.InteropServices.ExternalException) {
 				PasteFailed?.Invoke ("Cannot paste formatted text: " + ex.Message);
 			}
@@ -157,8 +174,8 @@ namespace DoodleMail.Desktop {
 		/// <param name="mode">Whether to keep the source formatting, merge it with the formatting at the caret, or paste text only.</param>
 		internal void PasteIntoEditor (HtmlEditor target, string html, string text, HtmlPasteMode mode)
 		{
-			if (mode != HtmlPasteMode.TextOnly && Fragment (html) is { } fragment) {
-				target.InsertHtml (fragment, null, mode == HtmlPasteMode.MergeFormatting);
+			if (mode != HtmlPasteMode.TextOnly && Document (html) is { } document) {
+				target.InsertHtml (document, null, mode == HtmlPasteMode.MergeFormatting);
 				target.FocusEditor ();
 			} else if (text.Length > 0) {
 				target.InsertText (text.ReplaceLineEndings ("\n"));
@@ -169,35 +186,26 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Extracts the pasted fragment from clipboard HTML, or returns null when it has no text.
+		/// Extracts the document from clipboard HTML, or returns null when it has no text.
 		/// </summary>
-		static string? Fragment (string markup)
+		/// <remarks>
+		/// The document includes the style sheets of the source, which its formatting may depend on.
+		/// </remarks>
+		static string? Document (string markup)
 		{
 			if (string.IsNullOrWhiteSpace (markup))
 				return null;
 
-			const string startMarker = "<!--StartFragment-->", endMarker = "<!--EndFragment-->";
-			int start = markup.IndexOf (startMarker, StringComparison.OrdinalIgnoreCase);
-			int end = markup.LastIndexOf (endMarker, StringComparison.OrdinalIgnoreCase);
 			int tag = markup.IndexOf ('<');
-			string html;
-
-			if (start >= 0 && end >= start + startMarker.Length)
-				html = markup[(start + startMarker.Length)..end];
-			else if (markup.StartsWith ("Version:", StringComparison.OrdinalIgnoreCase) && tag >= 0)
-				html = markup[tag..];
-			else
-				html = markup;
+			var html = markup.StartsWith ("Version:", StringComparison.OrdinalIgnoreCase) && tag >= 0 ? markup[tag..] : markup;
 
 			using var parsed = new HtmlParser ().ParseDocument (html);
 
 			return string.IsNullOrWhiteSpace (parsed.Body?.TextContent) ? null : html;
 		}
 
-		static async Task<string?> ReadHtmlAsync (IClipboard clipboard)
+		static async Task<string?> ReadHtmlAsync (IClipboard clipboard, List<string> formats)
 		{
-			var formats = await FormatNamesAsync (clipboard);
-
 			foreach (var format in htmlFormats) {
 				if (formats.Contains (format) && Decode (await clipboard.TryGetValueAsync (DataFormat.CreateBytesPlatformFormat (format))) is { } html)
 					return html;
@@ -211,13 +219,17 @@ namespace DoodleMail.Desktop {
 			return null;
 		}
 
-		// Platform format names such as text/html, plus "Text" when the clipboard offers Avalonia's text format.
+		// Platform format names such as text/html, plus own names for the text, file and picture formats of Avalonia.
 		static async Task<List<string>> FormatNamesAsync (IClipboard clipboard)
 		{
 			var formats = await clipboard.GetDataFormatsAsync ();
 			var names = formats.Select (format => format.Identifier).ToList ();
 			if (formats.Contains (DataFormat.Text))
-				names.Add ("Text");
+				names.Add (Text);
+			if (formats.Contains (DataFormat.File))
+				names.Add (Files);
+			if (formats.Contains (DataFormat.Bitmap))
+				names.Add (Picture);
 			return names;
 		}
 

@@ -24,8 +24,8 @@ namespace DoodleMail.Desktop {
 	/// <remarks>
 	/// Saving serializes the editor contents as a MIME message. Queueing that message is
 	/// separate from SMTP submission, so closing the editor does not cancel a queued send.
-	/// The formatted body is edited as HTML in an <see cref="HtmlEditor"/>; reading it is asynchronous,
-	/// so saving, sending and printing capture the body before serializing it.
+	/// The formatted body is edited as HTML in an <see cref="HtmlEditor"/>, which loads it in the background;
+	/// saving, sending and printing wait for that and capture the body before serializing it.
 	/// </remarks>
 	internal partial class ComposerWindow : Window
 	{
@@ -187,7 +187,8 @@ namespace DoodleMail.Desktop {
 			PasteMenu.PasteFailed += message => Status.Text = message;
 			PasteMenu.Attach (HtmlField);
 			TableMenu.Editor = HtmlField;
-			HtmlField.PasteRequested += (_, e) => PasteMenu.PasteIntoEditor (HtmlField, e.Html, e.Text, Preferences.User.DefaultHtmlPaste);
+			HtmlField.PasteRequested += async (_, _) => await PasteMenu.PasteClipboardAsync (HtmlField, Preferences.User.DefaultHtmlPaste);
+			HtmlField.AttachmentRequested += (_, e) => AttachFiles (e.Items);
 
 			this.store = store;
 			this.initial = initial;
@@ -273,7 +274,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			InitializeFormatting ();
-			UpdateBodyEditor ();
+			UpdateBodyEditor (response && !editingDraft);
 			if (draftHtml != null && !LoadDraftHtml (draftHtml, ComposerMessage.ReadDraftPictures (initial!)))
 				Status.Text += " Editing the body may simplify imported HTML formatting.";
 
@@ -374,13 +375,12 @@ namespace DoodleMail.Desktop {
 			if (OnRecipientSuggestionKey (e) || OnEmojiSuggestionKey (e))
 				return;
 
-			bool inBody = HtmlField.IsKeyboardFocusWithin || e.Source == HtmlField;
 			bool primary = e.KeyModifiers == KeyModifiers.Control || (OperatingSystem.IsMacOS () && e.KeyModifiers == KeyModifiers.Meta);
 
 			if (e.Key == Key.S && primary) {
 				e.Handled = true;
 				await SaveAsync (true);
-			} else if (e.Key == Key.K && primary && inBody) {
+			} else if (e.Key == Key.K && primary && HtmlField.IsKeyboardFocusWithin) {
 				e.Handled = true;
 				await EditLinkAsync ();
 			} else if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.A or Key.L or Key.P) {
@@ -392,14 +392,6 @@ namespace DoodleMail.Desktop {
 					await EditLinkAsync ();
 				else if (FormatList.SelectedIndex == 0)
 					OnInsertPicture (InsertPictureButton, e);
-			} else if (e.Key == Key.Tab && inBody && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift) {
-				// The body does not accept tabs; move focus like the former rich-text box did.
-				e.Handled = true;
-				HtmlField.CompleteUrl ();
-
-				var next = FocusManager?.FindNextElement (e.KeyModifiers == KeyModifiers.Shift ? NavigationDirection.Previous : NavigationDirection.Next,
-					new FindNextElementOptions { FocusedElement = HtmlField });
-				next?.Focus (NavigationMethod.Tab);
 			} else if (e.Key == Key.Escape && !FileMenu.IsSubMenuOpen && !EmojiPopup.IsOpen && !AccountList.IsDropDownOpen &&
 				!FormatList.IsDropDownOpen && !FontList.IsDropDownOpen && !SizeList.IsDropDownOpen) {
 				e.Handled = true;
@@ -457,12 +449,12 @@ namespace DoodleMail.Desktop {
 			editVersion++;
 		}
 
-		void UpdateBodyEditor ()
+		void UpdateBodyEditor (bool response)
 		{
 			bool html = FormatList.SelectedIndex == 0;
 
 			if (html)
-				HtmlField.SetText (BodyField.Text ?? string.Empty);
+				HtmlField.SetText (BodyField.Text ?? string.Empty, response);
 
 			HtmlField.IsVisible = html;
 			BodyField.IsVisible = !html;
@@ -684,7 +676,7 @@ namespace DoodleMail.Desktop {
 				var signature = signatures.FirstOrDefault (s => response ? s.DefaultForResponses : s.DefaultForNewMessages);
 
 				if (FormatList.SelectedIndex == 0) {
-					HtmlField.SetDefaultSignature (signature, response);
+					HtmlField.SetDefaultSignature (signature);
 					return;
 				}
 
@@ -714,6 +706,11 @@ namespace DoodleMail.Desktop {
 				FileTypeFilter = [new FilePickerFileType ("All files") { Patterns = ["*"] }]
 			});
 
+			AttachFiles (files);
+		}
+
+		void AttachFiles (IEnumerable<IStorageItem> files)
+		{
 			try {
 				foreach (var file in files) {
 					if (file.TryGetLocalPath () is not { } path)
@@ -855,8 +852,8 @@ namespace DoodleMail.Desktop {
 		/// Asks for confirmation when the body mentions an attachment but none is attached.
 		/// </summary>
 		/// <remarks>
-		/// The former spelling review is not offered: Chromium's spell checker marks errors in the page but does not
-		/// expose them to scripts, so the composer cannot tell whether the body still contains a mistake.
+		/// The former spelling review is not offered: the editor marks misspelled words while the user types, but does not
+		/// report them to the composer.
 		/// </remarks>
 		async Task<bool> ConfirmSendAsync ()
 		{
@@ -900,6 +897,8 @@ namespace DoodleMail.Desktop {
 			if (busy || closing || completed || Queued)
 				return "A save is already in progress.";
 
+			var focused = FocusManager?.GetFocusedElement ();
+
 			busy = true;
 			Editor.IsEnabled = false;
 
@@ -918,6 +917,10 @@ namespace DoodleMail.Desktop {
 				foregroundSave = null;
 				Editor.IsEnabled = true;
 				busy = false;
+
+				// Disabling the editor also took the focus away from the field that the user was typing in.
+				if (FocusManager?.GetFocusedElement () == null)
+					focused?.Focus ();
 			}
 		}
 

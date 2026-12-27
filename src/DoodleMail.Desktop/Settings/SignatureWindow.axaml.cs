@@ -48,7 +48,7 @@ namespace DoodleMail.Desktop {
 			this.otherNames = new HashSet<string> (otherNames, StringComparer.OrdinalIgnoreCase);
 
 			// Keyboard paste inserts plain text; the paste options menu offers formatted paste.
-			Body.PasteRequested += (_, e) => PasteMenu.PasteIntoEditor (Body, e.Html, e.Text, HtmlPasteMode.TextOnly);
+			Body.PasteRequested += async (_, _) => await PasteMenu.PasteClipboardAsync (Body, HtmlPasteMode.TextOnly);
 
 			var font = Preferences.User.Typography.Composing;
 
@@ -148,14 +148,12 @@ namespace DoodleMail.Desktop {
 			RemoveLink.IsEnabled = state.Link;
 			FontList.SelectedItem = MailFontChoices.Families.FirstOrDefault (name => string.Equals (name, state.Family, StringComparison.OrdinalIgnoreCase));
 
-			double points = state.Size;
-
-			if (!MailFont.Sizes.Contains (points))
+			if (state.Size is { } points && !MailFont.Sizes.Contains (points))
 				SizeList.ItemsSource = MailFont.Sizes.Append (points).Order ().ToArray ();
 			else if (SizeList.ItemCount != MailFont.Sizes.Length)
 				SizeList.ItemsSource = MailFont.Sizes;
 
-			SizeList.SelectedItem = points;
+			SizeList.SelectedItem = state.Size;
 			UpdateSizeSteps ();
 			updatingFont = false;
 		}

@@ -16,8 +16,8 @@ namespace DoodleMail.Desktop
 		/// Loads a saved draft's HTML body into the editor.
 		/// </summary>
 		/// <remarks>
-		/// The editor sanitizes the markup as the reader does: scripts, forms, frames and event attributes are removed,
-		/// and only <c>cid:</c> pictures saved with the draft are shown; remote images stay blocked.
+		/// The editor removes scripts, frames, event attributes and hidden content, and only shows <c>cid:</c> pictures
+		/// saved with the draft; remote images stay blocked.
 		/// </remarks>
 		/// <param name="html">The draft's HTML body.</param>
 		/// <param name="pictures">The draft's inline pictures, referenced by <c>cid:</c> URLs.</param>

@@ -8,6 +8,16 @@
     <Project Path="submodules/MailKit/submodules/MimeKit/MimeKit.Cryptography/MimeKit.Cryptography.csproj" />
   </Folder>
   <Project Path="src/DoodleMail.Storage/DoodleMail.Storage.csproj" />
+  <Folder Name="/Dependencies/Std.Html/">
+    <Project Path="submodules/html-editor/Controls/Std.Html.Controls.csproj" />
+    <Project Path="submodules/html-editor/Css/Std.Html.Css.csproj" />
+    <Project Path="submodules/html-editor/Dom/Std.Html.Dom.csproj" />
+    <Project Path="submodules/html-editor/Editing/Std.Html.Editing.csproj" />
+    <Project Path="submodules/html-editor/Layout/Std.Html.Layout.csproj" />
+    <Project Path="submodules/html-editor/Painting/Std.Html.Painting.csproj" />
+    <Project Path="submodules/html-editor/Parsing/Std.Html.Parsing.csproj" />
+    <Project Path="submodules/html-editor/Style/Std.Html.Style.csproj" />
+  </Folder>
   <Project Path="src/DoodleMail.Desktop/DoodleMail.Desktop.csproj" />
   <Project Path="src/DoodleMail.Mcp/DoodleMail.Mcp.csproj" />
   <Project Path="src/VCardKit/VCardKit.csproj" />

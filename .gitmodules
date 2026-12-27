@@ -2,3 +2,7 @@
 	path = submodules/MailKit
 	url = https://github.com/jstedfast/MailKit.git
 	branch = offline-imap
+[submodule "submodules/html-editor"]
+	path = submodules/html-editor
+	url = https://github.com/JakeSays/html-editor
+	branch = main

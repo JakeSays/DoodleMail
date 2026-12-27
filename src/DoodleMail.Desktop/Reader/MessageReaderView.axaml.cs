@@ -1455,7 +1455,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Opens a separate Windows print preview for a sandboxed message or draft snapshot.
+		/// Opens a separate print preview for a sandboxed message or draft snapshot.
 		/// </summary>
 		/// <remarks>
 		/// Closing the preview, including during loading, counts as cancellation rather than
@@ -1469,7 +1469,7 @@ namespace DoodleMail.Desktop {
 		{
 			// Chromium insets its print UI by 25 DIPs at the sides and bottom of the web view.
 			// Extend only this disposable host; leave the window chrome and paper size alone.
-			var preview = new HtmlView { Margin = new Thickness (-25, 0, -25, -25) };
+			var preview = new HtmlView { Margin = OperatingSystem.IsWindows () ? new Thickness (-25, 0, -25, -25) : default };
 			var window = new Window {
 				Title = title, Icon = owner.Icon, Content = new Border { ClipToBounds = true, Child = preview }, ShowInTaskbar = false,
 				Width = Math.Min (1000, owner.Bounds.Width), Height = Math.Min (780, owner.Bounds.Height),

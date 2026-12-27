@@ -3,7 +3,6 @@
 using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 
 namespace DoodleMail.Desktop {
@@ -41,20 +40,23 @@ namespace DoodleMail.Desktop {
 
 			try {
 				using var file = File.OpenRead (path);
-				var (picture, width) = ReadPictureFile (file, path);
 
-				editor.InsertPicture (picture, width);
+				if (!await editor.InsertPictureAsync (ReadPictureFile (file, path)))
+					status.Text = "Cannot insert picture: it could not be decoded. Attach the original file.";
+
 				editor.FocusEditor ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException or ArgumentException) {
 				status.Text = "Cannot insert picture: " + ex.Message;
+			} catch (OperationCanceledException) {
+				// The window closed in the meantime.
 			}
 		}
 
 		/// <summary>
 		/// Reads a picture file, converting formats that mail readers may not show to PNG.
 		/// </summary>
-		/// <returns>The picture to send and its width in pixels.</returns>
-		static (ComposerPicture Picture, int Width) ReadPictureFile (FileStream file, string path)
+		/// <returns>The picture to send.</returns>
+		static ComposerPicture ReadPictureFile (FileStream file, string path)
 		{
 			if (file.Length > ComposerPicture.MaxBytes)
 				throw new NotSupportedException ("Choose a picture no larger than 20 MiB.");
@@ -71,7 +73,11 @@ namespace DoodleMail.Desktop {
 			if (!icon && !tiff && !webp && !signature.StartsWith ("BM"u8)) {
 				var original = ComposerPicture.Read (Guid.NewGuid (), file, path);
 
-				return (original, PictureWidth (original.Bytes));
+				using var source = new MemoryStream (original.Bytes, false);
+
+				PictureConverter.CheckBitmap (source);
+
+				return original;
 			}
 
 			// Skia decodes only the first frame of an animation.
@@ -81,42 +87,7 @@ namespace DoodleMail.Desktop {
 			if (tiff)
 				throw new NotSupportedException ("TIFF pictures cannot be inserted. Convert the picture to PNG or attach the original file.");
 
-			Bitmap bitmap;
-
-			try {
-				bitmap = new Bitmap (file);
-			} catch (Exception ex) when (ex is not IOException) {
-				throw new NotSupportedException ("This picture could not be decoded. Convert it to PNG or attach the original file.", ex);
-			}
-
-			using (bitmap) {
-				CheckPictureDimensions (bitmap);
-
-				using var png = new MemoryStream ();
-
-				bitmap.Save (png, PngBitmapEncoderOptions.Default);
-
-				if (png.Length > ComposerPicture.MaxBytes)
-					throw new NotSupportedException ("The converted PNG exceeds 20 MiB. Resize the picture or attach the original file.");
-
-				return (new ComposerPicture (Guid.NewGuid (), "png", png.ToArray (), Path.ChangeExtension (Path.GetFileName (path), ".png")), bitmap.PixelSize.Width);
-			}
-		}
-
-		static int PictureWidth (byte[] bytes)
-		{
-			using var source = new MemoryStream (bytes, false);
-			using var bitmap = new Bitmap (source);
-
-			CheckPictureDimensions (bitmap);
-
-			return bitmap.PixelSize.Width;
-		}
-
-		static void CheckPictureDimensions (Bitmap bitmap)
-		{
-			if ((long) bitmap.PixelSize.Width * bitmap.PixelSize.Height > 40_000_000)
-				throw new NotSupportedException ("Pictures larger than 40 megapixels are not supported.");
+			return PictureConverter.ConvertBitmap (file, path);
 		}
 	}
 }

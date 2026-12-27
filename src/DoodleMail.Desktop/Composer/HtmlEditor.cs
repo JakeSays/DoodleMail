@@ -1,20 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using DoodleMail.Desktop.Web;
-using Ganss.Xss;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Std.Html.Controls.Clipboard;
+using Std.Html.Controls.Editor;
+using Std.Html.Controls.Menus;
+using Std.Html.Controls.Messages;
+using Std.Html.Editing.Cleaning;
+using Std.Html.Editing.Commands;
+using Std.Html.Editing.Formats;
+using Std.Html.Editing.Images;
+using Std.Html.Editing.Paragraphs;
+using Std.Html.Editing.State;
+using Std.Html.Editing.Typing;
+using DrawingColor = System.Drawing.Color;
+using MessageEditor = Std.Html.Controls.Editor.HtmlEditor;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -32,33 +45,33 @@ namespace DoodleMail.Desktop {
 	/// <param name="Superscript">Whether the selection is superscript.</param>
 	/// <param name="Bullets">Whether the caret is in a bulleted list.</param>
 	/// <param name="Numbering">Whether the caret is in a numbered list.</param>
-	/// <param name="Family">The first CSS font family at the caret, unquoted.</param>
-	/// <param name="Size">The font size at the caret in points, rounded to half points.</param>
+	/// <param name="Family">The first font family, unquoted, or null if the selection uses several fonts.</param>
+	/// <param name="Size">The font size in points, or null if the selection uses several sizes.</param>
 	/// <param name="Link">Whether the caret or the whole selection is inside a hyperlink.</param>
 	/// <param name="Empty">Whether the selection is collapsed to a caret.</param>
-	/// <param name="Align">The CSS text alignment of the caret's block.</param>
-	/// <param name="RightToLeft">Whether the caret's block reads right to left.</param>
-	/// <param name="Color">The text color at the caret as <c>#rrggbb</c>.</param>
+	/// <param name="Align">The CSS text alignment of the selected paragraphs, or an empty string if they differ.</param>
+	/// <param name="RightToLeft">Whether the selected paragraphs read right to left.</param>
+	/// <param name="Color">The text color as <c>#rrggbb</c>, or an empty string if the selection uses several colors.</param>
 	internal sealed record HtmlEditorState (bool Bold, bool Italic, bool Underline, bool Strike, bool Subscript, bool Superscript,
-		bool Bullets, bool Numbering, string Family, double Size, bool Link, bool Empty, string Align, bool RightToLeft, string Color);
+		bool Bullets, bool Numbering, string? Family, double? Size, bool Link, bool Empty, string Align, bool RightToLeft, string Color);
 
 	/// <summary>
 	/// A detached snapshot of an <see cref="HtmlEditor"/> body.
 	/// </summary>
 	/// <remarks>
-	/// Both renderings come from the same read of the page. The picture array keeps referenced resources available
+	/// Both renderings come from the same state of the document. The picture array keeps referenced resources available
 	/// for MIME serialization even after the editor closes.
 	/// </remarks>
 	/// <param name="Html">The body fragment; editor pictures are referenced as <c>cid:</c> URLs of their <see cref="ComposerPicture.ContentId"/>.</param>
-	/// <param name="Text">The plain-text rendering, with <c>[Picture]</c> in place of editor pictures.</param>
-	/// <param name="Pictures">The distinct editor pictures the fragment references, in document order.</param>
+	/// <param name="Text">The plain-text rendering, with the alternative text of pictures in brackets.</param>
+	/// <param name="Pictures">The distinct editor pictures the fragment references.</param>
 	internal sealed record HtmlEditorContent (string Html, string Text, ComposerPicture[] Pictures);
 
 	/// <summary>
 	/// Reports the text typed before the caret so that the owner can offer emoji completions.
 	/// </summary>
 	/// <remarks>
-	/// The text and position are a snapshot. Use <see cref="HtmlEditor.ReplaceBeforeCaretAsync"/> to check
+	/// The text and position are a snapshot. Use <see cref="HtmlEditor.ReplaceBeforeCaret"/> to check
 	/// that a suggested completion still applies before replacing the typed shortcut.
 	/// </remarks>
 	internal sealed class HtmlEmojiQueryEventArgs : EventArgs
@@ -66,10 +79,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Creates the event data for one typed letter.
 		/// </summary>
-		/// <remarks>
-		/// The page supplies the text and coordinates together; constructing the event does not query the editor.
-		/// </remarks>
-		/// <param name="before">The end of the text run preceding the caret, including the new letter.</param>
+		/// <param name="before">The end of the paragraph text preceding the caret, including the new letter.</param>
 		/// <param name="caret">The caret bounds in the editor's coordinate system.</param>
 		internal HtmlEmojiQueryEventArgs (string before, Rect caret)
 		{
@@ -80,7 +90,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Gets the text available for matching an emoji shortcut.
 		/// </summary>
-		/// <value>Up to 32 characters preceding the caret in the same text run.</value>
+		/// <value>Up to 32 characters preceding the caret in the same paragraph.</value>
 		internal string Before { get; }
 
 		/// <summary>
@@ -91,92 +101,77 @@ namespace DoodleMail.Desktop {
 	}
 
 	/// <summary>
-	/// Carries clipboard data that the user pasted into an <see cref="HtmlEditor"/>.
-	/// </summary>
-	/// <remarks>
-	/// The page suppresses its own paste action. The owner chooses which representation to insert and
-	/// passes any HTML through the editor's sanitizer.
-	/// </remarks>
-	internal sealed class HtmlPasteEventArgs : EventArgs
-	{
-		/// <summary>
-		/// Creates the event data for one paste.
-		/// </summary>
-		/// <remarks>
-		/// The two representations are stored as supplied; neither is derived from the other.
-		/// </remarks>
-		/// <param name="html">The raw clipboard markup, or an empty string if unavailable.</param>
-		/// <param name="text">The plain-text alternative, or an empty string if unavailable.</param>
-		internal HtmlPasteEventArgs (string html, string text)
-		{
-			Html = html;
-			Text = text;
-		}
-
-		/// <summary>
-		/// Gets the formatted representation offered for paste.
-		/// </summary>
-		/// <value>The unsanitized clipboard HTML, or an empty string if absent.</value>
-		internal string Html { get; }
-
-		/// <summary>
-		/// Gets the unformatted representation offered for paste.
-		/// </summary>
-		/// <value>The clipboard's plain text, or an empty string if absent.</value>
-		internal string Text { get; }
-	}
-
-	/// <summary>
-	/// Edits a message body as HTML in a <c>contenteditable</c> page hosted in an <see cref="HtmlView"/>.
+	/// Edits a message body as HTML.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The native view hosts a self-contained document. Only nonce-authorized application scripts can run;
-	/// no remote images or other network resources can load. Inline pictures are displayed from memory using
-	/// data URLs. Each picture retains its separate MIME identity; only its <c>cid:</c> reference is serialized.
+	/// The editing itself is the work of a <see cref="MessageEditor"/>, which neither runs scripts nor opens connections.
+	/// Pictures come from memory, so remote images never load. Each picture has a separate MIME identity; only its
+	/// <c>cid:</c> reference is serialized.
 	/// </para>
 	/// <para>
-	/// Methods that only change the document queue their script until the page has loaded. Methods that read the
-	/// document are asynchronous and wait for the page. Events are raised on the UI thread.
+	/// Loading a body takes place in the background. Methods that only change the document wait for it on their own, and
+	/// asynchronous methods read the document afterwards. Events are raised on the UI thread.
 	/// </para>
 	/// </remarks>
 	internal sealed class HtmlEditor : Border
 	{
-		const string PageUrl = "https://doodlemail-editor.invalid/editor.html";
+		/// <summary>
+		/// The class of the element that contains the original of a response. The default signature goes above it.
+		/// </summary>
+		const string OriginalClass = "htmlcontrol-quote";
 
-		static readonly HtmlSanitizer sanitizer = CreateSanitizer ();
-		static readonly Regex opaqueColor = new Regex (@"rgba\((\s*\d+\s*,\s*\d+\s*,\s*\d+\s*),\s*1\s*\)", RegexOptions.CultureInvariant);
-		static readonly string[] formattingProperties = ["font-family", "font-size", "color", "background-color", "background"];
+		const string PictureScheme = "cid:";
+		const int MaxPictureWidth = 800;
+		const int EmojiTextLength = 32;
 
-		readonly HtmlView view = new HtmlView ();
-		readonly Dictionary<string, ComposerPicture> pictures = new Dictionary<string, ComposerPicture> (StringComparer.OrdinalIgnoreCase);
-		readonly TaskCompletionSource ready = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
-		readonly List<string> pending = new List<string> ();
+		readonly MessageEditor view = new MessageEditor {
+			AcceptsTab = false,
+			Limits = new MessageLimits (maximumPasteSize: ComposerPicture.MaxBytes),
+			PersonalDictionaryPath = Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail", "PersonalDictionary.txt"),
+			UnsupportedDarkMode = UnsupportedDarkMode.Recolor
+		};
+		readonly ComposerPictureProvider pictures = new ComposerPictureProvider ();
+		readonly Dictionary<string, ComposerPicture> embedded = new Dictionary<string, ComposerPicture> (StringComparer.Ordinal);
+
+		Task pending = Task.CompletedTask;
+		string? emojiText;
+		bool suggestEmoji;
+		bool loadingSignature;
+		int signatureChanges;
 		bool closed;
 
 		/// <summary>
-		/// Creates the editor and starts loading its page.
+		/// Creates an empty editor.
 		/// </summary>
 		/// <remarks>
-		/// The editor owns the native view. The containing window must call <see cref="Close"/> when it closes,
-		/// even if the page is still loading.
+		/// The containing window must call <see cref="Close"/> when it closes, even if a body is still loading.
 		/// </remarks>
 		public HtmlEditor ()
 		{
 			this.Bind (BackgroundProperty, this.GetResourceObservable ("ApplicationBackgroundBrush"));
-			view.DocumentLoaded += OnDocumentLoaded;
-			view.DocumentFailed += (_, reason) => {
-				pending.Clear ();
-				ready.TrySetException (new InvalidOperationException (reason));
-			};
-			view.MessageReceived += OnMessage;
+
+			var scroller = new ScrollViewer { Content = view, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+			view.ResourceProvider = pictures;
+			view.StateChanged += OnStateChanged;
+			view.ContentChanged += OnContentChanged;
+			view.TextTyped += OnTextTyped;
+			view.LostFocus += (_, _) => CloseEmojiQuery ();
+			view.MenuOpening += OnMenuOpening;
+			view.AttachmentRequested += (_, e) => AttachmentRequested?.Invoke (this, e);
+			view.AddHandler (KeyDownEvent, OnViewKeyDown, RoutingStrategies.Tunnel);
+			scroller.ScrollChanged += (_, _) => CloseEmojiQuery ();
 			PropertyChanged += (_, e) => {
 				if (e.Property == BackgroundProperty)
 					ApplyDefaults ();
 			};
-			Child = view;
-			view.LoadHtml (PageUrl, TrustedComposerPage.Editor (view.ScriptNonce));
 			ActualThemeVariantChanged += (_, _) => ApplyDefaults ();
+			ResourcesChanged += (_, _) => ApplyDefaults ();
+
+			Child = scroller;
+			ApplyDefaults ();
+			Run (view.StartMessage);
 		}
 
 		/// <summary>
@@ -187,6 +182,9 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Raised after the user or a command changed the document.
 		/// </summary>
+		/// <remarks>
+		/// Loading a body and setting the default signature do not raise this event.
+		/// </remarks>
 		internal event EventHandler? ContentChanged;
 
 		/// <summary>
@@ -200,12 +198,17 @@ namespace DoodleMail.Desktop {
 		internal event EventHandler? EmojiClosed;
 
 		/// <summary>
-		/// Raised when the user pastes; the page inserts nothing itself, so the owner applies its paste mode.
+		/// Raised when the user pastes; the editor inserts nothing itself, so the owner applies its paste mode.
 		/// </summary>
-		internal event EventHandler<HtmlPasteEventArgs>? PasteRequested;
+		internal event EventHandler? PasteRequested;
 
 		/// <summary>
-		/// Gets the cached formatting state without querying the page.
+		/// Raised when the user drops or pastes files that are not pictures, so that the owner can attach them.
+		/// </summary>
+		internal event EventHandler<AttachmentEventArgs>? AttachmentRequested;
+
+		/// <summary>
+		/// Gets the formatting at the caret or selection.
 		/// </summary>
 		/// <value>The latest selection report, or null before the first <see cref="StateChanged"/> event.</value>
 		internal HtmlEditorState? State { get; private set; }
@@ -239,6 +242,7 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <remarks>
 		/// The options mirror the Auto format options dialog; emoji suggestions only control whether <see cref="EmojiQuery"/> is raised.
+		/// Typed addresses always become links.
 		/// </remarks>
 		/// <param name="ordinals">Whether to superscript ordinal suffixes.</param>
 		/// <param name="dashes">Whether to replace typed hyphens with dashes.</param>
@@ -249,36 +253,45 @@ namespace DoodleMail.Desktop {
 		/// <param name="emoji">Whether to notify the owner of potential emoji shortcuts.</param>
 		internal void SetAutoFormat (bool ordinals, bool dashes, bool fractions, bool bullets, bool numbering, bool lines, bool emoji)
 		{
-			Run ("editor.setOptions(" + new JsonObject { ["ordinals"] = ordinals, ["dashes"] = dashes, ["fractions"] = fractions, ["bullets"] = bullets, ["numbering"] = numbering,
-				["lines"] = lines, ["emoji"] = emoji }.ToJsonString () + ");");
+			suggestEmoji = emoji;
+			view.AutomaticFormats = AutomaticFormats.Links |
+				(ordinals ? AutomaticFormats.Ordinals : AutomaticFormats.None) |
+				(dashes ? AutomaticFormats.Dashes : AutomaticFormats.None) |
+				(fractions ? AutomaticFormats.Fractions : AutomaticFormats.None) |
+				(bullets ? AutomaticFormats.BulletedLists : AutomaticFormats.None) |
+				(numbering ? AutomaticFormats.NumberedLists : AutomaticFormats.None) |
+				(lines ? AutomaticFormats.HorizontalLines : AutomaticFormats.None);
 		}
 
 		/// <summary>
-		/// Routes Up and Down to the host only while it is showing selectable emoji completions.
+		/// Replaces the document with HTML and places the caret at the start.
 		/// </summary>
-		/// <param name="visible">True for suggestion navigation; false to resume normal caret movement.</param>
-		internal void SetSuggestionsVisible (bool visible)
-		{
-			Run (visible ? "editor.setSuggestionsVisible(true);" : "editor.setSuggestionsVisible(false);");
-		}
-
-		/// <summary>
-		/// Replaces the document with sanitized HTML and places the caret at the start.
-		/// </summary>
-		/// <param name="html">A fragment or complete document. Scripts, frames, forms and unsupported attributes are removed.</param>
+		/// <param name="html">A fragment or complete document. Scripts, frames and content that the user could not see are removed.</param>
 		/// <param name="pictures">Pictures that <c>cid:</c> references in <paramref name="html"/> may name.</param>
 		internal void SetHtml (string html, IEnumerable<ComposerPicture>? pictures = null)
 		{
-			Run ("editor.setHtml(" + ScriptJson.Quote (Import (html, pictures, false, true)) + ");");
+			this.pictures.Add (pictures);
+			Run (() => string.IsNullOrWhiteSpace (html) ? view.StartMessage () : view.LoadDraft (html));
 		}
 
 		/// <summary>
 		/// Replaces the document with plain text, one block per line.
 		/// </summary>
 		/// <param name="text">The new body, including any literal markup characters and blank lines.</param>
-		internal void SetText (string text)
+		/// <param name="response">Whether everything after the leading blank lines is the original of a reply or forward.</param>
+		internal void SetText (string text, bool response = false)
 		{
-			Run ("editor.setHtml(" + ScriptJson.Quote (TextToHtml (text)) + ");");
+			var original = response ? text.TrimStart ('\r', '\n') : string.Empty;
+
+			if (original.Length == 0) {
+				SetHtml (text.Length == 0 ? string.Empty : TextToHtml (text));
+				return;
+			}
+
+			int blankLines = text[..^original.Length].Count (c => c == '\n');
+
+			SetHtml (string.Concat (Enumerable.Repeat ("<div><br></div>", blankLines)) +
+				"<div class=\"" + OriginalClass + "\">" + TextToHtml (original) + "</div>");
 		}
 
 		/// <summary>
@@ -291,10 +304,12 @@ namespace DoodleMail.Desktop {
 			var html = new StringBuilder ();
 
 			foreach (var line in text.ReplaceLineEndings ("\n").Split ('\n')) {
-				var encoded = System.Net.WebUtility.HtmlEncode (line);
+				var encoded = WebUtility.HtmlEncode (line);
 
-				// Keep runs of spaces visible, as the plain-text editor showed them.
-				encoded = encoded.Replace ("  ", "  ");
+				// Keep runs of spaces and those at the start visible, as the plain-text editor showed them.
+				encoded = encoded.Replace ("  ", " \u00a0");
+				if (encoded.StartsWith (' '))
+					encoded = "\u00a0" + encoded[1..];
 				html.Append ("<div>").Append (encoded.Length == 0 ? "<br>" : encoded).Append ("</div>");
 			}
 
@@ -305,82 +320,87 @@ namespace DoodleMail.Desktop {
 		/// Reads the document as a detached snapshot for saving or sending.
 		/// </summary>
 		/// <remarks>
-		/// Inline pictures are included once in document order. Preserved remote image URLs remain in the markup
-		/// but do not cause a download or add a MIME resource.
+		/// Preserved remote image URLs remain in the markup but do not cause a download or add a MIME resource.
+		/// Pictures that the user pasted or dropped are converted to PNG if mail readers may not show their format.
 		/// </remarks>
 		/// <returns>A task yielding the HTML fragment, plain text and referenced inline pictures.</returns>
 		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not return the document.
+		/// The editor could not load the body.
 		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or return the document in time.
+		/// <exception cref="NotSupportedException">
+		/// A pasted or dropped picture cannot be converted or is too large to send.
 		/// </exception>
 		/// <exception cref="OperationCanceledException">
 		/// The editor closed before the snapshot was read.
 		/// </exception>
 		internal async Task<HtmlEditorContent> CaptureAsync ()
 		{
-			var json = await EvaluateAsync<string> ("return JSON.stringify({ html: editor.getHtml(), text: editor.getText(false) });");
-			using var data = JsonDocument.Parse (json);
-			var html = data.RootElement.GetProperty ("html").GetString () ?? "";
-			var text = data.RootElement.GetProperty ("text").GetString () ?? "";
+			await WaitAsync ();
 
-			using var document = new HtmlParser ().ParseDocument ("<!doctype html><html><body>" + html + "</body></html>");
+			// An empty document in place of one that failed to load would overwrite the saved draft.
+			var message = view.CreateMessage () ?? throw new InvalidOperationException ("The message body could not be loaded.");
 			var used = new List<ComposerPicture> ();
+			var html = message.Html;
+
+			foreach (var image in message.EmbeddedImages) {
+				if (!embedded.TryGetValue (image.ContentId, out var picture))
+					embedded[image.ContentId] = picture = ReadPicture (image);
+
+				// Style attributes can refer to a picture as well.
+				html = html.Replace (PictureScheme + image.ContentId, PictureScheme + picture.ContentId, StringComparison.Ordinal);
+				used.Add (picture);
+			}
+
+			using var document = new HtmlParser ().ParseDocument (html);
 
 			foreach (var image in document.QuerySelectorAll ("img[src]")) {
 				var src = image.GetAttribute ("src")!;
 
-				if (!src.StartsWith ("cid:", StringComparison.OrdinalIgnoreCase) || !pictures.TryGetValue (src[4..], out var picture)) {
-					if (!IsRemoteImage (src))
-						image.Remove ();
+				if (!src.StartsWith (PictureScheme, StringComparison.OrdinalIgnoreCase))
+					continue;
+
+				if (used.Any (picture => src == PictureScheme + picture.ContentId))
+					continue;
+
+				if (pictures.Find (src) is not { } known) {
+					image.Remove ();
 					continue;
 				}
 
-				image.SetAttribute ("src", "cid:" + picture.ContentId);
-
-				if (!used.Contains (picture))
-					used.Add (picture);
+				image.SetAttribute ("src", PictureScheme + known.ContentId);
+				used.Add (known);
 			}
 
-			return new HtmlEditorContent (document.Body!.InnerHtml, text, used.ToArray ());
+			return new HtmlEditorContent (document.Body!.InnerHtml, message.PlainText.TrimEnd ('\n'), used.ToArray ());
 		}
 
 		/// <summary>
 		/// Reads the plain-text rendering of the document.
 		/// </summary>
-		/// <param name="excludeQuotes">Whether to omit block quotes, such as quoted replies.</param>
-		/// <returns>A task yielding the body text with <c>[Picture]</c> for inline pictures and alternative text for other images.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not return the text.
-		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or return the text in time.
-		/// </exception>
+		/// <param name="excludeQuotes">Whether to omit block quotes and the original of a response.</param>
+		/// <returns>A task yielding the body text with the alternative text of pictures in brackets.</returns>
 		/// <exception cref="OperationCanceledException">
 		/// The editor closed before the text was read.
 		/// </exception>
-		internal Task<string> GetTextAsync (bool excludeQuotes = false)
+		internal async Task<string> GetTextAsync (bool excludeQuotes = false)
 		{
-			return EvaluateAsync<string> ("return editor.getText(" + (excludeQuotes ? "true" : "false") + ");");
+			await WaitAsync ();
+
+			return view.GetPlainText (!excludeQuotes).TrimEnd ('\n');
 		}
 
 		/// <summary>
 		/// Checks whether the document has no text, pictures, tables or lines.
 		/// </summary>
 		/// <returns>A task yielding true if the document contains only empty formatting or whitespace.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not inspect the body.
-		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or report whether the body was blank in time.
-		/// </exception>
 		/// <exception cref="OperationCanceledException">
 		/// The editor closed before the check completed.
 		/// </exception>
-		internal Task<bool> IsBlankAsync ()
+		internal async Task<bool> IsBlankAsync ()
 		{
-			return EvaluateAsync<bool> ("return editor.isBlank();");
+			await WaitAsync ();
+
+			return view.IsEmpty;
 		}
 
 		/// <summary>
@@ -388,44 +408,66 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Besides <c>document.execCommand</c> names such as <c>bold</c>, <c>italic</c>, <c>underline</c>, <c>strikeThrough</c>,
-		/// <c>fontName</c>, <c>foreColor</c>, <c>hiliteColor</c>, <c>justifyLeft</c>, <c>insertUnorderedList</c>, <c>indent</c>,
-		/// <c>removeFormat</c>, <c>undo</c> and <c>redo</c>, the editor accepts <c>fontSize</c> (a size in points),
-		/// <c>lineHeight</c> (a CSS line-height for the selected blocks), <c>direction</c> (<c>ltr</c> or <c>rtl</c>) and
-		/// <c>style</c> (Normal, Heading 1–3, Quote or Clear formatting).
+		/// The commands without an argument are <c>bold</c>, <c>italic</c>, <c>underline</c>, <c>strikeThrough</c>, <c>subscript</c>,
+		/// <c>superscript</c>, <c>insertUnorderedList</c>, <c>insertOrderedList</c>, <c>indent</c>, <c>outdent</c>, <c>justifyLeft</c>,
+		/// <c>justifyCenter</c>, <c>justifyRight</c>, <c>justifyFull</c>, <c>undo</c> and <c>redo</c>.
+		/// </para>
+		/// <para>
+		/// The others take <c>fontName</c> (a CSS font family), <c>fontSize</c> (a size in points), <c>foreColor</c> (<c>#rrggbb</c> or
+		/// <c>inherit</c>), <c>hiliteColor</c> (<c>#rrggbb</c> or <c>transparent</c>), <c>lineHeight</c> (a multiple of the font size),
+		/// <c>direction</c> (<c>ltr</c> or <c>rtl</c>) and <c>style</c> (Normal, Heading 1–3, Quote or Clear formatting).
 		/// </para>
 		/// </remarks>
-		/// <param name="name">The command understood by the editor page.</param>
-		/// <param name="value">The string, Boolean or numeric argument, or null when the command takes no argument.</param>
-		/// <exception cref="NotSupportedException">
-		/// The script serializer does not support the argument type.
+		/// <param name="name">The name of the command.</param>
+		/// <param name="value">The string or numeric argument, or null when the command takes no argument.</param>
+		/// <exception cref="ArgumentException">
+		/// The command does not exist, or its argument is missing or unknown.
 		/// </exception>
 		internal void ExecCommand (string name, object? value = null)
 		{
-			Run ("editor.exec(" + ScriptJson.Quote (name) + "," + ScriptJson.Value (value) + ");");
+			if (name == "style") {
+				ArgumentNullException.ThrowIfNull (value);
+				Run (() => ApplyStyle ((string) value));
+				return;
+			}
+
+			var command = CreateCommand (name, value);
+
+			Run (() => view.Execute (command));
 		}
 
 		/// <summary>
-		/// Replaces the selection with sanitized HTML.
+		/// Replaces the selection with HTML.
 		/// </summary>
-		/// <param name="html">The fragment to insert.</param>
+		/// <param name="html">The fragment or document to insert. Remote images are replaced by their alternative text.</param>
 		/// <param name="pictures">Pictures that <c>cid:</c> references in <paramref name="html"/> may name.</param>
 		/// <param name="merge">Whether to drop fonts, sizes and colors so that the text takes the formatting at the caret.</param>
 		internal void InsertHtml (string html, IEnumerable<ComposerPicture>? pictures = null, bool merge = false)
 		{
-			Run ("editor.insertHtml(" + ScriptJson.Quote (Import (html, pictures, merge, false)) + ");");
+			this.pictures.Add (pictures);
+
+			var markup = WithoutRemotePictures (html);
+
+			Run (() => view.InsertHtml (markup, merge ? PasteMode.MatchDestination : PasteMode.KeepFormatting));
 		}
 
 		/// <summary>
 		/// Sets the automatic signature, leaving a manually edited or deleted signature alone.
 		/// </summary>
+		/// <remarks>
+		/// The signature goes above the original of a response, or else to the end of the document.
+		/// </remarks>
 		/// <param name="signature">The sending account's default, or null to remove the previous default.</param>
-		/// <param name="response">Whether to place the signature above the quoted message.</param>
-		internal void SetDefaultSignature (MailSignature? signature, bool response)
+		internal void SetDefaultSignature (MailSignature? signature)
 		{
-			var html = signature == null ? "" : Import (signature.Html, signature.Pictures, false, false);
+			var markup = string.Empty;
 
-			Run ("editor.setDefaultSignature(" + ScriptJson.Quote (html) + "," + ScriptJson.Value (response) + ");");
+			if (signature != null) {
+				pictures.Add (signature.Pictures);
+				markup = WithoutRemotePictures (signature.Html);
+			}
+
+			Run (() => LoadSignatureAsync (markup));
 		}
 
 		/// <summary>
@@ -434,7 +476,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="text">The literal text to insert without interpreting it as HTML.</param>
 		internal void InsertText (string text)
 		{
-			Run ("editor.insertText(" + ScriptJson.Quote (text) + ");");
+			Run (() => view.Execute (EditCommands.InsertText (text)));
 		}
 
 		/// <summary>
@@ -443,13 +485,19 @@ namespace DoodleMail.Desktop {
 		/// <remarks>
 		/// Only the displayed width is limited. The editor keeps the original bytes for use in the outgoing MIME part.
 		/// </remarks>
-		/// <param name="picture">The picture to register under its MIME content identifier.</param>
-		/// <param name="pixelWidth">The original image width in pixels.</param>
-		internal void InsertPicture (ComposerPicture picture, int pixelWidth)
+		/// <param name="picture">The picture to insert.</param>
+		/// <returns>A task yielding false if the editor cannot display the picture.</returns>
+		/// <exception cref="OperationCanceledException">
+		/// The editor closed before the picture was inserted.
+		/// </exception>
+		internal async Task<bool> InsertPictureAsync (ComposerPicture picture)
 		{
-			pictures[picture.ContentId] = picture;
-			Run ("editor.insertImage(" + ScriptJson.Quote (PictureUrl (picture)) + "," + ScriptJson.Quote (picture.ContentId) + "," +
-				Math.Min (pixelWidth, 800).ToString (CultureInfo.InvariantCulture) + ");");
+			bool inserted = false;
+
+			Run (async () => inserted = await view.InsertImage (picture.Bytes, picture.Name, "Picture", MaxPictureWidth));
+			await WaitAsync ();
+
+			return inserted;
 		}
 
 		/// <summary>
@@ -459,27 +507,30 @@ namespace DoodleMail.Desktop {
 		/// <param name="columns">The number of cells in each row.</param>
 		internal void InsertTable (int rows, int columns)
 		{
-			Run (FormattableString.Invariant ($"editor.insertTable({rows},{columns});"));
+			Run (() => view.Execute (EditCommands.InsertTable (rows, columns)));
+		}
+
+		/// <summary>
+		/// Pastes files and pictures from the system clipboard, or its text if there are none.
+		/// </summary>
+		/// <remarks>
+		/// Pictures become a part of the document. Other files are reported through <see cref="AttachmentRequested"/>.
+		/// </remarks>
+		/// <returns>A task that completes after the paste attempt.</returns>
+		internal Task PasteFilesAsync ()
+		{
+			return view.Paste (PasteMode.KeepFormatting);
 		}
 
 		/// <summary>
 		/// Reads the link at the caret or selection.
 		/// </summary>
-		/// <returns>A task yielding the link's text and destination, or the selected text and null outside a link.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not return the selection.
-		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or return the selection in time.
-		/// </exception>
-		/// <exception cref="OperationCanceledException">
-		/// The editor closed before the selection was read.
-		/// </exception>
-		internal async Task<(string Text, string? Href)> GetLinkAsync ()
+		/// <returns>The link's text and destination, or the selected text and null outside a link.</returns>
+		internal (string Text, string? Href) GetLink ()
 		{
-			using var data = JsonDocument.Parse (await EvaluateAsync<string> ("return editor.getLink();"));
+			var text = view.State?.Text;
 
-			return (data.RootElement.GetProperty ("text").GetString () ?? "", data.RootElement.GetProperty ("href").GetString ());
+			return (text?.LinkText ?? view.SelectedText, text?.Link);
 		}
 
 		/// <summary>
@@ -492,61 +543,38 @@ namespace DoodleMail.Desktop {
 		/// </exception>
 		internal void SetLink (string text, Uri destination)
 		{
-			Run ("editor.setLink(" + ScriptJson.Quote (text) + "," + ScriptJson.Quote (destination.AbsoluteUri) + ");");
+			var command = EditCommands.SetLink (destination.AbsoluteUri, text);
+
+			Run (() => view.Execute (command));
 		}
 
 		/// <summary>
-		/// Unwraps the selected link, keeping and selecting its text.
+		/// Unwraps the selected link, keeping its text.
 		/// </summary>
 		internal void RemoveLink ()
 		{
-			Run ("editor.removeLink();");
+			Run (() => view.Execute (EditCommands.RemoveLink));
 		}
 
 		/// <summary>
-		/// Turns a web or email address typed just before the caret into a link.
+		/// Reads up to 32 characters before a collapsed caret in the same paragraph.
 		/// </summary>
-		internal void CompleteUrl ()
+		/// <returns>The preceding text, or an empty string when the selection is not a caret in text.</returns>
+		internal string GetTextBeforeCaret ()
 		{
-			Run ("editor.completeUrl();");
-		}
-
-		/// <summary>
-		/// Reads up to 32 characters before a collapsed caret in the same text run.
-		/// </summary>
-		/// <returns>A task yielding the preceding text, or an empty string when the selection is not a caret in text.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not inspect the caret.
-		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or return the preceding text in time.
-		/// </exception>
-		/// <exception cref="OperationCanceledException">
-		/// The editor closed before the caret was inspected.
-		/// </exception>
-		internal Task<string> GetTextBeforeCaretAsync ()
-		{
-			return EvaluateAsync<string> ("return editor.textBefore(32);");
+			return view.GetTextBeforeCaret (EmojiTextLength);
 		}
 
 		/// <summary>
 		/// Replaces the text typed just before the caret when it still matches.
 		/// </summary>
-		/// <param name="expected">The text that must still immediately precede the caret.</param>
+		/// <param name="expected">The text that must still immediately precede the caret, regardless of case.</param>
 		/// <param name="replacement">The text to substitute, such as the selected emoji.</param>
-		/// <returns>A task yielding true if the text matched and was replaced, or false if the edit no longer applied.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not report the replacement result.
-		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or report the result in time.
-		/// </exception>
-		/// <exception cref="OperationCanceledException">
-		/// The editor closed before the replacement result was available.
-		/// </exception>
-		internal Task<bool> ReplaceBeforeCaretAsync (string expected, string replacement)
+		/// <returns>True if the text matched and was replaced, or false if the edit no longer applied.</returns>
+		internal bool ReplaceBeforeCaret (string expected, string replacement)
 		{
-			return EvaluateAsync<bool> ("return editor.replaceBeforeCaret(" + ScriptJson.Quote (expected) + "," + ScriptJson.Quote (replacement) + ");");
+			return view.GetTextBeforeCaret (expected.Length).Equals (expected, StringComparison.OrdinalIgnoreCase) &&
+				view.Execute (EditCommands.ReplaceBeforeCaret (expected.Length, replacement));
 		}
 
 		/// <summary>
@@ -554,45 +582,47 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal void FocusEditor ()
 		{
-			view.FocusPage ();
-			Run ("editor.focus();");
+			view.Focus ();
 		}
 
 		/// <summary>
 		/// Prints the document below a header, or prints plain text instead of the document.
 		/// </summary>
-		/// <param name="owner">The composer that owns the detached Windows preview.</param>
+		/// <param name="owner">The composer that owns the detached preview.</param>
 		/// <param name="headerHtml">Trusted HTML shown above the body only when printing.</param>
 		/// <param name="plainText">Text to print instead of the document, or null to print the document.</param>
 		/// <returns>A task yielding false if the print interface could not be prepared. A true result does not confirm printing.</returns>
 		/// <exception cref="InvalidOperationException">
-		/// The editor page failed to load or could not prepare the printable content.
-		/// </exception>
-		/// <exception cref="TimeoutException">
-		/// The page did not become ready or prepare the printable content in time.
+		/// The editor could not load the body.
 		/// </exception>
 		/// <exception cref="OperationCanceledException">
 		/// The editor closed while preparing the document for printing.
 		/// </exception>
 		internal async Task<bool> PrintAsync (Window owner, string headerHtml, string? plainText)
 		{
-			if (OperatingSystem.IsWindows ()) {
-				var body = plainText == null ? await EvaluateAsync<string> ("return editor.getHtml(true);") :
-					"<div style=\"white-space:pre-wrap\">" + WebUtility.HtmlEncode (plainText) + "</div>";
-				var images = pictures.Values.ToDictionary (p => "cid:" + p.ContentId, p => new ReaderImage ("image/" + p.Subtype, p.Bytes), StringComparer.OrdinalIgnoreCase);
-				var html = "<style>body{overflow-wrap:break-word}img,table{max-width:100%}img{height:auto}</style>" +
-					"<div style=\"margin-bottom:14px\">" + headerHtml + "</div>" + body;
+			var images = new Dictionary<string, ReaderImage> (StringComparer.OrdinalIgnoreCase);
+			string body;
 
-				return await MessageReaderView.ShowPrintPreviewAsync (owner, "Print draft", ReaderDocument.Build (html, images, false, false));
+			if (plainText == null) {
+				var content = await CaptureAsync ();
+
+				foreach (var picture in content.Pictures)
+					images[PictureScheme + picture.ContentId] = new ReaderImage ("image/" + picture.Subtype, picture.Bytes);
+
+				body = "<div style=\"font-family:" + WebUtility.HtmlEncode (MailFont.CssFamily (DefaultFamily)) + ";font-size:" +
+					DefaultPoints.ToString (CultureInfo.InvariantCulture) + "pt\">" + content.Html + "</div>";
+			} else {
+				body = "<div style=\"white-space:pre-wrap\">" + WebUtility.HtmlEncode (plainText) + "</div>";
 			}
 
-			await EvaluateAsync<bool> ("editor.setPrint(" + ScriptJson.Quote (headerHtml) + "," + ScriptJson.Quote (plainText) + "); return true;");
+			var html = "<style>body{overflow-wrap:break-word}img,table{max-width:100%}img{height:auto}</style>" +
+				"<div style=\"margin-bottom:14px\">" + headerHtml + "</div>" + body;
 
-			return await view.PrintAsync ();
+			return await MessageReaderView.ShowPrintPreviewAsync (owner, "Print draft", ReaderDocument.Build (html, images, false, false));
 		}
 
 		/// <summary>
-		/// Releases the browser. Owners call this when their window closes.
+		/// Stops loading and editing. Owners call this when their window closes.
 		/// </summary>
 		/// <remarks>
 		/// Closing discards queued edits and releases the editor's picture references. Capture the body first
@@ -600,224 +630,264 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		internal void Close ()
 		{
-			if (closed)
-				return;
-
 			closed = true;
-			ready.TrySetCanceled ();
-			pending.Clear ();
 			pictures.Clear ();
-			view.Close ();
+			embedded.Clear ();
+		}
+
+		static EditCommand CreateCommand (string name, object? value)
+		{
+			var text = Convert.ToString (value, CultureInfo.InvariantCulture) ?? string.Empty;
+
+			return name switch {
+				"bold" => EditCommands.ToggleBold,
+				"italic" => EditCommands.ToggleItalic,
+				"underline" => EditCommands.ToggleUnderline,
+				"strikeThrough" => EditCommands.ToggleStrikeThrough,
+				"subscript" => EditCommands.ToggleSubscript,
+				"superscript" => EditCommands.ToggleSuperscript,
+				"insertUnorderedList" => EditCommands.ToggleBulletedList,
+				"insertOrderedList" => EditCommands.ToggleNumberedList,
+				"indent" => EditCommands.Indent,
+				"outdent" => EditCommands.Outdent,
+				"justifyLeft" => EditCommands.SetAlignment (ParagraphAlignment.Left),
+				"justifyCenter" => EditCommands.SetAlignment (ParagraphAlignment.Center),
+				"justifyRight" => EditCommands.SetAlignment (ParagraphAlignment.Right),
+				"justifyFull" => EditCommands.SetAlignment (ParagraphAlignment.Justify),
+				"undo" => EditCommands.Undo,
+				"redo" => EditCommands.Redo,
+				"fontName" => EditCommands.SetFont (text),
+				"fontSize" => EditCommands.SetFontSize (double.Parse (text, CultureInfo.InvariantCulture)),
+				// Black is the color of text without any formatting.
+				"foreColor" => EditCommands.SetTextColor (text == "inherit" ? DrawingColor.Black : ParseColor (text)),
+				"hiliteColor" => EditCommands.SetHighlight (text == "transparent" ? null : ParseColor (text)),
+				"lineHeight" => EditCommands.SetLineHeight (double.Parse (text, CultureInfo.InvariantCulture)),
+				"direction" => EditCommands.SetDirection (text == "rtl" ? WritingDirection.RightToLeft : WritingDirection.LeftToRight),
+				_ => throw new ArgumentException ($"Unknown editor command: {name}.", nameof (name))
+			};
+		}
+
+		void ApplyStyle (string style)
+		{
+			bool quoted = view.State?.Paragraph.Quote == FormatState.On;
+
+			switch (style) {
+			case "Normal":
+				if (quoted)
+					view.Execute (EditCommands.ToggleQuote);
+				view.Execute (EditCommands.SetParagraphStyle (ParagraphStyle.Normal));
+				break;
+			case "Heading 1":
+				view.Execute (EditCommands.SetParagraphStyle (ParagraphStyle.Heading1));
+				break;
+			case "Heading 2":
+				view.Execute (EditCommands.SetParagraphStyle (ParagraphStyle.Heading2));
+				break;
+			case "Heading 3":
+				view.Execute (EditCommands.SetParagraphStyle (ParagraphStyle.Heading3));
+				break;
+			case "Quote":
+				if (!quoted)
+					view.Execute (EditCommands.ToggleQuote);
+				break;
+			case "Clear formatting":
+				view.Execute (EditCommands.ClearFormat);
+				break;
+			}
+		}
+
+		static DrawingColor ParseColor (string text)
+		{
+			var color = Color.Parse (text);
+
+			return DrawingColor.FromArgb (color.R, color.G, color.B);
 		}
 
 		/// <summary>
-		/// Sanitizes HTML for the editor and maps known <c>cid:</c> references to in-memory pictures.
+		/// Copies a picture that the user pasted or dropped, converting formats that mail readers may not show to PNG.
 		/// </summary>
-		/// <param name="html">A fragment or document.</param>
-		/// <param name="supplied">Pictures to register for <c>cid:</c> references.</param>
-		/// <param name="merge">Whether to remove fonts, sizes and colors and replace images with their alternative text.</param>
-		/// <param name="keepRemoteImages">
-		/// Whether to keep web images, as a reopened draft does so that they are sent again; the page still never loads them.
-		/// Otherwise they are replaced by their alternative text, as pasted pictures were in the former editor.
-		/// </param>
-		/// <returns>The sanitized body fragment for display, with recognized inline pictures embedded as data URLs when formatting is retained.</returns>
-		internal string Import (string html, IEnumerable<ComposerPicture>? supplied, bool merge, bool keepRemoteImages)
+		static ComposerPicture ReadPicture (EmbeddedImage image)
 		{
-			var known = new Dictionary<string, ComposerPicture> (StringComparer.OrdinalIgnoreCase);
+			using var source = new MemoryStream (image.Data.ToArray (), false);
 
-			foreach (var picture in supplied ?? []) {
-				pictures[picture.ContentId] = picture;
-				known[picture.ContentId] = picture;
-			}
+			return image.MediaType switch {
+				"image/png" or "image/jpeg" or "image/gif" => ComposerPicture.Read (Guid.NewGuid (), source, image.FileName),
+				"image/svg+xml" => PictureConverter.ConvertDrawing (source, image.FileName),
+				_ => PictureConverter.ConvertBitmap (source, image.FileName)
+			};
+		}
 
-			using var document = sanitizer.SanitizeDom (html);
+		/// <summary>
+		/// Replaces images that the editor would have to download by their alternative text, as it cannot show them.
+		/// </summary>
+		static string WithoutRemotePictures (string html)
+		{
+			using var document = new HtmlParser ().ParseDocument (html);
 
 			foreach (var image in document.QuerySelectorAll ("img").ToArray ()) {
-				var src = image.GetAttribute ("src") ?? "";
+				var src = image.GetAttribute ("src") ?? string.Empty;
 
-				if (!merge && src.StartsWith ("cid:", StringComparison.OrdinalIgnoreCase) && known.TryGetValue (Uri.UnescapeDataString (src[4..]), out var picture)) {
-					image.SetAttribute ("src", PictureUrl (picture));
-					image.SetAttribute ("data-doodle-cid", picture.ContentId);
-				} else if (!merge && keepRemoteImages && IsRemoteImage (src)) {
-					// Preserve the draft reference without ever asking the browser to resolve it.
-					image.SetAttribute ("data-doodle-remote", src);
-					image.RemoveAttribute ("src");
-				} else {
-					// Like the former rich-text editor, show an unavailable picture as its alternative text.
-					image.Replace (document.CreateTextNode (image.GetAttribute ("alt") ?? ""));
-				}
+				if (!src.StartsWith (PictureScheme, StringComparison.OrdinalIgnoreCase) && !src.StartsWith ("data:", StringComparison.OrdinalIgnoreCase))
+					image.Replace (document.CreateTextNode (image.GetAttribute ("alt") ?? string.Empty));
 			}
 
-			foreach (var link in document.QuerySelectorAll ("a").ToArray ()) {
-				if (!Uri.TryCreate (link.GetAttribute ("href"), UriKind.Absolute, out var uri) || !ComposerLinkWindow.Allowed (uri)) {
-					link.Replace (link.ChildNodes.ToArray ());
-				}
-			}
-
-			// The sanitizer writes opaque colors as rgba(), which some mail readers ignore.
-			foreach (var element in document.QuerySelectorAll ("[style]"))
-				element.SetAttribute ("style", opaqueColor.Replace (element.GetAttribute ("style") ?? "", "rgb($1)"));
-
-			if (merge) {
-				foreach (var element in document.QuerySelectorAll ("[style]")) {
-					var kept = (element.GetAttribute ("style") ?? "").Split (';')
-						.Where (declaration => !formattingProperties.Contains (declaration.Split (':', 2)[0].Trim ().ToLowerInvariant ()));
-
-					element.SetAttribute ("style", string.Join (";", kept));
-				}
-
-				foreach (var element in document.QuerySelectorAll ("font, [bgcolor]")) {
-					element.RemoveAttribute ("face");
-					element.RemoveAttribute ("size");
-					element.RemoveAttribute ("color");
-					element.RemoveAttribute ("bgcolor");
-				}
-			}
-
-			return document.Body?.InnerHtml ?? "";
-		}
-
-		static string PictureUrl (ComposerPicture picture)
-		{
-			return "data:image/" + picture.Subtype + ";base64," + Convert.ToBase64String (picture.Bytes);
-		}
-
-		static bool IsRemoteImage (string src)
-		{
-			return Uri.TryCreate (src, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
-		}
-
-		static HtmlSanitizer CreateSanitizer ()
-		{
-			var result = new HtmlSanitizer ();
-
-			result.AllowedTags.Clear ();
-			result.AllowedTags.UnionWith ("a abbr address article aside b big blockquote br caption center cite code col colgroup dd del dfn div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd li main mark nav ol p pre q s samp section small span strike strong sub sup table tbody td tfoot th thead time tr tt u ul var wbr".Split (' '));
-			result.AllowedAttributes.Clear ();
-			result.AllowedAttributes.UnionWith ("align alt bgcolor border cellpadding cellspacing color colspan dir face height href lang rowspan size src start style title valign width".Split (' '));
-			result.AllowedSchemes.Clear ();
-			result.AllowedSchemes.UnionWith (["http", "https", "mailto", "ftp", "cid"]);
-
-			return result;
+			return document.DocumentElement.OuterHtml;
 		}
 
 		void ApplyDefaults ()
 		{
-			var settings = new JsonObject {
-				["family"] = MailFont.CssFamily (DefaultFamily),
-				["size"] = DefaultPoints,
-				["composer"] = TopLevel.GetTopLevel (this) is ComposerWindow,
-				["dark"] = ActualThemeVariant == ThemeVariant.Dark,
-				["paper"] = Background is ISolidColorBrush brush ? CssColor (brush.Color) : CssColor ("ApplicationBackgroundBrush", Colors.White),
-				["ink"] = CssColor ("TextFillColorPrimaryBrush", Colors.Black),
-				["border"] = CssColor ("MessageTableBorder", Color.FromRgb (0xA0, 0xA0, 0xA0))
-			};
+			var paper = Background is ISolidColorBrush brush ? brush.Color : ThemeColor ("ApplicationBackgroundBrush", Colors.White);
 
-			Run ("editor.setDefaults(" + settings.ToJsonString () + ");");
+			// The message asks for a sans-serif font if this one is missing, and the editor should look the same.
+			view.DefaultFontFamily = MailFontChoices.Families.Contains (DefaultFamily) ? DefaultFamily : "Arial";
+			view.DefaultFontSize = DefaultPoints * 96 / 72;
+			view.ColorScheme = ActualThemeVariant == ThemeVariant.Dark ? ColorScheme.Dark : ColorScheme.Light;
+			view.DarkBackground = paper;
+			view.DarkText = ThemeColor ("TextFillColorPrimaryBrush", Colors.White);
 		}
 
-		string CssColor (string key, Color fallback)
+		Color ThemeColor (string key, Color fallback)
 		{
-			var color = this.TryFindResource (key, ActualThemeVariant, out var value) ? value switch {
+			return this.TryFindResource (key, ActualThemeVariant, out var value) ? value switch {
 				ISolidColorBrush brush => brush.Color,
 				Color plain => plain,
 				_ => fallback
 			} : fallback;
-
-			return CssColor (color);
 		}
 
-		static string CssColor (Color color)
+		void Run (Action action)
 		{
-			return $"#{color.R:x2}{color.G:x2}{color.B:x2}";
+			Run (() => {
+				action ();
+				return Task.CompletedTask;
+			});
 		}
 
-		void Run (string script)
+		/// <summary>
+		/// Starts an operation now, or after the earlier ones if a body is still loading.
+		/// </summary>
+		void Run (Func<Task> operation)
 		{
+			if (!closed)
+				pending = RunAfterAsync (pending, operation);
+		}
+
+		async Task RunAfterAsync (Task previous, Func<Task> operation)
+		{
+			await previous;
+
+			if (!closed)
+				await operation ();
+		}
+
+		async Task WaitAsync ()
+		{
+			await pending;
+
 			if (closed)
-				return;
-
-			if (ready.Task.IsCompletedSuccessfully)
-				view.ExecuteScript (script);
-			else if (!ready.Task.IsCompleted)
-				pending.Add (script);
+				throw new OperationCanceledException ();
 		}
 
-		async Task<T> EvaluateAsync<T> (string script)
+		async Task LoadSignatureAsync (string markup)
 		{
-			await ready.Task.WaitAsync (TimeSpan.FromSeconds (30));
+			bool changed = false;
 
-			return await view.EvaluateAsync<T> (script);
-		}
+			loadingSignature = true;
+			signatureChanges = 0;
 
-		void OnDocumentLoaded (object? sender, string address)
-		{
-			if (closed || address != PageUrl || ready.Task.IsCompleted)
-				return;
+			try {
+				changed = await view.SetSignature (markup, keepsChanges: true);
+			} finally {
+				loadingSignature = false;
+			}
 
-			ApplyDefaults ();
-			var scripts = pending.ToArray ();
-			pending.Clear ();
-
-			foreach (var script in scripts)
-				view.ExecuteScript (script);
-
-			ready.TrySetResult ();
-		}
-
-		void OnMessage (object? sender, HtmlMessageEventArgs e)
-		{
-			if (!e.IsJson || closed)
-				return;
-
-			using var data = JsonDocument.Parse (e.Payload);
-			var message = data.RootElement;
-
-			switch (message.GetProperty ("type").GetString ()) {
-			case "shortcut":
-				// Key presses in a native child need not tunnel through its Avalonia window.
-				var (key, modifiers) = message.GetProperty ("key").GetString () switch {
-					"save" => (Key.S, KeyModifiers.Control),
-					"link" => (Key.K, KeyModifiers.Control),
-					"attach" => (Key.A, KeyModifiers.Alt),
-					"insertLink" => (Key.L, KeyModifiers.Alt),
-					"picture" => (Key.P, KeyModifiers.Alt),
-					"next" => (Key.Tab, KeyModifiers.None),
-					"previous" => (Key.Tab, KeyModifiers.Shift),
-					"escape" => (Key.Escape, KeyModifiers.None),
-					"suggestPrevious" => (Key.Up, KeyModifiers.None),
-					"suggestNext" => (Key.Down, KeyModifiers.None),
-					_ => (Key.None, KeyModifiers.None)
-				};
-				if (key != Key.None && IsEffectivelyEnabled) {
-					view.FocusPage ();
-					RaiseEvent (new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = key, KeyModifiers = modifiers });
-				}
-				break;
-			case "state":
-				State = new HtmlEditorState (message.GetProperty ("bold").GetBoolean (), message.GetProperty ("italic").GetBoolean (),
-					message.GetProperty ("underline").GetBoolean (), message.GetProperty ("strike").GetBoolean (),
-					message.GetProperty ("subscript").GetBoolean (), message.GetProperty ("superscript").GetBoolean (),
-					message.GetProperty ("bullets").GetBoolean (), message.GetProperty ("numbering").GetBoolean (),
-					message.GetProperty ("family").GetString () ?? "", message.GetProperty ("size").GetDouble (),
-					message.GetProperty ("link").GetBoolean (), message.GetProperty ("empty").GetBoolean (),
-					message.GetProperty ("align").GetString () ?? "", message.GetProperty ("rtl").GetBoolean (),
-					message.GetProperty ("color").GetString () ?? "");
-				StateChanged?.Invoke (this, State);
-				break;
-			case "changed":
+			// The user could have typed something in the meantime.
+			if (signatureChanges > (changed ? 1 : 0))
 				ContentChanged?.Invoke (this, EventArgs.Empty);
-				break;
-			case "emoji":
-				var caret = new Rect (message.GetProperty ("x").GetDouble (), message.GetProperty ("y").GetDouble (), 1, message.GetProperty ("height").GetDouble ());
-				EmojiQuery?.Invoke (this, new HtmlEmojiQueryEventArgs (message.GetProperty ("before").GetString () ?? "", caret));
-				break;
-			case "emojiClose":
-				EmojiClosed?.Invoke (this, EventArgs.Empty);
-				break;
-			case "paste":
-				PasteRequested?.Invoke (this, new HtmlPasteEventArgs (message.GetProperty ("html").GetString () ?? "", message.GetProperty ("text").GetString () ?? ""));
-				break;
+		}
+
+		void OnContentChanged (object? sender, EventArgs e)
+		{
+			if (loadingSignature)
+				signatureChanges++;
+			else
+				ContentChanged?.Invoke (this, EventArgs.Empty);
+		}
+
+		void OnStateChanged (object? sender, EventArgs e)
+		{
+			if (view.State is not { } state || closed)
+				return;
+
+			var (text, paragraph) = (state.Text, state.Paragraph);
+
+			State = new HtmlEditorState (text.Bold == FormatState.On, text.Italic == FormatState.On, text.Underline == FormatState.On,
+				text.StrikeThrough == FormatState.On, text.Subscript == FormatState.On, text.Superscript == FormatState.On,
+				paragraph.BulletedList == FormatState.On, paragraph.NumberedList == FormatState.On,
+				FamilyName (text.Font), text.Size, text.Link != null, !view.HasSelection,
+				paragraph.Alignment?.ToString ().ToLowerInvariant () ?? string.Empty, paragraph.Direction == WritingDirection.RightToLeft,
+				text.Color is { } color ? $"#{color.R:x2}{color.G:x2}{color.B:x2}" : string.Empty);
+			StateChanged?.Invoke (this, State);
+
+			// Typing reports its text only after the layout, which can continue the suggestions.
+			if (emojiText != null)
+				Dispatcher.UIThread.Post (CheckEmojiQuery, DispatcherPriority.Background);
+		}
+
+		string? FamilyName (string? font)
+		{
+			// The editor reports the initial value of CSS for text without a font.
+			return font == "serif" ? DefaultFamily : font?.Split (',')[0].Trim ().Trim ('"', '\'');
+		}
+
+		void OnTextTyped (object? sender, TextTypedEventArgs e)
+		{
+			var before = GetTextBeforeCaret ();
+
+			if (!suggestEmoji || e.Text.Length != 1 || !char.IsAsciiLetter (e.Text[0]) || !before.Contains (':') ||
+				view.CaretBounds is not { } caret || view.TranslatePoint (caret.Position, this) is not { } position) {
+				CloseEmojiQuery ();
+				return;
+			}
+
+			emojiText = before;
+			EmojiQuery?.Invoke (this, new HtmlEmojiQueryEventArgs (before, new Rect (position, caret.Size)));
+		}
+
+		void CheckEmojiQuery ()
+		{
+			if (GetTextBeforeCaret () != emojiText)
+				CloseEmojiQuery ();
+		}
+
+		void CloseEmojiQuery ()
+		{
+			if (emojiText == null)
+				return;
+
+			emojiText = null;
+			EmojiClosed?.Invoke (this, EventArgs.Empty);
+		}
+
+		void OnViewKeyDown (object? sender, KeyEventArgs e)
+		{
+			if (this.GetPlatformSettings ()?.HotkeyConfiguration.Paste.Any (gesture => gesture.Matches (e)) != true)
+				return;
+
+			e.Handled = true;
+			PasteRequested?.Invoke (this, EventArgs.Empty);
+		}
+
+		void OnMenuOpening (object? sender, MenuOpeningEventArgs e)
+		{
+			for (int i = 0; i < e.Items.Count; i++) {
+				if (e.Items[i] is not MenuItem paste || !Equals (paste.Header, view.MenuLabels.Paste))
+					continue;
+
+				var item = new MenuItem { Header = paste.Header, InputGesture = paste.InputGesture };
+
+				item.Click += (_, _) => PasteRequested?.Invoke (this, EventArgs.Empty);
+				e.Items[i] = item;
 			}
 		}
 	}

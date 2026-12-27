@@ -44,8 +44,6 @@ namespace DoodleMail.Desktop {
 
 		void CloseEmojiSuggestions ()
 		{
-			if (emojiTarget == HtmlField)
-				HtmlField.SetSuggestionsVisible (false);
 			EmojiPopup.IsOpen = false;
 			emojiTarget = null;
 		}
@@ -138,8 +136,6 @@ namespace DoodleMail.Desktop {
 			EmojiPopup.PlacementAnchor = PopupAnchor.BottomLeft;
 			EmojiPopup.PlacementGravity = PopupGravity.BottomRight;
 			EmojiPopup.IsOpen = true;
-			if (target == HtmlField)
-				HtmlField.SetSuggestionsVisible (true);
 		}
 
 		void HighlightEmojiSuggestion ()
@@ -166,7 +162,7 @@ namespace DoodleMail.Desktop {
 			switch (e.Key) {
 			case Key.Tab:
 				e.Handled = true;
-				_ = AcceptEmojiSuggestionAsync ((Button) EmojiMatches.Children[emojiSelection]);
+				AcceptEmojiSuggestion ((Button) EmojiMatches.Children[emojiSelection]);
 				break;
 			case Key.Escape:
 				e.Handled = true;
@@ -185,13 +181,13 @@ namespace DoodleMail.Desktop {
 			return e.Handled;
 		}
 
-		async void OnEmojiSuggestionClick (object? sender, RoutedEventArgs e)
+		void OnEmojiSuggestionClick (object? sender, RoutedEventArgs e)
 		{
 			if (sender is Button button)
-				await AcceptEmojiSuggestionAsync (button);
+				AcceptEmojiSuggestion (button);
 		}
 
-		async Task AcceptEmojiSuggestionAsync (Button button)
+		void AcceptEmojiSuggestion (Button button)
 		{
 			var target = emojiTarget;
 
@@ -201,11 +197,8 @@ namespace DoodleMail.Desktop {
 				return;
 
 			if (target == HtmlField) {
-				// The page checks that the typed prefix is still before the caret.
-				var before = await HtmlField.GetTextBeforeCaretAsync ();
-
-				if (EmojiPrefix (before) is { } prefix && name.StartsWith (prefix, StringComparison.OrdinalIgnoreCase))
-					await HtmlField.ReplaceBeforeCaretAsync (":" + prefix, emoji);
+				if (EmojiPrefix (HtmlField.GetTextBeforeCaret ()) is { } prefix && name.StartsWith (prefix, StringComparison.OrdinalIgnoreCase))
+					HtmlField.ReplaceBeforeCaret (":" + prefix, emoji);
 
 				HtmlField.FocusEditor ();
 			} else if (target == BodyField && PlainTextBeforeCaret () is { } before && EmojiPrefix (before) is { } prefix &&
