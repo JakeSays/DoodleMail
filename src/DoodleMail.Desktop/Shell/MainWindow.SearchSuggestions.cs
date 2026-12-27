@@ -12,29 +12,6 @@ namespace DoodleMail.Desktop {
 	public partial class MainWindow
 	{
 		bool searchSuggestionsPending;
-		SearchSyntax searchSyntax;
-		readonly SearchInputMode searchMode = new SearchInputMode ();
-
-		void UpdateSearchMode ()
-		{
-			SearchByMeaning.IsChecked = searchMode.ByMeaning (SearchBox.Text, searchSyntax, SearchByMeaning.IsVisible);
-		}
-
-		void SetSearchText (string text, bool byMeaning)
-		{
-			SearchBox.Text = text;
-
-			if (SearchByMeaning.IsChecked != byMeaning && !string.IsNullOrWhiteSpace (text)) {
-				searchMode.Override = byMeaning;
-				SearchByMeaning.IsChecked = byMeaning;
-			}
-		}
-
-		void ClearSearchText ()
-		{
-			SearchBox.Clear ();
-			UpdateSearchMode ();
-		}
 
 		void CloseSearchSuggestions ()
 		{
@@ -45,9 +22,9 @@ namespace DoodleMail.Desktop {
 		void OnSearchInputChanged (object? sender, AvaloniaPropertyChangedEventArgs e)
 		{
 			if (e.Property == TextBox.TextProperty)
-				UpdateSearchMode ();
+				UpdateSearchActivity ();
 
-			if (SearchByMeaning.IsChecked == true || !SearchBox.IsFocused || searchSuggestionsPending)
+			if (searchMode.Semantic || !SearchBox.IsFocused || searchSuggestionsPending)
 				return;
 
 			if (e.Property == TextBox.TextProperty || e.Property == TextBox.CaretIndexProperty ||
@@ -201,7 +178,7 @@ namespace DoodleMail.Desktop {
 
 			searchSuggestionsPending = false;
 
-			if (SearchByMeaning.IsChecked == true || !IsActive || !SearchBox.IsFocused || SearchBox.SelectionStart != SearchBox.SelectionEnd ||
+			if (searchMode.Semantic || !IsActive || !SearchBox.IsFocused || SearchBox.SelectionStart != SearchBox.SelectionEnd ||
 				SearchBox.Text is not { Length: > 0 } text) {
 				CloseSearchSuggestions ();
 				return;

@@ -18,14 +18,17 @@ and exclude Junk and Trash unless you include them. The active message
 filter also applies. A message filed in two folders can appear twice, with
 different read or flagged states.
 
-If you enable **Search by meaning** in **Settings → Mail → Search**, the
-**barking dog** lights up for plain text. Press **Enter** to search cached
+**Semantic search** finds messages by meaning, even when the wording differs.
+Download MiniLM in **Settings → AI → Models**, then check **Enable semantic
+search** in **Settings → Mail → Search**, review the accounts selected for
+indexing and save. A sparkle labeled **Semantic** replaces the magnifying
+glass when Doodle Mail recognizes a description. Press **Enter** to search cached
 subjects, previews and message bodies locally. For example, `from "Pat Lee" about roof repairs`
 filters by sender and ranks up to 20 results by meaning, giving extra weight
 to matching words and phrases. Hover over a filter to see its query syntax
 or click its **×** to remove it. Filters alone return all cached matches.
 
-During a search by meaning, enter a follow-up in **Refine your search**
+During a semantic search, enter a follow-up in **Refine your search**
 above the list. Try `only from Pat`, `last month`, `unread` or `only ones
 with attachments`. Press **Enter** to apply it or **Esc** to discard the
 draft. Each turn adds filters to the original search and reruns it over
@@ -48,14 +51,36 @@ The best matching passage or summary determines each message's rank. When
 a body passage scores higher than the summary, the list shows an excerpt
 from that passage for this search only. The normal preview stays unchanged.
 Search uses available IMAP text sections even if the whole message isn't cached.
-It never downloads mail or opens attachments. In **Settings → Mail → Search**,
-choose **Memory only**, **Subjects and previews**, or **Summaries and body
-passages** for each account. This controls what gets saved, not what gets
-searched. You can search while the background index is still building.
+It never downloads mail or opens attachments.
 
-Quoted topics like `"roof repairs"`, fields like `from:pat`, wildcards and
-Boolean expressions use traditional search automatically. Click the dog to
-override the detected mode until you clear the box.
+Under **Semantic search indexing**, select accounts to speed up searches
+with a local index of subjects, previews and cached body passages. All
+listed accounts are preselected on first setup. A dash means an older
+index still saves only subjects and previews. Check the account to include
+body passages. Uncheck it and save to delete its index. Unchecked accounts
+remain searchable using memory only.
+
+Settings shows indexing progress and disk usage under each indexed account.
+You can search while indexing runs.
+Turning off semantic search pauses indexing without deleting saved data.
+Removing MiniLM in **AI → Models** also removes its search indexes.
+
+**Auto** uses keyword search for fewer than three words or 12 characters,
+quoted topics like `"roof repairs"`, fields like `from:pat`, wildcards and
+Boolean expressions. Longer descriptions are evaluated after a short pause,
+immediately on paste and before you submit.
+
+Click the magnifying glass or sparkle to choose **Auto**, **Semantic** or
+**Keyword**. **Ctrl+Shift+S** cycles these choices while the search box has
+focus. A lock marks a manual choice. Clear the box to reset it. Changing
+the mode for the displayed query reruns the search. You can also choose
+**Search as keywords instead** above semantic results, or **Try semantic
+search** when a keyword query could be a description.
+
+To tune detection, set `searchDetection` in `settings.json` and restart.
+The defaults are `debounceMilliseconds: 300`, `minimumWords: 3`,
+`minimumCharacters: 12`, `enterSemantic: 0.65` and `leaveSemantic: 0.35`.
+Between the confidence thresholds, Auto keeps the previous mode.
 
 In traditional search, type part of a field name or a colon to see suggestions. **Tab** accepts
 the first suggestion, **Up** and **Down** select another, and **Enter**
@@ -354,7 +379,7 @@ Right-click a message and choose **Find related → Same sender or mailing list*
 to use its List-Id or, if unavailable, its From address. Select multiple
 messages to match any of their lists or senders.
 
-With **Search by meaning** enabled, select one message and choose **Find
+With **semantic search** enabled, select one message and choose **Find
 related → Semantically similar** to search the current scope by topic instead.
 Doodle Mail gives the selected message's new text the most weight. It uses
 quoted history for context, especially for short replies like “Sounds good.”

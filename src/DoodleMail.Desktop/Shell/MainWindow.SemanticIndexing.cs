@@ -22,7 +22,7 @@ namespace DoodleMail.Desktop {
 
 			semanticProgress.Clear ();
 
-			if (archive == null || deliveryStop.IsCancellationRequested || !File.Exists (SemanticModel.FilePath))
+			if (archive == null || deliveryStop.IsCancellationRequested || !SemanticModel.SearchEnabled)
 				return;
 
 			var accounts = notificationAccounts.Where (account => account.Provider != MailHost.Pop3)

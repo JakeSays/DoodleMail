@@ -34,14 +34,33 @@ namespace DoodleMail.Desktop {
 		/// <value><see langword="true"/> for the dark variant; <see langword="false"/> if light or unavailable.</value>
 		internal static bool IsDark => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
 
+		[DllImport ("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+		static extern int SystemParametersInfo (uint action, uint parameter, out int value, uint flags);
+
 		/// <summary>
 		/// Gets whether the desktop allows decorative animations.
 		/// </summary>
 		/// <remarks>
-		/// Avalonia exposes no reduced-motion setting, so Doodle Mail checks <c>DOODLEMAIL_REDUCE_MOTION</c> instead.
+		/// Honors the Windows client area animation setting and the cross-platform
+		/// <c>DOODLEMAIL_REDUCE_MOTION</c> override.
 		/// </remarks>
-		/// <value><see langword="true"/> if the variable is absent, empty or <c>0</c>; otherwise <see langword="false"/>.</value>
-		internal static bool ClientAreaAnimation => Environment.GetEnvironmentVariable ("DOODLEMAIL_REDUCE_MOTION") is null or "" or "0";
+		internal static bool ClientAreaAnimation {
+			get {
+				const uint SpiGetClientAreaAnimation = 0x1042;
+
+				if (Environment.GetEnvironmentVariable ("DOODLEMAIL_REDUCE_MOTION") is not (null or "" or "0"))
+					return false;
+
+				if (!OperatingSystem.IsWindows ())
+					return true;
+
+				if (SystemParametersInfo (SpiGetClientAreaAnimation, 0, out int enabled, 0) != 0)
+					return enabled != 0;
+
+				Trace.TraceWarning ("Cannot read the Windows animation preference: {0}", Marshal.GetLastPInvokeErrorMessage ());
+				return false;
+			}
+		}
 
 		/// <summary>
 		/// Gets the user interface font family, replacing <c>SystemFonts.MessageFontFamily</c>.

@@ -199,7 +199,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Maps the Fluent surface and text keys to plain desktop colors, as WPF's high-contrast palette did.
 		/// </summary>
-		static ResourceDictionary HighContrastPalette ()
+		internal static ResourceDictionary HighContrastPalette ()
 		{
 			var window = new SolidColorBrush (SystemTheme.WindowColor);
 			var text = new SolidColorBrush (SystemTheme.WindowTextColor);

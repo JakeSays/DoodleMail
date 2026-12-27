@@ -6,14 +6,63 @@ using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
+	/// Controls when automatic search detection can change the current mode.
+	/// </summary>
+	/// <param name="DebounceMilliseconds">Idle time before classifying typed text.</param>
+	/// <param name="EnterSemantic">Minimum confidence to switch from keyword to semantic search.</param>
+	/// <param name="LeaveSemantic">Maximum confidence to switch back to keyword search.</param>
+	/// <param name="MinimumWords">Minimum word count for automatic semantic search.</param>
+	/// <param name="MinimumCharacters">Minimum trimmed length for automatic semantic search.</param>
+	internal sealed record SearchDetectionOptions (int DebounceMilliseconds = 300, double EnterSemantic = 0.65,
+		double LeaveSemantic = 0.35, int MinimumWords = 3, int MinimumCharacters = 12);
+
+	/// <summary>
 	/// Chooses the search bar mode independently of the query already displayed in the list.
 	/// </summary>
 	internal sealed class SearchInputMode
 	{
+		readonly SearchDetectionOptions options;
+		bool detected;
+
+		/// <summary>
+		/// Starts a keyword search session with automatic detection and no manual override.
+		/// </summary>
+		internal SearchInputMode (SearchDetectionOptions? settings = null)
+		{
+			if (settings != null && (settings.DebounceMilliseconds is < 1 or > 5000 || settings.MinimumWords < 1 ||
+				settings.MinimumCharacters < 1 || settings.LeaveSemantic < 0 || settings.EnterSemantic > 1 ||
+				settings.LeaveSemantic >= settings.EnterSemantic)) {
+				System.Diagnostics.Trace.TraceWarning ("Invalid search detection settings; using defaults.");
+				settings = null;
+			}
+
+			options = settings ?? new SearchDetectionOptions ();
+		}
+
+		/// <summary>
+		/// Gets the delay for typed input. Pasting and submission bypass this delay.
+		/// </summary>
+		internal TimeSpan Delay => TimeSpan.FromMilliseconds (options.DebounceMilliseconds);
+
 		/// <summary>
 		/// Gets or sets the user's choice for this input. Null enables automatic detection.
 		/// </summary>
 		internal bool? Override { get; set; }
+
+		/// <summary>
+		/// Gets the mode to display and submit, including any manual selection.
+		/// </summary>
+		internal bool Semantic => Override ?? detected;
+
+		/// <summary>
+		/// Gets whether the last classification fell between the switching thresholds.
+		/// </summary>
+		internal bool Ambiguous { get; private set; }
+
+		/// <summary>
+		/// Selects the next preference in the same order as the mode menu.
+		/// </summary>
+		internal bool? Next => Override switch { null => true, true => false, false => null };
 
 		/// <summary>
 		/// Returns whether to search cached mail by meaning. Clearing the input or removing
@@ -23,18 +72,67 @@ namespace DoodleMail.Desktop {
 		{
 			if (!installed || string.IsNullOrWhiteSpace (text)) {
 				Override = null;
+				Ambiguous = detected = false;
 				return false;
 			}
 
-			if (Override.HasValue)
-				return Override.Value;
+			text = text.Trim ();
+			if (HasOperators (text, syntax) || text.Length < options.MinimumCharacters) {
+				Ambiguous = detected = false;
+				return Semantic;
+			}
 
+			var words = text.ToLowerInvariant ().Split ((char[]?) null, StringSplitOptions.RemoveEmptyEntries);
+
+			if (words.Length < options.MinimumWords) {
+				Ambiguous = detected = false;
+				return Semantic;
+			}
+
+			ApplyConfidence (Confidence (words));
+			return Semantic;
+		}
+
+		/// <summary>
+		/// Updates the stable automatic mode even while a manual selection controls submission.
+		/// </summary>
+		internal void ApplyConfidence (double confidence)
+		{
+			Ambiguous = confidence > options.LeaveSemantic && confidence < options.EnterSemantic;
+			if (!Ambiguous)
+				detected = confidence >= options.EnterSemantic;
+		}
+
+		static double Confidence (string[] words)
+		{
+			var prose = " " + string.Join (' ', words) + " ";
+			bool request = words[0] is "what" or "when" or "where" or "who" or "which" or "why" or "how" or "find" ||
+				words is ["that" or "the", "email", ..] or ["show", "me", ..];
+			bool context = words.Any (word => word is "about" or "that" or "which" or "regarding" or "mentioned") ||
+				prose.Contains (" from my ") || prose.Contains (" the one ") || prose.Contains (" last week ") ||
+				prose.Contains (" last month ") || prose.Contains (" last year ");
+			bool identifier = words.Any (word => word.Contains ('@') || word.TrimEnd ('.', '?', ',').Contains ('.') ||
+				word.Count (char.IsAsciiDigit) >= 3);
+
+			// Three plain words are ambiguous. Each prose cue crosses the upper threshold;
+			// an address, filename or order number offsets up to two such cues.
+			double score = 0.5 + (words.Length >= 4 ? 0.2 : 0) + (request ? 0.2 : 0) + (context ? 0.2 : 0);
+
+			return Math.Clamp (score + (words[^1].EndsWith ('?') ? 0.2 : 0) - (identifier ? 0.4 : 0), 0, 1);
+		}
+
+		/// <summary>
+		/// Recognizes the active dialect's explicit syntax, except for quoted names in natural filters.
+		/// </summary>
+		internal static bool HasOperators (string text, SearchSyntax syntax)
+		{
+			// TODO: Support mixed operator and prose queries when both can be evaluated together.
 			try {
 				if (!MailSearchPlan.HasExplicitSyntax (text, syntax))
-					return true;
+					return false;
 
 				if (!text.Contains ('"'))
-					return false;
+					return true;
 
 				// Ignore quoted display names, but keep operators and quoted topics intact.
 				var natural = NaturalSearch.Parse (text, DateOnly.FromDateTime (DateTime.Today));
@@ -47,10 +145,10 @@ namespace DoodleMail.Desktop {
 					}
 				}
 
-				return remaining != null && !MailSearchPlan.HasExplicitSyntax (new string (remaining), syntax);
+				return remaining == null || MailSearchPlan.HasExplicitSyntax (new string (remaining), syntax);
 			} catch (FormatException) {
 				// Leave unfinished quotes and invalid input to the ordinary parser on submission.
-				return false;
+				return true;
 			}
 		}
 	}

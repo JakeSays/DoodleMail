@@ -74,6 +74,7 @@ namespace DoodleMail.Desktop {
 	internal sealed class SemanticModel : ISemanticEncoder
 	{
 		const string Source = "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9/";
+
 		/// <summary>
 		/// Gets the number of components in each normalized sentence vector.
 		/// </summary>
@@ -146,10 +147,15 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Gets the local model file. Its presence enables the on-demand search command.
+		/// Gets the local model file, which can remain installed while search is disabled.
 		/// </summary>
 		internal static string FilePath { get; } = Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData),
 			"DoodleMail", "Models", "all-MiniLM-L6-v2.bin");
+
+		/// <summary>
+		/// Gets whether the installed model may be used for search and background indexing.
+		/// </summary>
+		internal static bool SearchEnabled => Preferences.User.CanSearchByMeaning (File.Exists (FilePath));
 
 		/// <summary>
 		/// Identifies the graph, vocabulary and preprocessing used for cached summaries.

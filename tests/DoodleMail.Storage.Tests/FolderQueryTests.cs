@@ -13,8 +13,8 @@ namespace DoodleMail.Storage.Tests {
 		static readonly ImapCapabilities Gmail = new ImapCapabilities ([ImapCapability.GMailExt1]);
 
 		/// <summary>
-		/// Ambiguous input stays local, but explicit operators and unfinished expressions
-		/// retain their normal completion and validation behavior.
+		/// Explicit operators and unfinished expressions retain their normal completion
+		/// and validation behavior, independently of the length and confidence thresholds.
 		/// </summary>
 		[TestCase ("invoice", true)]
 		[TestCase ("roof repairs", true)]
@@ -36,11 +36,54 @@ namespace DoodleMail.Storage.Tests {
 		[TestCase ("roof NEAR/2 repairs", false)]
 		public void SearchModeRecognizesExplicitSyntax (string text, bool natural)
 		{
+			Assert.That (SearchInputMode.HasOperators (text, SearchSyntax.Gmail), Is.EqualTo (!natural));
+			Assert.That (SearchInputMode.HasOperators (text, SearchSyntax.Outlook), Is.EqualTo (!natural));
+		}
+
+		[TestCase (SearchSyntax.Gmail)]
+		[TestCase (SearchSyntax.Outlook)]
+		public void EveryOperatorForcesKeywordDetection (SearchSyntax syntax)
+		{
 			var mode = new SearchInputMode ();
 
-			Assert.That (mode.ByMeaning (text, SearchSyntax.Gmail, true), Is.EqualTo (natural));
-			Assert.That (mode.ByMeaning (text, SearchSyntax.Outlook, true), Is.EqualTo (natural));
-			Assert.That (mode.ByMeaning (text, SearchSyntax.Gmail, false), Is.False);
+			foreach (var field in MailSearchOperator.ForSyntax (syntax)) {
+				foreach (var name in field.Aliases.Prepend (field.Name)) {
+					Assert.That (mode.ByMeaning ("the email from my landlord about the lease renewal", syntax, true), Is.True);
+					Assert.That (mode.ByMeaning ($"the email about the lease {name}:alice", syntax, true), Is.False, name);
+					Assert.That (mode.Ambiguous, Is.False);
+				}
+			}
+		}
+
+		[TestCase ("roof repairs")]
+		[TestCase ("information architecture")]
+		[TestCase ("how is it?")]
+		[TestCase ("invoice 123456 contact@example.org")]
+		[TestCase ("lease report.pdf invoice")]
+		public void ShortOrIdentifierQueriesReturnToKeywords (string text)
+		{
+			var mode = new SearchInputMode ();
+
+			Assert.That (mode.ByMeaning ("what about the lease?", SearchSyntax.Gmail, true), Is.True);
+			Assert.That (mode.ByMeaning (text, SearchSyntax.Gmail, true), Is.False);
+		}
+
+		[Test]
+		public void AmbiguousInputKeepsTheLastStableMode ()
+		{
+			var mode = new SearchInputMode ();
+
+			foreach (var (confidence, semantic) in new[] { (0.5, false), (0.7, true), (0.5, true), (0.3, false) }) {
+				mode.ApplyConfidence (confidence);
+				Assert.That (mode.Semantic, Is.EqualTo (semantic));
+			}
+
+			Assert.That (mode.ByMeaning ("winter travel plans", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.Ambiguous, Is.True);
+			Assert.That (mode.ByMeaning ("winter travel plans abroad", SearchSyntax.Gmail, true), Is.True);
+			Assert.That (mode.ByMeaning ("winter travel plans", SearchSyntax.Gmail, true), Is.True);
+			Assert.That (mode.ByMeaning ("", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("winter travel plans", SearchSyntax.Gmail, true), Is.False);
 		}
 
 		/// <summary>
@@ -51,13 +94,18 @@ namespace DoodleMail.Storage.Tests {
 		{
 			var mode = new SearchInputMode ();
 
-			Assert.That (mode.ByMeaning ("+invoice", SearchSyntax.Gmail, true), Is.False);
-			Assert.That (mode.ByMeaning ("+invoice", SearchSyntax.Outlook, true), Is.True);
+			Assert.That (mode.ByMeaning ("+invoice about the roof", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("+invoice about the roof", SearchSyntax.Outlook, true), Is.True);
+			mode.Override = mode.Next;
+			Assert.That (mode.ByMeaning ("from:alice invoice", SearchSyntax.Gmail, true), Is.True);
+			mode.Override = mode.Next;
+			Assert.That (mode.ByMeaning ("invoice from Amy last week", SearchSyntax.Gmail, true), Is.False);
+			mode.Override = mode.Next;
+			Assert.That (mode.Semantic, Is.True);
 			mode.Override = false;
-			Assert.That (mode.ByMeaning ("invoice", SearchSyntax.Gmail, true), Is.False);
-			Assert.That (mode.ByMeaning ("invoice from Amy", SearchSyntax.Gmail, true), Is.False);
 			Assert.That (mode.ByMeaning ("", SearchSyntax.Gmail, true), Is.False);
-			Assert.That (mode.ByMeaning ("invoice", SearchSyntax.Gmail, true), Is.True);
+			Assert.That (mode.ByMeaning ("invoice", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("invoice from Amy last week", SearchSyntax.Gmail, true), Is.True);
 
 			mode.Override = true;
 			Assert.That (mode.ByMeaning ("subject:invoice", SearchSyntax.Gmail, true), Is.True);

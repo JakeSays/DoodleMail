@@ -36,7 +36,7 @@ namespace DoodleMail.Desktop {
 		{
 			const string description = "Similar to selected message";
 
-			if (!singleContextMessage || !SearchByMeaning.IsVisible || contextMessage is not { } row ||
+			if (!singleContextMessage || !ModePicker.IsVisible || contextMessage is not { } row ||
 				search?.Target != location || FolderTree.SelectedLocation != location || findingSimilar != null)
 				return;
 

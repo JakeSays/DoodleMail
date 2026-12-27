@@ -331,7 +331,7 @@ namespace DoodleMail.Desktop {
 
 					var progress = new Progress<int> (position => {
 						if (search == state && state.Busy && !cancellationToken.IsCancellationRequested && state.CompletedFolders < state.ListedFolders)
-							Messages.SetSearchFeedback ($"Searching by meaning in {path}: {position:N0} of {result.Count:N0} cached messages", true);
+							Messages.SetSearchFeedback ($"Semantic search in {path}: {position:N0} of {result.Count:N0} cached messages", true);
 					});
 					var account = source is ImapFolderSource ? target.Account : null;
 					var index = SemanticIndex.ForAccount (account?.Id, encoder.Profile);
@@ -392,6 +392,9 @@ namespace DoodleMail.Desktop {
 			Status.Text = FolderListStatus (state);
 
 			int total = local?.Count ?? (encoder == null ? exact.Count : best.Count);
+			if (total == 0 && failures.Count == 0 && Messages.ModeRecovery.IsVisible)
+				Messages.RecoveryText.Text = "Couldn't sniff that one out. Try different words or";
+
 			var summary = encoder == null ? $"{total:N0} cached messages match the filters." :
 				scored == 0 && example != null ? "No other cached messages to compare in this scope." :
 				scored == 0 ? "No cached message text in this scope." :
@@ -414,6 +417,7 @@ namespace DoodleMail.Desktop {
 			state.ContextFolders = FolderTree.SearchFolders (state.Target, state.Area).ToArray ();
 			state.ListedFolders = folders.Length;
 			state.MissingAccounts = missing.Length > 0;
+			Messages.SetSearchFolders (folders.Select (folder => folder.Target).ToArray (), FolderTree.FolderLabel);
 			Messages.SetSearchFeedback ($"Searching {folders.Length:N0} folders...", true);
 			Status.Text = "Searching cached mail...";
 			UpdateFilingButtons ();
@@ -435,7 +439,7 @@ namespace DoodleMail.Desktop {
 						} catch (Exception ex) when (ex is not OperationCanceledException && (IsConnectionError (ex) || ex is FolderNotFoundException || SemanticModel.IsRuntimeError (ex))) {
 							state.Timing.Mark ("failed");
 							if (search == state && !token.IsCancellationRequested) {
-								Status.Text = "Cannot search by meaning: " + ex.Message;
+								Status.Text = "Semantic search failed: " + ex.Message;
 								Messages.SetSearchFeedback (Status.Text);
 							}
 						}
@@ -602,6 +606,8 @@ namespace DoodleMail.Desktop {
 					state.Timing.Mark ("canceled");
 				} finally {
 					state.Busy = false;
+					if (state == search)
+						UpdateSearchActivity ();
 
 					if (searchRequest == request) {
 						searchRequest = null;

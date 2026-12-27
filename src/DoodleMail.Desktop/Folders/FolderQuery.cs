@@ -643,7 +643,7 @@ namespace DoodleMail.Desktop {
 		internal ImapSearchCriteria Criteria (bool hideDeleted, ImapCapabilities? capabilities = null)
 		{
 			if (Description != null && capabilities != null)
-				throw new InvalidOperationException ("Search by meaning only uses cached mail.");
+				throw new InvalidOperationException ("Semantic search only uses cached mail.");
 
 			var flags = Filter switch {
 				FolderFilter.All => SearchQuery.All,

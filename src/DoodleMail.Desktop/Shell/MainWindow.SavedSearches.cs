@@ -28,7 +28,7 @@ namespace DoodleMail.Desktop {
 		{
 			var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
 			var save = new MenuItem { Header = "Save current search...", Icon = MenuIcon ("Save"),
-				IsEnabled = SearchByMeaning.IsChecked != true && !string.IsNullOrWhiteSpace (SearchBox.Text) };
+				IsEnabled = !searchMode.Semantic && !string.IsNullOrWhiteSpace (SearchBox.Text) };
 			var pins = new MenuItem { Header = "Pin to Smart Folders", Icon = MenuIcon ("PinGlyph") };
 			var remove = new MenuItem { Header = "Delete saved search", Icon = MenuIcon ("Delete") };
 			SavedSearch[] searches;

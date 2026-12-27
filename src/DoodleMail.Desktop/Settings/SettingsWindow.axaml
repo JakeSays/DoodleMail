@@ -9,6 +9,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico">
   <Window.Resources>
     <Thickness x:Key="PageInset">20,20,16,12</Thickness>
+    <StreamGeometry x:Key="AiGlyph">M6,2 Q7,8 12,9 Q7,10 6,16 Q5,10 0,9 Q5,8 6,2 Z M13,0 Q13.5,3 16,3.5 Q13.5,4 13,7 Q12.5,4 10,3.5 Q12.5,3 13,0 Z</StreamGeometry>
     <ControlTheme x:Key="SettingsPage" TargetType="HeaderedContentControl">
       <Setter Property="Padding" Value="{StaticResource PageInset}"/>
       <Setter Property="Template">
@@ -1049,17 +1050,19 @@
               <RadioButton x:Name="GmailSearch" GroupName="SearchSyntax" Content="Gmail-style (e.g. is:unread)" Click="OnSearchSyntax" Margin="0,3"/>
               <RadioButton x:Name="OutlookSearch" GroupName="SearchSyntax" Content="Outlook-style (e.g. read:no)" Click="OnSearchSyntax" Margin="0,3"/>
               <Border Classes="SectionDivider">
-                <TextBlock Classes="SectionTitle" Text="AI search assistance"/>
+                <TextBlock x:Name="SemanticHeading" Classes="SectionTitle" Text="Semantic search" Focusable="True"/>
               </Border>
-              <TextBlock FontWeight="SemiBold" Text="Search by meaning on this computer"/>
-              <TextBlock TextWrapping="Wrap" Margin="0,4,0,8">Once enabled, plain text searches subjects, previews and cached message bodies by meaning. Try unread emails from Jeff last month about roof repairs. Quoted phrases and operators use traditional search. Click the barking dog to switch modes until you clear the search box. Search by meaning runs on your computer and works best in English.</TextBlock>
-              <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">MiniLM from Hugging Face: 23 MB download and disk space. Runs on your CPU. No account or separate app needed. Removing the model also removes its search indexes.</TextBlock>
-              <Button x:Name="SemanticSetup" Click="OnSemanticSetup" Content="Download and enable"/>
-              <ProgressBar x:Name="ModelProgress" IsVisible="False" Margin="0,8,0,0" Maximum="100" AutomationProperties.Name="Search model download"/>
-              <TextBlock x:Name="ModelStatus" Margin="0,4,0,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              <CheckBox x:Name="EnableSemanticSearch" Click="OnEnableSemanticSearch" Margin="0,3">
+                <TextBlock TextWrapping="Wrap">Enable semantic search</TextBlock>
+              </CheckBox>
+              <TextBlock TextWrapping="Wrap" Margin="0,4,0,8">Find messages by meaning, even when they don't contain the exact words you searched for. Try unread emails from Jeff last month about roof repairs. A sparkle marks semantic search. Click the magnifying glass or sparkle to change modes for the current search.</TextBlock>
+              <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">Semantic search runs locally on subjects, previews and cached message bodies. It also enables Find related &gt; Semantically similar.</TextBlock>
+              <TextBlock x:Name="SearchModelStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              <HyperlinkButton Content="Manage AI models" Click="OnOpenAiModels" HorizontalAlignment="Left" Padding="0" Margin="0,6,0,12"/>
               <StackPanel x:Name="IndexSettings" Spacing="6">
-                <TextBlock FontWeight="SemiBold" Text="Remember search data on this computer"/>
-                <TextBlock TextWrapping="Wrap">All modes search the same cached mail. To speed up later searches, save numeric summaries or include body passages too. Indexing runs in the background without downloading mail. Allow about 60 MB per 100,000 summaries, plus more for passages. This private data can reveal topics and remains until removed.</TextBlock>
+                <TextBlock FontWeight="SemiBold" Text="Semantic search indexing"/>
+                <TextBlock TextWrapping="Wrap">Select accounts to speed up searches with a local index of subjects, previews and cached message bodies. You can still search unchecked accounts without saving an index.</TextBlock>
+                <TextBlock TextWrapping="Wrap">Indexes take up disk space and can reveal private topics. Turning off semantic search pauses indexing but keeps saved indexes.</TextBlock>
                 <StackPanel x:Name="IndexAccounts" Margin="0,4">
                   <StackPanel.Styles>
                     <Style Selector="Border.IndexAccount">
@@ -1072,8 +1075,8 @@
                     </Style>
                   </StackPanel.Styles>
                 </StackPanel>
-                <Button Content="Remove all search indexes" Click="OnRemoveIndexes"/>
-                <TextBlock TextWrapping="Wrap">Switch to Subjects and previews to delete saved passages, or Memory only to delete both indexes. Changing storage clears the current search by meaning, not your mail.</TextBlock>
+                <TextBlock TextWrapping="Wrap">Uncheck an account and save to delete its index, not your mail. Changing indexed accounts clears the current semantic search.</TextBlock>
+                <Button x:Name="RemoveAllIndexes" Content="Remove all search indexes" Click="OnRemoveIndexes"/>
                 <TextBlock x:Name="IndexStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
               </StackPanel>
               <Border Classes="SectionDivider">
@@ -1132,6 +1135,35 @@
               <TextBlock Classes="SectionTitle" Text="Display contacts as"/>
               <RadioButton x:Name="ContactFirstName" GroupName="ContactNameOrder" Content="First name first (First Last)" Margin="0,3" Click="OnContactNameOrder"/>
               <RadioButton x:Name="ContactLastName" GroupName="ContactNameOrder" Content="Last name first (Last, First)" Margin="0,3" Click="OnContactNameOrder"/>
+            </StackPanel>
+          </HeaderedContentControl>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="AiTab" Header="A_I" Tag="{StaticResource AiGlyph}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="136" MaxWidth="210"/>
+            <ColumnDefinition Width="3*"/>
+          </Grid.ColumnDefinitions>
+          <Border Padding="0,20,0,0" Classes="NavigationPane">
+            <StackPanel>
+              <RadioButton x:Name="ModelsNav" Theme="{StaticResource SettingsSubpage}" Content="Models" IsChecked="True"/>
+            </StackPanel>
+          </Border>
+          <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="Models" IsVisible="{Binding #ModelsNav.IsChecked}">
+            <StackPanel>
+              <TextBlock Classes="SectionTitle" Text="Embedding model"/>
+              <TextBlock FontWeight="SemiBold" Text="MiniLM (all-MiniLM-L6-v2)" TextWrapping="Wrap"/>
+              <TextBlock TextWrapping="Wrap" Margin="0,4,0,8">MiniLM compares text by meaning on your CPU. It works best in English. Your mail and searches stay on this computer.</TextBlock>
+              <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">Download from Hugging Face (23 MB). No account or separate app needed. Downloading the model does not enable semantic search. Removing it disables semantic search and deletes its saved indexes.</TextBlock>
+              <Button x:Name="SemanticSetup" Click="OnSemanticSetup" Content="Download MiniLM"/>
+              <ProgressBar x:Name="ModelProgress" IsVisible="False" Margin="0,8,0,0" Maximum="100" AutomationProperties.Name="MiniLM download"/>
+              <TextBlock x:Name="ModelStatus" Margin="0,4,0,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              <Border Classes="SectionDivider">
+                <TextBlock Classes="SectionTitle" Text="Mail search"/>
+              </Border>
+              <TextBlock TextWrapping="Wrap">Enable semantic search and choose which accounts to index in
+                <InlineUIContainer><HyperlinkButton Click="OnOpenMailSearch" Padding="0" Margin="0,0,0,-4">Mail &gt; Search</HyperlinkButton></InlineUIContainer>.</TextBlock>
             </StackPanel>
           </HeaderedContentControl>
         </Grid>

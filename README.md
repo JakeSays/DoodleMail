@@ -163,10 +163,11 @@ accounts whose name or email address contains `work` and every folder
 named `Archives` in those accounts. Both fields ignore case. To select a
 specific path, use `folder:"[Gmail]/Archives"`.
 
-Broader searches show one flat list with the account and folder path on each
-match. Copies in different folders remain separate. Select messages across
-folders to mark, copy, move, archive or delete them. Archive and Delete use
-each message's own account.
+Searches across folders show the folder name on the right of the Subject
+column. Searches across accounts also show the account name. Hover over the
+label for the full path. Copies in different folders remain separate.
+Select messages across folders to mark, copy, move, archive or delete them.
+Archive and Delete use each message's own account.
 
 Doodle Mail checks the local archive and IMAP caches first. In **Current folder**,
 it can skip IMAP search and sorting when the cache matches the last synchronized
@@ -243,7 +244,7 @@ Search options suggests the identifier from the `List-Id` header (for example,
 Select several messages to match any of their lists or senders. Review the
 suggestions before choosing **Search**.
 
-With [Search by meaning](#optional-ai-assistance) enabled, choose **Find related →
+With [semantic search](#optional-ai-assistance) enabled, choose **Find related →
 Semantically similar** on one message to find other cached mail about the same
 topic. Doodle Mail gives the selected message's new text more weight than
 quoted history. It uses the subject and preview as supporting clues or as
@@ -252,8 +253,8 @@ a fallback when a body is missing. It never downloads mail for this comparison.
 Choose **Settings → Mail → Search → Search syntax** to use
 **Gmail-style** (default) or **Outlook-style** queries across all accounts.
 By default, plain text searches the whole phrase in the subject, sender, or body.
-If you enable [Search by meaning](#optional-ai-assistance), quote the phrase
-or click the highlighted dog to use traditional search instead.
+If you enable [semantic search](#optional-ai-assistance), quote the phrase
+or choose **Keyword** from the search mode menu to use traditional search.
 Use `body:"release notes"` in either syntax to search only the message body.
 In traditional search, type part of an operator, such as `fi`, to see suggestions and examples.
 After the colon, try `is:` in Gmail syntax, `read:` in Outlook syntax, or
@@ -590,17 +591,27 @@ rather than designing an extension framework for a single client.
 
 ## Optional AI assistance
 
-**Search by meaning** is off by default. In **Settings → Mail → Search**,
-choose **Download and enable**. This downloads the
+**Semantic search** finds messages by meaning, even when they don't contain
+the exact words you searched for. It's off by default. In **Settings → AI →
+Models**, choose **Download MiniLM**. This downloads the
 [MiniLM sentence encoder and vocabulary](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
 (23 MB, Apache-2.0) from Hugging Face. Doodle Mail verifies both files and
-tries the model locally before enabling it. No account or separate service
-is needed. Choose **Remove and disable** on the same page to delete it.
+tries the model locally before installing it. No account or separate service
+is needed. Downloading the model does not turn on semantic search.
 
-Once enabled, type `repairing a leaky roof` and press **Enter**. The
-**barking dog** lights up automatically for plain text, even a single word.
-Quoted phrases like `"leaky roof"` and operators like `subject:roof` use
-traditional search. Click the dog to switch modes until you clear the box.
+Follow the **Mail > Search** link or go to **Settings → Mail → Search**.
+Check **Enable semantic search**, review which accounts to index and save.
+Turning it off pauses background indexing but keeps the model and saved
+indexes. **Remove MiniLM** under
+**AI → Models** also deletes the indexes. If you previously chose **Download
+and enable**, semantic search stays on until you turn it off.
+
+Once enabled, type `repairing a leaky roof`. The magnifying glass changes
+to a sparkle labeled **Semantic**. Press **Enter** to search. Short queries,
+quoted phrases like `"leaky roof"` and operators like `subject:roof` default
+to keyword search. Click the magnifying glass or sparkle to choose **Auto**,
+**Semantic** or **Keyword**, or press **Ctrl+Shift+S** in the search box.
+A lock marks your choice until you clear the box or return to **Auto**.
 
 The message list shows up to 20 closest matches in the selected scope.
 Matching words and phrases get a boost, but a message about replacing
@@ -654,22 +665,24 @@ Search runs on your CPU, works best in English and never sends the description
 to a server or downloads mail. Opening a result reads the message as usual.
 Searching large folders can take time, especially without a saved index.
 
-### Remembering search data across restarts
+### Semantic search indexing
 
-In **Settings → Mail → Search**, choose what to save for each account.
-**Local Folders** includes all POP3 mail. All three modes search the same
-cached text:
+In **Settings → Mail → Search**, select the accounts to index on this
+computer and save. **Local Folders** includes all POP3 mail. The first time
+you enable semantic search after a new installation, all listed accounts
+are preselected. Unchecked accounts search the same cached mail but keep
+vectors only in memory, so searches can take longer.
 
-- **Memory only** (default) saves no vectors to disk.
-- **Subjects and previews** saves one vector per distinct summary. Existing
-  indexes keep this setting. Allow roughly 60 MB per 100,000 summaries.
-- **Summaries and body passages** also saves a vector for each distinct
-  passage. Longer messages can add several vectors.
+Settings shows indexing progress and actual disk usage under each indexed
+account. Checked accounts save a vector for each distinct summary and
+cached body passage. A dash marks an existing index of subjects and
+previews only. Leave it unchanged to keep that index, or check the account
+and save to include body passages.
 
-Saved indexes build in the background at startup and when enabled. After
-each pass Doodle Mail checks for new cached mail once a minute. Completed
-batches survive a restart. You can search immediately: the search computes
-missing vectors as it goes. Settings shows progress and disk usage.
+When you enable semantic search and at each subsequent startup, Doodle Mail
+builds saved indexes in the background. After each pass it checks for new
+cached mail once a minute. Completed batches survive a restart.
+You can search immediately: the search computes missing vectors as it goes.
 Indexing never changes the separate offline download preference.
 
 Each SQLite file under `DoodleMail\SemanticIndex` stores hashes and numeric
@@ -679,11 +692,10 @@ Only currently available text contributes to the score. Changed text gets
 new vectors; old vectors, including those for deleted or evicted mail, can
 remain on disk until you remove the index.
 
-Switch to **Subjects and previews** to remove only the passage index, or
-**Memory only** to remove both indexes for one account. **Remove all search
-indexes** disables storage for every account. Changing storage clears the
-current search by meaning without deleting mail. Removing the model also
-removes all indexes.
+Uncheck an account and save to delete its index. **Remove all search
+indexes** immediately deletes every index. Changing indexed accounts
+clears the current semantic search without deleting mail. Removing the
+model also removes all indexes.
 
 ### Storage precision benchmark
 
@@ -856,6 +868,113 @@ ranker or runtime, review the exact artifacts, their dependencies, license
 texts, required notices and modification history. A local model can still
 be disallowed by organizational policy. Doodle Mail does not currently
 enforce an administrator-managed model allowlist.
+
+### Checking Windows AI readiness
+
+The standalone developer probe runs as an unpackaged x64 Native AOT
+executable, like the Windows desktop build. It needs the .NET 11 Native AOT
+build tools and an installed x64 Windows App Runtime 2.7.2 or compatible
+later 2.x release. It is not part of the solution or installer.
+
+```powershell
+dotnet publish tests\WindowsAiProbe -c Release -o artifacts\WindowsAiProbe
+.\artifacts\WindowsAiProbe\WindowsAiProbe.exe
+```
+
+With no arguments the probe reports process package identity and calls only
+`LanguageModel.GetReadyState()` for AI discovery. It does not request model
+setup, load a model, send a prompt or read mail. Exit code 0 means `Ready`,
+1 means Windows returned another state, and 2 means the probe could not
+complete the check.
+
+On Windows build 26310 with Windows App Runtime 2.7.2, the unpackaged probe
+returned `CapabilityMissing`. A copy with a temporary signed
+[external-location package](https://learn.microsoft.com/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps)
+and `systemAIModels` also returned `CapabilityMissing` with `MaxVersionTested`
+set to `10.0.26100.0`. Raising it to the [Windows AI minimum](https://learn.microsoft.com/windows/ai/apis/get-started)
+of `10.0.26226.0` returned `Ready` on the same PC. `MinVersion` stayed at
+`10.0.26100.0`. This confirms readiness for that package, not model access
+for the unpackaged desktop app or the quality of generated results.
+
+### Benchmarking Windows AI search interpretation
+
+The explicit `CompareWindowsInterpreter` test loads the ready Windows model
+once and starts a fresh context for each of the same 24 synthetic requests.
+It does not download a model, read mail or execute a search. The Windows
+[structured output API](https://learn.microsoft.com/windows/ai/apis/phi-silica-structured-output)
+does not support the `anyOf` alternatives in our filter schema. Unlike the
+llama.cpp benchmark, this run requested JSON without constraining generation.
+Both benchmarks reject invalid responses using the same local decoder.
+
+`CompareWindowsStructuredInterpreter` instead calls
+`GenerateStructuredJsonResponseAsync` with a simpler schema. Every filter
+has three strings: `kind`, `value` and `unit`. Local code rejects invalid
+combinations and converts the rest to the same typed search conditions.
+The structured API takes instructions and input together rather than a
+separate system prompt. Neither test retries rejected responses.
+
+On an Intel Core Ultra 7 268V running Windows build 26310, **AionInstruct
+2.1.2** matched **11/24** requests in both runs at temperature zero:
+3/6 English, 3/6 French, 2/6 Spanish and 3/6 German.
+
+| Output | New searches | Refinements | Invalid intents | Valid but missing a filter | Median | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unconstrained | 1/12 | 10/12 | 8 | 4 | 2.41 s | 4.86 s |
+| Structured | 3/12 | 8/12 | 6 | 6 | 3.62 s | 4.50 s |
+
+All structured responses parsed as JSON, but five had invalid date units
+and one had an incompatible filter shape. In all four languages the model
+missed at least one constraint or produced an invalid intent for both
+multi-filter requests. Timings include the first request but exclude model
+loading. These are single runs with different prompts and decoding rules.
+
+To reproduce with an approved local model, use a Windows SDK developer shell
+and a trusted test signing certificate whose subject matches the benchmark
+publisher (`CN=DoodleMail.WindowsAiProbe.Benchmark`). Set `$thumbprint` to
+its thumbprint. Use a clean test registration, not an existing installation.
+
+```powershell
+dotnet publish tests\WindowsAiProbe -c Release -p:ApplicationManifest=benchmark.manifest -o artifacts\IntentProbe
+Copy-Item src\DoodleMail.Desktop\Assets\Icons\doodle-mail-64.png artifacts\IntentProbe\logo.png
+MakeAppx.exe pack /d tests\WindowsAiProbe\Identity /nv /p artifacts\IntentProbe.msix
+SignTool.exe sign /fd SHA256 /sha1 $thumbprint artifacts\IntentProbe\WindowsAiProbe.exe artifacts\IntentProbe.msix
+Add-AppxPackage -Path (Resolve-Path artifacts\IntentProbe.msix) -ExternalLocation (Resolve-Path artifacts\IntentProbe) -ErrorAction Stop
+try {
+    $env:DOODLEMAIL_WINDOWS_AI_PROBE = (Resolve-Path artifacts\IntentProbe\WindowsAiProbe.exe).Path
+    dotnet test tests\DoodleMail.Storage.Tests --filter 'FullyQualifiedName=DoodleMail.Storage.Tests.SearchIntentBenchmark.CompareWindowsStructuredInterpreter' --logger 'console;verbosity=normal'
+} finally {
+    Remove-Item Env:\DOODLEMAIL_WINDOWS_AI_PROBE
+    Get-AppxPackage -Name DoodleMail.WindowsAiProbe.Benchmark | Remove-AppxPackage
+}
+```
+
+For the unconstrained run, substitute `CompareWindowsInterpreter` in the
+test filter. Remove any temporary test certificate and trust entry when finished.
+
+### Checking Windows AI embeddings
+
+To probe embeddings instead of interpreting search requests, replace the
+`dotnet test` line inside the registration block above with
+`& $env:DOODLEMAIL_WINDOWS_AI_PROBE --embeddings`. The probe uses fixed
+synthetic text and keeps vectors in memory only.
+
+On the same PC, AionInstruct 2.1.2 returned `Complete` for each call to
+`GenerateEmbeddingVectors`. Each vector contained 2,048 finite floats.
+
+| Input | Vectors | Raw bytes | Generation time |
+| --- | ---: | ---: | ---: |
+| Single word (first call) | 1 | 8,192 | 683 ms |
+| Search query | 6 | 49,152 | 201 ms |
+| 83-character passage | 20 | 163,840 | 201 ms |
+| Same passage repeated ten times | 200 | 1,638,400 | 331 ms |
+
+The query returned identical values and the same nonempty `VectorSpaceId`
+on repeat and after reopening the model in the same process. That does not
+establish compatibility across model updates. The output is a variable-length
+sequence, not the single normalized vector per passage that our index expects.
+MiniLM produces one 384-float vector (1,536 raw bytes) per passage. We did
+not assume that averaging Windows AI vectors preserves semantic similarity,
+so we did not index them or score retrieval quality.
 
 ### Ideas for later
 
@@ -1397,8 +1516,8 @@ OpenPGP signing does not encrypt the message.
 original body when nothing is selected. **Forward** lets you include the
 original text inline or attach the original message as an `.eml` file.
 
-Enter text in the title-bar search box and press **Enter** or click the
-magnifying glass to find messages by subject, sender, or body in the selected
+Enter text in the title-bar search box and press **Enter** to find
+messages by subject, sender, or body in the selected
 folder. Use **Filter** beside the sort control to choose **All**, **Unread**, or
 **Flagged**. The filter combines with the search text. Flagged means marked for
 follow-up; sorting by **Importance** uses the message's priority headers instead.

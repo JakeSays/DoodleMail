@@ -174,7 +174,8 @@ namespace DoodleMail.Desktop {
 				new SearchEntry ("Mail → Images and privacy → Website icons", "sender domain logos Google favicons", MailTab, SenderFavicons),
 				new SearchEntry ("Mail → Images and privacy → Remote images", "automatic download pictures allowed trusted domains hosts privacy block", MailTab, ImageHostName),
 				new SearchEntry ("Mail → Search → Search syntax", "folder query operators Gmail Outlook", MailTab, GmailSearch),
-				new SearchEntry ("Mail → Search → Search by meaning", "AI assistance semantic natural language local private model MiniLM download index storage embeddings", MailTab, SemanticSetup),
+				new SearchEntry ("AI → Models → MiniLM", "embedding model semantic search local private CPU download remove Hugging Face", AiTab, SemanticSetup),
+				new SearchEntry ("Mail → Search → Semantic search", "AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages", MailTab, SemanticHeading),
 				new SearchEntry ("Mail → Search → Offline search", "download small IMAP messages background cache size limit MiB account bodies", MailTab, DownloadForSearch),
 				new SearchEntry ("Mail → Search → Switch to Refine results when a search starts", "automatically show filters folder pane tab", MailTab, AutoShowRefinements),
 				new SearchEntry ("Mail → Search → Highlight color", "matching text search results magenta background", MailTab, ChooseSearchHighlight),
@@ -341,7 +342,7 @@ namespace DoodleMail.Desktop {
 			return [
 				YourAccounts, SignaturesNav, LanguageNav, AppearanceNav, NotificationsNav, AccessibilityNav, AboutNav,
 				MessageListNav, ReadingPaneNav, FolderPaneNav, ComposeNav, AttachmentsNav, CustomizeActionsNav, MessageHandlingNav,
-				MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, PeopleViewNav
+				MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, PeopleViewNav
 			];
 		}
 
@@ -433,6 +434,8 @@ namespace DoodleMail.Desktop {
 				page = entry.Target != AddAccountButton ? SignaturesNav : YourAccounts;
 			} else if (entry.Page == PeopleTab) {
 				page = PeopleViewNav;
+			} else if (entry.Page == AiTab) {
+				page = ModelsNav;
 			} else if (entry.Page == GeneralTab) {
 				if (entry.Target == AppearanceNav)
 					page = AppearanceNav;
@@ -468,7 +471,7 @@ namespace DoodleMail.Desktop {
 				else if (entry.Target == MediumDensity || entry.Target == GroupConversations || entry.Target == GroupThreads || entry.Target == SenderImages ||
 					entry.Target == PreviewChoice || entry.Target == SenderFirstChoice || entry.Target == DateHeaders)
 					page = MessageListNav;
-				else if (entry.Target == GmailSearch || entry.Target == SemanticSetup || entry.Target == AutoShowRefinements ||
+				else if (entry.Target == GmailSearch || entry.Target == SemanticHeading || entry.Target == AutoShowRefinements ||
 					entry.Target == ChooseSearchHighlight || entry.Target == DownloadForSearch)
 					page = MailSearchNav;
 				else
@@ -618,85 +621,145 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal event Action? SemanticStorageChanged;
 
-		readonly Dictionary<Guid, Action<string?>> indexLabels = [];
+		readonly Dictionary<Guid, (SemanticIndex Index, CheckBox Choice, TextBlock Details)> indexRows = [];
 
 		/// <summary>
 		/// Refreshes an account's disk usage and background progress without resetting
-		/// the open storage selector. Guid.Empty represents Local Folders.
+		/// its pending selection. Guid.Empty represents Local Folders.
 		/// </summary>
 		internal void ShowIndexProgress (Guid id, string? status)
 		{
-			if (indexLabels.TryGetValue (id, out var update))
-				update (status);
+			if (!indexRows.TryGetValue (id, out var row))
+				return;
+
+			var size = (row.Index.Size + row.Index.Bodies.Size) / 1_000_000.0;
+			var summary = row.Index.Storage == SemanticStorage.Summaries ? "Subjects and previews only. Check to include cached bodies. " : "";
+
+			row.Details.IsVisible = row.Index.Enabled;
+			row.Details.Text = $"{summary}{size:N2} MB" + (status == null ? "" : $" · {status}");
 		}
 
 		void ShowSemanticSetup ()
 		{
 			bool installed = File.Exists (SemanticModel.FilePath);
 
-			SemanticSetup.Content = installed ? "Remove and disable" : "Download and enable";
-			ModelStatus.Text = installed ? "Enabled. The barking dog lights up for natural language searches." : string.Empty;
+			SemanticSetup.Content = installed ? "Remove MiniLM" : "Download MiniLM";
+			ModelStatus.Text = installed ? "Installed on this computer." : "Not installed.";
 			ModelProgress.IsVisible = false;
+			EnableSemanticSearch.IsEnabled = installed;
+			EnableSemanticSearch.IsChecked = Preferences.User.CanSearchByMeaning (installed);
+			SearchModelStatus.Text = installed ? "Embedding model: MiniLM" : "Download MiniLM in AI settings to use semantic search.";
 			IndexSettings.IsVisible = installed;
+			IndexAccounts.IsEnabled = !Preferences.User.SuggestSemanticIndexes;
+		}
+
+		async void OnOpenAiModels (object? sender, RoutedEventArgs e)
+		{
+			if (!await CanLeavePage ())
+				return;
+
+			AiTab.IsSelected = true;
+			ModelsNav.IsChecked = true;
+			UpdateLayout ();
+			SemanticSetup.Focus ();
+			SemanticSetup.BringIntoView ();
+		}
+
+		async void OnOpenMailSearch (object? sender, RoutedEventArgs e)
+		{
+			if (!await CanLeavePage ())
+				return;
+
+			MailTab.IsSelected = true;
+			MailSearchNav.IsChecked = true;
+			UpdateLayout ();
+			SemanticHeading.Focus ();
+			SemanticHeading.BringIntoView ();
+		}
+
+		void OnEnableSemanticSearch (object? sender, RoutedEventArgs e)
+		{
+			if (Preferences.User.SuggestSemanticIndexes) {
+				IndexAccounts.IsEnabled = EnableSemanticSearch.IsChecked == true;
+				if (!indexRows.Values.Any (row => row.Index.Enabled)) {
+					foreach (var row in indexRows.Values)
+						row.Choice.IsChecked = EnableSemanticSearch.IsChecked;
+				}
+			}
+
+			EditSemanticSearch ();
+		}
+
+		static bool? IndexChoice (SemanticIndex index)
+		{
+			// Only an existing summary-only index can be mixed. New choices are always binary.
+			return index.Storage switch {
+				SemanticStorage.Memory => false,
+				SemanticStorage.Passages => true,
+				_ => null
+			};
+		}
+
+		void EditSemanticSearch ()
+		{
+			bool changed = indexRows.Values.Any (row => row.Choice.IsChecked != IndexChoice (row.Index));
+
+			RemoveAllIndexes.IsEnabled = !changed;
+			Edit ((Enabled: SemanticModel.SearchEnabled, Changed: false), (Enabled: EnableSemanticSearch.IsChecked == true, Changed: changed),
+				(p, value) => p.SetSearchByMeaning (value.Enabled), _ => {
+					ShowSemanticSetup ();
+					foreach (var row in indexRows.Values)
+						row.Choice.IsChecked = IndexChoice (row.Index);
+					RemoveAllIndexes.IsEnabled = true;
+				}, value => ApplySemanticSearch (value.Enabled, value.Changed));
+		}
+
+		void ApplySemanticSearch (bool enabled, bool changed)
+		{
+			if (!enabled || changed)
+				ClearingSemanticIndex?.Invoke ();
+
+			IndexAccounts.IsEnabled = true;
+			RemoveAllIndexes.IsEnabled = true;
+			IndexStatus.Text = null;
+
+			foreach (var (id, row) in indexRows) {
+				if (row.Choice.IsChecked is not bool selected || selected == IndexChoice (row.Index))
+					continue;
+
+				try {
+					row.Index.Storage = selected ? SemanticStorage.Passages : SemanticStorage.Memory;
+				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+					IndexStatus.Text = "Cannot change the search index: " + ex.Message;
+					row.Choice.IsChecked = IndexChoice (row.Index);
+				}
+
+				ShowIndexProgress (id, null);
+			}
+
+			SemanticStorageChanged?.Invoke ();
 		}
 
 		void AddIndexAccount (Guid? account, string label)
 		{
 			var index = SemanticIndex.ForAccount (account);
-			var panel = new DockPanel ();
-			var choice = new ComboBox {
-				Width = 264,
-				VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-				ItemsSource = new[] { "Memory only", "Subjects and previews", "Summaries and body passages" },
-				SelectedIndex = (int) index.Storage
-			};
-			var labels = new StackPanel { Spacing = 3, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+			var labels = new StackPanel { Spacing = 3 };
 			var details = new TextBlock { Classes = { "IndexDetails" }, TextWrapping = TextWrapping.Wrap };
+			var choice = new CheckBox { Content = labels, IsChecked = IndexChoice (index) };
 
-			Avalonia.Automation.AutomationProperties.SetName (choice, $"Search storage for {label}");
+			Avalonia.Automation.AutomationProperties.SetName (choice, $"Index {label} for semantic search");
 			labels.Children.Add (new TextBlock { Text = label, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
 			labels.Children.Add (details);
-			DockPanel.SetDock (choice, Dock.Right);
-			panel.Children.Add (choice);
-			panel.Children.Add (labels);
-			panel.SizeChanged += (_, e) => {
-				bool narrow = e.NewSize.Width < 480;
+			choice.Click += (_, _) => EditSemanticSearch ();
+			IndexAccounts.Children.Add (new Border { Classes = { "IndexAccount" }, Child = choice });
 
-				DockPanel.SetDock (choice, narrow ? Dock.Bottom : Dock.Right);
-				choice.Margin = narrow ? new Thickness (0, 8, 0, 0) : new Thickness (16, 0, 0, 0);
-				choice.Width = Math.Min (264, e.NewSize.Width);
-			};
-			IndexAccounts.Children.Add (new Border { Classes = { "IndexAccount" }, Child = panel });
-
-			indexLabels[account ?? Guid.Empty] = status => {
-				var size = (index.Size + index.Bodies.Size) / 1_000_000.0;
-
-				details.IsVisible = index.Enabled;
-				details.Text = status == null ? $"{size:N2} MB" : $"{size:N2} MB · {status}";
-			};
+			indexRows[account ?? Guid.Empty] = (index, choice, details);
 			ShowIndexProgress (account ?? Guid.Empty, null);
-
-			choice.SelectionChanged += (_, _) => {
-				if (choice.SelectedIndex < 0 || choice.SelectedIndex == (int) index.Storage)
-					return;
-
-				try {
-					ClearingSemanticIndex?.Invoke ();
-					index.Storage = (SemanticStorage) choice.SelectedIndex;
-					IndexStatus.Text = null;
-				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-					IndexStatus.Text = "Cannot change the search index: " + ex.Message;
-				} finally {
-					choice.SelectedIndex = (int) index.Storage;
-					ShowIndexProgress (account ?? Guid.Empty, null);
-					SemanticStorageChanged?.Invoke ();
-				}
-			};
 		}
 
 		void ShowIndexAccounts (IEnumerable<AccountRow> rows)
 		{
-			indexLabels.Clear ();
+			indexRows.Clear ();
 			IndexAccounts.Children.Clear ();
 			AddIndexAccount (null, "Local Folders (including POP3)");
 			foreach (var row in rows) {
@@ -735,10 +798,12 @@ namespace DoodleMail.Desktop {
 
 			if (File.Exists (SemanticModel.FilePath)) {
 				try {
+					Preferences.User.SetSearchByMeaning (false);
 					RemoveIndexes ();
 					File.Delete (SemanticModel.FilePath);
 					ShowSemanticSetup ();
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+					ShowSemanticSetup ();
 					ModelStatus.Text = "Cannot remove the model and search indexes: " + ex.Message;
 				}
 
@@ -759,15 +824,17 @@ namespace DoodleMail.Desktop {
 			ModelProgress.Value = 0;
 			ModelProgress.IsVisible = true;
 			ModelStatus.Text = "Connecting to Hugging Face...";
+			SearchModelStatus.Text = "Downloading MiniLM...";
 
 			try {
+				Preferences.User.PrepareSemanticModelDownload ();
 				await Task.Run (() => SemanticModel.InstallAsync (SemanticModel.FilePath, progress, request.Token), request.Token);
 			} catch (OperationCanceledException) {
 				error = "Download canceled or timed out.";
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException) {
-				error = "Cannot install the search model: " + ex.Message;
+				error = "Cannot install MiniLM: " + ex.Message;
 			} catch (Exception ex) when (SemanticModel.IsRuntimeError (ex)) {
-				error = "Cannot run the search model on this computer: " + ex.Message;
+				error = "Cannot run MiniLM on this computer: " + ex.Message;
 			} finally {
 				modelDownload = null;
 				ShowSemanticSetup ();

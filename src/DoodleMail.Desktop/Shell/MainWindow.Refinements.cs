@@ -345,7 +345,7 @@ namespace DoodleMail.Desktop {
 
 				if (natural.Topic.Length > 0) {
 					var topic = RefinementLabel (state.SimilarTo is { } example ? "Similar to: " + MessageListView.FormatListText (example.Entry.Subject) :
-						"By meaning: " + natural.Topic);
+						"Topic: " + natural.Topic);
 
 					topic.MaxWidth = 220;
 					ToolTip.SetTip (topic, topic.Text);

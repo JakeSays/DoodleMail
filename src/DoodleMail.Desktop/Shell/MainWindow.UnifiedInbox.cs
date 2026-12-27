@@ -116,6 +116,7 @@ namespace DoodleMail.Desktop {
 			var token = request.Token;
 
 			state.ListedFolders = folders.Length;
+			Messages.SetSearchFolders (folders.Select (folder => folder.Target).ToArray (), FolderTree.FolderLabel);
 			Messages.SetSelectableResult (null);
 
 			if (!state.PreserveViewport) {

@@ -50,7 +50,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Supplies a folder label only for results from a multi-folder search.
+		/// Supplies the full account and folder path for a search result's tooltip.
 		/// </summary>
 		public static readonly IValueConverter SearchPath = new FuncValueConverter<object, string?> (
 			static item => (item as SearchHit)?.Path);
@@ -322,10 +322,13 @@ namespace DoodleMail.Desktop {
 
 			row.Tag = message;
 
-			if (message is SearchHit hit)
+			if (message is SearchHit hit) {
 				row.SetValue (SearchTextBlock.HighlightsProperty, hit.Highlights);
-			else
+				row.SetValue (MessageSubjectPanel.LabelProperty, searchFolders.GetValueOrDefault (hit.Folder));
+			} else {
 				row.ClearValue (SearchTextBlock.HighlightsProperty);
+				row.ClearValue (MessageSubjectPanel.LabelProperty);
+			}
 
 			if (message is INotifyPropertyChanged notify) {
 				watchedRows[row] = notify;

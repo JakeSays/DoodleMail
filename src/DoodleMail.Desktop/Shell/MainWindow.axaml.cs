@@ -57,6 +57,7 @@ namespace DoodleMail.Desktop {
 		public MainWindow ()
 		{
 			InitializeComponent ();
+			searchMode = new SearchModeSession (SearchBox, ModePicker, Preferences.User.Get<SearchDetectionOptions> ("searchDetection"));
 			InitializeRefinements ();
 
 			PeopleWorkspace.ComposeRequested += ComposeToContact;
@@ -75,14 +76,12 @@ namespace DoodleMail.Desktop {
 			SearchBox.AddHandler (KeyDownEvent, OnSearchKey, RoutingStrategies.Tunnel);
 			SearchBox.PropertyChanged += OnSearchInputChanged;
 			SearchBox.LostFocus += (_, _) => CloseSearchSuggestions ();
-			SearchByMeaning.IsCheckedChanged += (_, _) => UpdateSearchHint (searchSyntax);
 			Deactivated += (_, _) => CloseSearchSuggestions ();
 			SearchPopup.Accepted += (_, suggestion) => AcceptSearchSuggestion (suggestion);
 			MessageArea.AddHandler (ContextRequestedEvent, OnMessageMenuOpening, RoutingStrategies.Tunnel);
 
 			WindowSizePreference.Attach (this, "mainWindowSize");
-			UpdateSearchHint (Preferences.User.SearchSyntax);
-			SearchByMeaning.IsVisible = File.Exists (SemanticModel.FilePath);
+			InitializeSearchMode ();
 
 			Messages.LoadColumnWidths ();
 			Messages.SetSortFolder (FolderSortPreference.Local (LocalMailbox.Inbox));
@@ -660,8 +659,8 @@ namespace DoodleMail.Desktop {
 
 			singleContextMessage = Messages.SelectedResult == null && Messages.SelectedCount == 1;
 			ContextFindRelated.IsEnabled = search?.Target == location && findingSimilar == null;
-			ContextFindByMeaning.IsEnabled = singleContextMessage && SearchByMeaning.IsVisible;
-			ToolTip.SetTip (ContextFindByMeaning, !SearchByMeaning.IsVisible ? "Enable Search by meaning in Settings > Mail > Search." :
+			ContextFindByMeaning.IsEnabled = singleContextMessage && ModePicker.IsVisible;
+			ToolTip.SetTip (ContextFindByMeaning, !ModePicker.IsVisible ? "Enable semantic search in Settings > Mail > Search." :
 				!singleContextMessage ? "Select one message to compare." : "Compare the subject, preview and cached body with other cached mail.");
 			contextMessage = row;
 			UpdateMarkContextActions ();
@@ -755,21 +754,6 @@ namespace DoodleMail.Desktop {
 			ShowSettings (this, false);
 		}
 
-		void UpdateSearchHint (SearchSyntax syntax)
-		{
-			if (searchSyntax != syntax) {
-				searchSyntax = syntax;
-				UpdateSearchMode ();
-			}
-
-			CloseSearchSuggestions ();
-
-			SearchBox.PlaceholderText = SearchByMeaning.IsChecked == true ? "Describe the mail you're looking for" : "Search mail";
-			ToolTip.SetTip (SearchBox, SearchByMeaning.IsChecked == true ?
-				"Try 'unread emails from Jeff last month about roof repairs'. Press Enter to search cached mail, then remove any unwanted filters." :
-				$"Type a word or phrase, use Tab to complete a {syntax}-style operator or value, or open Search options.");
-		}
-
 		void ShowSettings (Window owner, bool signatures)
 		{
 			ShowSettings (owner, owner is ComposerWindow composer ? settings => settings.ShowComposerMailSettings (signatures, composer.SendingAccountId) : null);
@@ -827,12 +811,11 @@ namespace DoodleMail.Desktop {
 				};
 
 				await settings.ShowDialog<bool?> (owner);
-				SearchByMeaning.IsVisible = File.Exists (SemanticModel.FilePath);
-				if (!SearchByMeaning.IsVisible) {
-					if (SearchByMeaning.IsChecked == true || search?.Query.Description != null)
-						OnClearSearch (this, new RoutedEventArgs ());
-				}
-				UpdateSearchMode ();
+				ModePicker.IsVisible = SemanticModel.SearchEnabled;
+				if (!ModePicker.IsVisible && (searchMode.Semantic || search?.Query.Description != null))
+					OnClearSearch (this, new RoutedEventArgs ());
+
+				UpdateSearchHint (searchSyntax);
 
 				if (PeopleWorkspace.IsVisible)
 					PeopleWorkspace.ShowAccounts (book, null);

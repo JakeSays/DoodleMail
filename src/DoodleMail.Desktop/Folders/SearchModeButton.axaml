@@ -1,0 +1,92 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<Button x:Class="DoodleMail.Desktop.SearchModeButton" x:ClassModifier="internal"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Theme="{StaticResource EditorToolbarButton}" Padding="0" MinHeight="0" Height="24"
+        VerticalAlignment="Center" AutomationProperties.HelpText="{Binding $self.(ToolTip.Tip)}">
+  <Button.Flyout>
+    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+      <MenuItem x:Name="Automatic" Header="Auto (detect for me)" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
+      <MenuItem x:Name="Semantic" Header="Semantic: search by meaning" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
+      <MenuItem x:Name="Keyword" Header="Keyword: use search syntax" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
+    </MenuFlyout>
+  </Button.Flyout>
+  <Button.Styles>
+    <Style Selector="Grid.motion Border#Tint, Grid.motion PathIcon#Lens, Grid.motion PathIcon#Sparkle">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.16"/>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Grid.motion StackPanel#Caption">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.16"/>
+          <DoubleTransition Property="MaxWidth" Duration="0:0:0.16"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Grid.motion.loading Panel#Pulse">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="INFINITE">
+          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+          <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.6"/></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Border#Tint">
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="Background" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Grid.pill Border#Tint"><Setter Property="Opacity" Value="0.09"/></Style>
+    <Style Selector="Grid.semantic Border#Tint">
+      <Setter Property="Opacity" Value="0.14"/>
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Grid.pill Border#Outline">
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+    </Style>
+    <Style Selector="PathIcon#Lens, Grid.semantic PathIcon#Sparkle">
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
+    </Style>
+    <Style Selector="Grid.semantic PathIcon#Lens, Grid#Chip:not(.semantic) PathIcon#Sparkle">
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="RenderTransform" Value="scale(0.9)"/>
+    </Style>
+    <Style Selector="StackPanel#Caption">
+      <Setter Property="MaxWidth" Value="0"/>
+      <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Grid.pill StackPanel#Caption">
+      <Setter Property="MaxWidth" Value="120"/>
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Grid.semantic TextBlock#Label">
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+    </Style>
+  </Button.Styles>
+  <Grid x:Name="Chip">
+    <Border x:Name="Tint" CornerRadius="12"/>
+    <Border x:Name="Outline" CornerRadius="12" BorderThickness="1"/>
+    <StackPanel Orientation="Horizontal" Margin="7,0" VerticalAlignment="Center">
+      <Panel Width="16" Height="16">
+        <PathIcon x:Name="Lens" Data="{StaticResource Search}"/>
+        <Panel x:Name="Pulse">
+          <PathIcon x:Name="Sparkle" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                    Data="M6,2 Q6.9,8.1 12,9 Q6.9,10 6,16 Q5,10 0,9 Q5,8.1 6,2 Z M12.5,0 Q13,3 16,3.5 Q13,4 12.5,7 Q12,4 9,3.5 Q12,3 12.5,0 Z"/>
+        </Panel>
+      </Panel>
+      <StackPanel x:Name="Caption" Orientation="Horizontal" Spacing="4" ClipToBounds="True">
+        <TextBlock x:Name="Label" Margin="4,0,0,0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Path x:Name="LockGlyph" Width="10" Height="12" VerticalAlignment="Center" StrokeThickness="1.2"
+              Stroke="{Binding #Label.Foreground}" Data="M1,5 H9 V11 H1 Z M2.5,5 V3 A2.5,2.5 0 0 1 7.5,3 V5"/>
+        <Path Theme="{StaticResource ToolbarMenuChevron}" Stroke="{Binding #Label.Foreground}" Margin="0"/>
+      </StackPanel>
+    </StackPanel>
+    <TextBlock x:Name="Announcement" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite"/>
+  </Grid>
+</Button>

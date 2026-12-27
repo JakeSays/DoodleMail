@@ -558,6 +558,7 @@ namespace DoodleMail.Desktop {
 	[JsonSerializable (typeof (MailTypography))]
 	[JsonSerializable (typeof (MailSignature[]))]
 	[JsonSerializable (typeof (SavedSearch[]))]
+	[JsonSerializable (typeof (SearchDetectionOptions))]
 	[JsonSerializable (typeof (FolderSortPreference.SavedSort))]
 	[JsonSerializable (typeof (WindowDimensions))]
 	[JsonSerializable (typeof (MessageColumnWidths))]
@@ -800,6 +801,63 @@ namespace DoodleMail.Desktop {
 
 				Set ("searchSyntax", value.ToString ());
 			}
+		}
+
+		/// <summary>
+		/// Checks whether foreground search and background indexing may use the local embedding model.
+		/// </summary>
+		/// <remarks>
+		/// Before model management was separate, installing MiniLM explicitly enabled search.
+		/// New downloads save an opt-out before publishing the model. Unreadable settings never grant consent.
+		/// </remarks>
+		/// <param name="modelInstalled">Whether the local embedding model is installed.</param>
+		internal bool CanSearchByMeaning (bool modelInstalled)
+		{
+			if (!modelInstalled)
+				return false;
+
+			try {
+				if (!Load ().TryGetPropertyValue ("searchByMeaning", out var value))
+					return true;
+
+				return value?.Deserialize (PreferencesJson.Default.Boolean) == true;
+			} catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) {
+				Trace.TraceWarning ("Cannot read Doodle Mail setting searchByMeaning: {0}", ex.Message);
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Records an opt-out before installing the model. Only a first download offers
+		/// to index all accounts when the user enables semantic search.
+		/// </summary>
+		internal void PrepareSemanticModelDownload ()
+		{
+			Update (edit => {
+				if (!edit.Load ().ContainsKey ("searchByMeaning"))
+					edit.Set ("suggestSemanticIndexes", true);
+
+				edit.Set ("searchByMeaning", false);
+			});
+		}
+
+		/// <summary>
+		/// Gets whether to preselect accounts for the first search opt-in. This does not authorize indexing.
+		/// </summary>
+		internal bool SuggestSemanticIndexes => Get<bool> ("suggestSemanticIndexes") && Get<bool?> ("searchByMeaning") == false;
+
+		/// <summary>
+		/// Saves the search opt-in and retires the first-use suggestion, even if no accounts were selected.
+		/// </summary>
+		internal void SetSearchByMeaning (bool enabled)
+		{
+			if (batch == null) {
+				Update (edit => edit.SetSearchByMeaning (enabled));
+				return;
+			}
+
+			batch.Remove ("suggestSemanticIndexes");
+			Set ("searchByMeaning", enabled);
 		}
 
 		/// <summary>

@@ -222,6 +222,17 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		[Test]
+		public void SearchDetectionOptionsCanTuneTheMinimumWithoutChangingOtherDefaults ()
+		{
+			File.WriteAllText (path, """{"searchDetection":{"minimumWords":4,"debounceMilliseconds":250}}""");
+			var mode = new SearchInputMode (new Preferences (path).Get<SearchDetectionOptions> ("searchDetection"));
+
+			Assert.That (mode.Delay, Is.EqualTo (TimeSpan.FromMilliseconds (250)));
+			Assert.That (mode.ByMeaning ("find missing invoices", SearchSyntax.Gmail, true), Is.False);
+			Assert.That (mode.ByMeaning ("find missing invoices today", SearchSyntax.Gmail, true), Is.True);
+		}
+
+		[Test]
 		public void FolderSearchSyntaxDefaultsToGmailAndPersistsTheSavedChoice ()
 		{
 			var preferences = new Preferences (path);
@@ -232,6 +243,66 @@ namespace DoodleMail.Storage.Tests {
 
 			preferences.Set ("searchSyntax", "Unknown");
 			Assert.That (new Preferences (path).SearchSyntax, Is.EqualTo (SearchSyntax.Gmail));
+		}
+
+		/// <summary>
+		/// Existing downloads included consent. New downloads record a separate choice
+		/// before installation, and no saved choice can make a missing model available.
+		/// </summary>
+		[Test]
+		public void SearchByMeaningRequiresAnInstalledModelAndHonorsOptOut ()
+		{
+			var preferences = new Preferences (path);
+
+			Assert.That (preferences.CanSearchByMeaning (false), Is.False);
+			Assert.That (preferences.CanSearchByMeaning (true), Is.True);
+			Assert.That (preferences.SuggestSemanticIndexes, Is.False);
+
+			preferences.SetSearchByMeaning (false);
+			Assert.That (new Preferences (path).CanSearchByMeaning (true), Is.False);
+			Assert.That (preferences.SuggestSemanticIndexes, Is.False);
+
+			preferences.Update (edit => edit.SetSearchByMeaning (true));
+			Assert.That (new Preferences (path).CanSearchByMeaning (true), Is.True);
+			Assert.That (preferences.CanSearchByMeaning (false), Is.False);
+			Assert.That (preferences.DownloadForSearch, Is.False);
+		}
+
+		/// <summary>
+		/// Retrying a download or reopening Settings still offers indexing. Once the user
+		/// saves their choices, even an entirely memory-only setup must survive reactivation.
+		/// </summary>
+		[Test]
+		public void OnlyTheFirstSearchOptInSuggestsIndexingAllAccounts ()
+		{
+			var preferences = new Preferences (path);
+
+			preferences.PrepareSemanticModelDownload ();
+			preferences.PrepareSemanticModelDownload ();
+			Assert.That (preferences.CanSearchByMeaning (true), Is.False);
+			Assert.That (new Preferences (path).SuggestSemanticIndexes, Is.True);
+
+			preferences.Update (edit => edit.SetSearchByMeaning (true));
+			Assert.That (preferences.SuggestSemanticIndexes, Is.False);
+			preferences.SetSearchByMeaning (false);
+			Assert.That (preferences.SuggestSemanticIndexes, Is.False);
+
+			preferences.PrepareSemanticModelDownload ();
+			Assert.That (preferences.SuggestSemanticIndexes, Is.False);
+		}
+
+		/// <summary>
+		/// A broken setting must not be mistaken for consent from an earlier installation.
+		/// </summary>
+		[TestCase ("{\"searchByMeaning\":\"yes\"}")]
+		[TestCase ("{\"searchByMeaning\":null}")]
+		[TestCase ("{")]
+		public void InvalidSearchConsentDisablesTheInstalledModel (string settings)
+		{
+			File.WriteAllText (path, settings);
+
+			Assert.That (new Preferences (path).CanSearchByMeaning (true), Is.False);
+			Assert.That (File.ReadAllText (path), Is.EqualTo (settings));
 		}
 
 		[Test]

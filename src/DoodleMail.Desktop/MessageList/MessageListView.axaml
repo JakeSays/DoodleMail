@@ -131,15 +131,18 @@
 
     <!-- Subject and preview snippet; the view's preview classes choose the arrangement. -->
     <DataTemplate x:Key="SubjectWithPreview" x:DataType="storage:IMessageListItem">
-      <Grid RowDefinitions="Auto,Auto" VerticalAlignment="Center">
-        <DockPanel Classes="preview" VerticalAlignment="Center">
-          <local:SearchTextBlock Classes="subject" Field="SubjectContains" SourceText="{Binding Subject, Converter={x:Static local:MessageListView.ListText}}" TextTrimming="CharacterEllipsis"/>
-          <local:SearchTextBlock Classes="snippet" Field="BodyContains" SourceText="{Binding Preview, Converter={x:Static local:MessageListView.ListText}}"/>
-        </DockPanel>
-        <TextBlock Grid.Row="1" FontSize="{DynamicResource ListSecondarySize}" Opacity=".8" TextTrimming="CharacterEllipsis"
-                   Text="{Binding Converter={x:Static local:MessageListView.SearchPath}}" ToolTip.Tip="{Binding $self.Text}"
-                   IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-      </Grid>
+      <local:MessageSubjectPanel VerticalAlignment="Center">
+        <local:SearchTextBlock Classes="subject" Field="SubjectContains" SourceText="{Binding Subject, Converter={x:Static local:MessageListView.ListText}}" TextTrimming="CharacterEllipsis"/>
+        <local:SearchTextBlock Classes="snippet" Field="BodyContains" SourceText="{Binding Preview, Converter={x:Static local:MessageListView.ListText}}"/>
+        <Border Classes="folderPill" Margin="6,0,0,0" Padding="7,0" CornerRadius="20"
+                VerticalAlignment="Center" Background="{DynamicResource ControlAltFillColorTertiaryBrush}"
+                ToolTip.Tip="{Binding Converter={x:Static local:MessageListView.SearchPath}}"
+                IsVisible="{Binding #FolderLabel.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock x:Name="FolderLabel" Text="{Binding $parent[ListBoxItem].(local:MessageSubjectPanel.Label)}"
+                     AutomationProperties.Name="{Binding Converter={x:Static local:MessageListView.SearchPath}}"
+                     FontSize="{DynamicResource ListSecondarySize}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/>
+        </Border>
+      </local:MessageSubjectPanel>
     </DataTemplate>
 
     <DataTemplate x:Key="Card" x:DataType="storage:IMessageListItem">
@@ -270,9 +273,6 @@
     <Style Selector="ListBoxItem.struck TextBlock.subject">
       <Setter Property="TextDecorations" Value="Strikethrough"/>
     </Style>
-    <Style Selector="DockPanel.preview TextBlock.subject">
-      <Setter Property="DockPanel.Dock" Value="Top"/>
-    </Style>
     <Style Selector="TextBlock.snippet" x:DataType="storage:IMessageListItem">
       <Setter Property="FontSize" Value="{DynamicResource ListSecondarySize}"/>
       <Setter Property="FontWeight" Value="Normal"/>
@@ -284,8 +284,8 @@
       <Setter Property="Foreground" Value="{Binding $parent[ListBoxItem].Foreground}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
-    <Style Selector="local|MessageListView.previewInline DockPanel.preview TextBlock.subject">
-      <Setter Property="DockPanel.Dock" Value="Left"/>
+    <Style Selector="local|MessageListView.previewInline local|MessageSubjectPanel">
+      <Setter Property="Inline" Value="True"/>
     </Style>
     <Style Selector="local|MessageListView.previewInline TextBlock.snippet">
       <Setter Property="Margin" Value="8,0,0,0"/>
@@ -576,6 +576,16 @@
       </Grid>
     </DockPanel>
     <StackPanel x:Name="RefinementBar" Grid.Row="1" IsVisible="False" Margin="6,0,6,4">
+      <Grid x:Name="ModeRecovery" IsVisible="False" ColumnDefinitions="*,Auto" Margin="0,2">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="RecoveryText" TextTrimming="CharacterEllipsis" FontSize="12"/>
+          <HyperlinkButton x:Name="ChangeResultMode" Padding="0" MinHeight="0" HorizontalAlignment="Left" FontSize="12"/>
+        </StackPanel>
+        <Button x:Name="DismissRecovery" Grid.Column="1" Theme="{StaticResource EditorToolbarButton}" Padding="6"
+                VerticalAlignment="Top" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss search mode suggestion">
+          <Path Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" Data="M1,1 L11,11 M11,1 L1,11"/>
+        </Button>
+      </Grid>
       <DockPanel>
         <Button x:Name="RefineButton" Classes="bar" DockPanel.Dock="Right" ToolTip.Tip="Show or hide search filters">
           <StackPanel Orientation="Horizontal" Spacing="5">

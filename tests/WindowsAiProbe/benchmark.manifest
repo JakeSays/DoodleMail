@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="1.0.0.0" name="DoodleMail.WindowsAiProbe.Benchmark" />
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <msix xmlns="urn:schemas-microsoft-com:msix.v1" publisher="CN=DoodleMail.WindowsAiProbe.Benchmark"
+        packageName="DoodleMail.WindowsAiProbe.Benchmark" applicationId="Probe" />
+</assembly>

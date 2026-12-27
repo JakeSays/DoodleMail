@@ -377,11 +377,11 @@ namespace DoodleMail.Desktop {
 
 		void OnSearchKey (object? sender, KeyEventArgs e)
 		{
-			if (SearchByMeaning.IsChecked != true && OnSearchSuggestionKey (e))
+			if (searchMode.HandleKey (e) || !searchMode.Semantic && OnSearchSuggestionKey (e))
 				return;
 
 			if (e.Key == Key.Enter)
-				OnSearch (SearchBox, e);
+				SubmitSearch ();
 			else if (e.Key == Key.Escape)
 				OnClearSearch (SearchBox, e);
 			else
@@ -412,13 +412,6 @@ namespace DoodleMail.Desktop {
 			OpenSearchOptions (SearchBox.Text ?? string.Empty);
 		}
 
-		void OnSearchByMeaning (object? sender, RoutedEventArgs e)
-		{
-			searchMode.Override = SearchByMeaning.IsChecked == true;
-			SearchBox.Focus ();
-			SearchBox.CaretIndex = SearchBox.Text?.Length ?? 0;
-		}
-
 		async void OpenSearchOptions (string text, FolderSearchOptions? seed = null)
 		{
 			var target = location;
@@ -447,23 +440,25 @@ namespace DoodleMail.Desktop {
 
 			SearchBox.Focus ();
 
-			if (!string.IsNullOrWhiteSpace (SearchBox.Text))
-				OnSearch (sender, e);
+			if (!string.IsNullOrWhiteSpace (SearchBox.Text)) {
+				searchMode.Evaluate ();
+				SubmitSearch ();
+			}
 		}
 
-		void OnSearch (object? sender, RoutedEventArgs e)
+		void SubmitSearch ()
 		{
 			var text = (SearchBox.Text ?? string.Empty).Trim ();
 
 			CloseSearchSuggestions ();
 
 			if (text.Length == 0) {
-				OnClearSearch (sender, e);
+				OnClearSearch (SearchBox, new RoutedEventArgs ());
 
 				return;
 			}
 
-			bool semantic = SearchByMeaning.IsChecked == true;
+			bool semantic = searchMode.Semantic;
 
 			StartSortedList (text, submittedSyntax: searchSyntax, byMeaning: semantic,
 				similarTo: semantic && search?.Text == text ? search.SimilarTo : null);
@@ -600,6 +595,8 @@ namespace DoodleMail.Desktop {
 			};
 
 			BeginRefinements (text.Length != 0 && (query.CanMatch || semantic), sameSearch, area.Scope);
+			ShowModeRecovery (state);
+			UpdateSearchActivity ();
 
 			if (!query.CanMatch) {
 				reading?.Cancel ();
@@ -607,6 +604,7 @@ namespace DoodleMail.Desktop {
 				Messages.SetSelectableResult (null);
 				Body.ShowEmpty ();
 				state.Busy = false;
+				UpdateSearchActivity ();
 				Status.Text = state.Combined ? "No matches in this scope." : "No matches in this folder.";
 				Messages.SetSearchFeedback (Status.Text);
 				UpdateFilingButtons ();

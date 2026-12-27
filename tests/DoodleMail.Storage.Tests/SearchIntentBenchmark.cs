@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -35,6 +36,45 @@ namespace DoodleMail.Storage.Tests {
 			Example: refine: just the past four weeks
 			{"action":"refine","topic":"","filters":[{"kind":"within","value":4,"unit":"week"}]}
 			""";
+
+		const string StructuredInstructions = """
+			Convert the user's mail request to one JSON object. Copy the supplied action (search or refine).
+			Keep only the literal topic in the original language, or an empty string if none.
+			For refine return only new or corrected filters, always with an empty topic. Do not repeat prior filters.
+			Include one filter per requested constraint. All filter fields are strings.
+			For from and to use the literal sender or recipient name. For read, flagged and attachments
+			use "true" or "false" (unread means read is "false"). Set unit to "none" for these filters.
+			For within use a positive count in digits for a rolling duration.
+			For calendar use "previous" for last period or "current" for this period.
+			For both date filters use day, week, month or year as the unit. Never invent dates, names or filters.
+			Example: search: messages to Tom about gardening
+			{"action":"search","topic":"gardening","filters":[{"kind":"to","value":"Tom","unit":"none"}]}
+			Example: refine: just the past four weeks
+			{"action":"refine","topic":"","filters":[{"kind":"within","value":"4","unit":"week"}]}
+			""";
+
+		const string StructuredSchema = """
+			{
+			  "type":"object",
+			  "properties":{
+			    "action":{"type":"string","enum":["search","refine"]},
+			    "topic":{"type":"string"},
+			    "filters":{"type":"array","items":{
+			      "type":"object",
+			      "properties":{
+			        "kind":{"type":"string","enum":["from","to","read","flagged","attachments","within","calendar"]},
+			        "value":{"type":"string"},
+			        "unit":{"type":"string","enum":["none","day","week","month","year"]}
+			      },
+			      "required":["kind","value","unit"]
+			    }}
+			  },
+			  "required":["action","topic","filters"]
+			}
+			""";
+
+		sealed record StructuredFilter (string Kind, string Value, string Unit);
+		sealed record StructuredIntent (SearchAction Action, string Topic, StructuredFilter[] Filters);
 
 		static readonly DateOnly today = new DateOnly (2026, 12, 26);
 		static readonly JsonSerializerOptions json = new JsonSerializerOptions {
@@ -92,6 +132,41 @@ namespace DoodleMail.Storage.Tests {
 			return intent;
 		}
 
+		static SearchIntent.Condition DecodeFilter (StructuredFilter filter)
+		{
+			return filter switch {
+				("from", var name, "none") => new SearchIntent.From (name),
+				("to", var name, "none") => new SearchIntent.To (name),
+				("read", "true" or "false", "none") => new SearchIntent.Read (filter.Value == "true"),
+				("flagged", "true" or "false", "none") => new SearchIntent.Flagged (filter.Value == "true"),
+				("attachments", "true" or "false", "none") => new SearchIntent.Attachments (filter.Value == "true"),
+				("within", var value, var unit) when int.TryParse (value, NumberStyles.None, CultureInfo.InvariantCulture, out int count) =>
+					new SearchIntent.Within (count, DecodeUnit (unit)),
+				("calendar", "current" or "previous", var unit) => new SearchIntent.Calendar (DecodeUnit (unit), filter.Value == "previous"),
+				_ => throw new FormatException ("Invalid structured filter.")
+			};
+		}
+
+		static SearchUnit DecodeUnit (string unit)
+		{
+			return unit switch {
+				"day" => SearchUnit.Day,
+				"week" => SearchUnit.Week,
+				"month" => SearchUnit.Month,
+				"year" => SearchUnit.Year,
+				_ => throw new FormatException ("Invalid date unit.")
+			};
+		}
+
+		static SearchIntent DecodeStructured (string content)
+		{
+			var result = JsonSerializer.Deserialize<StructuredIntent> (content, json) ?? throw new JsonException ("Missing intent.");
+			var intent = new SearchIntent (result.Action, result.Topic, result.Filters.Select (DecodeFilter).ToArray ());
+
+			intent.Format (SearchSyntax.Gmail, today);
+			return intent;
+		}
+
 		static JsonNode IntentSchema ()
 		{
 			// llama.cpp generates fields in schema order. Choose the discriminator
@@ -134,6 +209,26 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// Verifies that the uniform Windows filter shape still enforces the typed search rules.
+		/// </summary>
+		[Test]
+		public void StructuredFiltersRequireCompatibleValuesAndUnits ()
+		{
+			var intent = DecodeStructured ("""
+				{"action":"search","topic":"cameras","filters":[{"kind":"from","value":"Pat","unit":"none"},
+				{"kind":"calendar","value":"previous","unit":"month"},{"kind":"read","value":"false","unit":"none"}]}
+				""");
+
+			Assert.That (intent.Filters, Is.EqualTo (new SearchIntent.Condition[] {
+				new SearchIntent.From ("Pat"), new SearchIntent.Calendar (SearchUnit.Month, true), new SearchIntent.Read (false)
+			}));
+			Assert.Throws<FormatException> (() => DecodeStructured ("""{"action":"search","topic":"","filters":[{"kind":"from","value":"Pat","unit":"year"}]}"""));
+			Assert.Throws<FormatException> (() => DecodeStructured ("""{"action":"refine","topic":"","filters":[{"kind":"read","value":"no","unit":"none"}]}"""));
+			Assert.Throws<FormatException> (() => DecodeStructured ("""{"action":"refine","topic":"","filters":[{"kind":"within","value":"0","unit":"week"}]}"""));
+			Assert.Throws<JsonException> (() => DecodeStructured ("""{"action":"refine","topic":"","filters":[{"kind":"read","value":"true","unit":"none","raw":"is:read"}]}"""));
+		}
+
+		/// <summary>
 		/// Measures exact intent matches, invalid responses and elapsed request time
 		/// against one locally loaded model. Includes the first request in the timings.
 		/// Constrain generation to the same schema used to validate the returned intent.
@@ -143,8 +238,90 @@ namespace DoodleMail.Storage.Tests {
 		{
 			using var client = new HttpClient (new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
 			var schema = IntentSchema ();
+
+			await CompareInterpreter (Decode, async input => {
+				var request = new {
+					messages = new[] { new { role = "system", content = Instructions }, new { role = "user", content = input } },
+					temperature = 0, seed = 42, max_tokens = 160,
+					response_format = new { type = "json_schema", json_schema = new { name = "mail_search", strict = true, schema } }
+				};
+				using var response = await client.PostAsJsonAsync ("http://127.0.0.1:18451/v1/chat/completions", request);
+
+				response.EnsureSuccessStatusCode ();
+				var result = await response.Content.ReadFromJsonAsync<JsonElement> ();
+
+				return result.GetProperty ("choices")[0].GetProperty ("message").GetProperty ("content").GetString ();
+			});
+		}
+
+		/// <summary>
+		/// Runs the synthetic requests through a registered Windows AI probe. The
+		/// model is loaded once, but each request starts with a fresh context.
+		/// </summary>
+		[Test, Explicit ("Requires a signed, registered Windows AI probe and a ready local language model.")]
+		public Task CompareWindowsInterpreter ()
+		{
+			return RunWindowsInterpreter (Instructions, null, Decode);
+		}
+
+		/// <summary>
+		/// Constrains Windows AI generation to a uniform filter schema and scores the
+		/// locally validated conditions against the same synthetic requests.
+		/// </summary>
+		[Test, Explicit ("Requires a signed, registered Windows AI probe and a ready local language model.")]
+		public Task CompareWindowsStructuredInterpreter ()
+		{
+			return RunWindowsInterpreter (StructuredInstructions, StructuredSchema, DecodeStructured);
+		}
+
+		static async Task RunWindowsInterpreter (string instructions, string? schema, Func<string, SearchIntent> decode)
+		{
+			var path = Environment.GetEnvironmentVariable ("DOODLEMAIL_WINDOWS_AI_PROBE");
+
+			if (string.IsNullOrEmpty (path) || !Path.IsPathFullyQualified (path))
+				throw new InvalidOperationException ("Set DOODLEMAIL_WINDOWS_AI_PROBE to the full path of the registered probe.");
+
+			var info = new ProcessStartInfo (path, "--search-intent") {
+				UseShellExecute = false,
+				RedirectStandardInput = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true
+			};
+			using var probe = Process.Start (info) ?? throw new InvalidOperationException ("Could not start Windows AI probe.");
+			var diagnostics = probe.StandardError.ReadToEndAsync ();
+			using var timeout = new CancellationTokenSource (TimeSpan.FromMinutes (5));
+
+			try {
+				var model = await probe.StandardOutput.ReadLineAsync (timeout.Token);
+
+				if (model == null)
+					throw new EndOfStreamException ("Windows AI probe exited before loading the model.");
+
+				TestContext.Progress.WriteLine (model);
+				await probe.StandardInput.WriteLineAsync (JsonSerializer.Serialize (new { instructions, schema }));
+				await CompareInterpreter (decode, async input => {
+					await probe.StandardInput.WriteLineAsync (JsonSerializer.Serialize (input));
+					var line = await probe.StandardOutput.ReadLineAsync (timeout.Token);
+
+					return JsonSerializer.Deserialize<string> (line ?? throw new EndOfStreamException ("Windows AI probe exited early."));
+				});
+
+				probe.StandardInput.Close ();
+				await probe.WaitForExitAsync (timeout.Token);
+				Assert.That (probe.ExitCode, Is.Zero);
+			} finally {
+				if (!probe.HasExited)
+					probe.Kill ();
+
+				TestContext.Progress.Write (await diagnostics);
+			}
+		}
+
+		static async Task CompareInterpreter (Func<string, SearchIntent> decode, Func<string, Task<string?>> generate)
+		{
 			var times = new List<double> ();
 			int total = 0, baseline = 0, correct = 0, invalid = 0;
+			int refinements = 0, refined = 0, missingFilters = 0;
 
 			foreach (var (language, requests) in samples) {
 				int hits = 0, parsed = 0;
@@ -152,19 +329,13 @@ namespace DoodleMail.Storage.Tests {
 				foreach (var (text, expected, prior) in Cases (language, requests)) {
 					var context = prior == null ? "" : "Previous: " + JsonSerializer.Serialize (prior, json) + "\n";
 					var input = context + expected.Action.ToString ().ToLowerInvariant () + ": " + text;
-					var request = new {
-						messages = new[] { new { role = "system", content = Instructions }, new { role = "user", content = input } },
-						temperature = 0, seed = 42, max_tokens = 160,
-						response_format = new { type = "json_schema", json_schema = new { name = "mail_search", strict = true, schema } }
-					};
 					var watch = Stopwatch.StartNew ();
-					using var response = await client.PostAsJsonAsync ("http://127.0.0.1:18451/v1/chat/completions", request);
-
-					response.EnsureSuccessStatusCode ();
-					var result = await response.Content.ReadFromJsonAsync<JsonElement> ();
-					var content = result.GetProperty ("choices")[0].GetProperty ("message").GetProperty ("content").GetString ();
+					var content = await generate (input);
 
 					times.Add (watch.Elapsed.TotalMilliseconds);
+					if (expected.Action == SearchAction.Refine)
+						refinements++;
+
 					try {
 						if (Matches (Interpret (text, expected.Action), expected))
 							parsed++;
@@ -173,10 +344,18 @@ namespace DoodleMail.Storage.Tests {
 					}
 
 					try {
-						if (Matches (Decode (content ?? throw new JsonException ("No content.")), expected))
+						var actual = decode (content ?? throw new JsonException ("No content."));
+
+						if (Matches (actual, expected)) {
 							hits++;
-						else
+							if (expected.Action == SearchAction.Refine)
+								refined++;
+						} else {
+							if (expected.Filters.Except (actual.Filters).Any ())
+								missingFilters++;
+
 							TestContext.Progress.WriteLine ($"Mismatch ({language}): {text} => {content}");
+						}
 					} catch (Exception ex) when (ex is FormatException or JsonException or NotSupportedException) {
 						invalid++;
 						TestContext.Progress.WriteLine ($"Invalid ({language}): {text} => {ex.Message}");
@@ -191,6 +370,7 @@ namespace DoodleMail.Storage.Tests {
 
 			times.Sort ();
 			TestContext.Progress.WriteLine ($"Total: parser {baseline}/{total}, model {correct}/{total}, invalid {invalid}, " +
+				$"valid but missing an expected filter {missingFilters}, refinements {refined}/{refinements}, " +
 				$"median {(times[(total - 1) / 2] + times[total / 2]) / 2:F0} ms, max {times[^1]:F0} ms");
 		}
 	}
