@@ -2,28 +2,75 @@
 <Window x:Class="DoodleMail.Desktop.AgentConsentWindow" x:ClassModifier="internal"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Agent access to Doodle Mail" Width="530" SizeToContent="Height"
+        Title="Agent access to Doodle Mail" Width="550" SizeToContent="Height" MaxHeight="720"
         CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Icon="/Assets/Icons/DoodleMail.ico">
-  <StackPanel Margin="24" Spacing="12">
-    <TextBlock FontSize="20" FontWeight="SemiBold" Text="Allow this local app to access mail?"/>
-    <TextBlock x:Name="Client" TextWrapping="Wrap"/>
-    <TextBlock x:Name="Permission" FontWeight="SemiBold" TextWrapping="Wrap"/>
-    <Border x:Name="Details" CornerRadius="6" Background="{DynamicResource ControlAltFillColorTertiaryBrush}" Padding="10">
-      <ScrollViewer MaxHeight="100">
-        <SelectableTextBlock x:Name="Detail" TextWrapping="Wrap"/>
-      </ScrollViewer>
-    </Border>
-    <TextBlock Text="Choose which accounts to allow:"/>
-    <ScrollViewer MaxHeight="160">
-      <StackPanel x:Name="Accounts"/>
+  <Grid Margin="24" RowDefinitions="*,Auto" RowSpacing="16">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="4">
+          <TextBlock FontSize="20" FontWeight="SemiBold" Text="Allow this local app to access mail?"/>
+          <TextBlock x:Name="Client" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock x:Name="Permission" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <Border x:Name="Details" CornerRadius="6" Background="{DynamicResource ControlAltFillColorTertiaryBrush}" Padding="10">
+            <ScrollViewer MaxHeight="80">
+              <SelectableTextBlock x:Name="Detail" TextWrapping="Wrap"/>
+            </ScrollViewer>
+          </Border>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock FontWeight="SemiBold" Text="Accounts"/>
+          <DockPanel x:Name="AccountSummary">
+            <Button DockPanel.Dock="Right" x:Name="ShowAccounts" Content="Show accounts"/>
+            <CheckBox x:Name="AllAccounts"/>
+          </DockPanel>
+          <StackPanel x:Name="Accounts"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock FontWeight="SemiBold" Text="Remember this decision"/>
+          <WrapPanel>
+            <RadioButton x:Name="Once" GroupName="Lifetime" Content="For this request only" Margin="0,0,20,0"/>
+            <RadioButton x:Name="Connection" GroupName="Lifetime" Content="Until this assistant disconnects" IsChecked="True"/>
+          </WrapPanel>
+          <TextBlock TextWrapping="Wrap" IsVisible="{Binding #Connection.IsChecked}">
+            Selected permissions apply across all folders in the chosen accounts, even in other chats on this connection.
+          </TextBlock>
+        </StackPanel>
+        <StackPanel>
+          <DockPanel>
+            <CheckBox DockPanel.Dock="Right" x:Name="AllPermissions" Content="Select all" AutomationProperties.Name="Select all permissions"/>
+            <TextBlock FontWeight="SemiBold" Text="Permissions" VerticalAlignment="Center"/>
+          </DockPanel>
+          <CheckBox x:Name="Search" Content="Search mail and view headers, account names and folders"/>
+          <CheckBox x:Name="ReadMessages" Content="Read individual messages and search excerpts"/>
+          <CheckBox x:Name="ReadConversations" Content="Read cached conversations across folders"/>
+          <CheckBox x:Name="OpenMessages" Content="Open messages on my screen"/>
+        </StackPanel>
+        <TextBlock TextWrapping="Wrap" IsVisible="{Binding #ReadMessages.IsChecked}">
+          Doodle Mail may download individual messages from your mail server. Attachments aren't shared.
+        </TextBlock>
+        <TextBlock TextWrapping="Wrap">Only approve requests you started. The app may send results to external AI services. Doodle Mail can't take back data already shared.</TextBlock>
+      </StackPanel>
     </ScrollViewer>
-    <TextBlock TextWrapping="Wrap">Only approve requests you started. The app may send results to external AI services. Doodle Mail cannot take back data already shared.</TextBlock>
-    <TextBlock TextWrapping="Wrap">Allow for connection covers future requests of this kind across all searchable folders in the selected accounts, until disconnect or revocation.</TextBlock>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="Deny" Content="_Deny" IsCancel="True"/>
-      <Button x:Name="Once" Content="Allow _once" IsEnabled="False"/>
-      <Button x:Name="Connection" Content="Allow for _connection" IsEnabled="False"/>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="Deny" Content="_Deny" IsCancel="True" MinWidth="96" Theme="{StaticResource AccentActionButton}">
+        <Button.Resources>
+          <SolidColorBrush x:Key="PrimaryButtonBackground" Color="#C42B1C"/>
+          <SolidColorBrush x:Key="PrimaryButtonForeground" Color="White"/>
+          <SolidColorBrush x:Key="PrimaryButtonHover" Color="#B32619"/>
+          <SolidColorBrush x:Key="PrimaryButtonPressed" Color="#9C2116"/>
+        </Button.Resources>
+      </Button>
+      <Button x:Name="Allow" Content="_Approve" IsEnabled="False" MinWidth="96" Theme="{StaticResource AccentActionButton}">
+        <Button.Resources>
+          <SolidColorBrush x:Key="PrimaryButtonBackground" Color="#0067C0"/>
+          <SolidColorBrush x:Key="PrimaryButtonForeground" Color="White"/>
+          <SolidColorBrush x:Key="PrimaryButtonHover" Color="#005FB1"/>
+          <SolidColorBrush x:Key="PrimaryButtonPressed" Color="#005299"/>
+        </Button.Resources>
+      </Button>
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </Window>

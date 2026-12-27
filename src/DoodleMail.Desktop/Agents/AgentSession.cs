@@ -5,9 +5,23 @@ using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
+	/// Actions that can be approved together for a connection, separately for each account.
+	/// </summary>
+	[Flags]
+	internal enum AgentPermissions
+	{
+		None = 0,
+		Search = 1,
+		ReadMessages = 2,
+		ReadConversations = 4,
+		OpenMessages = 8,
+		All = Search | ReadMessages | ReadConversations | OpenMessages
+	}
+
+	/// <summary>
 	/// A validated tool call. Only the desktop decides which permission it requires.
 	/// </summary>
-	internal sealed record AgentRequest (string Tool, string Permission, string? AccountId, string? FolderId, string? MessageId,
+	internal sealed record AgentRequest (string Tool, string Description, AgentPermissions Required, string? AccountId, string? FolderId, string? MessageId,
 		string? Query, bool Semantic, bool Excerpts, int Limit)
 	{
 		/// <summary>
@@ -30,23 +44,42 @@ namespace DoodleMail.Desktop {
 			var mode = args["mode"]?.GetValue<string> () ?? "keyword";
 			var excerpts = args["includeExcerpts"]?.GetValue<bool> () ?? false;
 			var limit = args["limit"]?.GetValue<int> () ?? 10;
-			var permission = tool switch {
-				"list_accounts" => "List account names",
-				"list_folders" => "List folder names",
-				"search_messages" when !string.IsNullOrWhiteSpace (query) && query.Length <= 512 =>
-					excerpts ? "Search mail and return headers and text excerpts" : "Search mail and return headers only",
-				"get_message" when message != null => "Read individual messages. Doodle Mail downloads missing messages from your mail server and shares only the text.",
-				"get_conversation" when message != null => "Read cached conversation text across folders",
-				"open_message" when message != null => "Open messages on your screen without sharing their text",
-				_ => null
+			var (description, required) = tool switch {
+				"list_accounts" => ("List account names", AgentPermissions.Search),
+				"list_folders" => ("List folder names", AgentPermissions.Search),
+				"search_messages" when !string.IsNullOrWhiteSpace (query) && query.Length <= 512 => excerpts ?
+					("Search mail and return headers and text excerpts", AgentPermissions.Search | AgentPermissions.ReadMessages) :
+					("Search mail and return headers only", AgentPermissions.Search),
+				"get_message" when message != null => ("Read the text of this message", AgentPermissions.ReadMessages),
+				"get_conversation" when message != null => ("Read cached conversation text across folders", AgentPermissions.ReadConversations),
+				"open_message" when message != null => ("Open this message on your screen without sharing its text", AgentPermissions.OpenMessages),
+				_ => (null, AgentPermissions.None)
 			};
 
-			if (permission == null || limit is < 1 or > 20 || mode is not ("keyword" or "semantic"))
+			if (description == null || limit is < 1 or > 20 || mode is not ("keyword" or "semantic"))
 				return null;
 
-			return new AgentRequest (tool, permission, args["accountId"]?.GetValue<string> (), args["folderId"]?.GetValue<string> (),
+			return new AgentRequest (tool, description, required, args["accountId"]?.GetValue<string> (), args["folderId"]?.GetValue<string> (),
 				message, query, mode == "semantic", excerpts, limit);
 		}
+	}
+
+	/// <summary>
+	/// Identifies an account by its existing login and host label and optional user-chosen name.
+	/// </summary>
+	internal sealed record AgentAccount (string Name, string? DisplayName = null)
+	{
+		/// <summary>
+		/// Uses the local account description, not the sender name used in outgoing mail.
+		/// </summary>
+		internal AgentAccount (MailAccount account) : this (account.Label, string.IsNullOrWhiteSpace (account.Description) ? null : account.Description.Trim ())
+		{
+		}
+
+		/// <summary>
+		/// Gets the label shown before sharing the account names with an assistant.
+		/// </summary>
+		internal string ConsentLabel => DisplayName == null || DisplayName == Name ? Name : $"{DisplayName} - {Name}";
 	}
 
 	/// <summary>
@@ -61,16 +94,16 @@ namespace DoodleMail.Desktop {
 	}
 
 	/// <summary>
-	/// The account selection and lifetime approved in Doodle Mail for a single capability.
+	/// The accounts and permissions approved for this call or the rest of this connection.
 	/// </summary>
-	internal sealed record AgentGrant (HashSet<string> Accounts, bool Remember);
+	internal sealed record AgentGrant (HashSet<string> Accounts, AgentPermissions Permissions, bool Remember);
 
 	/// <summary>
 	/// Owns grants and opaque result handles for exactly one connected bridge.
 	/// </summary>
 	internal sealed class AgentSession
 	{
-		readonly Dictionary<(string Tool, bool Excerpts), HashSet<string>> permissions = [];
+		readonly Dictionary<string, AgentPermissions> permissions = [];
 		readonly Dictionary<string, SearchHit> messages = [];
 		readonly Queue<string> order = [];
 		string? client;
@@ -101,10 +134,10 @@ namespace DoodleMail.Desktop {
 		/// Resolves handles and obtains consent before passing a restricted set of folders to the mailbox.
 		/// </summary>
 		/// <remarks>
-		/// An unqualified request reuses only the approved subset. New accounts never join an existing grant.
-		/// A specific account outside that subset requires a new decision.
+		/// An unqualified request reuses only accounts with every required permission. New accounts never join
+		/// an existing grant. A specific account outside that subset requires a new decision.
 		/// </remarks>
-		internal async Task<JsonObject> ExecuteAsync (JsonObject frame, Dictionary<string, string> accounts, AgentFolder[] folders,
+		internal async Task<JsonObject> ExecuteAsync (JsonObject frame, Dictionary<string, AgentAccount> accounts, AgentFolder[] folders,
 			Func<string, AgentRequest, string?, Dictionary<string, string>, CancellationToken, Task<AgentGrant?>> prompt,
 			Func<AgentRequest, AgentFolder[], SearchHit?, CancellationToken, Task<JsonObject>> execute, CancellationToken cancellationToken)
 		{
@@ -142,23 +175,23 @@ namespace DoodleMail.Desktop {
 			if (accounts.Count == 0)
 				return Error ("Account unavailable.");
 
-			var capability = (request.Tool, request.Excerpts);
-			var allowed = permissions.GetValueOrDefault (capability);
+			var allowed = accounts.Keys.Where (id => permissions.GetValueOrDefault (id).HasFlag (request.Required)).ToHashSet ();
 
-			if (allowed == null || !allowed.Overlaps (accounts.Keys)) {
-				var grant = await prompt (name, request, detail, accounts, cancellationToken);
+			if (allowed.Count == 0) {
+				var choices = accounts.ToDictionary (pair => pair.Key, pair => pair.Value.ConsentLabel);
+				var grant = await prompt (name, request, detail, choices, cancellationToken);
 
 				cancellationToken.ThrowIfCancellationRequested ();
 
-				if (grant == null || grant.Accounts.Count == 0 || !grant.Accounts.IsSubsetOf (accounts.Keys))
+				if (grant == null || grant.Accounts.Count == 0 || !grant.Accounts.IsSubsetOf (accounts.Keys) ||
+					!grant.Permissions.HasFlag (request.Required) || (grant.Permissions & ~AgentPermissions.All) != 0)
 					return Error ("Access denied by Doodle Mail.");
 
+				allowed = grant.Accounts;
+
 				if (grant.Remember) {
-					allowed ??= [];
-					allowed.UnionWith (grant.Accounts);
-					permissions[capability] = allowed;
-				} else {
-					allowed = grant.Accounts;
+					foreach (var id in allowed)
+						permissions[id] = permissions.GetValueOrDefault (id) | grant.Permissions;
 				}
 			}
 
@@ -167,8 +200,14 @@ namespace DoodleMail.Desktop {
 			if (tool == "list_accounts") {
 				var list = new JsonArray ();
 
-				foreach (var (id, label) in accounts.Where (pair => allowed.Contains (pair.Key)))
-					list.Add ((JsonNode) new JsonObject { ["accountId"] = id, ["name"] = label });
+				foreach (var (id, account) in accounts.Where (pair => allowed.Contains (pair.Key))) {
+					var item = new JsonObject { ["accountId"] = id, ["name"] = account.Name };
+
+					if (account.DisplayName != null)
+						item["displayName"] = account.DisplayName;
+
+					list.Add ((JsonNode) item);
+				}
 
 				return new JsonObject { ["accounts"] = list };
 			}

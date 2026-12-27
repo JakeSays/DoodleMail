@@ -1179,7 +1179,8 @@
               <TextBlock TextWrapping="Wrap">You choose which accounts and actions to approve. Assistants may send results to their AI providers.</TextBlock>
               <Expander Header="How access works" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="8">
-                  <TextBlock TextWrapping="Wrap">Any local app can ask while Doodle Mail is running. Approve each action once or for the connection. Deny requests you didn't initiate.</TextBlock>
+                  <TextBlock TextWrapping="Wrap">Any local app can ask while Doodle Mail is running. Deny requests you didn't initiate.</TextBlock>
+                  <TextBlock TextWrapping="Wrap">Approve just the current request, or choose permissions for the connection. To let an assistant search and read results without a second prompt, select both permissions until it disconnects.</TextBlock>
                   <TextBlock TextWrapping="Wrap">Searches use cached mail. Approving a request to read one message can download it from your mail server.</TextBlock>
                   <TextBlock TextWrapping="Wrap">Removing an assistant's setup doesn't end active connections. Disconnecting can't take back data already shared.</TextBlock>
                 </StackPanel>

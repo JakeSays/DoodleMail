@@ -11,8 +11,8 @@ using DoodleMail.Storage;
 namespace DoodleMail.Desktop {
 	public partial class MainWindow
 	{
-		AgentServer? agents;
 		Task agentShutdown = Task.CompletedTask;
+		AgentServer? agents;
 
 		Task StopAgentsAsync ()
 		{
@@ -59,8 +59,10 @@ namespace DoodleMail.Desktop {
 			bool enabled = settings.AgentAccess.IsChecked == true;
 
 			settings.AgentAccess.IsEnabled = settings.DisconnectAgents.IsEnabled = false;
+
 			try {
 				await StopAgentsAsync ();
+
 				if (!revoke)
 					Preferences.User.Set ("agentAccess", enabled);
 
@@ -91,13 +93,14 @@ namespace DoodleMail.Desktop {
 				return Task.FromResult (AgentSession.Error ("Doodle Mail is busy. Close account settings and try again."));
 
 			var accounts = notificationAccounts.Where (account => account.Provider != MailHost.Pop3)
-				.ToDictionary (account => account.Id.ToString ("N"), account => account.Label);
+				.ToDictionary (account => account.Id.ToString ("N"), account => new AgentAccount (account));
 			var folders = FolderTree.FilingDestinations ().Select (item => new AgentFolder (item.Target, item.Key, item.Path)).ToArray ();
 			var mailbox = new AgentMailbox (session, archive!, target => GetFolderSource (target), AgentQuery, OpenAgentMessage) {
 				DownloadMessageAsync = DownloadAgentMessageAsync
 			};
 
-			accounts.Add ("local", "Local Folders (including all POP downloads)");
+			accounts.Add ("local", new AgentAccount ("Local Folders (including all POP downloads)"));
+
 			return session.ExecuteAsync (frame, accounts, folders, AskAgentAsync, mailbox.ExecuteAsync, cancellationToken);
 		}
 

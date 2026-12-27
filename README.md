@@ -642,17 +642,29 @@ listener, passwords or API keys are required. For example, in a client using
 ### Using your assistant
 
 Try **“Find the email from Pat about fixing the leak, then open it in Doodle Mail.”**
-Doodle Mail asks which accounts to share for each action. **Allow once** applies
-only to that call. **Allow for connection** permits the same action in those
-accounts across future calls, potentially across chats. Client names are
-self-reported. Deny any request you didn't initiate. Use **Disconnect all**
-under **Active connections** to end current grants, or turn access off to stop
-listening. Local Folders includes all POP downloads.
+Doodle Mail starts with no accounts selected. Choose **All accounts** or
+**Show accounts** to pick individual accounts. A request for a single account
+shows just that account. Local Folders includes all POP downloads.
+
+**Until this assistant disconnects** is selected by default. Only the required
+permissions start checked. When approving a search, also select **Read individual
+messages and search excerpts** to let the assistant read results without another
+prompt. **Select all** toggles the optional permissions. Choose **For this
+request only** to approve just the displayed call.
+
+Search permission includes listing account and folder names. For approved
+accounts, `list_accounts` includes the custom name shown in the folder tree
+as `displayName` when set, alongside the existing `name` and `accountId`. Reading cached
+conversations and opening messages on screen are separate permissions. Connection
+permissions apply across searchable folders and potentially across chats, but
+never include accounts added later. Client names are self-reported. Deny any
+request you didn't initiate. Use **Disconnect all** under **Active connections**
+to end current grants, or turn access off to stop listening.
 
 The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
 `get_message`, `get_conversation` and `open_message`. Search uses the
 [Gmail-style keyword syntax](docs/search.md) or local semantic ranking. It
-returns up to 20 summaries; excerpts need separate approval. Server-only
+returns up to 20 summaries; excerpts also require permission to read messages. Server-only
 operators and thread filters aren't supported. Searches, conversation reads
 and read-only previews use cached mail only. An approved `get_message` call
 uses a result handle from the same connection. If the text isn't cached,

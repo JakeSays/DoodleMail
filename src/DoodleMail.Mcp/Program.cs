@@ -14,7 +14,7 @@ namespace DoodleMail.Mcp {
 	internal sealed class Program
 	{
 		const string Account = """
-			"accountId":{"type":"string","description":"Optional id from list_accounts; otherwise use approved accounts."}
+			"accountId":{"type":"string","description":"For a named account, match its displayName or name in list_accounts and pass its accountId. Otherwise use approved accounts."}
 			""";
 		const string Message = """
 			{"type":"object","properties":{"messageId":{"type":"string","description":"Message handle from this connection."}},"required":["messageId"],"additionalProperties":false}
@@ -39,7 +39,7 @@ namespace DoodleMail.Mcp {
 			""";
 
 		static readonly Tool[] tools = [
-			Describe ("list_accounts", "List mail accounts approved by the user. POP3 mail is part of Local Folders.",
+			Describe ("list_accounts", "List approved accounts with accountId, name and optional user-chosen displayName. Match nicknames to displayName before asking which account to use. If ambiguous, ask rather than guess. POP3 mail is part of Local Folders.",
 				"""{"type":"object","properties":{},"additionalProperties":false}"""),
 			Describe ("list_folders", "List searchable folders in approved accounts.",
 				"""{"type":"object","properties":{""" + Account + """},"additionalProperties":false}"""),
@@ -48,7 +48,7 @@ namespace DoodleMail.Mcp {
 				,"folderId":{"type":"string","description":"Optional id from list_folders."},
 				"query":{"type":"string","minLength":1,"maxLength":512,"description":"Keyword: prefer from: for a likely sender or brand, subject: for likely subject words and after: for recency. Bare words also search bodies. Semantic: natural-language description."},
 				"mode":{"type":"string","enum":["keyword","semantic"],"default":"keyword","description":"Semantic requires MiniLM enabled in Doodle Mail."},
-				"includeExcerpts":{"type":"boolean","default":false,"description":"Request short snippets in addition to headers. Requires separate user consent."},
+				"includeExcerpts":{"type":"boolean","default":false,"description":"Request short snippets in addition to headers. Requires both search and individual message read permissions."},
 				"limit":{"type":"integer","minimum":1,"maximum":20,"default":10}},
 				"required":["query"],"additionalProperties":false}
 				"""),
