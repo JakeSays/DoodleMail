@@ -46,5 +46,6 @@
     <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
     <PackageReference Include="Svg.Skia" Version="4.9.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+    <PackageReference Include="Tomlyn" Version="2.11.6" />
   </ItemGroup>
 </Project>

@@ -1173,12 +1173,18 @@
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="Agent access" IsVisible="{Binding #AgentsNav.IsChecked}">
             <StackPanel Spacing="12">
-              <TextBlock Classes="SectionTitle" Text="Local MCP clients"/>
-              <TextBlock TextWrapping="Wrap">Let apps such as Claude Desktop request read-only access to cached mail while Doodle Mail is running. No app gets permission just by connecting.</TextBlock>
+              <TextBlock Classes="SectionTitle" Text="Permissions"/>
+              <TextBlock TextWrapping="Wrap">Let apps such as Claude Desktop request read-only access while Doodle Mail is running. Searches use cached mail. An approved individual message read can download that message from your mail server.</TextBlock>
               <TextBlock TextWrapping="Wrap">Choose accounts and approve each action once or for the connection. An app may send results to external AI services. Disconnecting cannot take back data already shared.</TextBlock>
               <CheckBox x:Name="AgentAccess" Content="Allow local apps to request access"/>
               <Button x:Name="DisconnectAgents" Content="Disconnect all agents and revoke permissions"/>
               <TextBlock x:Name="AgentStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+              <Border Classes="SectionDivider">
+                <TextBlock Classes="SectionTitle" Text="Connect your AI assistant"/>
+              </Border>
+              <local:AgentSetup x:Name="AssistantSetup"/>
+              <TextBlock TextWrapping="Wrap" IsVisible="{Binding !#AgentAccess.IsChecked}">Access is off. To use a connected assistant, allow local apps to request access above.</TextBlock>
+              <TextBlock TextWrapping="Wrap">Close Settings and keep Doodle Mail running. Try asking your assistant to find an email about a recent trip.</TextBlock>
             </StackPanel>
           </HeaderedContentControl>
         </Grid>

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO.Pipes;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
@@ -8,6 +11,9 @@ using Avalonia.Interactivity;
 using DoodleMail.Agents;
 using DoodleMail.Storage;
 using MailKit;
+using MailKit.Net.Imap;
+using MailKit.Search;
+using MailKit.Security;
 using MimeKit;
 using NUnit.Framework;
 
@@ -160,6 +166,110 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That ((await session.ExecuteAsync (read, accounts, folders, UnexpectedPrompt, mailbox.ExecuteAsync, default))["error"], Is.Not.Null);
 			} finally {
 				root.Delete (true);
+			}
+		}
+
+		[Test]
+		public async Task OnlyAnApprovedSingleMessageReadDownloadsAnUncachedBody ()
+		{
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var target = new Location (Destination.Account, account);
+			var folder = new AgentFolder (target, "inbox", "Inbox");
+			var accounts = new Dictionary<string, string> { [folder.AccountId] = "Test" };
+			var session = new AgentSession ();
+			var root = Directory.CreateTempSubdirectory ();
+			var directory = ImapInbox.DirectoryFor (account);
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+			var wire = new List<string> ();
+
+			Assert.That (Directory.Exists (directory), Is.False);
+			listener.Start ();
+			var peer = ServeMessageAsync (listener, wire, stop.Token);
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var client = new ImapClient ();
+				using var lease = SemanticIndexer.OpenCache (directory, account.Id, stop.Token);
+				var cache = lease.Account;
+
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+				await cache.DiscoverFoldersAsync (client, stop.Token);
+				var inbox = cache.GetFolders ().Single (item => item.FullName == "INBOX");
+				var page = await cache.RefreshFirstPageAsync (client, inbox.Key, [OrderBy.Index], 1, stop.Token);
+				var key = page.Single ().Key;
+				var row = ImapInbox.CachedHits (account, target.Folder, [key], stop.Token, null).Single ();
+				var id = session.Remember (new SearchHit (target, folder.Path, row, null));
+				var request = Call ("get_message", new JsonObject { ["messageId"] = id });
+				int downloads = 0;
+				var mailbox = new AgentMailbox (session, store, _ => throw new AssertionException ("Unexpected folder query."), (_, query) => query,
+					(_, _) => throw new AssertionException ("Unexpected preview.")) {
+					DownloadMessageAsync = (location, membership, cancellationToken) => {
+						Assert.That (location, Is.EqualTo (target));
+						Assert.That (membership, Is.EqualTo (key));
+						downloads++;
+						return ImapInbox.DownloadAsync (account, client, location.Folder, membership, cancellationToken, null);
+					}
+				};
+
+				var denied = await session.ExecuteAsync (request, accounts, [folder], Deny, mailbox.ExecuteAsync, stop.Token);
+
+				Assert.That (denied["error"], Is.Not.Null);
+				Assert.That (downloads, Is.Zero);
+
+				var first = await session.ExecuteAsync (request, accounts, [folder], (_, _, _, _, _) =>
+					Task.FromResult<AgentGrant?> (new AgentGrant ([folder.AccountId], true)), mailbox.ExecuteAsync, stop.Token);
+				var repeated = await session.ExecuteAsync (request, accounts, [folder], UnexpectedPrompt, mailbox.ExecuteAsync, stop.Token);
+
+				Assert.That (first["cachedOnly"]!.GetValue<bool> (), Is.False);
+				Assert.That (first.ToJsonString (), Does.Contain ("Birthday sale").And.Not.Contain ("private attachment"));
+				Assert.That (repeated["cachedOnly"]!.GetValue<bool> (), Is.True);
+				Assert.That (repeated.ToJsonString (), Does.Contain ("Birthday sale"));
+				Assert.That (downloads, Is.EqualTo (1));
+				Assert.That (wire.Where (line => line.Contains ("BODY.PEEK[]")), Is.EqualTo (new[] { "UID FETCH 1 (BODY.PEEK[])" }));
+				Assert.That (cache.GetCachedMembership (key)!.IsSeen, Is.False);
+			} finally {
+				await peer;
+				root.Delete (true);
+				if (Directory.Exists (directory))
+					Directory.Delete (directory, true);
+			}
+		}
+
+		static async Task ServeMessageAsync (TcpListener listener, List<string> wire, CancellationToken cancellationToken)
+		{
+			const string body = "Content-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nBirthday sale\r\n" +
+				"--m\r\nContent-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nprivate attachment\r\n--m--\r\n";
+			using var socket = await listener.AcceptTcpClientAsync (cancellationToken);
+			using var stream = socket.GetStream ();
+			using var reader = new StreamReader (stream, Encoding.ASCII);
+			using var writer = new StreamWriter (stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
+
+			await writer.WriteLineAsync ("* PREAUTH [CAPABILITY IMAP4rev1 NAMESPACE] ready");
+
+			while (await reader.ReadLineAsync (cancellationToken) is { } line) {
+				var parts = line.Split (' ', 2);
+				var command = parts[1];
+
+				wire.Add (command);
+				if (command == "NAMESPACE")
+					await writer.WriteLineAsync ("* NAMESPACE ((\"\" \"/\")) NIL NIL");
+				else if (command.StartsWith ("LIST "))
+					await writer.WriteLineAsync ("* LIST (\\HasNoChildren) \"/\" INBOX");
+				else if (command.StartsWith ("LSUB "))
+					await writer.WriteLineAsync ("* LSUB () \"/\" INBOX");
+				else if (command.StartsWith ("EXAMINE ")) {
+					await writer.WriteLineAsync ("* 1 EXISTS\r\n* FLAGS (\\Seen)\r\n* OK [UIDVALIDITY 17] valid\r\n* OK [UIDNEXT 2] next");
+					await writer.WriteLineAsync ($"{parts[0]} OK [READ-ONLY] selected");
+					continue;
+				} else if (command == "UID FETCH 1 (BODY.PEEK[])")
+					await writer.WriteLineAsync ($"* 1 FETCH (UID 1 BODY[] {{{body.Length}}}\r\n{body})");
+				else if (command.StartsWith ("FETCH ") || command.StartsWith ("UID FETCH "))
+					await writer.WriteLineAsync ($"* 1 FETCH (UID 1 FLAGS () RFC822.SIZE {body.Length} ENVELOPE (NIL \"Offer\" NIL NIL NIL NIL NIL NIL NIL NIL))");
+				else
+					throw new AssertionException ("Unexpected IMAP command: " + command);
+
+				await writer.WriteLineAsync ($"{parts[0]} OK done");
 			}
 		}
 

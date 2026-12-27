@@ -911,7 +911,9 @@ namespace DoodleMail.Storage.Tests
 
 				await bodies.AddImapAsync (cache, 0, original, stop.Token);
 				await bodies.AddImapAsync (cache, 1, partial.Key, stop.Token);
+				Assert.That (bodies.MissingImapText, Is.False);
 				await bodies.AddImapAsync (cache, 2, missing, stop.Token);
+				Assert.That (bodies.MissingImapText, Is.True);
 				Assert.That (bodies.Parts.Select (part => part.Position), Is.EqualTo (new[] { 0, 1 }));
 				Assert.That (bodies.Parts[0].Text, Does.Contain ("Invoice total").And.Not.Contain ("hidden"));
 				Assert.That (bodies.Parts[1].Text.Trim (), Is.EqualTo ("Invoice & receipt"));

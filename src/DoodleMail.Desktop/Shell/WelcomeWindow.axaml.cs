@@ -26,11 +26,16 @@ namespace DoodleMail.Desktop {
 		Action<Preferences, IReadOnlyList<MailAccount>> Enable, Func<Preferences, MailAccount, bool>? AccountAdded = null)
 	{
 		/// <summary>
+		/// Gets the optional prerequisite check. An unavailable offer is deferred, not dismissed.
+		/// </summary>
+		internal Func<bool>? Available { get; init; }
+
+		/// <summary>
 		/// Offers a new feature once and returns whether it was enabled during this visit.
 		/// </summary>
 		internal async Task<bool> ShowAsync (Window owner, Preferences preferences, IReadOnlyList<MailAccount> accounts)
 		{
-			if (Installed () || !preferences.CanOfferFeature (Id, Setting))
+			if (Installed () || !preferences.CanOfferFeature (Id, Setting) || Available?.Invoke () == false)
 				return false;
 
 			var window = new WelcomeWindow (this, preferences, accounts);

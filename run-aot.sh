@@ -12,6 +12,8 @@ esac
 output="artifacts/local/$runtime"
 dotnet publish src/DoodleMail.Desktop -c Release -r "$runtime" \
     -p:PublishProfile=NativeAot -o "$output"
+dotnet publish src/DoodleMail.Mcp -c Release -r "$runtime" \
+    -p:PublishAot=true --self-contained true -o "$output"
 
 # Match the dotnet run launch profile unless explicitly overridden.
 export DOODLEMAIL_DEVELOPER="${DOODLEMAIL_DEVELOPER:-1}"

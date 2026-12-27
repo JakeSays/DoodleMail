@@ -37,6 +37,15 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
+		void ShowAgentSetup ()
+		{
+			StartAgents ();
+			ShowSettings (this, settings => {
+				settings.AiTab.IsSelected = true;
+				settings.AgentsNav.IsChecked = true;
+			});
+		}
+
 		void ConfigureAgents (SettingsWindow settings)
 		{
 			settings.AgentAccess.IsChecked = Preferences.User.Get<bool> ("agentAccess");
@@ -84,10 +93,40 @@ namespace DoodleMail.Desktop {
 			var accounts = notificationAccounts.Where (account => account.Provider != MailHost.Pop3)
 				.ToDictionary (account => account.Id.ToString ("N"), account => account.Label);
 			var folders = FolderTree.FilingDestinations ().Select (item => new AgentFolder (item.Target, item.Key, item.Path)).ToArray ();
-			var mailbox = new AgentMailbox (session, archive!, target => GetFolderSource (target), AgentQuery, OpenAgentMessage);
+			var mailbox = new AgentMailbox (session, archive!, target => GetFolderSource (target), AgentQuery, OpenAgentMessage) {
+				DownloadMessageAsync = DownloadAgentMessageAsync
+			};
 
 			accounts.Add ("local", "Local Folders (including all POP downloads)");
 			return session.ExecuteAsync (frame, accounts, folders, AskAgentAsync, mailbox.ExecuteAsync, cancellationToken);
+		}
+
+		Task DownloadAgentMessageAsync (Location target, Guid key, CancellationToken cancellationToken)
+		{
+			var completed = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+
+			QueueFolderWork (async previous => {
+				try {
+					await previous;
+					cancellationToken.ThrowIfCancellationRequested ();
+
+					if (target.Account is not { } account || !FolderTree.ContainsLocation (target))
+						throw new InvalidOperationException ("The requested IMAP folder is no longer available.");
+
+					await Task.Run (async () => {
+						var client = await ImapInbox.GetReaderAsync (book, account, connection, cancellationToken).ConfigureAwait (false);
+
+						await ImapInbox.DownloadAsync (account, client, target.Folder, key, cancellationToken, null).ConfigureAwait (false);
+					}, cancellationToken);
+					completed.SetResult ();
+				} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+					completed.SetCanceled (cancellationToken);
+				} catch (Exception ex) {
+					completed.SetException (ex);
+				}
+			});
+
+			return completed.Task;
 		}
 
 		FolderQuery AgentQuery (Location target, FolderQuery query)

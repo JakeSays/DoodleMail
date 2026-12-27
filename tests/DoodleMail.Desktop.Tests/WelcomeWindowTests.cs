@@ -37,6 +37,32 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
+		public async Task AgentOfferWaitsForAnAssistantAndRequiresExplicitOptIn ()
+		{
+			var owner = new Window ();
+			bool available = false;
+			var offer = AgentClient.CreateOffer () with { Available = () => available };
+
+			try {
+				owner.Show ();
+				Assert.That (await offer.ShowAsync (owner, preferences, []), Is.False);
+				available = true;
+				var result = offer.ShowAsync (owner, preferences, []);
+				var dialog = owner.OwnedWindows.OfType<WelcomeWindow> ().Single ();
+
+				Assert.That (preferences.Get<bool> ("agentAccess"), Is.False);
+				Assert.That (dialog.OptIn.IsChecked, Is.False);
+				dialog.OptIn.IsChecked = true;
+				Click (dialog.ContinueButton);
+				Assert.That (await result, Is.True);
+				Assert.That (preferences.Get<bool> ("agentAccess"), Is.True);
+				Assert.That (preferences.CanOfferFeature (offer.Id, offer.Setting), Is.False);
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		[AvaloniaTest]
 		public async Task ContinuingWithoutOptingInDismissesOnlyThisOffer ()
 		{
 			var owner = new Window ();

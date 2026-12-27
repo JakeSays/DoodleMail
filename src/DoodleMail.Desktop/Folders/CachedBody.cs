@@ -21,6 +21,12 @@ namespace DoodleMail.Desktop {
 		internal List<(int Position, string Text)> Parts { get; } = [];
 
 		/// <summary>
+		/// Gets whether an IMAP original and some or all of its text sections were missing.
+		/// A complete message with no readable text is not a cache miss.
+		/// </summary>
+		internal bool MissingImapText { get; private set; }
+
+		/// <summary>
 		/// Splits each part independently, leaving quoted reply lines out of semantic
 		/// matching. For similar messages, also omit recognizable trailing footers
 		/// before they can overlap a passage containing the topic.
@@ -349,7 +355,9 @@ namespace DoodleMail.Desktop {
 		internal async Task AddImapAsync (OfflineImapAccount cache, int position, Guid key, CancellationToken cancellationToken)
 		{
 			try {
-				await ImapInbox.MatchCachedBodyAsync (cache, key, null, text => Collect (position, text), cancellationToken).ConfigureAwait (false);
+				var match = await ImapInbox.MatchCachedBodyAsync (cache, key, null, text => Collect (position, text), cancellationToken).ConfigureAwait (false);
+
+				MissingImapText |= match == null;
 			} catch (Exception ex) when (Unavailable (ex)) {
 				Trace.TraceWarning ("Cannot read cached search body ({0}).", ex.GetType ().Name);
 			}

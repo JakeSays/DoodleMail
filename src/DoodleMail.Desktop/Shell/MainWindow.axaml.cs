@@ -61,7 +61,10 @@ namespace DoodleMail.Desktop {
 
 			InitializeComponent ();
 
-			welcomeFeatures = [(semanticSearch.CreateOffer (), RefreshSemanticSearch)];
+			welcomeFeatures = [
+				(semanticSearch.CreateOffer (), RefreshSemanticSearch),
+				(AgentClient.CreateOffer (), ShowAgentSetup)
+			];
 			searchMode = new SearchModeSession (SearchBox, ModePicker, Preferences.User.Get<SearchDetectionOptions> ("searchDetection"));
 			InitializeRefinements ();
 

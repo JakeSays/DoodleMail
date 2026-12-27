@@ -591,16 +591,38 @@ rather than designing an extension framework for a single client.
 
 ## Connecting Claude Desktop and other MCP clients
 
-Agent access is **off by default**. In **Settings → AI → Agent access**, select
-**Allow local apps to request access**, close Settings and leave Doodle Mail
-running. For searches by meaning, also [enable semantic search](#optional-ai-assistance).
-Keyword search works without MiniLM.
+Agent access is **off by default**. If Doodle Mail detects an assistant, it
+offers setup once. You can also open **Settings → AI → Agent access** at any time.
+
+1. Select **Allow local apps to request access**.
+2. Under **Connect your AI assistant**, choose an app and select **Connect**.
+   Review the command and the profile that will change. On Windows, choose
+   **Open in Claude** for Claude Desktop and approve the extension in Claude.
+3. Close Settings, leave Doodle Mail running and restart your assistant.
+   For searches by meaning, also [enable semantic search](#optional-ai-assistance).
+   Keyword search works without MiniLM.
+
+One registration covers the [GitHub Copilot desktop app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app),
+Copilot CLI and [VS Code's Copilot sessions](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+using the same local Copilot profile. This is **not** the Microsoft Copilot app.
+[ChatGPT Desktop and Codex](https://developers.openai.com/codex/mcp/) share
+a local Codex profile. [Google Antigravity](https://antigravity.google/docs/mcp/)
+uses its global profile. Web and cloud sessions cannot launch the local bridge.
+
+**Configured** means the entry is present, not that a session is connected
+or has permission to read mail. Use **Repair** after moving Doodle Mail or
+**Remove** to stop future launches. These changes affect all apps sharing
+the profile. Manage custom entries in the assistant and Claude extensions
+in Claude. Removing an entry does not revoke an active session.
+
+### Manual setup
 
 On Windows, open `DoodleMail.mcpb` from the Doodle Mail installation directory
 (normally `%LOCALAPPDATA%\Programs\DoodleMail`) in Claude Desktop and review the
 extension before installing it. The bundle contains its own copy of the bridge;
-reinstall it to update that copy. Alternatively, configure a local **stdio** MCP
-server in your client with the absolute path to `DoodleMail.Mcp.exe` in the same
+reinstall it to update that copy. Alternatively, use **Other apps and manual setup
+→ Copy command** to configure a local **stdio** MCP server in your client
+with the absolute path to `DoodleMail.Mcp.exe` in the same
 directory or `/opt/doodlemail/DoodleMail.Mcp` on Linux. No arguments, network
 listener, passwords or API keys are required. For example, in a client using
 `mcpServers`, substitute your actual installation path:
@@ -615,6 +637,8 @@ listener, passwords or API keys are required. For example, in a client using
 }
 ```
 
+### Using your assistant
+
 Try **“Find the email from Pat about fixing the leak, then open it in Doodle Mail.”**
 Doodle Mail asks which accounts to share for each action. **Allow once** applies
 only to that call. **Allow for connection** permits the same action in those
@@ -627,11 +651,14 @@ The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
 `get_message`, `get_conversation` and `open_message`. Search uses the
 [Gmail-style keyword syntax](docs/search.md) or local semantic ranking. It
 returns up to 20 summaries; excerpts need separate approval. Server-only
-operators and thread filters aren't supported. Use result handles on the same
-connection to read cached text or open a read-only preview without marking mail
-read. Conversation reads cover up to 20 recent messages in one account; reads
-return up to 262,144 characters of body text per call and indicate truncation. Missing cache
-data can leave gaps. No attachments are returned and no mail is sent or changed.
+operators and thread filters aren't supported. Searches, conversation reads
+and read-only previews use cached mail only. An approved `get_message` call
+uses a result handle from the same connection. If the text isn't cached,
+Doodle Mail downloads that single IMAP message into its normal cache without
+marking it read. The original may include attachments, but only message text
+and summary fields are shared. Conversation reads cover up to 20 recent
+messages in one account and can have gaps. Reads return up to 262,144
+characters of body text per call and indicate truncation. No mail is sent or changed.
 
 **Local search does not mean the results stay local.** A client may send
 headers, excerpts and message text to an external AI service. Revocation cannot
@@ -1447,9 +1474,9 @@ On Windows install the Microsoft Edge WebView2 Evergreen Runtime if it isn't alr
 The native adapter on macOS uses the system WKWebView; no separate browser download is needed.
 
 To build and run a local **Native AOT** Release build, run `./run-aot.sh`
-from the repository root in Git Bash on Windows or Bash on Linux. It uses
-the nightly publish profile and reuses `artifacts/local/<runtime>` without
-building an installer. Install the [native build tools](#building-installers)
+from the repository root in Git Bash on Windows or Bash on Linux. It publishes
+the desktop app and its MCP bridge together in `artifacts/local/<runtime>`
+without building an installer. Install the [native build tools](#building-installers)
 first; Inno Setup, `dpkg-deb` and `rpmbuild` aren't needed. As with `dotnet run`,
 developer diagnostics are enabled by default. To turn them off, run
 `DOODLEMAIL_DEVELOPER=0 ./run-aot.sh`.

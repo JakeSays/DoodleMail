@@ -175,7 +175,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry ("Mail → Images and privacy → Remote images", "automatic download pictures allowed trusted domains hosts privacy block", MailTab, ImageHostName),
 				new SearchEntry ("Mail → Search → Search syntax", "folder query operators Gmail Outlook", MailTab, GmailSearch),
 				new SearchEntry ("AI → Models → MiniLM", "embedding model semantic search local private CPU download remove Hugging Face", AiTab, SemanticSetup),
-				new SearchEntry ("AI → Agent access", "local MCP stdio Claude Desktop GitHub Copilot CLI VS Code ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only", AiTab, AgentAccess),
+				new SearchEntry ("AI → Agent access", "connect assistant setup register install repair remove local MCP stdio Claude Desktop GitHub Copilot Desktop CLI VS Code ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only", AiTab, AgentAccess),
 				new SearchEntry ("Mail → Search → Semantic search", "AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages", MailTab, SemanticHeading),
 				new SearchEntry ("Mail → Search → Offline search", "download small IMAP messages background cache size limit MiB account bodies", MailTab, DownloadForSearch),
 				new SearchEntry ("Mail → Search → Switch to Refine results when a search starts", "automatically show filters folder pane tab", MailTab, AutoShowRefinements),
@@ -217,6 +217,10 @@ namespace DoodleMail.Desktop {
 			}
 
 			SecureMailNav.IsCheckedChanged += (_, _) => CheckDigitalIdVisibility ();
+			AgentsNav.IsCheckedChanged += (_, _) => {
+				if (AgentsNav.IsChecked == true)
+					AssistantSetup.Refresh ();
+			};
 			ComposeFamily.SelectionChanged += (_, _) => UpdateComposePreview ();
 
 			AppVersion.Text = DisplayVersion (typeof (App).Assembly);

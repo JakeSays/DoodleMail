@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<UserControl x:Class="DoodleMail.Desktop.AgentSetup" x:ClassModifier="internal"
+             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:DoodleMail.Desktop">
+  <StackPanel Spacing="8">
+    <TextBlock TextWrapping="Wrap">Choose an app to set up on this computer. Connecting makes Doodle Mail available to the app without granting access to mail.</TextBlock>
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <ComboBox x:Name="Clients" HorizontalAlignment="Stretch" AutomationProperties.Name="AI assistant"
+                DisplayMemberBinding="{Binding Name, DataType=local:AgentClient}" SelectionChanged="OnClientChanged"/>
+      <Button Grid.Column="1" Content="Refresh" Click="OnRefresh"/>
+    </Grid>
+    <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <WrapPanel>
+      <Button x:Name="Connect" Content="Connect" IsVisible="False" Click="OnChange" Margin="0,0,8,0"/>
+      <Button x:Name="Remove" Content="Remove" IsVisible="False" Click="OnChange" Margin="0,0,8,0"/>
+      <Button x:Name="GetApp" Content="Get app" IsVisible="False" Click="OnGetApp"/>
+    </WrapPanel>
+    <TextBlock x:Name="Feedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+               IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    <Expander Header="Other apps and manual setup" HorizontalAlignment="Stretch">
+      <StackPanel Spacing="8">
+        <TextBlock TextWrapping="Wrap">In an app that supports local MCP servers, add a stdio server named doodlemail. Use this command with no arguments:</TextBlock>
+        <SelectableTextBlock x:Name="Command" TextWrapping="Wrap"/>
+        <Button x:Name="Copy" Content="Copy command" Click="OnCopy"/>
+      </StackPanel>
+    </Expander>
+  </StackPanel>
+</UserControl>

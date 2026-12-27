@@ -35,8 +35,8 @@ namespace DoodleMail.Desktop {
 				"list_folders" => "List folder names",
 				"search_messages" when !string.IsNullOrWhiteSpace (query) && query.Length <= 512 =>
 					excerpts ? "Search mail and return headers and text excerpts" : "Search mail and return headers only",
-				"get_message" when message != null => "Read the text of individual messages",
-				"get_conversation" when message != null => "Read entire conversations across folders",
+				"get_message" when message != null => "Read individual messages. Doodle Mail downloads missing messages from your mail server and shares only the text.",
+				"get_conversation" when message != null => "Read cached conversation text across folders",
 				"open_message" when message != null => "Open messages on your screen without sharing their text",
 				_ => null
 			};

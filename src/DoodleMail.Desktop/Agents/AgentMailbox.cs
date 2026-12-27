@@ -5,7 +5,8 @@ using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
-	/// Executes an authorized request against desktop-owned cache snapshots, never the online reader.
+	/// Executes authorized requests against desktop-owned caches. Only an individual message read
+	/// can ask the desktop to download missing content.
 	/// </summary>
 	internal sealed class AgentMailbox
 	{
@@ -16,6 +17,12 @@ namespace DoodleMail.Desktop {
 		readonly Action<SearchHit, string> open;
 		readonly AgentSession session;
 		readonly LocalStore archive;
+
+		/// <summary>
+		/// Gets the desktop's queued IMAP downloader for a validated mailbox and membership key.
+		/// Without a downloader this mailbox can only return cached content.
+		/// </summary>
+		internal Func<Location, Guid, CancellationToken, Task>? DownloadMessageAsync { get; init; }
 
 		/// <summary>
 		/// Borrows the archive and desktop folder adapters for this operation only.
@@ -169,6 +176,10 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Reads only authorized folders. Handles are revalidated against live cache membership before reading text.
 		/// </summary>
+		/// <remarks>
+		/// A single-message read releases its cache lease before waiting for IMAP, then reads the
+		/// downloaded original through the same attachment filter. A completed download remains cached.
+		/// </remarks>
 		internal async Task<JsonObject> ExecuteAsync (AgentRequest request, AgentFolder[] folders, SearchHit? selected, CancellationToken cancellationToken)
 		{
 			if (request.Tool == "search_messages")
@@ -180,14 +191,37 @@ namespace DoodleMail.Desktop {
 
 			SearchHit[] hits = request.Tool == "get_conversation" ? await ConversationAsync (hit, folders, cancellationToken) : [hit];
 			var results = new JsonArray ();
+			bool cachedOnly = true;
 			int remaining = BodyLimit;
 
 			foreach (var member in hits.Take (20)) {
 				var page = new Dictionary<int, object> { [0] = member.Entry };
 				var body = await Task.Run (() => CachedBody.ReadAsync (archive, member.Folder.Account, page, cancellationToken), cancellationToken);
+
+				if (request.Tool == "get_message" && body.MissingImapText && member.Entry is InboxRow remote && DownloadMessageAsync != null) {
+					cancellationToken.ThrowIfCancellationRequested ();
+
+					try {
+						await DownloadMessageAsync (member.Folder, remote.Key, cancellationToken);
+					} catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (MainWindow.IsConnectionError (ex) ||
+						ex is MailKit.FolderNotFoundException or MailKit.MessageNotFoundException)) {
+						System.Diagnostics.Trace.TraceWarning ("Agent message download failed ({0}).", ex.GetType ().Name);
+						return AgentSession.Error ("Could not download this message. Check the account connection or refresh the folder in Doodle Mail. Do not retry with get_conversation.");
+					}
+
+					cachedOnly = false;
+					if (await Task.Run (() => Refresh (member, cancellationToken), cancellationToken) == null)
+						return AgentSession.Error ("Message no longer available. Search again.");
+
+					body = await Task.Run (() => CachedBody.ReadAsync (archive, member.Folder.Account, page, cancellationToken), cancellationToken);
+				}
+
 				var text = string.Join ("\n\n", body.Parts.Select (part => part.Text).Distinct ());
 
 				cancellationToken.ThrowIfCancellationRequested ();
+
+				if (request.Tool == "get_message" && text.Length == 0)
+					return AgentSession.Error ("No readable message text is available. Attachments are not shared. Do not retry with get_conversation.");
 
 				if (request.Tool == "open_message") {
 					if (text.Length == 0)
@@ -205,7 +239,7 @@ namespace DoodleMail.Desktop {
 				remaining = Math.Max (0, remaining - text.Length);
 			}
 
-			return new JsonObject { ["cachedOnly"] = true, ["limited"] = hits.Length > results.Count, ["messages"] = results };
+			return new JsonObject { ["cachedOnly"] = cachedOnly, ["limited"] = hits.Length > results.Count, ["messages"] = results };
 		}
 	}
 }
