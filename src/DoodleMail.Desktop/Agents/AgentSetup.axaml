@@ -2,19 +2,63 @@
 <UserControl x:Class="DoodleMail.Desktop.AgentSetup" x:ClassModifier="internal"
              xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:DoodleMail.Desktop">
+  <UserControl.Styles>
+    <Style Selector="StackPanel.actions">
+      <Setter Property="Grid.Column" Value="1"/>
+      <Setter Property="Margin" Value="8,0,0,0"/>
+    </Style>
+    <Style Selector="ItemsControl.compact StackPanel.actions">
+      <Setter Property="Grid.Column" Value="0"/>
+      <Setter Property="Grid.Row" Value="1"/>
+      <Setter Property="Margin" Value="48,8,0,0"/>
+    </Style>
+    <Style Selector="StackPanel.actions > Button">
+      <Setter Property="Theme" Value="{DynamicResource OutlineButton}"/>
+      <Setter Property="MinWidth" Value="112"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="8">
-    <TextBlock TextWrapping="Wrap">Choose an app to set up on this computer. Connecting makes Doodle Mail available to the app without granting access to mail.</TextBlock>
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <ComboBox x:Name="Clients" HorizontalAlignment="Stretch" AutomationProperties.Name="AI assistant"
-                DisplayMemberBinding="{Binding Name, DataType=local:AgentClient}" SelectionChanged="OnClientChanged"/>
-      <Button Grid.Column="1" Content="Refresh" Click="OnRefresh"/>
-    </Grid>
-    <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-    <WrapPanel>
-      <Button x:Name="Connect" Content="Connect" IsVisible="False" Click="OnChange" Margin="0,0,8,0"/>
-      <Button x:Name="Remove" Content="Remove" IsVisible="False" Click="OnChange" Margin="0,0,8,0"/>
-      <Button x:Name="GetApp" Content="Get app" IsVisible="False" Click="OnGetApp"/>
-    </WrapPanel>
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Click="OnRefresh"
+              AutomationProperties.Name="Refresh assistants" ToolTip.Tip="Check for installed assistants and configuration changes">
+        <PathIcon Data="{StaticResource ArrowSync}" Width="16" Height="16"/>
+      </Button>
+      <TextBlock Text="AI assistants" Classes="SectionTitle" VerticalAlignment="Center" Margin="0"/>
+    </DockPanel>
+    <TextBlock TextWrapping="Wrap">Connect one or more assistants. Setup alone doesn't grant access to mail.</TextBlock>
+    <ItemsControl x:Name="Clients" AutomationProperties.Name="AI assistants">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="local:AgentSetup+AssistantRow">
+          <Border Padding="6,14,6,13" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <DockPanel VerticalAlignment="Center">
+                <Border Background="White" CornerRadius="7" Padding="3" Margin="0,0,12,0" VerticalAlignment="Center">
+                  <Image Width="30" Height="30" Source="{Binding Client.Icon}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                         AutomationProperties.AccessibilityView="Raw"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Client.Name}" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Client.Details}" TextWrapping="Wrap"
+                             IsVisible="{Binding Client.Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                </StackPanel>
+              </DockPanel>
+              <StackPanel Classes="actions" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="6">
+                <Button Content="{Binding Action}" Click="OnConnect"
+                        AutomationProperties.Name="{Binding ActionName}"
+                        IsVisible="{Binding Action, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <Button Content="Remove" Click="OnRemove" IsVisible="{Binding CanRemove}"
+                        AutomationProperties.Name="{Binding Client.Name, StringFormat='Remove Doodle Mail from {0}'}"/>
+                <Button Content="Get app" Click="OnGetApp" IsVisible="{Binding !Client.Detected}"
+                        AutomationProperties.Name="{Binding Client.Name, StringFormat='Get {0}'}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <TextBlock x:Name="Feedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     <Expander Header="Other apps and manual setup" HorizontalAlignment="Stretch">

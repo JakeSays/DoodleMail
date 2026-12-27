@@ -2,10 +2,12 @@
 
 using System.Text;
 using System.Text.Json;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using NUnit.Framework;
 
 namespace DoodleMail.Desktop.Tests {
@@ -34,53 +36,129 @@ namespace DoodleMail.Desktop.Tests {
 			button.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
 		}
 
-		static void Confirm (Window owner, bool yes)
+		static async Task ConfirmAsync (Window owner, AgentSetup setup, bool yes)
 		{
 			var buttons = owner.OwnedWindows.Single ().GetLogicalDescendants ().OfType<Button> ();
+			var ready = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
 
+			setup.PropertyChanged += (_, e) => {
+				if (e.Property == Control.IsEnabledProperty && setup.IsEnabled)
+					ready.TrySetResult ();
+			};
 			Click (buttons.Single (button => button.Content as string == (yes ? "_Yes" : "_No")));
+			await ready.Task.WaitAsync (TimeSpan.FromSeconds (5));
+			owner.UpdateLayout ();
+		}
+
+		static IEnumerable<Button> Actions (AgentSetup setup, AgentClient client)
+		{
+			return setup.Clients.GetVisualDescendants ().OfType<Button> ()
+				.Where (button => button.IsVisible && button.DataContext is AgentSetup.AssistantRow row && row.Client == client);
 		}
 
 		[AvaloniaTest]
-		public async Task PickerRequiresConfirmationAndRefreshesAfterEachChange ()
+		public async Task ListShowsAllAssistantsWithLogosAndDetectedAppsFirst ()
 		{
-			var path = Path.Combine (directory, "mcp-config.json");
-			var client = new AgentClient ("Assistant", path, true, "https://example.org");
-			var picker = new AgentSetup (bridge, () => [client]);
-			var owner = new Window { Content = picker };
-			var ready = new TaskCompletionSource ();
-			var configured = new TaskCompletionSource ();
-
-			picker.Connect.PropertyChanged += (_, e) => {
-				if (e.Property == Button.IsVisibleProperty && picker.Connect.IsVisible)
-					ready.TrySetResult ();
-			};
-			picker.Remove.PropertyChanged += (_, e) => {
-				if (e.Property == Button.IsVisibleProperty && picker.Remove.IsVisible)
-					configured.TrySetResult ();
-			};
+			var clients = AgentClient.Discover ().Select ((client, index) => client with {
+				Profile = Path.Combine (directory, client.Logo + ".json"), Detected = index > 0
+			}).ToArray ();
+			var setup = new AgentSetup (bridge, () => clients);
+			var owner = new Window { Content = setup, Width = 520, Height = 600 };
 
 			try {
 				owner.Show ();
-				picker.Refresh ();
-				await ready.Task.WaitAsync (TimeSpan.FromSeconds (5));
-				Click (picker.Connect);
+				await setup.RefreshAsync ();
+				owner.UpdateLayout ();
+
+				var visuals = setup.Clients.GetVisualDescendants ();
+				var expected = clients.Skip (1).Append (clients[0]).ToArray ();
+
+				Assert.That (visuals.OfType<Image> ().Select (image => image.Source), Is.EqualTo (expected.Select (client => client.Icon)));
+				Assert.That (clients.Select (client => client.Icon), Is.Unique);
+				foreach (var client in clients) {
+					var name = visuals.OfType<TextBlock> ().Single (label => label.Text == client.Name);
+					var action = Actions (setup, client).Single ();
+
+					Assert.That (action.Content, Is.EqualTo (client.Detected ? "Connect" : "Get app"));
+					Assert.That (action.TranslatePoint (default, name)?.X, Is.GreaterThanOrEqualTo (name.Bounds.Width));
+				}
+
+				setup.Width = 235;
+				owner.UpdateLayout ();
+
+				var first = visuals.OfType<TextBlock> ().Single (label => label.Text == expected[0].Name);
+				var button = Actions (setup, expected[0]).Single ();
+
+				Assert.That (setup.Clients.Bounds.Width, Is.LessThanOrEqualTo (235));
+				Assert.That (button.TranslatePoint (default, first)?.Y, Is.GreaterThanOrEqualTo (first.Bounds.Height));
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		[AvaloniaTest]
+		public async Task RowActionsRequireConfirmationAndOnlyChangeTheirOwnProfile ()
+		{
+			var path = Path.Combine (directory, "mcp-config.json");
+			var client = new AgentClient ("Assistant", "other", path, true, "https://example.org");
+			var other = client with { Name = "Other", Profile = Path.Combine (directory, "config.toml") };
+			var setup = new AgentSetup (bridge, () => [other, client]);
+			var owner = new Window { Content = setup };
+
+			try {
+				new AgentRegistration (other.Profile, bridge).Save (false);
+				owner.Show ();
+				await setup.RefreshAsync ();
+				owner.UpdateLayout ();
+				Assert.That (Actions (setup, other).Single ().Content, Is.EqualTo ("Remove"));
+				Click (Actions (setup, client).Single ());
 				Assert.That (File.Exists (path), Is.False);
-				Confirm (owner, false);
-				await Task.Yield ();
+				await ConfirmAsync (owner, setup, false);
 				Assert.That (File.Exists (path), Is.False);
 
-				Click (picker.Connect);
-				Confirm (owner, true);
-				await configured.Task.WaitAsync (TimeSpan.FromSeconds (5));
+				Click (Actions (setup, client).Single ());
+				await ConfirmAsync (owner, setup, true);
 				Assert.That (new AgentRegistration (path, bridge).Configured, Is.True);
+				Assert.That (Actions (setup, client).Single ().Content, Is.EqualTo ("Remove"));
 
-				ready = new TaskCompletionSource ();
-				Click (picker.Remove);
+				Click (Actions (setup, client).Single ());
 				Assert.That (new AgentRegistration (path, bridge).Configured, Is.True);
-				Confirm (owner, true);
-				await ready.Task.WaitAsync (TimeSpan.FromSeconds (5));
+				await ConfirmAsync (owner, setup, true);
 				Assert.That (new AgentRegistration (path, bridge).Configured, Is.False);
+				Assert.That (Actions (setup, client).Single ().Content, Is.EqualTo ("Connect"));
+				Assert.That (new AgentRegistration (other.Profile, bridge).Configured, Is.True);
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		[AvaloniaTest]
+		public async Task RefreshOffersRepairOnlyForStaleProfilesAndIsolatesErrors ()
+		{
+			var path = Path.Combine (directory, "mcp-config.json");
+			var old = Path.Combine (directory, Path.GetFileName (bridge));
+			var client = new AgentClient ("Assistant", "other", path, true, "https://example.org");
+			var broken = client with { Name = "Broken", Profile = Path.Combine (directory, "broken.json") };
+			var setup = new AgentSetup (bridge, () => [broken, client]);
+			var owner = new Window { Content = setup };
+
+			try {
+				File.WriteAllText (broken.Profile, "{");
+				owner.Show ();
+				await setup.RefreshAsync ();
+				owner.UpdateLayout ();
+				Assert.That (Actions (setup, broken), Is.Empty);
+				Assert.That (Actions (setup, client).Single ().Content, Is.EqualTo ("Connect"));
+
+				File.Copy (bridge, old);
+				new AgentRegistration (path, old).Save (false);
+				await setup.RefreshAsync ();
+				owner.UpdateLayout ();
+				Assert.That (Actions (setup, client).Select (button => button.Content), Is.EquivalentTo (new[] { "Repair", "Remove" }));
+				Click (Actions (setup, client).Single (button => button.Content as string == "Repair"));
+				await ConfirmAsync (owner, setup, true);
+				Assert.That (Actions (setup, client).Single ().Content, Is.EqualTo ("Remove"));
+				Assert.That (new AgentRegistration (path, bridge).Configured, Is.True);
 			} finally {
 				owner.Close ();
 			}

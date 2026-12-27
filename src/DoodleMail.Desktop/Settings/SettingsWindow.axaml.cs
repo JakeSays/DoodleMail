@@ -12,8 +12,6 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -98,8 +96,6 @@ namespace DoodleMail.Desktop {
 		bool smtpPrefilled;
 		CancellationTokenSource? senderRefresh;
 
-		static readonly Dictionary<string, Bitmap> providerLogos = [];
-
 		bool closeConfirmed;
 		bool removingAccount;
 		TranslateTransform footerSlide = new TranslateTransform ();
@@ -175,7 +171,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry ("Mail → Images and privacy → Remote images", "automatic download pictures allowed trusted domains hosts privacy block", MailTab, ImageHostName),
 				new SearchEntry ("Mail → Search → Search syntax", "folder query operators Gmail Outlook", MailTab, GmailSearch),
 				new SearchEntry ("AI → Models → MiniLM", "embedding model semantic search local private CPU download remove Hugging Face", AiTab, SemanticSetup),
-				new SearchEntry ("AI → Agent access", "connect assistant setup register install repair remove local MCP stdio Claude Desktop GitHub Copilot Desktop CLI VS Code ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only", AiTab, AgentAccess),
+				new SearchEntry ("AI → Agent access", "connect assistant setup register install repair remove local MCP stdio Claude GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only", AiTab, AgentAccess),
 				new SearchEntry ("Mail → Search → Semantic search", "AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages", MailTab, SemanticHeading),
 				new SearchEntry ("Mail → Search → Offline search", "download small IMAP messages background cache size limit MiB account bodies", MailTab, DownloadForSearch),
 				new SearchEntry ("Mail → Search → Switch to Refine results when a search starts", "automatically show filters folder pane tab", MailTab, AutoShowRefinements),
@@ -217,9 +213,9 @@ namespace DoodleMail.Desktop {
 			}
 
 			SecureMailNav.IsCheckedChanged += (_, _) => CheckDigitalIdVisibility ();
-			AgentsNav.IsCheckedChanged += (_, _) => {
-				if (AgentsNav.IsChecked == true)
-					AssistantSetup.Refresh ();
+			AgentsNav.IsCheckedChanged += async (_, _) => {
+				if (AgentsNav.IsChecked == true && IsActive)
+					await AssistantSetup.RefreshAsync ();
 			};
 			ComposeFamily.SelectionChanged += (_, _) => UpdateComposePreview ();
 
@@ -306,9 +302,12 @@ namespace DoodleMail.Desktop {
 			TimeFormat.SelectedValue = Preferences.User.ReceivedTimePattern;
 			DateFormat.SelectionChanged += OnTimestampFormatChanged;
 			TimeFormat.SelectionChanged += OnTimestampFormatChanged;
-			Activated += (_, _) => {
+			Activated += async (_, _) => {
 				TimeZoneInfo.ClearCachedData ();
 				WindowsTimeZone.Text = TimeZoneInfo.Local.DisplayName;
+
+				if (AiTab.IsSelected && AgentsNav.IsChecked == true)
+					await AssistantSetup.RefreshAsync ();
 			};
 
 			int delay = Preferences.User.AutoReadSeconds;
@@ -1659,19 +1658,7 @@ namespace DoodleMail.Desktop {
 				break;
 			}
 
-			return new AccountRow (account, address, service, ProviderLogo (logo), canReorder);
-		}
-
-		static Bitmap ProviderLogo (string name)
-		{
-			if (!providerLogos.TryGetValue (name, out var logo)) {
-				using var stream = AssetLoader.Open (new Uri ($"avares://DoodleMail.Desktop/Assets/Providers/{name}.png"));
-
-				logo = new Bitmap (stream);
-				providerLogos[name] = logo;
-			}
-
-			return logo;
+			return new AccountRow (account, address, service, ProviderLogos.Get (logo), canReorder);
 		}
 
 		async void OnManage (object? sender, RoutedEventArgs e)

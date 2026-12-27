@@ -594,8 +594,8 @@ rather than designing an extension framework for a single client.
 Agent access is **off by default**. If Doodle Mail detects an assistant, it
 offers setup once. You can also open **Settings → AI → Agent access** at any time.
 
-1. Select **Allow local apps to request access**.
-2. Under **Connect your AI assistant**, choose an app and select **Connect**.
+1. Select **Allow local apps to request read-only access to your mail**.
+2. Under **AI assistants**, select **Connect** beside each app you want to use.
    Review the command and the profile that will change. On Windows, choose
    **Open in Claude** for Claude Desktop and approve the extension in Claude.
 3. Close Settings, leave Doodle Mail running and restart your assistant.
@@ -609,6 +609,8 @@ using the same local Copilot profile. This is **not** the Microsoft Copilot app.
 a local Codex profile. [Google Antigravity](https://antigravity.google/docs/mcp/)
 uses its global profile. Web and cloud sessions cannot launch the local bridge.
 
+The list checks for installed assistants and configuration changes when
+you return to Settings. Use the refresh icon to check again.
 **Configured** means the entry is present, not that a session is connected
 or has permission to read mail. Use **Repair** after moving Doodle Mail or
 **Remove** to stop future launches. These changes affect all apps sharing
@@ -643,8 +645,8 @@ Try **“Find the email from Pat about fixing the leak, then open it in Doodle M
 Doodle Mail asks which accounts to share for each action. **Allow once** applies
 only to that call. **Allow for connection** permits the same action in those
 accounts across future calls, potentially across chats. Client names are
-self-reported. Deny any request you didn't initiate. Use **Disconnect all agents
-and revoke permissions** to end current grants, or turn access off to stop
+self-reported. Deny any request you didn't initiate. Use **Disconnect all**
+under **Active connections** to end current grants, or turn access off to stop
 listening. Local Folders includes all POP downloads.
 
 The bridge exposes `list_accounts`, `list_folders`, `search_messages`,

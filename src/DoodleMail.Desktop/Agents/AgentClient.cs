@@ -1,17 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
+using Avalonia.Media;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
 	/// Describes one local assistant profile. Applications sharing a profile share a registration.
 	/// </summary>
-	/// <param name="Name">Applications affected by a change.</param>
+	/// <param name="Name">Assistant name shown in Settings.</param>
+	/// <param name="Logo">Bundled provider logo name without the file extension.</param>
 	/// <param name="Profile">User configuration file, or null for Claude's extension installer.</param>
 	/// <param name="Detected">Whether a profile or launcher was found, not whether the app is running.</param>
 	/// <param name="Download">Publisher's installation page.</param>
-	internal sealed record AgentClient (string Name, string? Profile, bool Detected, string Download)
+	internal sealed record AgentClient (string Name, string Logo, string? Profile, bool Detected, string Download)
 	{
+		/// <summary>
+		/// Gets the other applications or editions that share this profile.
+		/// </summary>
+		public string? Details { get; init; }
+
+		/// <summary>
+		/// Gets the assistant's shared logo when Settings displays this entry.
+		/// </summary>
+		public IImage Icon => ProviderLogos.Get (Logo);
+
+		/// <summary>
+		/// Identifies all applications affected by a profile change in the confirmation dialog.
+		/// </summary>
+		public override string ToString () => Details == null ? Name : $"{Name} ({Details})";
+
 		/// <summary>
 		/// Offers to enable local requests and open setup, never to register an app or grant access.
 		/// </summary>
@@ -94,19 +111,19 @@ namespace DoodleMail.Desktop {
 			if (OperatingSystem.IsWindows ()) {
 				var local = Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData);
 
-				yield return new AgentClient ("Claude Desktop", null,
+				yield return new AgentClient ("Claude Desktop", "claude", null,
 					Directory.Exists (Path.Combine (config, "Claude")) || File.Exists (Path.Combine (local, "AnthropicClaude", "claude.exe")),
 					"https://claude.ai/download");
 			}
 
-			yield return new AgentClient ("GitHub Copilot (Desktop, CLI and VS Code)", Path.Combine (copilot, "mcp-config.json"),
+			yield return new AgentClient ("GitHub Copilot", "githubcopilot", Path.Combine (copilot, "mcp-config.json"),
 				Directory.Exists (copilot) || Directory.Exists (Path.Combine (config, "Code", "User")) || HasLauncher ("copilot") || HasLauncher ("code"),
-				"https://github.com/features/copilot");
+				"https://github.com/features/copilot") { Details = "Desktop, CLI and VS Code" };
 
-			yield return new AgentClient ("ChatGPT Desktop and OpenAI Codex", Path.Combine (codex, "config.toml"),
-				Directory.Exists (codex) || HasLauncher ("codex"), "https://chatgpt.com/codex");
+			yield return new AgentClient ("ChatGPT Desktop", "openai", Path.Combine (codex, "config.toml"),
+				Directory.Exists (codex) || HasLauncher ("codex"), "https://chatgpt.com/codex") { Details = "Shared with OpenAI Codex" };
 
-			yield return new AgentClient ("Google Antigravity", Path.Combine (google, "mcp_config.json"),
+			yield return new AgentClient ("Google Antigravity", "antigravity", Path.Combine (google, "mcp_config.json"),
 				File.Exists (Path.Combine (google, "mcp_config.json")) || Directory.Exists (Path.Combine (config, "Antigravity")) ||
 				Directory.Exists (Path.Combine (home, ".gemini", "antigravity")) || HasLauncher ("agy"), "https://antigravity.google/download/");
 		}

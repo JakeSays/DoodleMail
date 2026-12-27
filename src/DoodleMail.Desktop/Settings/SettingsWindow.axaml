@@ -1172,19 +1172,30 @@
             </StackPanel>
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="Agent access" IsVisible="{Binding #AgentsNav.IsChecked}">
-            <StackPanel Spacing="12">
-              <TextBlock Classes="SectionTitle" Text="Permissions"/>
-              <TextBlock TextWrapping="Wrap">Let apps such as Claude Desktop request read-only access while Doodle Mail is running. Searches use cached mail. An approved individual message read can download that message from your mail server.</TextBlock>
-              <TextBlock TextWrapping="Wrap">Choose accounts and approve each action once or for the connection. An app may send results to external AI services. Disconnecting cannot take back data already shared.</TextBlock>
-              <CheckBox x:Name="AgentAccess" Content="Allow local apps to request access"/>
-              <Button x:Name="DisconnectAgents" Content="Disconnect all agents and revoke permissions"/>
-              <TextBlock x:Name="AgentStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-              <Border Classes="SectionDivider">
-                <TextBlock Classes="SectionTitle" Text="Connect your AI assistant"/>
+            <StackPanel Spacing="8">
+              <CheckBox x:Name="AgentAccess">
+                <TextBlock TextWrapping="Wrap">Allow local apps to request read-only access to your mail</TextBlock>
+              </CheckBox>
+              <TextBlock TextWrapping="Wrap">You choose which accounts and actions to approve. Assistants may send results to their AI providers.</TextBlock>
+              <Expander Header="How access works" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="8">
+                  <TextBlock TextWrapping="Wrap">Any local app can ask while Doodle Mail is running. Approve each action once or for the connection. Deny requests you didn't initiate.</TextBlock>
+                  <TextBlock TextWrapping="Wrap">Searches use cached mail. Approving a request to read one message can download it from your mail server.</TextBlock>
+                  <TextBlock TextWrapping="Wrap">Removing an assistant's setup doesn't end active connections. Disconnecting can't take back data already shared.</TextBlock>
+                </StackPanel>
+              </Expander>
+              <TextBlock x:Name="AgentStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <Border Classes="SectionDivider" Margin="0,8,0,0">
+                <local:AgentSetup x:Name="AssistantSetup"/>
               </Border>
-              <local:AgentSetup x:Name="AssistantSetup"/>
-              <TextBlock TextWrapping="Wrap" IsVisible="{Binding !#AgentAccess.IsChecked}">Access is off. To use a connected assistant, allow local apps to request access above.</TextBlock>
-              <TextBlock TextWrapping="Wrap">Close Settings and keep Doodle Mail running. Try asking your assistant to find an email about a recent trip.</TextBlock>
+              <TextBlock TextWrapping="Wrap" IsVisible="{Binding !#AgentAccess.IsChecked}">Access is off. Enable it above to use configured assistants.</TextBlock>
+              <TextBlock TextWrapping="Wrap" IsVisible="{Binding #AgentAccess.IsChecked}">Close Settings and keep Doodle Mail running while using your assistants.</TextBlock>
+              <Border Classes="SectionDivider" Margin="0,8,0,0">
+                <TextBlock Classes="SectionTitle" Text="Active connections" Margin="0"/>
+              </Border>
+              <TextBlock TextWrapping="Wrap">Disconnect all assistants and revoke their current permissions without removing their setup.</TextBlock>
+              <Button x:Name="DisconnectAgents" Content="Disconnect all"/>
             </StackPanel>
           </HeaderedContentControl>
         </Grid>
