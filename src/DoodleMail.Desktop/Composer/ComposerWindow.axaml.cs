@@ -32,6 +32,7 @@ namespace DoodleMail.Desktop {
 		readonly DispatcherTimer autosave = new DispatcherTimer { Interval = TimeSpan.FromSeconds (30) };
 		readonly ObservableCollection<ComposerAttachment> attachments;
 		readonly MimeMessage? initial;
+		readonly QuotedMessage? quoted;
 		readonly MailAccount? draftOwner;
 		readonly LocalStore store;
 		readonly ReplyTarget? replyTarget;
@@ -44,6 +45,7 @@ namespace DoodleMail.Desktop {
 		MessageImportance importance;
 		DraftRevision? revision;
 		string? plainSnapshot;
+		string? plainResponse;
 		string plainSignature = "";
 		bool signatureFormatChanged;
 		bool requestDeliveryReceipt;
@@ -160,7 +162,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="preferred">The identity to select if available.</param>
 		/// <param name="initial">Optional initial message. The caller retains ownership and keeps it available until the dialog closes.</param>
 		public ComposerWindow (LocalStore store, IReadOnlyList<MailAccount> accounts, MailAccount? preferred, MimeMessage? initial = null)
-			: this (store, accounts.Select (SendingIdentity.FromAccount).ToArray (), preferred, initial, null, null, initial != null, null)
+			: this (store, accounts.Select (SendingIdentity.FromAccount).ToArray (), preferred, initial, null, null, initial != null, null, null)
 		{
 		}
 
@@ -179,8 +181,9 @@ namespace DoodleMail.Desktop {
 		/// <param name="revision">Membership of the draft being edited, or null for a new composition.</param>
 		/// <param name="response">Whether a new composition uses the reply or forward signature.</param>
 		/// <param name="replyTo">Original message whose recipients guide the initial From choice for a reply.</param>
+		/// <param name="quoted">Original to quote with its formatting in an HTML response, or null to use only the text of the initial message.</param>
 		internal ComposerWindow (LocalStore store, IReadOnlyList<SendingIdentity> identities, MailAccount? preferred, MimeMessage? initial,
-			ReplyTarget? target, DraftRevision? revision, bool response, MimeMessage? replyTo)
+			ReplyTarget? target, DraftRevision? revision, bool response, MimeMessage? replyTo, QuotedMessage? quoted)
 		{
 			InitializeComponent ();
 			Loaded += (_, _) => ApplyComposeSurfaces ();
@@ -192,6 +195,7 @@ namespace DoodleMail.Desktop {
 
 			this.store = store;
 			this.initial = initial;
+			this.quoted = quoted;
 			this.revision = revision;
 			replyTarget = target;
 			compositionId = initial?.MessageId ?? MimeUtils.GenerateMessageId ();
@@ -453,7 +457,9 @@ namespace DoodleMail.Desktop {
 		{
 			bool html = FormatList.SelectedIndex == 0;
 
-			if (html)
+			if (html && quoted != null)
+				HtmlField.SetResponse (quoted);
+			else if (html)
 				HtmlField.SetText (BodyField.Text ?? string.Empty, response);
 
 			HtmlField.IsVisible = html;
@@ -464,8 +470,14 @@ namespace DoodleMail.Desktop {
 		{
 			bool html = FormatList.SelectedIndex == 0;
 
-			// Converting back unchanged text would discard the formatting it was converted from.
-			if (html && BodyField.Text != plainSnapshot) {
+			// As long as the user has not changed a plain-text response, the original can still get its formatting back.
+			bool untouched = quoted != null && plainResponse != null && BodyField.Text == plainResponse;
+
+			if (html && untouched) {
+				HtmlField.SetResponse (quoted!);
+				InsertDefaultSignature (true);
+			} else if (html && BodyField.Text != plainSnapshot) {
+				// Converting back unchanged text would discard the formatting it was converted from.
 				HtmlField.SetText (BodyField.Text ?? string.Empty);
 			} else if (!html && HtmlField.IsVisible) {
 				try {
@@ -475,6 +487,7 @@ namespace DoodleMail.Desktop {
 				}
 			}
 
+			plainResponse = null;
 			HtmlField.IsVisible = html;
 			BodyField.IsVisible = !html;
 			FocusBody ();
@@ -690,9 +703,14 @@ namespace DoodleMail.Desktop {
 
 				int caret = BodyField.CaretIndex;
 
+				bool untouched = plainResponse == null || body == plainResponse;
+
 				plainSignature = signature == null ? "" : Environment.NewLine + SignatureText (signature.Html);
 				BodyField.Text = body[..^suffix.Length] + plainSignature + quote;
 				BodyField.CaretIndex = Math.Min (caret, body.Length - suffix.Length);
+
+				if (response && untouched)
+					plainResponse = BodyField.Text;
 			} catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or FormatException or NotSupportedException) {
 				Status.Text = "Cannot load the default signature: " + ex.Message;
 			}
@@ -936,7 +954,7 @@ namespace DoodleMail.Desktop {
 				attachments.ToArray (), initial) {
 				Identity = identity,
 				DraftHtml = html && !bodyEdited ? draftHtml : null,
-				Html = content == null ? null : DraftDocument (content.Html),
+				Html = content == null ? null : DraftDocument (content),
 				Pictures = content?.Pictures ?? [],
 				Importance = importance,
 				Sensitivity = sensitivity,
@@ -1085,10 +1103,10 @@ namespace DoodleMail.Desktop {
 		/// <remarks>
 		/// The marker attribute lets <see cref="LoadDraftHtml"/> unwrap the fragment again when the draft is reopened.
 		/// </remarks>
-		string DraftDocument (string fragment)
+		string DraftDocument (HtmlEditorContent content)
 		{
-			return "<html><body><div " + DraftBodyAttribute + "=\"1\" style=\"font-family:" + WebUtility.HtmlEncode (MailFont.CssFamily (HtmlField.DefaultFamily)) +
-				";font-size:" + HtmlField.DefaultPoints.ToString (System.Globalization.CultureInfo.InvariantCulture) + "pt\">" + fragment + "</div></body></html>";
+			return content.Doctype + "<html><body><div " + DraftBodyAttribute + "=\"1\" style=\"font-family:" + WebUtility.HtmlEncode (MailFont.CssFamily (HtmlField.DefaultFamily)) +
+				";font-size:" + HtmlField.DefaultPoints.ToString (System.Globalization.CultureInfo.InvariantCulture) + "pt\">" + content.Html + "</div></body></html>";
 		}
 	}
 }

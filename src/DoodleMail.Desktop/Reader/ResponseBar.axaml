@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<UserControl x:Class="DoodleMail.Desktop.ResponseBar"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DoodleMail.Desktop"
+    HorizontalAlignment="Right" VerticalAlignment="Top" AutomationProperties.Name="Respond to this message">
+  <UserControl.Styles>
+    <Style Selector="Button.MailAction">
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="Padding" Value="5,1"/>
+    </Style>
+  </UserControl.Styles>
+  <local:ResponsiveToolbar Spacing="2">
+    <Button x:Name="Reply" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Reply}" Content="Reply" Click="OnRespond"/>
+    <Button x:Name="ReplyAll" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ReplyAll}" Content="Reply all" Click="OnRespond"/>
+    <Button x:Name="Forward" Classes="MailAction ForwardAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Forward}" Content="Forward" Click="OnForwardMenu">
+      <Button.ContextMenu>
+        <ContextMenu Placement="BottomEdgeAlignedLeft">
+          <MenuItem x:Name="ForwardInline" Header="_Forward" Click="OnRespond"/>
+          <MenuItem x:Name="ForwardAttachment" Header="Forward as _attachment" Click="OnRespond"/>
+        </ContextMenu>
+      </Button.ContextMenu>
+    </Button>
+  </local:ResponsiveToolbar>
+</UserControl>

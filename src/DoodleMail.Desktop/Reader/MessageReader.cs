@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
-using System.Net;
 using DoodleMail.Storage;
-using Ganss.Xss;
 using MailKit;
 using MimeKit;
 using MimeKit.Cryptography;
@@ -114,17 +112,17 @@ namespace DoodleMail.Desktop {
 	}
 
 	/// <summary>
-	/// Contains the rendered message and the resources referenced by its reader document.
+	/// Contains the body of a message and the embedded pictures it refers to.
 	/// </summary>
 	/// <remarks>
-	/// The reader keeps embedded images separate from external URLs so displaying a MIME body does not implicitly authorize network requests.
+	/// Authored HTML is unchanged, so it can contain scripts and remote addresses. Only a viewer that ignores
+	/// both may display it. The print view removes them first.
 	/// </remarks>
 	/// <param name="Headers">Formatted message headers.</param>
-	/// <param name="Html">Reader HTML with print headers and opaque image keys.</param>
-	/// <param name="Images">Decoded embedded images indexed by their keys in the document.</param>
-	/// <param name="RemoteImages">Eligible remote image addresses indexed by document key, not fetched during rendering.</param>
+	/// <param name="Html">Authored HTML, or a fragment converted from plain text.</param>
+	/// <param name="Pictures">Decoded pictures from the MIME parts around the body.</param>
 	/// <param name="Attachments">Descriptions of parts that may be saved from the original message.</param>
-	internal sealed record MessageContent (MessageHeaders Headers, string Html, IReadOnlyDictionary<string, ReaderImage> Images, IReadOnlyDictionary<string, Uri> RemoteImages, IReadOnlyList<ReaderAttachment> Attachments)
+	internal sealed record MessageContent (MessageHeaders Headers, string Html, EmbeddedPictures Pictures, IReadOnlyList<ReaderAttachment> Attachments)
 	{
 		/// <summary>
 		/// Gets whether the displayed MIME body is plain text and can use the reader's colors.
@@ -157,18 +155,18 @@ namespace DoodleMail.Desktop {
 		internal bool InlineEncryption { get; private init; }
 
 		/// <summary>
-		/// Parses a MIME message and prepares a standalone reader document and attachment list.
+		/// Parses a MIME message and prepares its body and attachment list, independent of the source.
 		/// </summary>
 		/// <remarks>
 		/// MimeKit's source-backed parsing avoids eagerly copying every attachment. The reader
-		/// decodes referenced inline images but records attachment part paths so saving can reopen the source later.
+		/// decodes the pictures around the body but records attachment part paths so saving can reopen the source later.
 		/// The caller owns the stream and can close it once preparation finishes.
 		/// </remarks>
 		/// <param name="source">Readable, seekable stream positioned at the start of the full MIME message.</param>
 		/// <param name="cancellationToken">Cancellation token for parsing, traversal, and resource decoding.</param>
 		/// <param name="progress">Optional receiver for parsing and preparation updates.</param>
 		/// <param name="delivery">Known receiving account and stable delivery time of an incoming message, otherwise null.</param>
-		/// <returns>The display headers, prepared HTML, image mappings, and attachment descriptors.</returns>
+		/// <returns>The display headers, body, embedded pictures, and attachment descriptors.</returns>
 		/// <exception cref="ArgumentException">
 		/// The stream does not support seeking for source-backed MIME content.
 		/// </exception>
@@ -286,11 +284,11 @@ namespace DoodleMail.Desktop {
 
 			if (inline?.IsEncrypted == true || message.Body is MultipartEncrypted encrypted && encrypted.ContentType.Parameters["protocol"]?.Trim () is { } protocol &&
 				(protocol.Equals ("application/pgp-encrypted", StringComparison.OrdinalIgnoreCase) || protocol.Equals ("application/x-pgp-encrypted", StringComparison.OrdinalIgnoreCase)))
-				return new MessageContent (headers, "", new Dictionary<string, ReaderImage> (), new Dictionary<string, Uri> (), []) {
+				return new MessageContent (headers, "", EmbeddedPictures.None, []) {
 					IsLocked = true, InlineEncryption = inline != null, Receipt = ReadReceiptRequest.FromMessage (message)
 				};
 
-			var preview = new HtmlPreview (cancellationToken, Preferences.User.Typography);
+			var preview = new HtmlPreview (cancellationToken);
 			IReadOnlyList<ReaderSignature> signatures;
 			InlinePgpText? text;
 			bool plainText;
@@ -303,27 +301,20 @@ namespace DoodleMail.Desktop {
 
 			using (ActionTiming.Measure ("reader.render-body")) {
 				plainText = text != null;
-				html = text != null ? preview.RenderInline (text) : preview.Render (message, out plainText);
+				html = text != null ? HtmlPreview.RenderInline (text) : preview.Render (message, out plainText);
 			}
 
 			cancellationToken.ThrowIfCancellationRequested ();
 
-			var printHeaders = "<h1>" + WebUtility.HtmlEncode (headers.Subject) + "</h1>" +
-				string.Concat (headers.Details.Select (p => $"<div><b>{p.Label}:</b> {WebUtility.HtmlEncode (p.Value)}</div>"));
-
 			if (hasEmbeddedSignature)
 				signatures = [..signatures, new ReaderSignature (SignatureMark.Warning, "Embedded OpenPGP signature not verified.")];
-
-			foreach (var signature in signatures)
-				printHeaders += "<div><b>OpenPGP:</b> " + WebUtility.HtmlEncode (signature.Summary) + "</div>";
 
 			List<ReaderAttachment> attachments;
 
 			using (ActionTiming.Measure ("reader.attachments"))
 				attachments = ReaderAttachment.List (message, cancellationToken);
 
-			return new MessageContent (headers, ReaderDocument.Body (html ?? "(No displayable message body.)", plainText, printHeaders),
-				preview.Images, preview.RemoteImages, attachments) {
+			return new MessageContent (headers, html ?? "(No displayable message body.)", preview.Pictures, attachments) {
 				Receipt = ReadReceiptRequest.FromMessage (message),
 				Signatures = signatures,
 				InlineEncryption = unlocked != null,
@@ -333,47 +324,32 @@ namespace DoodleMail.Desktop {
 	}
 
 	/// <summary>
-	/// Selects a displayable MIME body and prepares HTML and image mappings for the reader.
+	/// Selects a displayable MIME body and collects the pictures that belong to it.
 	/// </summary>
 	/// <remarks>
 	/// For multipart/alternative the last supported child wins. For multipart/related only the root is a body candidate; siblings can supply inline resources.
 	/// </remarks>
 	internal sealed class HtmlPreview
 	{
-		static readonly HtmlSanitizer sanitizer = CreateSanitizer ();
 		readonly CancellationToken stop;
-		readonly MailTypography typography;
 
 		/// <summary>
-		/// Creates a renderer for a message and its embedded resources.
+		/// Creates a renderer for a message and its embedded pictures.
 		/// </summary>
 		/// <remarks>
-		/// Use a fresh renderer per message: its image dictionaries accumulate the resources referenced by the resulting document.
+		/// Use a fresh renderer per message.
 		/// </remarks>
-		/// <param name="cancellationToken">Cancellation token checked during traversal and image decoding.</param>
-		/// <param name="typography">Preferred reader fonts and overrides for authored HTML.</param>
-		public HtmlPreview (CancellationToken cancellationToken, MailTypography typography)
+		/// <param name="cancellationToken">Cancellation token checked during traversal and picture decoding.</param>
+		public HtmlPreview (CancellationToken cancellationToken)
 		{
 			this.stop = cancellationToken;
-			this.typography = typography;
 		}
 
 		/// <summary>
-		/// Gets the embedded images prepared while rendering the body.
+		/// Gets the pictures from the parts around the selected body.
 		/// </summary>
-		/// <remarks>
-		/// Keys correspond to image references substituted into the HTML, rather than arbitrary MIME attachment names.
-		/// </remarks>
-		/// <value>Decoded inline images indexed by reader document key.</value>
-		internal Dictionary<string, ReaderImage> Images { get; } = new Dictionary<string, ReaderImage> ();
-		/// <summary>
-		/// Gets the external image locations referenced by the rendered body.
-		/// </summary>
-		/// <remarks>
-		/// Rendering records eligible addresses without contacting them. Fetching a remote image is a separate reader operation.
-		/// </remarks>
-		/// <value>Eligible addresses indexed by reader document key.</value>
-		internal Dictionary<string, Uri> RemoteImages { get; } = new Dictionary<string, Uri> ();
+		/// <value>The decoded pictures, empty before <see cref="Render"/> or if there are none.</value>
+		internal EmbeddedPictures Pictures { get; private set; } = EmbeddedPictures.None;
 
 		/// <summary>
 		/// Identifies the multipart/related context of a candidate message body.
@@ -404,6 +380,17 @@ namespace DoodleMail.Desktop {
 			{
 				Group = group;
 				Outer = outer;
+			}
+
+			/// <summary>
+			/// Lists the related multiparts around a body.
+			/// </summary>
+			/// <param name="scope">The scope of the body, or null if it is not in a related multipart.</param>
+			/// <returns>The groups from the innermost to the outermost one.</returns>
+			public static IEnumerable<MultipartRelated> Groups (Scope? scope)
+			{
+				for (; scope != null; scope = scope.Outer)
+					yield return scope.Group;
 			}
 		}
 
@@ -457,11 +444,11 @@ namespace DoodleMail.Desktop {
 		/// Selects a supported MIME body and produces HTML for the message reader.
 		/// </summary>
 		/// <remarks>
-		/// Skips attachments and attached messages when selecting body text. HTML is sanitized and its eligible image references are mapped to reader resources.
+		/// Skips attachments and attached messages when selecting body text. Authored HTML is returned as it is.
 		/// </remarks>
 		/// <param name="message">Parsed MIME message to traverse.</param>
 		/// <param name="plainText">True if the selected representation is plain text rather than authored HTML.</param>
-		/// <returns>Rendered HTML, or null if no supported plain-text or HTML body was found.</returns>
+		/// <returns>The HTML of the body, or null if no supported plain-text or HTML body was found.</returns>
 		/// <exception cref="OperationCanceledException">
 		/// Rendering was canceled through the renderer's token.
 		/// </exception>
@@ -501,10 +488,11 @@ namespace DoodleMail.Desktop {
 			if (selected is not { } body)
 				return null;
 
-			var css = typography.ReaderCss (body.Part.IsHtml);
-			var html = body.Part.IsHtml ? SanitizeHtml (body.Part.Text, body.Related, css) : PlainHtml (body.Part);
+			if (plainText)
+				return PlainHtml (body.Part);
 
-			return WithTypography (html, css);
+			Pictures = EmbeddedPictures.Read (Scope.Groups (body.Related), stop);
+			return body.Part.Text;
 		}
 
 		/// <summary>
@@ -512,8 +500,8 @@ namespace DoodleMail.Desktop {
 		/// The alternative HTML and its resources are never used for protected text.
 		/// </summary>
 		/// <param name="text">Inspected OpenPGP text and any unprotected text preceding or following it.</param>
-		/// <returns>An HTML fragment with plain-text typography and labels separating any outside text.</returns>
-		internal string RenderInline (InlinePgpText text)
+		/// <returns>An HTML fragment with labels separating any outside text.</returns>
+		internal static string RenderInline (InlinePgpText text)
 		{
 			var converter = new TextToHtml { OutputHtmlFragment = true };
 			var html = converter.Convert (text.Text);
@@ -523,15 +511,7 @@ namespace DoodleMail.Desktop {
 			if (!string.IsNullOrWhiteSpace (text.After))
 				html += "<hr><strong>Outside OpenPGP block</strong>" + converter.Convert (text.After);
 
-			return WithTypography (html, typography.ReaderCss (false));
-		}
-
-		static string WithTypography (string html, string css)
-		{
-			if (css.Length == 0)
-				return html;
-
-			return "<style>.mail-body,.mail-body *{" + css + "}</style><article class=\"mail-body\">" + html + "</article>";
+			return html;
 		}
 
 		static void FinishFrame (Stack<Frame> frames, ref (TextPart Part, Scope? Related)? selected)
@@ -547,106 +527,6 @@ namespace DoodleMail.Desktop {
 				parent.Candidate = candidate;
 			else
 				selected = candidate;
-		}
-
-		static MimePart? FindImage (string src, Scope? related)
-		{
-			if (!Uri.TryCreate (src, UriKind.RelativeOrAbsolute, out var uri))
-				return null;
-
-			for (var scope = related; scope != null; scope = scope.Outer) {
-				var group = scope.Group;
-				int index = group.IndexOf (uri);
-
-				if (index < 0)
-					continue;
-
-				if (group[index] is MimePart { Content: not null } part && part.ContentType.MimeType.ToLowerInvariant () is
-					("image/png" or "image/jpeg" or "image/gif" or "image/webp" or "image/bmp" or "image/avif"))
-					return part;
-
-				break;
-			}
-
-			return null;
-		}
-
-		static HtmlSanitizer CreateSanitizer ()
-		{
-			var result = new HtmlSanitizer ();
-
-			result.AllowedTags.Clear ();
-			result.AllowedTags.UnionWith ("a abbr address article aside b big blockquote br caption center cite code col colgroup dd del dfn div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i ins kbd li main mark nav ol p pre q s samp section small span strike strong sub sup table tbody td tfoot th thead time tr tt u ul var wbr".Split (' '));
-			result.AllowedAttributes.Clear ();
-			result.AllowedAttributes.UnionWith ("align bgcolor border cellpadding cellspacing color colspan dir face height lang rowspan size start style valign width".Split (' '));
-			result.AllowedTags.Add ("img");
-			result.AllowedAttributes.UnionWith (["src", "alt", "href"]);
-			result.AllowedSchemes.Add ("cid");
-			result.AllowedSchemes.Add ("mailto");
-
-			return result;
-		}
-
-		string SanitizeHtml (string html, Scope? related, string css)
-		{
-			AngleSharp.Html.Dom.IHtmlDocument sanitized;
-
-			using (ActionTiming.Measure ("reader.sanitize-html"))
-				sanitized = sanitizer.SanitizeDom (html);
-
-			using var dom = sanitized;
-			var names = new Dictionary<MimePart, string> ();
-			var remoteNames = new Dictionary<Uri, string> ();
-
-			// An inline !important declaration takes precedence over the reader stylesheet.
-			if (css.Length != 0) {
-				foreach (var element in dom.QuerySelectorAll ("[style]")) {
-					stop.ThrowIfCancellationRequested ();
-
-					var style = element.GetAttribute ("style")!;
-
-					if (style.Contains ('!'))
-						element.SetAttribute ("style", style + ";" + css);
-				}
-			}
-
-			foreach (var element in dom.QuerySelectorAll ("img[src]")) {
-				stop.ThrowIfCancellationRequested ();
-
-				string src = element.GetAttribute ("src")!;
-				var part = FindImage (src, related);
-
-				if (part == null) {
-					if (Uri.TryCreate (src, UriKind.Absolute, out var uri) && RemoteImageDownload.IsEligible (uri)) {
-						if (!remoteNames.TryGetValue (uri, out var key) && remoteNames.Count < 64) {
-							key = Guid.NewGuid ().ToString ("N");
-							remoteNames.Add (uri, key);
-							RemoteImages.Add (key, uri);
-						}
-
-						if (key != null) {
-							element.SetAttribute ("src", key);
-							continue;
-						}
-					}
-
-					element.RemoveAttribute ("src");
-					continue;
-				}
-
-				if (!names.TryGetValue (part, out var path)) {
-					using var stream = new MemoryStream ();
-
-					path = Guid.NewGuid ().ToString ("N");
-					part.Content!.DecodeTo (stream, stop);
-					Images.Add (path, new ReaderImage (part.ContentType.MimeType.ToLowerInvariant (), stream.ToArray ()));
-					names.Add (part, path);
-				}
-
-				element.SetAttribute ("src", path);
-			}
-
-			return dom.Body!.InnerHtml;
 		}
 
 		static string PlainHtml (TextPart part)

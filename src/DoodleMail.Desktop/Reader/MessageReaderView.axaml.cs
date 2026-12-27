@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Collections.Frozen;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Net;
-using System.Net.Http;
-using System.Text.Json.Nodes;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using DoodleMail.Desktop.Web;
 using DoodleMail.Storage;
@@ -26,136 +17,91 @@ using MimeKit.Cryptography;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
-	/// Pairs a conversation summary with its optional search status and source path.
-	/// </summary>
-	internal sealed record ReaderCard (IFolderEntry Entry, string? Label)
-	{
-		/// <summary>
-		/// Gets the preview and receipt date without loading the message body.
-		/// </summary>
-		public IMessageListItem Item => (IMessageListItem) Entry;
-	}
-
-	/// <summary>
-	/// Displays message headers, body content, and attachments.
+	/// Displays a message, or a conversation with a card for each of its messages.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The native browser displays a sandboxed message document containing only in-memory images. External
-	/// pictures require approval before the app downloads them; the browser never contacts the sender's site.
+	/// All cards share one scroll area. Each open card contains a viewer that neither runs scripts nor opens connections.
+	/// External pictures require approval before the app downloads them.
 	/// </para>
 	/// <para>
-	/// The frame's sandbox forbids scripts and popups. Its policy also blocks scripts and external resources.
-	/// Trusted host code can read the frame's selection without granting message markup access to the script bridge.
+	/// While the next message is being prepared, the previous one stays visible but does not react to the mouse.
 	/// </para>
 	/// </remarks>
 	public partial class MessageReaderView : UserControl
 	{
-		volatile FrozenSet<string> trusted = Preferences.User.TrustedImageHosts.ToFrozenSet (StringComparer.OrdinalIgnoreCase);
-		HtmlView? browser;
-		Action? presentMessage;
-		Action? renderEnded;
-		readonly Cursor? linkCursor = OperatingSystem.IsLinux () ? new Cursor (StandardCursorType.Hand) : null;
-		Point? pendingHover;
-		bool readingHover, enterDown;
-		readonly string? browserError;
 		/// <summary>
-		/// Tracks image permissions, pending downloads and retained bytes for one reader message.
+		/// A message of the conversation with its optional search status and source path.
 		/// </summary>
-		/// <remarks>
-		/// Expanded conversation cards keep their own state so a one-time download request
-		/// does not apply to other messages from the same host.
-		/// </remarks>
-		sealed class PictureState
-		{
-			/// <summary>
-			/// Prepared markup and its message-local mapping from opaque image keys to remote destinations.
-			/// </summary>
-			internal readonly MessageContent Content;
-			/// <summary>
-			/// Embedded pictures and successfully downloaded images approved for this message only.
-			/// </summary>
-			internal readonly Dictionary<string, ReaderImage> Images;
-			/// <summary>
-			/// Cancellation source owned by the active batch of image downloads, or null while idle.
-			/// </summary>
-			internal CancellationTokenSource? Loading;
-			/// <summary>
-			/// True until the first download pass checks which remote pictures may load automatically.
-			/// </summary>
-			internal bool AwaitingAutomaticDownload = true;
-			/// <summary>
-			/// Requested records one-time user approval. QueueAll defers that request until an active batch finishes.
-			/// </summary>
-			internal bool Requested, QueueAll;
-			/// <summary>
-			/// Total bytes of retained remote images counted against this message's download limit, excluding embedded images.
-			/// </summary>
-			internal int Bytes;
-			/// <summary>
-			/// Download or permission error shown in the picture banner, or an empty string when there is none.
-			/// </summary>
-			internal string Status = string.Empty;
+		/// <param name="Entry">The folder entry to summarize.</param>
+		/// <param name="Label">The match or context label, or null outside of a search.</param>
+		sealed record ReaderCard (IFolderEntry Entry, string? Label);
 
-			/// <summary>
-			/// Starts with only the embedded images; no request is made by constructing this state.
-			/// </summary>
-			/// <remarks>
-			/// The image dictionary is copied so later downloads can be added without changing
-			/// the original MIME rendering. Embedded image byte arrays are shared.
-			/// </remarks>
-			/// <param name="content">Prepared message containing the initial images and candidate remote URLs.</param>
-			internal PictureState (MessageContent content)
-			{
-				Content = content;
-				Images = new Dictionary<string, ReaderImage> (content.Images);
-			}
+		const string LoadingMessage = "Loading message...";
 
-			/// <summary>
-			/// Checks whether to offer a one-time download for this message.
-			/// </summary>
-			/// <remarks>
-			/// The first banner is rendered before automatic downloads start. Hide the prompt for trusted
-			/// images until that attempt finishes, then allow a retry if any are still missing.
-			/// </remarks>
-			/// <param name="trusted">The domains currently allowed to load images automatically.</param>
-			/// <returns>True if a missing image needs permission or can be retried.</returns>
-			internal bool CanDownloadImages (IReadOnlySet<string> trusted)
-			{
-				bool automatic = AwaitingAutomaticDownload || Loading != null;
+		readonly Dictionary<(Guid, long), ConversationCard> shown = [];
+		/// <summary>
+		/// The messages of the conversation that stay open, including the active one unless it is folded.
+		/// </summary>
+		readonly Dictionary<(Guid, long), OpenedMessage> opened = [];
+		readonly Dictionary<(Guid, long), MessagePictures> conversationPictures = [];
+		FrozenSet<string> trusted = Preferences.User.TrustedImageHosts.ToFrozenSet (StringComparer.OrdinalIgnoreCase);
 
-				return !Requested && Content.RemoteImages.Any (image => !Images.ContainsKey (image.Key) &&
-					(!automatic || !trusted.Contains (image.Value.IdnHost)));
-			}
-		}
+		// The selection of the host. The cards follow when its message is ready.
+		IFolderEntry? current;
+		string? conversation, label;
+		ReaderCard[] before = [], after = [];
 
-		PictureState? pictures;
-		readonly Dictionary<(Guid, long), PictureState> conversationPictures = [];
-		sealed record CardDetails (string Markup, IReadOnlyList<ReaderSignature> Signatures, string? Encryption, bool Locked,
-			IReadOnlyList<ReaderAttachment> Attachments, Func<Task<Stream>>? AttachmentSource);
-		CardDetails? currentDetails;
+		// What the card of the current message shows: the message, otherwise its preview or a notice.
+		OpenedMessage? active;
+		InboxRow? preview;
+		string notice = string.Empty;
+		bool expanded = true;
+
+		/// <summary>
+		/// The card that the user has opened, which stays where the user clicked it.
+		/// </summary>
+		(Guid, long)? clicked;
+
+		/// <summary>
+		/// Whether <see cref="active"/> is on the screen. It is false while the next message is being prepared.
+		/// </summary>
+		bool displayed;
+		/// <summary>
+		/// Whether the screen shows a complete message, which can still be the previous one.
+		/// </summary>
+		bool fullMessageOnScreen;
 		Func<Task<Stream>>? originalSource;
 		CancellationTokenSource? unlocking;
-		MessageHeaders? lockedHeaders;
 		ActionTiming? rendering;
-		string? html;
-		bool plainText;
-		bool documentVisible;
-		bool fullMessageOnScreen;
+		Action? renderEnded;
+		int renderVersion;
+		bool responsesEnabled;
 		int zoomPercent = 100;
-		string? address;
-		string? loadedAddress;
-		readonly SenderBadge badge = new SenderBadge ();
-		readonly Dictionary<string, IFolderEntry> cardEntries = new Dictionary<string, IFolderEntry> ();
-		sealed record ExpandedCard (string Frame, MessageHeaders Headers, Func<Task<Stream>> Source, CardDetails Details);
-		readonly Dictionary<(Guid, long), ExpandedCard> expandedFrames = new Dictionary<(Guid, long), ExpandedCard> ();
-		IFolderEntry? currentCard;
-		string? currentFrame;
-		bool currentExpanded;
-		bool sharedDocument;
-		((Guid, long) Key, int Top)? expansionAnchor;
-		string? previousCardToken, stagedAddress;
-		string? readerIcons;
+		double pendingShift;
+		bool movingCards;
+
+		/// <summary>
+		/// Creates an empty reading pane.
+		/// </summary>
+		public MessageReaderView ()
+		{
+			InitializeComponent ();
+
+			AttachedToVisualTree += (_, _) => {
+				App.Current.PaletteChanged += UpdateReaderAppearance;
+				UpdateReaderAppearance ();
+			};
+			DetachedFromVisualTree += (_, _) => {
+				App.Current.PaletteChanged -= UpdateReaderAppearance;
+				unlocking?.Cancel ();
+			};
+			Cards.LayoutUpdated += (_, _) => FollowCards ();
+			Cards.AddHandler (GotFocusEvent, (_, e) => {
+				if (e is { NavigationMethod: NavigationMethod.Tab or NavigationMethod.Directional, Source: Control target })
+					target.BringIntoView ();
+			});
+		}
 
 		/// <summary>
 		/// Signals a change in the availability of the original message.
@@ -175,6 +121,111 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal event Action? SearchContextRequested;
 
+		/// <summary>
+		/// Requests a response to a message in the reader. The entry is null for the active message.
+		/// </summary>
+		internal event Action<ResponseKind, IFolderEntry?>? CardResponse;
+
+		/// <summary>
+		/// Requests contact details for the selected header mailbox in its message's account context.
+		/// </summary>
+		internal event Action<Guid?, MailboxAddress>? RecipientSelected;
+
+		/// <summary>
+		/// Signals that the current message body is visible for the first time, not just its preview.
+		/// </summary>
+		internal event Action? DocumentShown;
+
+		/// <summary>
+		/// Requests that the host open a link activated in the currently visible message.
+		/// </summary>
+		internal event Action<string>? LinkActivated;
+
+		/// <summary>
+		/// Notifies print controls when the reader hides or shows a message.
+		/// </summary>
+		internal event Action? PrintAvailabilityChanged;
+
+		/// <summary>
+		/// Gets whether the reader is displaying the message rather than loading it or showing a notice.
+		/// </summary>
+		/// <value>True when the body of the current message is shown; a preview or locked message does not qualify.</value>
+		internal bool IsDocumentVisible {
+			get { return displayed && active?.Body != null; }
+		}
+
+		/// <summary>
+		/// Gets the message whose body can be retained when a folder refresh changes only its grouping.
+		/// </summary>
+		/// <value>The current folder entry, or null if there is no active card or its body is not visible.</value>
+		internal IFolderEntry? VisibleCard {
+			get { return IsDocumentVisible ? current : null; }
+		}
+
+		/// <summary>
+		/// Gets or sets the magnification of all message bodies without scaling headers or reader controls.
+		/// </summary>
+		/// <value>A positive percentage, with 100 representing the default magnification.</value>
+		internal int ZoomPercent {
+			get { return zoomPercent; }
+			set {
+				zoomPercent = value;
+
+				UpdateReaderAppearance ();
+
+				// A preview or notice is not part of a body.
+				if (!fullMessageOnScreen)
+					ShowCards ();
+			}
+		}
+
+		/// <summary>
+		/// Gets the factory for opening the displayed message's original bytes.
+		/// </summary>
+		/// <remarks>
+		/// A preview or status notice has no original stream to open. The caller disposes each stream returned by the factory.
+		/// </remarks>
+		/// <value>An asynchronous stream factory, or null when no original is available.</value>
+		internal Func<Task<Stream>>? OriginalSource {
+			get { return originalSource; }
+		}
+
+		/// <summary>
+		/// Gets the mailing list commands for the message open in the reader.
+		/// </summary>
+		/// <value>The advertised commands, or null while loading or when none are available.</value>
+		internal ListUnsubscribe? Unsubscribe {
+			get { return originalSource == null ? null : active?.Content.Headers.Unsubscribe; }
+		}
+
+		/// <summary>
+		/// Gets whether the original message can be saved.
+		/// </summary>
+		/// <remarks>
+		/// Saving requires a source stream factory, not a rendered body.
+		/// </remarks>
+		/// <value>True if the reader holds an original-message source.</value>
+		internal bool CanSave {
+			get { return originalSource != null; }
+		}
+
+		/// <summary>
+		/// Gets whether the reader is displaying a printable message.
+		/// </summary>
+		/// <value>True when the body of the current message is visible.</value>
+		internal bool CanPrint {
+			get { return IsDocumentVisible; }
+		}
+
+		double Zoom {
+			get { return zoomPercent / 100d; }
+		}
+
+		static (Guid, long) Key (IFolderEntry entry)
+		{
+			return ConversationRow.Key (entry);
+		}
+
 		void OnSearchContext (object? sender, RoutedEventArgs e)
 		{
 			SearchContextRequested?.Invoke ();
@@ -191,49 +242,27 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Requests a response to the message currently open in the reader.
-		/// </summary>
-		internal event Action<ResponseKind, IFolderEntry?>? CardResponse;
-
-		/// <summary>
-		/// Requests contact details for the selected header mailbox in its message's account context.
-		/// </summary>
-		internal event Action<Guid?, MailboxAddress>? RecipientSelected;
-
-		/// <summary>
 		/// Enables response commands only while the host can use the active message's original source.
 		/// </summary>
-		/// <param name="enabled">True to allow reply and forward actions in both native and web card controls.</param>
+		/// <param name="enabled">True to allow reply and forward actions in all open cards.</param>
 		internal void SetCardResponsesEnabled (bool enabled)
 		{
-			CardResponses.IsEnabled = enabled;
-			if (sharedDocument && IsDocumentVisible)
-				browser!.ExecuteScript ($"window.enableResponses({ScriptJson.Value (enabled)});");
+			responsesEnabled = enabled;
+			UpdateResponses ();
 		}
 
-		void OnOpenCard (object? sender, RoutedEventArgs e)
+		void UpdateResponses ()
 		{
-			if (sender is Button { DataContext: ReaderCard card })
-				CardOpened?.Invoke (card.Entry);
-		}
-
-		void OnCardReply (object? sender, RoutedEventArgs e)
-		{
-			CardResponse?.Invoke (sender == CardForwardInline ? ResponseKind.Forward : sender == CardForwardAttachment ? ResponseKind.ForwardAttachment :
-				sender == CardReplyAll ? ResponseKind.ReplyAll : ResponseKind.Reply, null);
-		}
-
-		void OnCardForwardMenu (object? sender, RoutedEventArgs e)
-		{
-			CardForward.ContextMenu?.Open (CardForward);
+			foreach (var card in shown.Values)
+				card.SetResponsesEnabled (responsesEnabled && IsDocumentVisible);
 		}
 
 		/// <summary>
-		/// Shows summary cards around the active document; passing no subject restores single-message mode.
+		/// Shows summary cards around the active message; passing no subject restores single-message mode.
 		/// </summary>
 		/// <remarks>
 		/// The two card sequences are captured immediately. When an already visible message joins
-		/// a conversation, its rendered frame and picture state can be retained without reloading the body.
+		/// a conversation, its rendered body and picture state are retained.
 		/// </remarks>
 		/// <param name="subject">Conversation heading, or null to show the individual message subject.</param>
 		/// <param name="before">Entries above the active message in display order, or null for none.</param>
@@ -243,32 +272,27 @@ namespace DoodleMail.Desktop {
 		internal void SetConversation (string? subject, IEnumerable<IFolderEntry>? before, IEnumerable<IFolderEntry>? after, IFolderEntry? selected = null,
 			IReadOnlySet<(Guid, long)>? matches = null)
 		{
-			bool changed = selected == null || currentCard == null || ConversationRow.Key (currentCard) != ConversationRow.Key (selected);
+			bool changed = selected == null || current == null || Key (current) != Key (selected);
 
 			if (changed || subject == null)
-				currentExpanded = true;
+				expanded = true;
 
-			bool joiningConversation = !changed && subject != null && !ConversationSubject.IsVisible && IsDocumentVisible;
+			bool joining = !changed && subject != null && conversation == null && IsDocumentVisible;
 
-			currentCard = selected;
-			ConversationSubject.Text = subject;
-			Subject.IsVisible = subject == null;
-			ConversationSubject.IsVisible = subject != null;
+			current = selected;
+			conversation = subject;
+			label = selected == null ? null : CardLabel (selected, matches);
+			this.before = before?.Select (entry => new ReaderCard (entry, CardLabel (entry, matches))).ToArray () ?? [];
+			this.after = after?.Select (entry => new ReaderCard (entry, CardLabel (entry, matches))).ToArray () ?? [];
 
-			if (joiningConversation && selected != null) {
-				RememberCard ();
-
-				if (pictures != null && pictures.Content.RemoteImages.Count > 0)
-					conversationPictures[ConversationRow.Key (selected)] = pictures;
+			if (joining && selected != null && active is { Body: { } body } message) {
+				opened[Key (selected)] = message;
+				conversationPictures[Key (selected)] = body.Pictures;
 			}
 
-			SearchCardLabel.Text = selected == null ? null : CardLabel (selected, matches);
-			SearchCardLabel.IsVisible = SearchCardLabel.Text != null;
-			PrecedingCards.ItemsSource = before?.Select (entry => new ReaderCard (entry, CardLabel (entry, matches))).ToArray ();
-			ConversationCards.ItemsSource = after?.Select (entry => new ReaderCard (entry, CardLabel (entry, matches))).ToArray ();
-
-			if (!changed || selected == null || !PageVisible)
-				UpdateConversationSurface (joiningConversation && matches != null);
+			// Otherwise the previous message stays on the screen until the host reports what follows.
+			if (!changed || !fullMessageOnScreen)
+				ShowCards (joining && matches != null ? 0 : null);
 		}
 
 		static string? CardLabel (IFolderEntry entry, IReadOnlySet<(Guid, long)>? matches)
@@ -276,24 +300,18 @@ namespace DoodleMail.Desktop {
 			if (matches == null)
 				return null;
 
-			string label = matches.Contains (ConversationRow.Key (entry)) ? "Match" : "Context";
+			string label = matches.Contains (Key (entry)) ? "Match" : "Context";
 
 			return entry is SearchHit hit ? $"{label} · {hit.Path}" : label;
 		}
 
 		/// <summary>
-		/// Releases expanded message bodies when leaving their folder conversation.
+		/// Drops the open messages when leaving their folder conversation. Their cards disappear with the next message.
 		/// </summary>
 		internal void ForgetExpandedCards ()
 		{
-			expansionAnchor = null;
-			previousCardToken = null;
-
-			foreach (var state in conversationPictures.Values)
-				state.Loading?.Cancel ();
-
+			opened.Clear ();
 			conversationPictures.Clear ();
-			expandedFrames.Clear ();
 		}
 
 		/// <summary>
@@ -303,438 +321,187 @@ namespace DoodleMail.Desktop {
 		/// Lookup does not open the source. The caller must dispose each stream obtained from the factory.
 		/// </remarks>
 		/// <param name="entry">Folder entry identifying the requested card by membership key.</param>
-		/// <returns>The asynchronous stream factory, or null if no expanded frame is retained for the entry.</returns>
+		/// <returns>The asynchronous stream factory, or null if the message is not open.</returns>
 		internal Func<Task<Stream>>? CardSource (IFolderEntry entry)
 		{
-			return expandedFrames.GetValueOrDefault (ConversationRow.Key (entry))?.Source;
+			return opened.GetValueOrDefault (Key (entry))?.Source;
 		}
 
 		/// <summary>
-		/// Gets the message whose body can be retained when a folder refresh changes only its grouping.
-		/// </summary>
-		/// <value>The current folder entry, or null if there is no active card or the document is not visible.</value>
-		internal IFolderEntry? VisibleCard {
-			get { return IsDocumentVisible ? currentCard : null; }
-		}
-
-		void RememberCard ()
-		{
-			if (ConversationSubject.IsVisible && currentCard != null && currentFrame != null && originalSource != null && currentDetails != null && ReaderAvatar.Content is MessageHeaders fields)
-				expandedFrames[ConversationRow.Key (currentCard)] = new ExpandedCard (currentFrame, fields, originalSource, currentDetails);
-		}
-
-		string FormatCard (IFolderEntry entry, string token, string? label, HeaderAddresses? addresses, string? frame, string? details = null)
-		{
-			var item = (IMessageListItem) entry;
-			var culture = CultureInfo.CurrentCulture;
-			var name = (string) badge.Convert (entry, typeof (string), null, culture)!;
-			var initials = (string) badge.Convert (entry, typeof (string), "initials", culture)!;
-			var brush = (ISolidColorBrush) badge.Convert (entry, typeof (IBrush), "background", culture)!;
-			string? activeDetailsOwner = token == "active" && currentDetails != null ? CardToken (entry) : null;
-
-			cardEntries.Add (token, entry);
-
-			return ReaderDocument.Card (token, name, initials, $"#{brush.Color.R:X2}{brush.Color.G:X2}{brush.Color.B:X2}",
-				item.Received?.ToString ("g", culture) ?? string.Empty, item.Preview, addresses, frame, details, activeDetailsOwner, label);
-		}
-
-		string FormatCards (ItemsControl strip)
-		{
-			var markup = new System.Text.StringBuilder ();
-
-			foreach (var card in strip.Items.OfType<ReaderCard> ()) {
-				var entry = card.Entry;
-				var expanded = expandedFrames.GetValueOrDefault (ConversationRow.Key (entry));
-
-				markup.Append (FormatCard (entry, CardToken (entry), card.Label, expanded?.Headers.Addresses, expanded?.Frame, expanded?.Details.Markup));
-			}
-
-			return markup.ToString ();
-		}
-
-		static string CardToken (IFolderEntry entry)
-		{
-			var key = ConversationRow.Key (entry);
-
-			return $"{key.Id:N}-{key.Uid}";
-		}
-
-		void UpdateConversationSurface (bool focus)
-		{
-			bool conversation = ConversationSubject.IsVisible;
-			bool inPage = sharedDocument && PageVisible && currentCard != null;
-			bool previewCard = currentCard != null && html != null && pictures == null;
-
-			ConversationFooter.IsVisible = PrecedingScroll.IsVisible = conversation && !inPage && !previewCard;
-			HeaderDetails.IsVisible = !inPage && !previewCard;
-			cardEntries.Clear ();
-
-			if (!inPage || currentCard == null)
-				return;
-
-			string before = FormatCards (PrecedingCards), after = FormatCards (ConversationCards);
-			string active = FormatCard (currentCard, "active", SearchCardLabel.Text, (ReaderAvatar.Content as MessageHeaders)?.Addresses, null);
-			int top = 0;
-
-			if (focus) {
-				if (conversation && expansionAnchor is { } anchor && anchor.Key == ConversationRow.Key (currentCard))
-					top = anchor.Top;
-
-				expansionAnchor = null;
-			}
-
-			browser!.ExecuteScript ($"window.setConversation({ScriptJson.Quote (before)},{ScriptJson.Quote (after)},{ScriptJson.Quote (active)},{ScriptJson.Quote (currentDetails?.Markup ?? string.Empty)}," +
-				$"{ScriptJson.Value (focus)},{ScriptJson.Value (!conversation || currentExpanded)},{ScriptJson.Value (conversation && IsDocumentVisible)},{ScriptJson.Value (top)});" +
-				$"window.enableResponses({ScriptJson.Value (IsDocumentVisible && CardResponses.IsEnabled)});");
-
-			foreach (var token in cardEntries.Keys) {
-				if (PicturesFor (token) is { } state)
-					UpdatePictureBanner (token, state);
-			}
-		}
-
-		PictureState? PicturesFor (string token)
-		{
-			if (token == "active")
-				return pictures;
-
-			if (cardEntries.TryGetValue (token, out var entry) && expandedFrames.ContainsKey (ConversationRow.Key (entry)))
-				return conversationPictures.GetValueOrDefault (ConversationRow.Key (entry));
-
-			return null;
-		}
-
-		void UpdatePictureBanner (string token, PictureState state)
-		{
-			if (!IsDocumentVisible || !sharedDocument || state != PicturesFor (token))
-				return;
-
-			bool pending = state.CanDownloadImages (trusted);
-			var hosts = state.Content.RemoteImages.Values.Select (uri => uri.IdnHost).Distinct (StringComparer.OrdinalIgnoreCase).Order ();
-			var options = string.Join (",", hosts.Select (host => $"[{ScriptJson.Quote (host)},{ScriptJson.Value (trusted.Contains (host))}]"));
-
-			browser!.ExecuteScript ($"window.pictureBanner({ScriptJson.Quote (token)},{ScriptJson.Value (pending)},{ScriptJson.Quote (state.Status)},[{options}]);");
-		}
-
-		void RefreshConversationPhotos ()
-		{
-			if (sharedDocument && PageVisible)
-				browser!.ExecuteScript ("window.observeBadges();");
-		}
-
-		async void ShowCardPhoto (string token, IFolderEntry entry)
-		{
-			if (badge.Convert (entry, typeof (object), "address", CultureInfo.CurrentCulture) is not SenderPhotoKey key || !key.Address.Contains ('@'))
-				return;
-
-			var page = address;
-			Func<bool> current = () => PageVisible && page == address && cardEntries.GetValueOrDefault (token) == entry;
-			var photo = await App.Current.ReadBadgeAsync (key, current);
-
-			if (photo?.Source == null || !current ())
-				return;
-
-			using var stream = new MemoryStream ();
-			photo.Source.Save (stream, PngBitmapEncoderOptions.Default);
-			browser!.ExecuteScript ($"window.showBadge({ScriptJson.Quote (token)},'data:image/png;base64,{Convert.ToBase64String (stream.ToArray ())}',{ScriptJson.Quote (photo.Status)});");
-		}
-
-		/// <summary>
-		/// Limits the space consumed by conversation cards and headers before measuring the native document.
+		/// Updates the subject, the cards and the notice for the current selection.
 		/// </summary>
 		/// <remarks>
-		/// When conversation height is constrained, the card strips share one height allowance
-		/// so cards on both sides do not crowd out the message body.
+		/// The active card keeps its place on the screen, whatever changes above it. A card that was not visible before
+		/// goes to the top.
 		/// </remarks>
-		/// <param name="availableSize">Size offered by the reading pane, which may be unbounded.</param>
-		/// <returns>The desired size of the reader with the scroll limits applied.</returns>
-		protected override Size MeasureOverride (Size availableSize)
+		/// <param name="activeTop">The place of the active card in the scroll area, or null for the usual one.</param>
+		void ShowCards (double? activeTop = null)
 		{
-			if (ConversationSubject.IsVisible && double.IsFinite (availableSize.Height)) {
-				double height = Math.Max (0, availableSize.Height - 20);
-				int strips = (PrecedingCards.ItemCount > 0 ? 1 : 0) + (ConversationCards.ItemCount > 0 ? 1 : 0);
+			bool loading = fullMessageOnScreen && !displayed;
+			var card = current == null ? null : shown.GetValueOrDefault (Key (current));
 
-				// Both card strips share one budget, including when the reading pane is below the list.
-				PrecedingScroll.MaxHeight = FollowingScroll.MaxHeight = Math.Min (180, height / (4 * Math.Max (1, strips)));
-				HeaderScroll.MaxHeight = height / 4;
-			} else {
-				PrecedingScroll.MaxHeight = FollowingScroll.MaxHeight = 180;
-				HeaderScroll.MaxHeight = double.PositiveInfinity;
-			}
+			Cards.IsHitTestVisible = !loading;
 
-			return base.MeasureOverride (availableSize);
-		}
+			// Another conversation remains visible until the next message is ready.
+			if (loading && card == null)
+				return;
 
-		/// <summary>
-		/// Signals that the current message body is visible for the first time, not just its preview.
-		/// </summary>
-		internal event Action? DocumentShown;
+			bool hasCards = current != null && (conversation != null || active != null || preview != null || loading);
+			double top = activeTop ?? (card is { Bounds.Height: > 0 } ? card.TranslatePoint (default, Scroller)?.Y : null) ?? 0;
 
-		/// <summary>
-		/// Requests that the host open a link activated in the currently visible message.
-		/// </summary>
-		internal event Action<string>? LinkActivated;
+			Subject.Text = conversation ?? active?.Content.Headers.Subject ?? preview?.Headers.Subject;
+			Subject.IsVisible = hasCards && !string.IsNullOrEmpty (Subject.Text) || conversation != null;
+			Subject.MaxLines = conversation != null ? 2 : 0;
+			Notice.Text = hasCards ? string.Empty : notice;
+			EmptyState.IsVisible = false;
 
-		/// <summary>
-		/// Notifies print controls when the reader hides, navigates, or finishes loading a document.
-		/// </summary>
-		internal event Action? PrintAvailabilityChanged;
-
-		/// <summary>
-		/// Gets whether the reader is displaying the document rather than loading it or showing a notice.
-		/// </summary>
-		/// <value>True when the current message document is shown; a header preview alone does not qualify.</value>
-		internal bool IsDocumentVisible {
-			get { return PageVisible && pictures != null; }
-		}
-
-		bool PageVisible {
-			get { return documentVisible && address != null; }
-		}
-
-		/// <summary>
-		/// Creates the reading pane and its locked-down embedded browser.
-		/// </summary>
-		/// <remarks>
-		/// The hidden browser stays in the visual tree. The reader also restores its list of trusted image hosts.
-		/// </remarks>
-		public MessageReaderView ()
-		{
-			InitializeComponent ();
-
-			AttachedToVisualTree += (_, _) => {
-				App.Current.PhotoPermissionsChanged += RefreshConversationPhotos;
-				App.Current.PaletteChanged += UpdateReaderAppearance;
-			};
-			DetachedFromVisualTree += (_, _) => {
-				App.Current.PhotoPermissionsChanged -= RefreshConversationPhotos;
-				App.Current.PaletteChanged -= UpdateReaderAppearance;
-				unlocking?.Cancel ();
-			};
+			movingCards = true;
 
 			try {
-				browser = CreateBrowser (BrowserHost);
-			} catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or InvalidOperationException or IOException) {
-				Trace.TraceWarning ("Doodle Mail reader browser failed to start: {0}", ex.Message);
-				browserError = ex.Message;
-			}
-		}
+				UpdateRows (!hasCards ? [] : conversation == null ? [new ReaderCard (current!, label)] : [..before, new ReaderCard (current!, label), ..after]);
+				UpdateResponses ();
 
-		HtmlView CreateBrowser (Decorator host)
-		{
-			var view = new HtmlView ();
-
-			view.DocumentLoaded += OnDocumentLoaded;
-			view.DocumentFailed += OnDocumentFailed;
-			view.MessageReceived += (_, e) => {
-				if (view != browser)
-					return;
-
-				var value = e.TryGetString ();
-
-				if (stagedAddress != null && stagedAddress == address && value?.Split (':', 2) is [var stage, var stamp] && stamp == stagedAddress) {
-					if (stage == "card-ready") {
-						stagedAddress = null;
-						loadedAddress = address;
-
-						ShowDocument ();
-					} else if (stage == "card-failed") {
-						OnDocumentFailed (view, "The native web view could not display this conversation message.");
-					}
-
-					return;
-				}
-
-				if (!PageVisible || loadedAddress != address)
-					return;
-
-				if (value?.Split (':', 3) is ["pictures", var target, var operation] && PicturesFor (target) is { } state) {
-					if (operation == "once")
-						_ = LoadImagesAsync (state, true);
-					else if (operation.StartsWith ("host:", StringComparison.Ordinal))
-						ChangePicturePermission (state, operation[5..]);
-				} else if (value is "fold" or "unfold" && ConversationSubject.IsVisible && currentCard != null && currentFrame != null) {
-					currentExpanded = value == "unfold";
-
-					if (currentExpanded)
-						RememberCard ();
-					else
-						expandedFrames.Remove (ConversationRow.Key (currentCard));
-				} else if (value?.StartsWith ("fold:", StringComparison.Ordinal) == true && cardEntries.TryGetValue (value[5..], out var folded)) {
-					expandedFrames.Remove (ConversationRow.Key (folded));
-				} else if (value?.Split (':', 3) is ["card", var token, var offset] && cardEntries.TryGetValue (token, out var entry) &&
-					int.TryParse (offset, NumberStyles.Integer, CultureInfo.InvariantCulture, out int top)) {
-
-					expansionAnchor = (ConversationRow.Key (entry), top);
-					previousCardToken = currentCard == null ? null : CardToken (currentCard);
-					CardOpened?.Invoke (entry);
-				} else if (value?.StartsWith ("badge:", StringComparison.Ordinal) == true && cardEntries.TryGetValue (value[6..], out var participant)) {
-					ShowCardPhoto (value[6..], participant);
-				} else if (sharedDocument && value?.Split (':', 3) is [var action, var cardId, var recipientIndex] && action is "recipient" or "recipient-tip") {
-					HandleRecipientAction (cardId, recipientIndex, action == "recipient-tip");
-				} else if (sharedDocument && value?.Split (':', 3) is ["attachment", var attachmentOwner, var index]) {
-					SaveCardAttachment (attachmentOwner, index);
-				} else if (sharedDocument && value?.StartsWith ("details:", StringComparison.Ordinal) == true && DetailsFor (value[8..]) is { } details) {
-					_ = ShowMessageDetailsAsync (details);
-				} else if (sharedDocument && value?.StartsWith ("unlock:", StringComparison.Ordinal) == true && IsOpenActiveCard (value[7..]) && lockedHeaders != null) {
-					_ = UnlockMessageAsync ();
-				} else if (IsDocumentVisible && sharedDocument && CardResponses.IsEnabled && value?.Split (':', 3) is ["response", var command, var owner] && command is "reply" or "reply-all" or "forward" or "forward-attachment") {
-					if (owner.Length == 0 || cardEntries.ContainsKey (owner))
-						CardResponse?.Invoke (command switch {
-							"reply" => ResponseKind.Reply,
-							"reply-all" => ResponseKind.ReplyAll,
-							"forward" => ResponseKind.Forward,
-							_ => ResponseKind.ForwardAttachment
-						}, cardEntries.GetValueOrDefault (owner));
-				} else if (value is "link-enter" or "link-leave") {
-					if (linkCursor != null)
-						view.Cursor = value == "link-enter" ? linkCursor : null;
-
-					if (value == "link-leave")
-						ShowLinkTip (null);
-				} else if (value?.StartsWith ("link-enter ", StringComparison.Ordinal) == true) {
-					if (linkCursor != null)
-						view.Cursor = linkCursor;
-
-					ShowLinkTip (ReaderLink.Destination (value["link-enter ".Length..]));
-				} else if (ReaderLink.Destination (value) is { } destination) {
-					LinkActivated?.Invoke (destination);
-				}
-			};
-
-			host.Child = view;
-
-			if (OperatingSystem.IsLinux ())
-				AttachOffscreenInput (view);
-
-			return view;
-		}
-
-		void HandleRecipientAction (string cardId, string recipientIndex, bool tooltip)
-		{
-			if (!cardEntries.TryGetValue (cardId, out var entry) ||
-				!int.TryParse (recipientIndex, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
-				return;
-
-			var fields = cardId == "active" ? (currentExpanded ? ReaderAvatar.Content as MessageHeaders : null) :
-				expandedFrames.GetValueOrDefault (ConversationRow.Key (entry))?.Headers;
-
-			if (fields?.Addresses.MailboxAt (index) is not { } mailbox)
-				return;
-
-			if (tooltip) {
-				browser!.Cursor = linkCursor;
-				ShowLinkTip (mailbox.Address);
-			} else {
-				ShowLinkTip (null);
-				RecipientSelected?.Invoke (fields.AccountId, mailbox);
-			}
-		}
-
-		void AttachOffscreenInput (HtmlView view)
-		{
-			view.AddHandler (PointerMovedEvent, (_, e) => UpdateLinkHover (e.GetPosition (view)), RoutingStrategies.Tunnel);
-
-			view.PointerExited += (_, _) => UpdateLinkHover (new Point (-1, -1));
-
-			view.AddHandler (PointerPressedEvent, (_, e) => {
-				if (e.GetCurrentPoint (view).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
-					PostLinkInput ("press", e.GetPosition (view));
-			}, RoutingStrategies.Tunnel);
-
-			view.AddHandler (PointerReleasedEvent, (_, e) => {
-				if (e.InitialPressMouseButton == MouseButton.Left)
-					PostLinkInput ("release", e.GetPosition (view));
-			}, RoutingStrategies.Tunnel);
-
-			view.AddHandler (KeyDownEvent, (_, e) => {
-				if (e.Key == Key.Enter && !enterDown) {
-					enterDown = true;
-					PostLinkInput ("enter", default);
-				}
-			}, RoutingStrategies.Tunnel);
-
-			view.AddHandler (KeyUpEvent, (_, e) => {
-				if (e.Key == Key.Enter)
-					enterDown = false;
-			}, RoutingStrategies.Tunnel);
-
-			view.LostFocus += (_, _) => enterDown = false;
-		}
-
-		string LinkInputScript (string kind, Point position)
-		{
-			var bounds = browser!.Bounds;
-			double u = bounds.Width > 0 ? position.X / bounds.Width : -1;
-			double v = bounds.Height > 0 ? position.Y / bounds.Height : -1;
-
-			return FormattableString.Invariant ($"window.doodleReaderInput?.('{kind}', {u:R}, {v:R});");
-		}
-
-		void PostLinkInput (string kind, Point position)
-		{
-			pendingHover = null;
-
-			if (PageVisible)
-				browser!.ExecuteScript (LinkInputScript (kind, position));
-		}
-
-		async void UpdateLinkHover (Point position)
-		{
-			if (!PageVisible)
-				return;
-
-			pendingHover = position;
-
-			if (readingHover)
-				return;
-
-			readingHover = true;
-
-			try {
-				while (pendingHover is { } point && PageVisible) {
-					pendingHover = null;
-					await browser!.ExecuteScriptAsync (LinkInputScript ("move", point));
-				}
+				if (hasCards)
+					MoveCard (shown[Key (current!)], top);
 			} finally {
-				readingHover = false;
+				movingCards = false;
+				pendingShift = 0;
 			}
 		}
 
-		void ShowLinkTip (string? destination)
+		void UpdateRows (ReaderCard[] rows)
 		{
-			if (browser == null)
+			var keys = rows.Select (row => Key (row.Entry)).ToHashSet ();
+
+			foreach (var (key, card) in shown.ToArray ()) {
+				if (keys.Contains (key))
+					continue;
+
+				var message = card.Message;
+
+				shown.Remove (key);
+				Cards.Children.Remove (card);
+				card.ShowSummary ();
+				Release (message);
+			}
+
+			for (int i = 0; i < rows.Length; i++) {
+				var key = Key (rows[i].Entry);
+
+				if (!shown.TryGetValue (key, out var card)) {
+					card = CreateCard (rows[i]);
+					shown.Add (key, card);
+					Cards.Children.Insert (i, card);
+				} else {
+					card.Update (rows[i].Entry, rows[i].Label);
+
+					if (Cards.Children[i] != card)
+						Cards.Children.Move (Cards.Children.IndexOf (card), i);
+				}
+
+				ShowState (card, key == Key (current!));
+			}
+		}
+
+		void ShowState (ConversationCard card, bool isCurrent)
+		{
+			var previous = card.Message;
+			var font = Preferences.User.Typography.Reading;
+			var message = isCurrent ? active : opened.GetValueOrDefault (Key (card.Entry));
+
+			if (message != null)
+				card.ShowMessage (message, !isCurrent || expanded, conversation != null && message.Body != null, font, Zoom);
+			else if (!isCurrent)
+				card.ShowSummary ();
+			else if (!fullMessageOnScreen)
+				card.ShowPreview (preview?.Headers, preview == null ? notice : preview.Preview, font, Zoom);
+			else if (previous == null)
+				card.ShowLoading ();
+
+			if (card.Message != previous)
+				Release (previous);
+		}
+
+		void Release (OpenedMessage? message)
+		{
+			if (message != null && message != active && !opened.ContainsValue (message))
+				message.Close ();
+		}
+
+		ConversationCard CreateCard (ReaderCard row)
+		{
+			var card = new ConversationCard (row.Entry, row.Label, IsTrusted);
+
+			card.Toggled += OnCardToggled;
+			card.ResponseRequested += OnCardResponse;
+			card.RecipientSelected += (account, mailbox) => RecipientSelected?.Invoke (account, mailbox);
+			card.DetailsRequested += message => _ = ShowMessageDetailsAsync (message);
+			card.UnlockRequested += () => _ = UnlockMessageAsync ();
+			card.AttachmentSaveRequested += (message, attachment) => _ = SaveAttachmentAsync (attachment, message.AttachmentSource!);
+			card.PicturePermissionRequested += ChangePicturePermission;
+			card.SizeChanged += OnCardSizeChanged;
+
+			return card;
+		}
+
+		void MoveCard (ConversationCard card, double top)
+		{
+			Scroller.UpdateLayout ();
+
+			if (card.TranslatePoint (default, Cards) is { } place)
+				Scroller.Offset = new Vector (0, Math.Clamp (place.Y - top, 0, Scroller.ScrollBarMaximum.Y));
+		}
+
+		void OnCardSizeChanged (object? sender, SizeChangedEventArgs e)
+		{
+			// Pictures that arrive in a message above the visible part must not move the text that the user is reading.
+			if (!movingCards && sender is ConversationCard card && card.Bounds.Y + e.PreviousSize.Height <= Scroller.Offset.Y + pendingShift)
+				pendingShift += e.NewSize.Height - e.PreviousSize.Height;
+		}
+
+		void FollowCards ()
+		{
+			if (pendingShift == 0 || movingCards)
 				return;
 
-			ToolTip.SetIsOpen (browser, false);
-			ToolTip.SetTip (browser, destination);
+			var offset = Scroller.Offset.Y + pendingShift;
 
-			if (destination != null)
-				ToolTip.SetIsOpen (browser, true);
+			pendingShift = 0;
+			Scroller.Offset = new Vector (0, Math.Clamp (offset, 0, Scroller.ScrollBarMaximum.Y));
 		}
 
-		void SetDocumentVisible (bool visible, bool retainDisplay = false)
+		void OnCardToggled (ConversationCard card)
 		{
-			documentVisible = visible;
-			pendingHover = null;
+			// The keyboard still works in the cards of the previous message.
+			if (fullMessageOnScreen && !displayed)
+				return;
 
-			if (!visible && browser != null && linkCursor != null)
-				browser.Cursor = null;
+			var key = Key (card.Entry);
+			var message = card.Message;
 
-			if (visible)
-				UpdateReaderAppearance ();
-			else
-				ShowLinkTip (null);
-
-			if (!retainDisplay) {
-				fullMessageOnScreen = IsDocumentVisible;
-				BrowserHost.IsVisible = visible && browser == BrowserHost.Child;
-				AlternateBrowserHost.IsVisible = visible && browser == AlternateBrowserHost.Child;
-				UpdateConversationSurface (visible);
+			if (message == null) {
+				clicked = key;
+				CardOpened?.Invoke (card.Entry);
+				return;
 			}
 
-			BrowserHost.IsEnabled = AlternateBrowserHost.IsEnabled = visible;
-			PrintAvailabilityChanged?.Invoke ();
+			bool isActive = message == active;
+
+			if (isActive)
+				expanded = !expanded;
+
+			if (isActive && expanded)
+				opened[key] = message;
+			else
+				opened.Remove (key);
+
+			ShowState (card, isActive);
+		}
+
+		void OnCardResponse (ConversationCard card, ResponseKind kind)
+		{
+			if (IsDocumentVisible)
+				CardResponse?.Invoke (kind, card.Message == active ? null : card.Entry);
 		}
 
 		void EndRender (string stage)
@@ -746,37 +513,24 @@ namespace DoodleMail.Desktop {
 			ended?.Invoke ();
 		}
 
-		void Reset (string text, bool retainDisplay = false, bool keepDetails = false)
+		/// <summary>
+		/// Stops preparing the next message, and invalidates the current one without removing it from the screen.
+		/// </summary>
+		void Reset ()
 		{
-			presentMessage = null;
 			EndRender ("superseded");
-			address = null;
-			stagedAddress = null;
-			loadedAddress = null;
-
-			if (pictures != null && !conversationPictures.ContainsValue (pictures))
-				pictures.Loading?.Cancel ();
-
-			pictures = null;
+			renderVersion++;
 			unlocking?.Cancel ();
 			unlocking = null;
 
-			if (!keepDetails) {
-				lockedHeaders = null;
-				currentDetails = null;
-				DetailsButton.IsVisible = false;
-
-				if (!retainDisplay)
-					EncryptionRow.IsVisible = SignatureRow.IsVisible = false;
+			if (Stage.Child is MessageBodyView staged) {
+				Stage.Child = null;
+				staged.Close ();
 			}
 
-			UnlockButton.IsEnabled = !retainDisplay;
-			html = null;
-			currentFrame = null;
-			plainText = false;
-			SetDocumentVisible (false, retainDisplay);
-			EmptyState.IsVisible = false;
-			Notice.Text = text;
+			active = null;
+			displayed = false;
+			PrintAvailabilityChanged?.Invoke ();
 		}
 
 		/// <summary>
@@ -798,61 +552,19 @@ namespace DoodleMail.Desktop {
 		/// Replaces the current message with a status notice.
 		/// </summary>
 		/// <remarks>
-		/// Clears headers, attachments, and the original source so actions cannot target the previous message.
+		/// Clears the message and the original source so actions cannot target the previous message.
+		/// In a conversation, the notice appears in the card of the message, and the other cards stay usable.
 		/// </remarks>
-		/// <param name="text">Status text shown in place of the document.</param>
+		/// <param name="text">Status text shown in place of the message.</param>
 		internal void ShowNotice (string text)
 		{
-			Attachments.ItemsSource = null;
+			Reset ();
 			originalSource = null;
+			preview = null;
+			notice = text;
+			fullMessageOnScreen = false;
+			ShowCards ();
 			OriginalChanged?.Invoke ();
-			Subject.Text = string.Empty;
-			Headers.Inlines = null;
-			Headers.Text = string.Empty;
-			ReaderAvatar.IsVisible = false;
-			ReaderAvatar.Content = null;
-			Reset (text);
-		}
-
-		void ShowHeaders (MessageHeaders fields)
-		{
-			var inlines = new InlineCollection ();
-
-			Subject.Text = fields.Subject;
-			ReaderAvatar.Content = fields;
-			ReaderAvatar.IsVisible = !string.IsNullOrWhiteSpace (fields.From);
-
-			foreach (var (label, value, addresses) in fields.Details) {
-				if (inlines.Count != 0)
-					inlines.Add (new LineBreak ());
-
-				inlines.Add (new Bold { Inlines = { new Run (label + ":") } });
-
-				if (addresses != null) {
-					inlines.Add (new Run (" "));
-
-					foreach (var (text, mailbox) in HeaderAddresses.Parts (addresses)) {
-						if (mailbox == null) {
-							inlines.Add (new Run (text));
-							continue;
-						}
-
-						var button = new Button { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } };
-
-						button.Classes.Add ("recipient");
-						ToolTip.SetTip (button, mailbox.Address);
-						AutomationProperties.SetName (button, text);
-						AutomationProperties.SetHelpText (button, mailbox.Address);
-						button.Click += (_, _) => RecipientSelected?.Invoke (fields.AccountId, mailbox);
-						inlines.Add (new InlineUIContainer { Child = button });
-					}
-				} else {
-					inlines.Add (new Run (" " + value));
-				}
-			}
-
-			Headers.Text = null;
-			Headers.Inlines = inlines;
 		}
 
 		/// <summary>
@@ -865,169 +577,127 @@ namespace DoodleMail.Desktop {
 		/// <param name="summary">Inbox summary with headers and optional preview text.</param>
 		internal void BeginMessageLoad (InboxRow? summary)
 		{
-			bool retain = fullMessageOnScreen;
-
-			if (retain && sharedDocument && currentCard != null && expansionAnchor?.Key == ConversationRow.Key (currentCard))
-				browser!.ExecuteScript ($"window.markCardLoading({ScriptJson.Quote (CardToken (currentCard))});");
-
-			if (!retain && summary == null) {
-				ShowNotice ("Loading message...");
+			if (!fullMessageOnScreen && summary == null) {
+				ShowNotice (LoadingMessage);
 				return;
 			}
 
-			Attachments.IsEnabled = false;
+			Reset ();
 			originalSource = null;
-			Reset (string.Empty, retain);
-
-			if (!retain && summary != null) {
-				Attachments.ItemsSource = null;
-				ShowHeaders (summary.Headers with { MessageKey = summary.Key });
-
-				if (browser != null) {
-					plainText = true;
-					html = ReaderDocument.SummaryBody (summary.Preview, Preferences.User.Typography);
-					UpdateConversationSurface (false);
-					Navigate ();
-				} else {
-					Notice.Text = string.IsNullOrWhiteSpace (summary.Preview) ? "Loading message..." : summary.Preview;
-				}
-			}
-
+			preview = summary;
+			notice = LoadingMessage;
+			ShowCards ();
 			OriginalChanged?.Invoke ();
 		}
 
 		/// <summary>
-		/// Gets whether a browser is available for reader zoom.
-		/// </summary>
-		/// <value>True if the native view was created, even if no message is currently visible.</value>
-		internal bool SupportsZoom {
-			get { return browser != null; }
-		}
-
-		/// <summary>
-		/// Gets or sets the magnification of all message bodies without scaling headers or reader controls.
-		/// </summary>
-		/// <value>A positive percentage, with 100 representing the default magnification.</value>
-		internal int ZoomPercent {
-			get { return zoomPercent; }
-			set {
-				zoomPercent = value;
-
-				UpdateReaderAppearance ();
-			}
-		}
-
-		static string ReaderColor (string key)
-		{
-			var color = ((ISolidColorBrush) App.Current.Resource (key)!).Color;
-
-			return $"#{color.R:X2}{color.G:X2}{color.B:X2}{color.A:X2}";
-		}
-
-		void UpdateReaderAppearance ()
-		{
-			if (browser == null || !PageVisible || loadedAddress != address)
-				return;
-
-			var family = FontFamily == FontFamily.Default ? FontManager.Current.DefaultFontFamily : FontFamily;
-			var theme = new JsonObject {
-				["ui-font"] = MailFont.CssFamily (family.Name),
-				["ui-size"] = FontSize.ToString (CultureInfo.InvariantCulture) + "px",
-				["surface"] = ReaderColor ("MailSurfaceBackground"),
-				["ink"] = ReaderColor ("TextFillColorPrimaryBrush"),
-				["header-surface"] = ReaderColor ("ControlAltFillColorTertiaryBrush"),
-				["header-rule"] = ReaderColor ("ControlStrokeColorDefaultBrush"),
-				["hover"] = ReaderColor ("NeutralHoverBackground"),
-				["accent"] = ReaderColor ("Accent"),
-				["reply-icon"] = ReaderColor ("ReplyIconBrush"),
-				["forward-icon"] = ReaderColor ("ForwardIconBrush"),
-				["encrypted"] = ReaderColor ("EncryptionBlueBrush"),
-				["signature-passed"] = ReaderColor ("SystemFillColorSuccessBrush"),
-				["signature-warning"] = ReaderColor ("SystemFillColorCautionBrush"),
-				["signature-failed"] = ReaderColor ("SystemFillColorCriticalBrush")
-			};
-
-			browser.ExecuteScript ($"window.setReaderAppearance({theme.ToJsonString ()},{ScriptJson.Value (IsDark ())},{ScriptJson.Value (zoomPercent / 100d)});");
-		}
-
-		static string ReaderIconData (string key)
-		{
-			var resource = App.Current.Resource (key);
-			using var bitmap = new RenderTargetBitmap (new PixelSize (60, 60), new Vector (288, 288));
-			using var stream = new MemoryStream ();
-
-			using (var context = bitmap.CreateDrawingContext ()) {
-				if (resource is IImage image) {
-					var size = image.Size * Math.Min (bitmap.Size.Width / image.Size.Width, bitmap.Size.Height / image.Size.Height);
-
-					context.DrawImage (image, new Rect (bitmap.Size).CenterRect (new Rect (size)));
-				} else {
-					context.DrawGeometry (Brushes.Black, null, (Geometry) resource!);
-				}
-			}
-
-			bitmap.Save (stream, PngBitmapEncoderOptions.Default);
-			return ScriptJson.Quote ("data:image/png;base64," + Convert.ToBase64String (stream.ToArray ()));
-		}
-
-		async void OnDocumentLoaded (object? sender, string url)
-		{
-			if (sender != browser || url != address)
-				return;
-
-			bool conversation = currentCard != null;
-			bool restricted;
-
-			try {
-				string input = OperatingSystem.IsLinux () ? ReaderDocument.OffscreenInteraction : string.Empty;
-
-				if (conversation) {
-					readerIcons ??= $"const readerIcons = {{reply:{ReaderIconData ("Reply")},'reply-all':{ReaderIconData ("ReplyAll")},forward:{ReaderIconData ("Forward")}," +
-						$"encrypted:{ReaderIconData ("ShieldGlyph")}}};\n";
-					input += readerIcons + ReaderDocument.InstallConversation + "\n";
-				}
-
-				restricted = await browser!.EvaluateAsync<bool> (input + ReaderDocument.RestrictInteraction);
-			} catch (Exception ex) when (ex is not OutOfMemoryException) {
-				restricted = false;
-			}
-
-			if (url != address)
-				return;
-
-			if (!restricted) {
-				OnDocumentFailed (sender, "The native web view could not secure the message reader.");
-				return;
-			}
-
-			loadedAddress = url;
-			sharedDocument = conversation;
-			ShowDocument ();
-		}
-
-		void OnDocumentFailed (object? sender, string error)
-		{
-			if (sender != browser || address == null)
-				return;
-
-			presentMessage?.Invoke ();
-			EndRender ("render-failed");
-			Reset (error, keepDetails: currentDetails != null);
-		}
-
-		/// <summary>
-		/// Updates the reader when its background or inherited typeface changes.
+		/// Shows the message headers, attachments, and rendered body.
 		/// </summary>
 		/// <remarks>
-		/// Restyle the existing frames so selections and expanded messages survive a theme change.
+		/// A message that is still being prepared never replaces one that was requested later.
 		/// </remarks>
-		/// <param name="change">The Avalonia property change.</param>
-		protected override void OnPropertyChanged (AvaloniaPropertyChangedEventArgs change)
+		/// <param name="content">Prepared headers, HTML, pictures, and attachment metadata.</param>
+		/// <param name="openSource">Factory that opens the original message for saving or attachment access.</param>
+		/// <param name="timing">Timing context for rendering.</param>
+		/// <param name="onRenderEnded">Called when this message is displayed, fails, or is superseded.</param>
+		internal void ShowMessage (MessageContent content, Func<Task<Stream>> openSource, ActionTiming timing, Action onRenderEnded)
 		{
-			base.OnPropertyChanged (change);
+			Display (content, openSource, timing, null, false, onRenderEnded);
+		}
 
-			if (change.Property == BackgroundProperty || change.Property == FontFamilyProperty || change.Property == FontSizeProperty)
-				UpdateReaderAppearance ();
+		async void Display (MessageContent content, Func<Task<Stream>> openSource, ActionTiming timing, byte[]? attachmentMessage, bool unlocked, Action? onRenderEnded = null)
+		{
+			var message = new OpenedMessage (content, openSource, unlocked, attachmentMessage);
+
+			Reset ();
+			rendering = timing;
+			renderEnded = onRenderEnded;
+
+			if (content.IsLocked) {
+				message.Notice = "Unlock this message to read its body and attachments.";
+				Present (message, "locked");
+				return;
+			}
+
+			int version = renderVersion;
+			var body = new MessageBodyView (content.Html, content.IsPlainText, PicturesFor (content, unlocked), Preferences.User.Typography);
+			string? error = null;
+
+			body.LinkActivated += destination => LinkActivated?.Invoke (destination);
+			ApplyAppearance (body);
+			timing.Mark ("prepare");
+			Stage.Child = body;
+			Stage.UpdateLayout ();
+
+			try {
+				if (!await body.LoadAsync ())
+					error = "This message takes too long to display.";
+			} catch (Exception ex) when (ex is not OutOfMemoryException) {
+				Trace.TraceWarning ("Doodle Mail reader could not display a message ({0}).", ex.GetType ().Name);
+				error = "Cannot display this message: " + ex.Message;
+			}
+
+			if (version != renderVersion)
+				return;
+
+			Stage.Child = null;
+
+			if (error == null) {
+				message.Body = body;
+			} else {
+				body.Close ();
+				message.Notice = error;
+			}
+
+			Present (message, error == null ? "visible" : "render-failed");
+		}
+
+		MessagePictures PicturesFor (MessageContent content, bool unlocked)
+		{
+			if (conversation == null || current == null)
+				return new MessagePictures (content.Pictures, IsTrusted);
+
+			var key = Key (current);
+
+			if (unlocked || !conversationPictures.TryGetValue (key, out var pictures)) {
+				pictures = new MessagePictures (content.Pictures, IsTrusted);
+				conversationPictures[key] = pictures;
+			}
+
+			return pictures;
+		}
+
+		void Present (OpenedMessage message, string stage)
+		{
+			if (current == null) {
+				message.Close ();
+				EndRender ("superseded");
+				return;
+			}
+
+			active = message;
+			originalSource = message.Source;
+			displayed = true;
+			fullMessageOnScreen = message.Body != null;
+			preview = null;
+			notice = string.Empty;
+
+			if (message.Body == null)
+				opened.Remove (Key (current));
+			else if (conversation != null && expanded)
+				opened[Key (current)] = message;
+
+			ShowCards (clicked == Key (current) ? null : 0);
+			clicked = null;
+			OriginalChanged?.Invoke ();
+			PrintAvailabilityChanged?.Invoke ();
+			EndRender (stage);
+
+			if (IsDocumentVisible)
+				DocumentShown?.Invoke ();
+
+			if (active == message)
+				message.Body?.StartPictures ();
 		}
 
 		bool IsDark ()
@@ -1035,129 +705,43 @@ namespace DoodleMail.Desktop {
 			return !SystemTheme.HighContrast && Background is ISolidColorBrush { Color.R: < 128 };
 		}
 
+		void ApplyAppearance (MessageBodyView body)
+		{
+			body.ApplyAppearance (IsDark (), Background is ISolidColorBrush { Color: var surface } ? surface : Colors.Black, Zoom);
+		}
+
+		void UpdateReaderAppearance ()
+		{
+			foreach (var card in shown.Values) {
+				if (card.Message?.Body is { } body)
+					ApplyAppearance (body);
+			}
+
+			if (Stage?.Child is MessageBodyView staged)
+				ApplyAppearance (staged);
+		}
+
 		/// <summary>
-		/// Publishes the current document and images under a fresh address and starts loading it.
+		/// Updates the message bodies when the background of the reader changes.
 		/// </summary>
 		/// <remarks>
-		/// A fresh address per load means a load that completes for a superseded address is recognized as stale.
+		/// The messages are only styled again, so selections and folded cards survive a theme change.
 		/// </remarks>
-		void Navigate ()
+		/// <param name="change">The Avalonia property change.</param>
+		protected override void OnPropertyChanged (AvaloniaPropertyChangedEventArgs change)
 		{
-			var current = address = $"https://doodlemail-reader.invalid/{Guid.NewGuid ():N}/";
+			base.OnPropertyChanged (change);
 
-			loadedAddress = null;
-
-			IReadOnlyDictionary<string, ReaderImage> images = pictures != null ? pictures.Images : ReadOnlyDictionary<string, ReaderImage>.Empty;
-			var document = ReaderDocument.BuildWithFrame (html!, images, plainText, IsDark (), pictures != null, out var frame, currentCard != null);
-
-			currentFrame = currentCard != null && pictures != null ? frame : null;
-
-			var previous = previousCardToken;
-
-			previousCardToken = null;
-
-			if (currentFrame != null && previous != null && sharedDocument && currentCard != null && expansionAnchor?.Key == ConversationRow.Key (currentCard) &&
-				(BrowserHost.IsVisible || AlternateBrowserHost.IsVisible)) {
-				stagedAddress = current;
-				browser!.ExecuteScript ($"window.stageCard({ScriptJson.Quote (CardToken (currentCard))},{ScriptJson.Quote (previous)},{ScriptJson.Quote (frame)},{ScriptJson.Quote (current)});");
-				return;
-			}
-
-			// A native navigation first paints an empty bootstrap page. Load it in the hidden
-			// host so the previous, now inactive document remains painted until the swap.
-			SetDocumentVisible (false, retainDisplay: true);
-
-			var host = BrowserHost.IsVisible ? AlternateBrowserHost : BrowserHost;
-
-			try {
-				browser = host.Child as HtmlView ?? CreateBrowser (host);
-			} catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or InvalidOperationException or IOException) {
-				OnDocumentFailed (browser, $"Cannot start the message reader: {ex.Message}");
-				return;
-			}
-
-			browser!.LoadHtml (current, document);
+			if (change.Property == BackgroundProperty)
+				UpdateReaderAppearance ();
 		}
 
-		async void ShowDocument ()
-		{
-			bool newMessage = presentMessage != null;
-
-			presentMessage?.Invoke ();
-			presentMessage = null;
-
-			if (currentExpanded)
-				RememberCard ();
-
-			Notice.Text = string.Empty;
-			SetDocumentVisible (true);
-
-			if (rendering != null) {
-				EndRender (lockedHeaders == null ? "visible" : "locked");
-
-				if (IsDocumentVisible)
-					DocumentShown?.Invoke ();
-			}
-
-			if (newMessage && pictures != null)
-				await LoadImagesAsync (pictures, false);
-		}
-
-		void OnAttachmentMenu (object? sender, RoutedEventArgs e)
-		{
-			using var action = ActionTiming.Begin ("MessageReaderView.AttachmentMenu");
-
-			if (sender is not Button { DataContext: ReaderAttachment attachment } button || currentDetails?.AttachmentSource is not { } source)
-				return;
-
-			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
-			var save = new MenuItem {
-				Header = "_Save as...",
-				Icon = new PathIcon { Width = 16, Height = 16, Data = (Geometry?) App.Current.Resource ("Save") }
-			};
-
-			save.Click += async (_, _) => await SaveAttachmentAsync (attachment, source);
-
-			menu.Items.Add (save);
-			menu.Open (button);
-		}
-
-		bool IsOpenActiveCard (string owner)
-		{
-			return currentExpanded && currentCard != null && CardToken (currentCard) == owner;
-		}
-
-		CardDetails? DetailsFor (string owner)
-		{
-			if (IsOpenActiveCard (owner))
-				return currentDetails;
-
-			return cardEntries.TryGetValue (owner, out var entry) ? expandedFrames.GetValueOrDefault (ConversationRow.Key (entry))?.Details : null;
-		}
-
-		Task ShowMessageDetailsAsync (CardDetails details)
+		Task ShowMessageDetailsAsync (OpenedMessage message)
 		{
 			var owner = (Window) TopLevel.GetTopLevel (this)!;
-			var dialog = new MessageDetailsWindow (details.Signatures, details.Encryption, details.Locked);
+			var dialog = new MessageDetailsWindow (message.Content.Signatures, message.Encryption, message.Content.IsLocked);
 
 			return dialog.ShowDialog (owner);
-		}
-
-		async void OnMessageDetails (object? sender, RoutedEventArgs e)
-		{
-			if (currentDetails != null)
-				await ShowMessageDetailsAsync (currentDetails);
-		}
-
-		void SaveCardAttachment (string owner, string attachmentIndex)
-		{
-			if (!int.TryParse (attachmentIndex, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
-				return;
-
-			var details = DetailsFor (owner);
-
-			if (details?.AttachmentSource is { } source && (uint) index < (uint) details.Attachments.Count)
-				_ = SaveAttachmentAsync (details.Attachments[index], source);
 		}
 
 		async Task SaveAttachmentAsync (ReaderAttachment attachment, Func<Task<Stream>> source)
@@ -1186,6 +770,11 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
+		bool IsTrusted (string host)
+		{
+			return trusted.Contains (host);
+		}
+
 		/// <summary>
 		/// Applies saved exact-host permissions to reader menus and future requests, including redirects.
 		/// Images already displayed and explicit one-message downloads are unaffected.
@@ -1195,15 +784,13 @@ namespace DoodleMail.Desktop {
 		{
 			trusted = hosts.ToFrozenSet (StringComparer.OrdinalIgnoreCase);
 
-			foreach (var token in cardEntries.Keys) {
-				if (PicturesFor (token) is { } state)
-					UpdatePictureBanner (token, state);
-			}
+			foreach (var card in shown.Values)
+				card.Notices?.UpdatePictures ();
 		}
 
-		async void ChangePicturePermission (PictureState state, string host)
+		void ChangePicturePermission (OpenedMessage message, string host)
 		{
-			if (!state.Content.RemoteImages.Values.Any (uri => uri.IdnHost.Equals (host, StringComparison.OrdinalIgnoreCase)))
+			if (message.Body is not { } body || !body.Pictures.Hosts.Contains (host, StringComparer.OrdinalIgnoreCase))
 				return;
 
 			bool allow = !trusted.Contains (host);
@@ -1214,244 +801,51 @@ namespace DoodleMail.Desktop {
 				SetTrustedImageHosts (hosts);
 
 				if (allow)
-					await LoadImagesAsync (state, false);
+					body.RetryPictures ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				state.Status = "Cannot save image permission: " + ex.Message;
+				body.Pictures.ReportProblem ("Cannot save image permission: " + ex.Message);
 			}
-
-			RefreshPictureState (state);
-		}
-
-		static string ImageFailureReason (Exception error)
-		{
-			return error switch {
-				HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded, StatusCode: { } status } when (int) status is >= 300 and < 400 =>
-					$"limit of {RemoteImageDownload.MaxRedirects} redirects reached (HTTP {(int) status})",
-				HttpRequestException { StatusCode: { } status } when (int) status is >= 300 and < 400 => $"redirect not followed (HTTP {(int) status})",
-				HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "the server denied access (HTTP 403)",
-				HttpRequestException { StatusCode: { } status } => $"HTTP {(int) status}",
-				HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "secure connection failed",
-				HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } => "host name lookup failed",
-				HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded } => "image exceeds the download limit",
-				OperationCanceledException => "request timed out",
-				InvalidDataException => "unsupported image format",
-				IOException => "response could not be read",
-				_ => "request blocked or connection failed"
-			};
-		}
-
-		void RefreshPictureState (PictureState state)
-		{
-			foreach (var token in cardEntries.Keys) {
-				if (PicturesFor (token) == state)
-					UpdatePictureBanner (token, state);
-			}
-		}
-
-		async Task LoadImagesAsync (PictureState state, bool once)
-		{
-			if (state.Loading != null) {
-				state.QueueAll |= once;
-				state.Requested |= once;
-				RefreshPictureState (state);
-				return;
-			}
-
-			state.AwaitingAutomaticDownload = false;
-
-			var pending = state.Content.RemoteImages.Where (image => !state.Images.ContainsKey (image.Key) && (once || trusted.Contains (image.Value.IdnHost))).ToArray ();
-
-			if (pending.Length == 0)
-				return;
-
-			using var stop = new CancellationTokenSource ();
-			Func<string, bool>? isTrusted = once ? null : host => trusted.Contains (host);
-			var reasons = new HashSet<string> (StringComparer.Ordinal);
-			const string messageLimit = "24 MiB per-message image limit reached";
-			int failed = 0, loaded = 0;
-
-			state.Loading = stop;
-			state.Requested |= once;
-			state.Status = string.Empty;
-			RefreshPictureState (state);
-
-			try {
-				foreach (var (key, uri) in pending) {
-					try {
-						if (isTrusted != null && !isTrusted (uri.IdnHost))
-							continue;
-
-						if (state.Bytes >= 24 * 1024 * 1024) {
-							reasons.Add (messageLimit);
-							failed = pending.Length - loaded;
-							break;
-						}
-
-						var image = await RemoteImageDownload.FetchAsync (uri, isTrusted, stop.Token);
-
-						stop.Token.ThrowIfCancellationRequested ();
-
-						if (image.Bytes.Length > 24 * 1024 * 1024 - state.Bytes) {
-							reasons.Add (messageLimit);
-							failed++;
-							continue;
-						}
-
-						state.Images.Add (key, image);
-						state.Bytes += image.Bytes.Length;
-						loaded++;
-
-						if (sharedDocument && IsDocumentVisible) {
-							foreach (var token in cardEntries.Keys) {
-								if (PicturesFor (token) == state)
-									browser!.ExecuteScript ($"window.showPicture({ScriptJson.Quote (token)},{ScriptJson.Quote (key)},'data:{image.MimeType};base64,{Convert.ToBase64String (image.Bytes)}');");
-							}
-						}
-					} catch (Exception ex) when (ex is IOException or HttpRequestException or OperationCanceledException or InvalidDataException) {
-						stop.Token.ThrowIfCancellationRequested ();
-
-						reasons.Add (ImageFailureReason (ex));
-						failed++;
-					}
-				}
-
-				if (loaded != 0) {
-					ReaderDocument.BuildWithFrame (state.Content.Html, state.Images, state.Content.IsPlainText, IsDark (), true, out var updated);
-
-					if (pictures == state)
-						currentFrame = updated;
-
-					foreach (var pair in conversationPictures) {
-						if (pair.Value == state && expandedFrames.TryGetValue (pair.Key, out var card))
-							expandedFrames[pair.Key] = card with { Frame = updated };
-					}
-				}
-
-				state.Status = failed == 0 ? string.Empty :
-					$"{failed} remote {(failed == 1 ? "image" : "images")} could not be loaded: {string.Join ("; ", reasons.Order ())}.";
-			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
-			} finally {
-				state.Loading = null;
-				RefreshPictureState (state);
-			}
-
-			if (state.QueueAll && !stop.IsCancellationRequested) {
-				state.QueueAll = false;
-				await LoadImagesAsync (state, true);
-			}
-		}
-
-		/// <summary>
-		/// Gets the factory for opening the displayed message's original bytes.
-		/// </summary>
-		/// <remarks>
-		/// A preview or status notice has no original stream to open. The caller disposes each stream returned by the factory.
-		/// </remarks>
-		/// <value>An asynchronous stream factory, or null when no original is available.</value>
-		internal Func<Task<Stream>>? OriginalSource {
-			get { return originalSource; }
-		}
-
-		/// <summary>
-		/// Gets the mailing list commands for the message open in the reader.
-		/// </summary>
-		/// <value>The advertised commands, or null while loading or when none are available.</value>
-		internal ListUnsubscribe? Unsubscribe {
-			get { return originalSource == null ? null : (ReaderAvatar.Content as MessageHeaders)?.Unsubscribe; }
 		}
 
 		/// <summary>
 		/// Reads the selected text from the displayed message.
 		/// </summary>
-		/// <remarks>
-		/// A selection obtained after navigation to another message is discarded. The script runs from the host, which
-		/// works although page scripts are disabled.
-		/// </remarks>
-		/// <param name="card">Expanded conversation member to query, or null for the primary message frame.</param>
-		/// <returns>A task yielding the selected text, an empty string for no selection, or null if the selection could not be read or the document changed.</returns>
-		internal async Task<string?> SelectedTextAsync (IFolderEntry? card = null)
+		/// <param name="card">Expanded conversation member to query, or null for the active message.</param>
+		/// <returns>A task yielding the selected text, an empty string for no selection, or null if the message is not visible.</returns>
+		internal Task<string?> SelectedTextAsync (IFolderEntry? card = null)
 		{
-			if (browser == null || !CanPrint)
-				return null;
+			var message = card == null ? active : opened.GetValueOrDefault (Key (card));
 
-			var current = address;
-			string? text;
-
-			try {
-				string frame = "document.getElementById('message')";
-
-				if (card != null) {
-					var token = cardEntries.FirstOrDefault (p => ConversationRow.Key (p.Value) == ConversationRow.Key (card)).Key;
-
-					if (token == null)
-						return null;
-
-					frame = $"document.querySelector('[data-owner=\"{token}\"]')?.closest('article').querySelector('iframe')";
-				}
-
-				text = await browser.EvaluateAsync<string> ($"return {frame}?.contentWindow.getSelection().toString() ?? '';");
-			} catch (Exception ex) when (ex is not OutOfMemoryException) {
-				Trace.TraceWarning ("Doodle Mail reader could not read the selection ({0}).", ex.GetType ().Name);
-				return null;
-			}
-
-			return address == current ? text : null;
+			return Task.FromResult (CanPrint ? message?.Body?.Viewer.SelectedText : null);
 		}
 
 		/// <summary>
-		/// Gets whether the original message can be saved.
+		/// Gets the rendered body of a message, from which a response takes the selection and the downloaded pictures.
 		/// </summary>
-		/// <remarks>
-		/// Saving requires a source stream factory, not a completed browser navigation.
-		/// </remarks>
-		/// <value>True if the reader holds an original-message source.</value>
-		internal bool CanSave {
-			get { return originalSource != null; }
+		/// <param name="card">The entry of an open card, or null for the active message.</param>
+		/// <returns>The view of the message, or null if it has no body or is not ready.</returns>
+		internal MessageBodyView? FindBody (IFolderEntry? card = null)
+		{
+			return CanPrint ? (card == null ? active : opened.GetValueOrDefault (Key (card)))?.Body : null;
 		}
 
 		/// <summary>
-		/// Gets whether the browser is displaying the current printable document.
+		/// Opens a print preview for the displayed message.
 		/// </summary>
 		/// <remarks>
-		/// A hidden browser, or one whose last completed load was a previous address, is not ready to print.
-		/// </remarks>
-		/// <value>True when the visible browser has finished loading the current message address.</value>
-		internal bool CanPrint {
-			get {
-				return browser != null && IsDocumentVisible && loadedAddress == address;
-			}
-		}
-
-		/// <summary>
-		/// Prints the displayed message.
-		/// </summary>
-		/// <remarks>
-		/// Printing uses the rendered document rather than the original MIME stream. The frame expands for print
-		/// media so the native print dialog includes more than the visible portion of a long message.
+		/// The preview uses a web view and receives a sanitized copy of the message with the pictures that are visible in the reader.
 		/// </remarks>
 		/// <returns>A task yielding <see langword="false"/> if the document could not be handed to the printer or viewer.</returns>
 		/// <exception cref="InvalidOperationException">
-		/// The current document is not ready to print.
+		/// The current message is not ready to print.
 		/// </exception>
 		internal async Task<bool> PrintAsync ()
 		{
-			if (!CanPrint)
+			if (!CanPrint || active is not { Body: { } body } message)
 				throw new InvalidOperationException ("The message is not ready to print.");
 
-			if (OperatingSystem.IsWindows () && TopLevel.GetTopLevel (this) is Window owner)
-				return await ShowPrintPreviewAsync (owner, "Print message", ReaderDocument.Build (html!, pictures!.Images, plainText, IsDark ()));
-
-			var current = address;
-			bool ready;
-
-			try {
-				ready = await browser!.EvaluateAsync<bool> (ReaderDocument.PreparePrint);
-			} catch (Exception ex) when (ex is not OutOfMemoryException) {
-				Trace.TraceWarning ("Doodle Mail reader could not prepare the print layout ({0}).", ex.GetType ().Name);
-				return false;
-			}
-
-			return ready && address == current && CanPrint && await browser.PrintAsync ();
+			return TopLevel.GetTopLevel (this) is Window owner &&
+				await ShowPrintPreviewAsync (owner, "Print message", PrintedMessage.Create (message.Content, body.Pictures, Preferences.User.Typography, IsDark ()));
 		}
 
 		/// <summary>
@@ -1467,9 +861,17 @@ namespace DoodleMail.Desktop {
 		/// <returns>A task yielding false if preview preparation or printing failed to start, otherwise true.</returns>
 		internal static async Task<bool> ShowPrintPreviewAsync (Window owner, string title, string document)
 		{
-			// Chromium insets its print UI by 25 DIPs at the sides and bottom of the web view.
-			// Extend only this disposable host; leave the window chrome and paper size alone.
-			var preview = new HtmlView { Margin = OperatingSystem.IsWindows () ? new Thickness (-25, 0, -25, -25) : default };
+			HtmlView preview;
+
+			try {
+				// Chromium insets its print UI by 25 DIPs at the sides and bottom of the web view.
+				// Extend only this disposable host; leave the window chrome and paper size alone.
+				preview = new HtmlView { Margin = OperatingSystem.IsWindows () ? new Thickness (-25, 0, -25, -25) : default };
+			} catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or InvalidOperationException or IOException) {
+				Trace.TraceWarning ("Doodle Mail could not start the print preview: {0}", ex.Message);
+				return false;
+			}
+
 			var window = new Window {
 				Title = title, Icon = owner.Icon, Content = new Border { ClipToBounds = true, Child = preview }, ShowInTaskbar = false,
 				Width = Math.Min (1000, owner.Bounds.Width), Height = Math.Min (780, owner.Bounds.Height),
@@ -1549,7 +951,7 @@ namespace DoodleMail.Desktop {
 			var source = originalSource ?? throw new InvalidOperationException ("The message is not ready to save.");
 			var file = await owner.StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
 				Title = "Save message as",
-				SuggestedFileName = ReaderAttachment.MessageFileName (Subject.Text ?? string.Empty),
+				SuggestedFileName = ReaderAttachment.MessageFileName (active?.Content.Headers.Subject ?? string.Empty),
 				DefaultExtension = "eml",
 				ShowOverwritePrompt = true,
 				FileTypeChoices = [new FilePickerFileType ("Email messages") { Patterns = ["*.eml"], MimeTypes = ["message/rfc822"] }],
@@ -1573,43 +975,23 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		/// <summary>
-		/// Shows the message headers, attachments, and rendered document.
-		/// </summary>
-		/// <remarks>
-		/// Each render uses a distinct local address so a superseded navigation cannot display the previous message.
-		/// </remarks>
-		/// <param name="content">Prepared headers, HTML, images, and attachment metadata.</param>
-		/// <param name="openSource">Factory that opens the original message for saving or attachment access.</param>
-		/// <param name="timing">Timing context for navigation and rendering.</param>
-		/// <param name="onRenderEnded">Called when this message is displayed, fails, or is superseded.</param>
-		internal void ShowMessage (MessageContent content, Func<Task<Stream>> openSource, ActionTiming timing, Action onRenderEnded)
-		{
-			Display (content, openSource, timing, null, false, onRenderEnded);
-		}
-
-		async void OnUnlockMessage (object? sender, RoutedEventArgs e)
-		{
-			await UnlockMessageAsync ();
-		}
-
 		async Task UnlockMessageAsync ()
 		{
-			if (originalSource is not { } source || lockedHeaders is not { } headers || unlocking != null || TopLevel.GetTopLevel (this) is not Window owner)
+			if (active is not { Content.IsLocked: true } locked || current == null || unlocking != null || TopLevel.GetTopLevel (this) is not Window owner)
 				return;
 
 			using var stop = new CancellationTokenSource ();
 			var token = stop.Token;
+			var button = shown.GetValueOrDefault (Key (current))?.Notices?.UnlockButton;
 			char[]? passphrase = null;
 
 			unlocking = stop;
-			UnlockButton.IsEnabled = false;
 
-			if (sharedDocument && PageVisible)
-				browser!.ExecuteScript ("document.querySelector('[data-unlock]')?.setAttribute('disabled','');");
+			if (button != null)
+				button.IsEnabled = false;
 
 			try {
-				using var stream = await source ();
+				using var stream = await locked.Source ();
 				using var message = await Task.Run (() => MimeMessage.Load (stream, MimeContentStorage.Source, token), token);
 				var keys = IncomingAutocrypt.Keys;
 				var key = await Task.Run (() => OfflineOpenPgpContext.FindRecipient (message, keys, token), token);
@@ -1634,16 +1016,13 @@ namespace DoodleMail.Desktop {
 
 				token.ThrowIfCancellationRequested ();
 
-				Display (result.Content with { Headers = headers }, source, ActionTiming.Start ("message.unlock"), result.AttachmentMessage, true);
+				Display (result.Content with { Headers = locked.Content.Headers }, locked.Source, ActionTiming.Start ("message.unlock"), result.AttachmentMessage, true);
 			} catch (OperationCanceledException) when (token.IsCancellationRequested) {
 			} catch (Exception ex) when (OpenPgpProfile.IsKeyError (ex) || ex is PrivateKeyNotFoundException) {
 				if (!token.IsCancellationRequested) {
 					var error = ex is UnauthorizedAccessException ? "Could not unlock the personal key. Check its passphrase." : "Cannot unlock message: " + ex.Message;
 
-					if (sharedDocument && PageVisible)
-						await MessageBox.ShowAsync (owner, error, "Cannot unlock message", MessageBoxButton.OK, MessageBoxImage.Error);
-					else
-						Notice.Text = error;
+					await MessageBox.ShowAsync (owner, error, "Cannot unlock message", MessageBoxButton.OK, MessageBoxImage.Error);
 				}
 			} finally {
 				if (passphrase != null)
@@ -1651,94 +1030,11 @@ namespace DoodleMail.Desktop {
 
 				if (unlocking == stop) {
 					unlocking = null;
-					UnlockButton.IsEnabled = true;
 
-					if (sharedDocument && PageVisible)
-						browser!.ExecuteScript ("document.querySelector('[data-unlock]')?.removeAttribute('disabled');");
+					if (button != null)
+						button.IsEnabled = true;
 				}
 			}
-		}
-
-		void Display (MessageContent content, Func<Task<Stream>> openSource, ActionTiming timing, byte[]? attachmentMessage, bool unlocked, Action? onRenderEnded = null)
-		{
-			Reset (Notice.Text ?? string.Empty, retainDisplay: !content.IsLocked && browser != null);
-
-			rendering = timing;
-			renderEnded = onRenderEnded;
-
-			presentMessage = () => {
-				var signature = ReaderSignature.Banner (content.Signatures);
-				string? encryption = unlocked ? "Encrypted to you with OpenPGP" : content.IsLocked ? "Encrypted with OpenPGP" : null;
-
-				if (content.InlineEncryption)
-					encryption = unlocked ? "Inline OpenPGP text decrypted. Attachments are outside the encrypted block." : "Encrypted inline OpenPGP text";
-
-				Func<Task<Stream>>? files = unlocked && !content.InlineEncryption ? (attachmentMessage == null ? null : () => Task.FromResult<Stream> (new MemoryStream (attachmentMessage, false))) : openSource;
-
-				ShowHeaders (content.Headers);
-				originalSource = openSource;
-
-				var markup = currentCard == null ? string.Empty : ReaderDocument.MessageDetails (CardToken (currentCard), content.Attachments, signature, encryption, content.IsLocked);
-				currentDetails = new CardDetails (markup, content.Signatures, encryption, content.IsLocked, content.Attachments, files);
-
-				DetailsButton.IsVisible = true;
-				lockedHeaders = content.IsLocked ? content.Headers : null;
-				Attachments.ItemsSource = content.Attachments;
-				Attachments.IsEnabled = UnlockButton.IsEnabled = true;
-				EncryptionRow.IsVisible = encryption != null;
-				SignatureRow.IsVisible = signature != null;
-				SignatureStatus.Text = signature?.Text;
-
-				if (signature != null) {
-					SignatureIcon.Data = Geometry.Parse (signature.IconPath);
-					SignatureIcon.Classes.Replace (["signature-finding", signature.Mark.ToString ()]);
-				}
-
-				EncryptionStatus.Text = encryption;
-				UnlockButton.IsVisible = content.IsLocked;
-				OriginalChanged?.Invoke ();
-			};
-
-			if (content.IsLocked) {
-				const string notice = "Unlock this message to read its body and attachments.";
-
-				if (currentCard != null && browser != null) {
-					expandedFrames.Remove (ConversationRow.Key (currentCard));
-					html = ReaderDocument.Body (notice, true);
-					plainText = true;
-					Navigate ();
-				} else {
-					presentMessage ();
-					presentMessage = null;
-					Notice.Text = notice;
-					EndRender ("locked");
-				}
-				return;
-			}
-
-			if (browser == null) {
-				presentMessage ();
-				EndRender ("render-failed");
-				Reset ($"Cannot start the message reader: {browserError}", keepDetails: true);
-				return;
-			}
-
-			pictures = new PictureState (content);
-
-			if (ConversationSubject.IsVisible && currentCard != null && content.RemoteImages.Count > 0) {
-				var key = ConversationRow.Key (currentCard);
-
-				if (conversationPictures.TryGetValue (key, out var saved) && !unlocked)
-					pictures = saved;
-				else
-					conversationPictures[key] = pictures;
-			}
-
-			html = pictures.Content.Html;
-			plainText = content.IsPlainText;
-
-			timing.Mark ("navigate");
-			Navigate ();
 		}
 	}
 }

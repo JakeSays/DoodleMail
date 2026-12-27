@@ -510,7 +510,6 @@ namespace DoodleMail.Desktop {
 				int zoom = Preferences.User.Get<int> ("readerZoomPercent");
 
 				Body.ZoomPercent = zoom is >= 75 and <= 200 ? zoom : 100;
-				ZoomButton.IsEnabled = Body.SupportsZoom;
 				hideDeleted = Preferences.User.Get<bool> ("hideDeleted");
 
 				var grouping = Preferences.User.ListGrouping;

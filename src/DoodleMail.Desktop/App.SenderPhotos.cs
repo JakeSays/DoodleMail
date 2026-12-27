@@ -144,11 +144,6 @@ namespace DoodleMail.Desktop
 		(bool Bimi, bool Gravatar, bool Favicons) photoOptions;
 
 		/// <summary>
-		/// Requests that HTML conversation badges discard photos and reapply current permissions.
-		/// </summary>
-		internal event Action? PhotoPermissionsChanged;
-
-		/// <summary>
 		/// Applies the saved network permissions for sender images to all visible badges.
 		/// </summary>
 		/// <remarks>
@@ -195,8 +190,6 @@ namespace DoodleMail.Desktop
 
 			foreach (var image in badges)
 				UpdatePhoto (image);
-
-			PhotoPermissionsChanged?.Invoke ();
 		}
 
 		/// <summary>

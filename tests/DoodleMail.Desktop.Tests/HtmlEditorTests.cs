@@ -7,12 +7,17 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
+using MimeKit;
 using NUnit.Framework;
 using SkiaSharp;
+using Std.Html.Controls.Viewer;
+using ResourceProvider = Std.Html.Controls.Resources.ResourceProvider;
 
 namespace DoodleMail.Desktop.Tests {
 	public class HtmlEditorTests
 	{
+		const int PictureHeight = 10;
+
 		Window window = null!;
 		HtmlEditor editor = null!;
 		TextBox next = null!;
@@ -76,7 +81,7 @@ namespace DoodleMail.Desktop.Tests {
 
 		static ComposerPicture Picture (int width, SKEncodedImageFormat format = SKEncodedImageFormat.Png)
 		{
-			using var bitmap = new SKBitmap (width, 10);
+			using var bitmap = new SKBitmap (width, PictureHeight);
 
 			bitmap.Erase (SKColors.Red);
 
@@ -255,6 +260,128 @@ namespace DoodleMail.Desktop.Tests {
 			editor.SetDefaultSignature (null);
 			Assert.That (await editor.GetTextAsync (), Does.StartWith ("Hello").And.Not.Contain ("Second"));
 			Assert.That (changes, Is.EqualTo (5));
+		}
+
+		static QuotedMessage Quote (MimeEntity body, ResponseKind kind, string? selection = null, MessagePictures? shown = null)
+		{
+			using var original = new MimeMessage ([new MailboxAddress ("Jeffrey", "jeffrey@example.test")], [new MailboxAddress ("Me", "me@example.test")], "Plan", body);
+
+			original.Date = new DateTimeOffset (2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+			return QuotedMessage.Create (original, kind, selection, shown, CancellationToken.None)!;
+		}
+
+		[AvaloniaTest]
+		public async Task ReplyQuotesTheOriginalWithItsDesign ()
+		{
+			const string html = "<!DOCTYPE html><html><head><style>.box { background-color: rgb(1, 2, 3); color: rgb(250, 251, 252) } .hidden { display: none }</style></head>" +
+				"<body><script>alert (1)</script><h2>Plan</h2><div class=\"box\">Meet at <b>nine</b></div><div class=\"hidden\">Hidden</div>" +
+				"<table border=\"1\"><tr><td>Cell</td></tr></table><img src=\"https://example.test/track.gif\" width=\"1\" height=\"1\"></body></html>";
+
+			editor.SetResponse (Quote (new TextPart ("html") { Text = html }, ResponseKind.Reply));
+			editor.SetDefaultSignature (new MailSignature ("First", "<i>Signature</i>"));
+
+			var content = await editor.CaptureAsync ();
+
+			Assert.That (content.Html, Does.Contain ("<blockquote").And.Contain ("<h2>Plan</h2>").And.Contain ("<b>nine</b>").And.Contain ("<td>Cell</td>"));
+			Assert.That (content.Html, Does.Contain ("background-color: #010203; color: #fafbfc").And.Contain ("Jeffrey"));
+			Assert.That (content.Html, Does.Not.Contain (">&gt;").And.Not.Contain ("alert").And.Not.Contain ("Hidden").And.Not.Contain ("track.gif"));
+			Assert.That (content.Html.IndexOf ("Signature", StringComparison.Ordinal), Is.LessThan (content.Html.IndexOf ("wrote:", StringComparison.Ordinal)));
+			Assert.That (content.Doctype, Is.EqualTo ("<!DOCTYPE html>").IgnoreCase);
+			// The text alternative for programs without HTML still marks quoted lines.
+			Assert.That (content.Text, Does.Contain ("> Meet at nine"));
+			Assert.That (await editor.GetTextAsync (true), Does.Contain ("Signature").And.Not.Contain ("nine").And.Not.Contain ("wrote:"));
+			Assert.That (changes, Is.Zero);
+
+			editor.FocusEditor ();
+			Type ("Hello");
+			Assert.That (await editor.GetTextAsync (), Does.StartWith ("Hello"));
+		}
+
+		[AvaloniaTest]
+		public async Task ForwardCopiesHeadersAndDesignWithoutQuoting ()
+		{
+			editor.SetResponse (Quote (new TextPart ("html") { Text = "<p>Some <b>bold</b> text</p>" }, ResponseKind.Forward));
+
+			var html = await HtmlAsync ();
+
+			Assert.That (html, Does.Contain ("-----Original Message-----").And.Contain ("From: \"Jeffrey\" &lt;jeffrey@example.test&gt;").And.Contain ("Subject: Plan"));
+			Assert.That (html, Does.Contain ("<b>bold</b>").And.Not.Contain ("<blockquote"));
+			Assert.That (Quote (new TextPart ("html") { Text = "Text" }, ResponseKind.ForwardAttachment), Is.Null);
+		}
+
+		[AvaloniaTest]
+		public async Task PlainOriginalsAreQuotedWithoutMarkers ()
+		{
+			editor.SetResponse (Quote (new TextPart ("plain") { Text = "First <line>\r\nSecond line\r\n" }, ResponseKind.Reply));
+
+			var html = await HtmlAsync ();
+
+			Assert.That (html, Does.Contain ("<blockquote").And.Contain ("First &lt;line&gt;").And.Contain ("Second line"));
+			Assert.That (html, Does.Not.Contain (">&gt;"));
+			Assert.That (await editor.GetTextAsync (), Does.Contain ("> First <line>\n> Second line"));
+		}
+
+		[AvaloniaTest]
+		public async Task EmbeddedPicturesOfTheOriginalBecomePartOfTheReply ()
+		{
+			var first = Picture (30);
+			var second = Picture (40, SKEncodedImageFormat.Webp);
+			var remote = Picture (50);
+			var related = new MultipartRelated {
+				new TextPart ("html") {
+					Text = "<div style=\"background-image: url('cid:back&amp;1@example.test'); height: 50px\">Text</div><img src=\"cid:first@example.test\" alt=\"First\">" +
+						"<img src=\"cid:first@example.test\" alt=\"Again\"><img src=\"https://example.test/remote.png\" width=\"50\" height=\"10\" alt=\"Remote\">"
+				},
+				new MimePart ("image", "png") { ContentId = "first@example.test", ContentTransferEncoding = ContentEncoding.Base64, Content = new MimeContent (new MemoryStream (first.Bytes)) },
+				new MimePart ("image", "webp") { ContentId = "back&1@example.test", ContentTransferEncoding = ContentEncoding.Base64, Content = new MimeContent (new MemoryStream (second.Bytes)) }
+			};
+			var shown = new MessagePictures (EmbeddedPictures.None, _ => false, (_, _, _) => Task.FromResult (new ReaderImage ("image/png", remote.Bytes)));
+
+			var quoted = Quote (related, ResponseKind.Reply, shown: shown);
+			var provider = new ComposerPictureProvider ();
+
+			// The editor displays a picture as soon as the reader has downloaded it, and never downloads one.
+			provider.AddOriginal (quoted);
+			Assert.That (await RemotePictureHeightAsync (provider), Is.Not.EqualTo (PictureHeight));
+			shown.Approve ();
+			Assert.That (await RemotePictureHeightAsync (shown), Is.EqualTo (PictureHeight));
+			Assert.That (await RemotePictureHeightAsync (provider), Is.EqualTo (PictureHeight));
+
+			editor.SetResponse (quoted);
+
+			var content = await editor.CaptureAsync ();
+
+			Assert.That (content.Pictures, Has.Length.EqualTo (2));
+			Assert.That (content.Pictures.Select (picture => picture.Subtype), Is.All.EqualTo ("png"));
+			Assert.That (content.Pictures.Select (picture => picture.Bytes), Has.Member (first.Bytes));
+			Assert.That (content.Html, Does.Not.Contain ("first@example.test").And.Not.Contain ("back&"));
+			Assert.That (content.Html, Does.Contain ("https://example.test/remote.png"));
+
+			foreach (var picture in content.Pictures)
+				Assert.That (content.Html, Does.Contain ("cid:" + picture.ContentId));
+
+			// The identity stays the same for each saved draft.
+			Assert.That ((await editor.CaptureAsync ()).Html, Is.EqualTo (content.Html));
+		}
+
+		static async Task<double> RemotePictureHeightAsync (ResourceProvider provider)
+		{
+			var viewer = new HtmlViewer { ResourceProvider = provider };
+			var window = new Window { Width = 300, Height = 200, Content = new ScrollViewer { Content = viewer } };
+
+			window.Show ();
+			await viewer.Load ("<!doctype html><body style='margin:0'><img src='https://example.test/remote.png' style='display:block'>");
+
+			for (int i = 0; i < 200 && viewer.IsLoadingResources; i++)
+				await Task.Delay (10);
+
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (viewer.IsLoadingResources, Is.False);
+
+			var height = viewer.DesiredSize.Height;
+
+			window.Close ();
+			return height;
 		}
 
 		[AvaloniaTest]

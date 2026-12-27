@@ -26,7 +26,7 @@ namespace DoodleMail.Desktop {
 		ReplyAll,
 
 		/// <summary>
-		/// Copy the original headers and text into an editable plain-text forward.
+		/// Copy the original headers and body into an editable forward.
 		/// </summary>
 		Forward,
 
@@ -41,6 +41,7 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	/// <remarks>
 	/// Reply addressing and conversation headers come from the original message, while the draft body may quote just the user's selected text.
+	/// The body is always plain text. For a formatted response, the composer quotes a <see cref="QuotedMessage"/> instead.
 	/// </remarks>
 	internal static class MessageResponse
 	{
@@ -86,12 +87,10 @@ namespace DoodleMail.Desktop {
 				AddThreadHeaders (message, original);
 
 				var text = string.IsNullOrEmpty (selection) ? OriginalText (original) : selection;
-				var author = original.From.Count > 0 ? original.From.ToString () : original.Sender?.ToString () ?? "Sender";
-				var attribution = original.Date == DateTimeOffset.MinValue ? $"{author} wrote:" : $"On {original.Date.ToLocalTime ():f}, {author} wrote:";
 				var quoted = text.ReplaceLineEndings ("\n").TrimEnd ('\n').Replace ("\n", Environment.NewLine + "> ");
 
 				message.Body = new TextPart ("plain") {
-					Text = Environment.NewLine + Environment.NewLine + attribution + Environment.NewLine + "> " + quoted
+					Text = Environment.NewLine + Environment.NewLine + Introduction (original, kind) + Environment.NewLine + "> " + quoted
 				};
 			} else if (kind == ResponseKind.ForwardAttachment) {
 				// Forward as attachment
@@ -108,22 +107,39 @@ namespace DoodleMail.Desktop {
 				};
 			} else {
 				// Forward
-				var text = new StringBuilder ().AppendLine ().AppendLine ().AppendLine ("-----Original Message-----")
-					.Append ("From: ").AppendLine (original.From.ToString ());
-
-				if (original.Date != DateTimeOffset.MinValue)
-					text.Append ("Sent: ").AppendLine (original.Date.ToLocalTime ().ToString ("f"));
-
-				text.Append ("To: ").AppendLine (original.To.ToString ());
-
-				if (original.Cc.Count > 0)
-					text.Append ("Cc: ").AppendLine (original.Cc.ToString ());
-
-				text.Append ("Subject: ").AppendLine (original.Subject).AppendLine ().Append (OriginalText (original));
-				message.Body = new TextPart ("plain") { Text = text.ToString () };
+				message.Body = new TextPart ("plain") {
+					Text = Environment.NewLine + Environment.NewLine + Introduction (original, kind) + Environment.NewLine + OriginalText (original)
+				};
 			}
 
 			return message;
+		}
+
+		/// <summary>
+		/// Describes the original in the text above it.
+		/// </summary>
+		/// <param name="original">Original message to reply to or forward.</param>
+		/// <param name="kind">Reply or forwarding mode.</param>
+		/// <returns>The attribution line of a reply, or the header lines of a forward followed by a blank line.</returns>
+		internal static string Introduction (MimeMessage original, ResponseKind kind)
+		{
+			if (kind is ResponseKind.Reply or ResponseKind.ReplyAll) {
+				var author = original.From.Count > 0 ? original.From.ToString () : original.Sender?.ToString () ?? "Sender";
+
+				return original.Date == DateTimeOffset.MinValue ? $"{author} wrote:" : $"On {original.Date.ToLocalTime ():f}, {author} wrote:";
+			}
+
+			var text = new StringBuilder ().AppendLine ("-----Original Message-----").Append ("From: ").AppendLine (original.From.ToString ());
+
+			if (original.Date != DateTimeOffset.MinValue)
+				text.Append ("Sent: ").AppendLine (original.Date.ToLocalTime ().ToString ("f"));
+
+			text.Append ("To: ").AppendLine (original.To.ToString ());
+
+			if (original.Cc.Count > 0)
+				text.Append ("Cc: ").AppendLine (original.Cc.ToString ());
+
+			return text.Append ("Subject: ").AppendLine (original.Subject).ToString ();
 		}
 
 		static string OriginalText (MimeMessage original)

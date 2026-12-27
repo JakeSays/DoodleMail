@@ -550,7 +550,7 @@ namespace DoodleMail.Desktop {
 
 			pendingReceipt = null;
 
-			// Leave the browser's load callback before opening a modal consent prompt.
+			// Leave the reader's callback before opening a modal consent prompt.
 			if (pending is { } item)
 				Dispatcher.UIThread.Post (() => ProcessReadReceipt (item));
 		}

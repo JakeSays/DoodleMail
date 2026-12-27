@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.IO;
 using Std.Html.Controls.Resources;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
-	/// Supplies an <see cref="HtmlEditor"/> with the pictures of a draft or signature.
+	/// Supplies an <see cref="HtmlEditor"/> with the pictures of a draft, a signature or a quoted message.
 	/// </summary>
 	/// <remarks>
-	/// Only pictures in memory are available. Every other request, such as one for a remote image, stays blocked.
+	/// Only pictures in memory are available. Every other request, such as one for a remote image that the reader has not
+	/// downloaded, stays blocked.
 	/// </remarks>
 	internal sealed class ComposerPictureProvider : ResourceProvider
 	{
 		const string Scheme = "cid:";
 
 		readonly Dictionary<string, ComposerPicture> pictures = new Dictionary<string, ComposerPicture> (StringComparer.OrdinalIgnoreCase);
+		readonly Dictionary<ReaderImage, ComposerPicture?> quoted = [];
+		QuotedMessage? original;
 
 		/// <summary>
 		/// Makes pictures available under their <see cref="ComposerPicture.ContentId"/>.
@@ -26,14 +30,35 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Finds the picture for a <c>cid:</c> URL.
+		/// Makes the pictures of a quoted message available under the addresses in its markup.
 		/// </summary>
-		/// <param name="address">The source of an image element.</param>
-		/// <returns>The picture, or null if the address has another scheme or names an unknown picture.</returns>
+		/// <param name="message">The original of the response.</param>
+		internal void AddOriginal (QuotedMessage message)
+		{
+			original = message;
+		}
+
+		/// <summary>
+		/// Finds a picture that belongs into the message.
+		/// </summary>
+		/// <remarks>
+		/// An embedded picture of the original gets an identity of its own the first time, and keeps it.
+		/// </remarks>
+		/// <param name="address">The <c>cid:</c> URL, or another address under which the original refers to an embedded picture.</param>
+		/// <returns>The picture, or null for a remote or unknown one.</returns>
 		internal ComposerPicture? Find (string address)
 		{
-			return address.StartsWith (Scheme, StringComparison.OrdinalIgnoreCase) ?
-				pictures.GetValueOrDefault (Uri.UnescapeDataString (address[Scheme.Length..])) : null;
+			if (address.StartsWith (Scheme, StringComparison.OrdinalIgnoreCase) &&
+				pictures.GetValueOrDefault (Uri.UnescapeDataString (address[Scheme.Length..])) is { } known)
+				return known;
+
+			if (original?.Pictures.Find (address) is not { } image)
+				return null;
+
+			if (!quoted.TryGetValue (image, out var picture))
+				quoted[image] = picture = Convert (image);
+
+			return picture;
 		}
 
 		/// <summary>
@@ -42,6 +67,24 @@ namespace DoodleMail.Desktop {
 		internal void Clear ()
 		{
 			pictures.Clear ();
+			quoted.Clear ();
+			original = null;
+		}
+
+		/// <summary>
+		/// Copies an embedded picture, converting formats that mail readers may not show to PNG.
+		/// </summary>
+		static ComposerPicture? Convert (ReaderImage image)
+		{
+			using var source = new MemoryStream (image.Bytes, false);
+
+			try {
+				return image.MimeType is "image/png" or "image/jpeg" or "image/gif" ? ComposerPicture.Read (Guid.NewGuid (), source, null) :
+					PictureConverter.ConvertBitmap (source, null);
+			} catch (Exception ex) when (ex is FormatException or NotSupportedException or IOException) {
+				// The reader could not display such a picture either.
+				return null;
+			}
 		}
 
 		/// <summary>
@@ -52,7 +95,13 @@ namespace DoodleMail.Desktop {
 		/// <returns>A completed task yielding the picture, or null for anything else.</returns>
 		public override Task<ResourceContent?> Load (ResourceRequest request, CancellationToken cancellationToken)
 		{
-			return Task.FromResult (Find (request.Text) is { } picture ? new ResourceContent (picture.Bytes) : null);
+			var bytes = Find (request.Text)?.Bytes;
+
+			// The reader has already downloaded this one, so the quote can look the same.
+			if (bytes == null && request.Kind == ResourceKind.Image)
+				bytes = original?.ShownPictures?.Find (request.Address)?.Bytes;
+
+			return Task.FromResult (bytes == null ? null : new ResourceContent (bytes));
 		}
 	}
 }

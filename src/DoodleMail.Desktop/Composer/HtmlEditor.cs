@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
+using AngleSharp;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Avalonia;
@@ -65,7 +67,14 @@ namespace DoodleMail.Desktop {
 	/// <param name="Html">The body fragment; editor pictures are referenced as <c>cid:</c> URLs of their <see cref="ComposerPicture.ContentId"/>.</param>
 	/// <param name="Text">The plain-text rendering, with the alternative text of pictures in brackets.</param>
 	/// <param name="Pictures">The distinct editor pictures the fragment references.</param>
-	internal sealed record HtmlEditorContent (string Html, string Text, ComposerPicture[] Pictures);
+	internal sealed record HtmlEditorContent (string Html, string Text, ComposerPicture[] Pictures)
+	{
+		/// <summary>
+		/// Gets the document type for the fragment, because the design of a quoted original depends on it.
+		/// </summary>
+		/// <value>The declaration to put in front of the document, or an empty string if there is none.</value>
+		internal string Doctype { get; init; } = string.Empty;
+	}
 
 	/// <summary>
 	/// Reports the text typed before the caret so that the owner can offer emoji completions.
@@ -124,6 +133,9 @@ namespace DoodleMail.Desktop {
 		const string PictureScheme = "cid:";
 		const int MaxPictureWidth = 800;
 		const int EmojiTextLength = 32;
+
+		static readonly Regex styleAddress = new Regex (@"url\(\s*(?:""(?<address>[^""]*)""|'(?<address>[^']*)'|(?<address>[^""'()\s]*))\s*\)",
+			RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 		readonly MessageEditor view = new MessageEditor {
 			AcceptsTab = false,
@@ -295,6 +307,20 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Replaces the document with a response: empty lines for the new text, and below them the original with its formatting.
+		/// </summary>
+		/// <remarks>
+		/// Embedded pictures of the original become pictures of this document. Remote ones keep their addresses, and only those that
+		/// the reader has downloaded are visible.
+		/// </remarks>
+		/// <param name="message">The original to quote or forward.</param>
+		internal void SetResponse (QuotedMessage message)
+		{
+			pictures.AddOriginal (message);
+			Run (() => message.IsForwarded ? view.StartForward (message.Html, message.Introduction) : view.StartReply (message.Html, message.Introduction));
+		}
+
+		/// <summary>
 		/// Converts plain text to editor blocks, one <c>div</c> per line.
 		/// </summary>
 		/// <param name="text">The plain text to encode, with any standard line endings.</param>
@@ -353,25 +379,54 @@ namespace DoodleMail.Desktop {
 
 			using var document = new HtmlParser ().ParseDocument (html);
 
-			foreach (var image in document.QuerySelectorAll ("img[src]")) {
-				var src = image.GetAttribute ("src")!;
+			foreach (var element in document.QuerySelectorAll ("[src],[background],[style*='url(']").ToArray ())
+				LinkPictures (element, used);
 
-				if (!src.StartsWith (PictureScheme, StringComparison.OrdinalIgnoreCase))
+			return new HtmlEditorContent (document.Body!.InnerHtml, message.PlainText.TrimEnd ('\n'), used.ToArray ()) {
+				Doctype = document.Doctype?.ToHtml () ?? string.Empty
+			};
+		}
+
+		/// <summary>
+		/// Makes an element refer to the pictures that are sent with the message, and removes an image whose picture is missing.
+		/// </summary>
+		void LinkPictures (IElement element, List<ComposerPicture> used)
+		{
+			foreach (var name in new[] { "src", "background" }) {
+				if (element.GetAttribute (name) is not { } address)
 					continue;
 
-				if (used.Any (picture => src == PictureScheme + picture.ContentId))
-					continue;
+				if (LinkPicture (address, used) is { } link) {
+					// The editor keeps the number of pixels of a sharper picture next to the same address.
+					if (element.GetAttribute ("srcset") is { } sources && sources.StartsWith (address + " ", StringComparison.Ordinal))
+						element.SetAttribute ("srcset", link + sources[address.Length..]);
 
-				if (pictures.Find (src) is not { } known) {
-					image.Remove ();
-					continue;
+					element.SetAttribute (name, link);
+				} else if (element.LocalName == "img" && address.StartsWith (PictureScheme, StringComparison.OrdinalIgnoreCase)) {
+					element.Remove ();
 				}
-
-				image.SetAttribute ("src", PictureScheme + known.ContentId);
-				used.Add (known);
 			}
 
-			return new HtmlEditorContent (document.Body!.InnerHtml, message.PlainText.TrimEnd ('\n'), used.ToArray ());
+			if (element.GetAttribute ("style") is { } style) {
+				var linked = styleAddress.Replace (style, match => LinkPicture (match.Groups["address"].Value, used) is { } link ? $"url(\"{link}\")" : match.Value);
+
+				if (linked != style)
+					element.SetAttribute ("style", linked);
+			}
+		}
+
+		string? LinkPicture (string address, List<ComposerPicture> used)
+		{
+			if (used.Exists (picture => address == PictureScheme + picture.ContentId))
+				return address;
+
+			if (pictures.Find (address) is not { } known)
+				return null;
+
+			if (!used.Contains (known))
+				used.Add (known);
+
+			return PictureScheme + known.ContentId;
 		}
 
 		/// <summary>
@@ -824,7 +879,7 @@ namespace DoodleMail.Desktop {
 			State = new HtmlEditorState (text.Bold == FormatState.On, text.Italic == FormatState.On, text.Underline == FormatState.On,
 				text.StrikeThrough == FormatState.On, text.Subscript == FormatState.On, text.Superscript == FormatState.On,
 				paragraph.BulletedList == FormatState.On, paragraph.NumberedList == FormatState.On,
-				FamilyName (text.Font), text.Size, text.Link != null, !view.HasSelection,
+				FamilyName (text), text.Size, text.Link != null, !view.HasSelection,
 				paragraph.Alignment?.ToString ().ToLowerInvariant () ?? string.Empty, paragraph.Direction == WritingDirection.RightToLeft,
 				text.Color is { } color ? $"#{color.R:x2}{color.G:x2}{color.B:x2}" : string.Empty);
 			StateChanged?.Invoke (this, State);
@@ -834,10 +889,12 @@ namespace DoodleMail.Desktop {
 				Dispatcher.UIThread.Post (CheckEmojiQuery, DispatcherPriority.Background);
 		}
 
-		string? FamilyName (string? font)
+		string? FamilyName (TextState text)
 		{
-			// The editor reports the initial value of CSS for text without a font.
-			return font == "serif" ? DefaultFamily : font?.Split (',')[0].Trim ().Trim ('"', '\'');
+			if (text.HasSeveralFonts)
+				return null;
+
+			return text.Font == null ? DefaultFamily : text.Font.Split (',')[0].Trim ().Trim ('"', '\'');
 		}
 
 		void OnTextTyped (object? sender, TextTypedEventArgs e)

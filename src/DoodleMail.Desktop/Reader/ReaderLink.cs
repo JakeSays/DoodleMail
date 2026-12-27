@@ -8,7 +8,7 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	/// <remarks>
 	/// Filtering the scheme and parsing the contents of a mail link are separate steps.
-	/// Neither step navigates the web view or sends a message.
+	/// Neither step opens the destination or sends a message.
 	/// </remarks>
 	internal static class ReaderLink
 	{

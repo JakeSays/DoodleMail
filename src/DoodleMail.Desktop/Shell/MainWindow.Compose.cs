@@ -35,9 +35,9 @@ namespace DoodleMail.Desktop {
 
 		async Task ShowComposerAsync (IReadOnlyList<SendingIdentity> identities, MailAccount? preferred, MimeMessage? initial = null,
 			ReplyTarget? target = null, DraftRevision? revision = null, bool response = false,
-			bool? originalDraftUsesPgp = null, bool focusSubjectOnOpen = false, MimeMessage? replyTo = null)
+			bool? originalDraftUsesPgp = null, bool focusSubjectOnOpen = false, MimeMessage? replyTo = null, QuotedMessage? quoted = null)
 		{
-			var composer = new ComposerWindow (archive!, identities, preferred, initial, target, revision, response, replyTo) {
+			var composer = new ComposerWindow (archive!, identities, preferred, initial, target, revision, response, replyTo, quoted) {
 				ReviewFolders = async (account, owner) => await ShowAccountAsync (account, owner, true) is { } profiles
 					? book.GetSendingIdentities (profiles) : null,
 				OpenMailSettings = ShowSettings,
@@ -364,6 +364,8 @@ namespace DoodleMail.Desktop {
 				bool replying = kind is ResponseKind.Reply or ResponseKind.ReplyAll;
 				var target = replying ? CaptureReplyTarget (folder, Membership (row)) : null;
 				var selection = replying ? await Body.SelectedTextAsync (card) : null;
+				var body = Body.FindBody (card);
+				var markup = string.IsNullOrEmpty (selection) ? null : body?.CopySelection ();
 
 				using var stream = await source ();
 				using var original = await Task.Run (() => MimeMessage.Load (stream, MimeContentStorage.Source));
@@ -377,6 +379,7 @@ namespace DoodleMail.Desktop {
 				var preferred = folder.Account ?? identities.FirstOrDefault (identity => recipients.Contains (identity.Address))?.Account
 					?? lastAccount;
 
+				var quoted = await Task.Run (() => QuotedMessage.Create (original, kind, markup, body?.Pictures, deliveryStop.Token));
 				using var initial = await Task.Run (() => MessageResponse.Create (original, kind, selection, identities.Select (identity => identity.Address)));
 
 				if (IsVisible && (card == null ? Body.OriginalSource : Body.CardSource (card)) == source && FolderTree.SelectedLocation == location &&
@@ -384,8 +387,10 @@ namespace DoodleMail.Desktop {
 					preparing = preparingResponse = false;
 					UpdateResponseButtons ();
 
-					await ShowComposerAsync (identities, preferred, initial, target, response: true, replyTo: replying ? original : null);
+					await ShowComposerAsync (identities, preferred, initial, target, response: true, replyTo: replying ? original : null, quoted: quoted);
 				}
+			} catch (OperationCanceledException) when (deliveryStop.IsCancellationRequested) {
+				return;
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or JsonException) {
 				await MessageBox.ShowAsync (this, ex.Message, "Cannot prepare message", MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {

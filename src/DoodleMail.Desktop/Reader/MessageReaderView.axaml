@@ -4,39 +4,41 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:DoodleMail.Desktop">
-  <UserControl.Resources>
-    <DataTemplate x:Key="ConversationCard" x:DataType="local:ReaderCard">
-      <Button Margin="0,2" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-              Background="{DynamicResource MailSurfaceBackground}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-              BorderThickness="1" CornerRadius="5" Click="OnOpenCard">
-        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
-          <ContentControl Grid.RowSpan="3" Width="36" Height="36" VerticalAlignment="Top" Content="{Binding Entry}" ContentTemplate="{StaticResource SenderAvatar}"/>
-          <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Entry, Converter={StaticResource Badge}}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Label}" IsVisible="{Binding Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextTrimming="CharacterEllipsis"/>
-          <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Item.Preview}" Opacity=".75" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-          <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Item.Received, StringFormat='{}{0:g}'}"/>
-        </Grid>
-      </Button>
-    </DataTemplate>
-  </UserControl.Resources>
   <UserControl.Styles>
-    <Style Selector="Border.security-tint">
-      <Setter Property="Opacity" Value=".08"/>
-      <Setter Property="CornerRadius" Value="3"/>
+    <!-- The whole header of a card folds the message. Its own buttons handle their clicks first. -->
+    <Style Selector="Button.card-face">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+            <!-- The usual name would give it the hover background of other buttons. -->
+            <ContentPresenter Content="{TemplateBinding Content}"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="Border.security-outline">
-      <Setter Property="BorderThickness" Value="3,1,1,1"/>
-      <Setter Property="Padding" Value="8,4"/>
-      <Setter Property="CornerRadius" Value="3"/>
+    <Style Selector="Button.card-face.foldable">
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.card-face.open">
+      <Setter Property="Background" Value="{DynamicResource ControlAltFillColorTertiaryBrush}"/>
+    </Style>
+    <Style Selector="Button.card-face.folded:pointerover">
+      <Setter Property="Background" Value="{DynamicResource NeutralHoverBackground}"/>
     </Style>
     <Style Selector="Button.recipient">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
-        <ControlTemplate><ContentPresenter Content="{TemplateBinding Content}"/></ControlTemplate>
+        <ControlTemplate><ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"/></ControlTemplate>
       </Setter>
     </Style>
     <Style Selector="Button.recipient:pointerover TextBlock, Button.recipient:focus-visible TextBlock">
       <Setter Property="TextDecorations" Value="Underline"/>
+    </Style>
+    <Style Selector="Border.card-body">
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
     </Style>
   </UserControl.Styles>
   <UserControl.Template>
@@ -53,98 +55,18 @@
       <Button x:Name="SearchContextButton" DockPanel.Dock="Left" Padding="8,3" Click="OnSearchContext"/>
       <TextBlock x:Name="SearchContextStatus" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
     </DockPanel>
-    <TextBlock x:Name="ConversationSubject" DockPanel.Dock="Top" IsVisible="False" FontSize="18" FontWeight="Bold"
-               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding $self.Text}"/>
-    <ScrollViewer x:Name="PrecedingScroll" DockPanel.Dock="Top" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="PrecedingCards" ItemTemplate="{StaticResource ConversationCard}" AutomationProperties.Name="Messages before the open message"/>
-    </ScrollViewer>
-    <DockPanel x:Name="ConversationFooter" DockPanel.Dock="Bottom" IsVisible="False" Margin="0,6,0,0">
-      <local:ResponsiveToolbar x:Name="CardResponses" DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,4">
-        <Button Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Reply}" Content="Reply" Click="OnCardReply"/>
-        <Button x:Name="CardReplyAll" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ReplyAll}" Content="Reply all" Click="OnCardReply"/>
-        <Button x:Name="CardForward" Classes="MailAction ForwardAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Forward}" Content="Forward" Click="OnCardForwardMenu">
-          <Button.ContextMenu>
-            <ContextMenu Placement="BottomEdgeAlignedLeft">
-              <MenuItem x:Name="CardForwardInline" Header="_Forward" Click="OnCardReply"/>
-              <MenuItem x:Name="CardForwardAttachment" Header="Forward as _attachment" Click="OnCardReply"/>
-            </ContextMenu>
-          </Button.ContextMenu>
-        </Button>
-      </local:ResponsiveToolbar>
-      <ScrollViewer x:Name="FollowingScroll" HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl x:Name="ConversationCards" ItemTemplate="{StaticResource ConversationCard}" AutomationProperties.Name="Messages after the open message"/>
+    <TextBlock x:Name="Subject" DockPanel.Dock="Top" IsVisible="False" FontSize="18" FontWeight="Bold"
+               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding $self.Text}"/>
+    <Panel>
+      <!-- The background lets the mouse wheel work between the cards. -->
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Background="Transparent" BringIntoViewOnFocusChange="False">
+        <StackPanel x:Name="Cards" AutomationProperties.Name="Messages"/>
       </ScrollViewer>
-    </DockPanel>
-    <ScrollViewer x:Name="HeaderScroll" DockPanel.Dock="Top" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,8">
-    <StackPanel>
-      <TextBlock Name="Subject" FontWeight="Bold" FontSize="18" TextWrapping="Wrap"/>
-      <Panel x:Name="HeaderDetails">
-      <Border IsVisible="{Binding #DetailsButton.IsVisible}" Background="{DynamicResource ControlAltFillColorTertiaryBrush}"
-              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" CornerRadius="5,5,0,0"/>
-      <StackPanel Margin="6,0">
-      <TextBlock x:Name="SearchCardLabel" IsVisible="False" TextTrimming="CharacterEllipsis"/>
-      <DockPanel>
-        <ContentControl x:Name="ReaderAvatar" Width="36" Height="36" Margin="0,4,8,0" VerticalAlignment="Top"
-                        IsVisible="False" ContentTemplate="{StaticResource SenderAvatar}"/>
-        <Button x:Name="DetailsButton" DockPanel.Dock="Right" VerticalAlignment="Top" IsVisible="False" Padding="4"
-                Background="Transparent" BorderThickness="0" AutomationProperties.Name="Message details" ToolTip.Tip="Message details" Click="OnMessageDetails">
-          <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5"
-                Data="M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 Z M10,9 V14 M10,6 V7"/>
-        </Button>
-        <TextBlock Name="Headers" TextWrapping="Wrap"/>
-      </DockPanel>
-      <Grid x:Name="EncryptionRow" IsVisible="False" Margin="0,6,0,0">
-        <Border Classes="security-tint" Background="{StaticResource EncryptionBlueBrush}"/>
-        <Border Classes="security-outline" BorderBrush="{StaticResource EncryptionBlueBrush}">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-            <Path Width="16" Height="16" VerticalAlignment="Center" Data="{StaticResource ShieldGlyph}" Fill="{StaticResource EncryptionBlueBrush}"/>
-            <TextBlock Grid.Column="1" x:Name="EncryptionStatus" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <Button Grid.Column="2" x:Name="UnlockButton" Content="Unlock message" Click="OnUnlockMessage"/>
-          </Grid>
-        </Border>
-      </Grid>
-      <Grid x:Name="SignatureRow" IsVisible="False" Margin="0,6,0,0">
-        <Border Classes="security-tint" Background="{Binding #SignatureIcon.Stroke}"/>
-        <Border Classes="security-outline" BorderBrush="{Binding #SignatureIcon.Stroke}">
-          <DockPanel>
-            <Path x:Name="SignatureIcon" DockPanel.Dock="Left" Classes="signature-finding" Margin="0,0,6,0"/>
-            <TextBlock x:Name="SignatureStatus" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
-          </DockPanel>
-        </Border>
-      </Grid>
-      <ScrollViewer MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl Name="Attachments" AutomationProperties.Name="Attachments">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="local:ReaderAttachment">
-              <Button Margin="0,6,6,0" Padding="8,4" Click="OnAttachmentMenu" AutomationProperties.Name="{Binding Name}">
-                <DockPanel>
-                  <Path DockPanel.Dock="Left" Width="12" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
-                        StrokeThickness="1.2" StrokeLineCap="Round" Stroke="{Binding $parent[Button].Foreground}"
-                        Data="M11,4 V11 A3,3 0 0 1 5,11 V3.5 A2,2 0 0 1 9,3.5 V10.5 A1,1 0 0 1 7,10.5 V5"/>
-                  <Path DockPanel.Dock="Right" Width="10" Height="6" Stretch="Uniform" VerticalAlignment="Center" Margin="8,0,0,0"
-                        StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round" Stroke="{Binding $parent[Button].Foreground}"
-                        Data="M2,5 L8,11 L14,5"/>
-                  <StackPanel MaxWidth="190">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                    <TextBlock Text="{Binding MimeType}" FontSize="11" Opacity=".75"/>
-                  </StackPanel>
-                </DockPanel>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-      </StackPanel>
-      </Panel>
-    </StackPanel>
-    </ScrollViewer>
-    <Grid>
-      <!-- Hide the native child itself; Avalonia opacity cannot hide a platform window. -->
-      <Decorator x:Name="BrowserHost" IsVisible="False" AutomationProperties.Name="Message content"/>
-      <Decorator x:Name="AlternateBrowserHost" IsVisible="False" AutomationProperties.Name="Message content"/>
-      <TextBlock Name="Notice" TextWrapping="Wrap" IsHitTestVisible="False"/>
-    </Grid>
+      <!-- The next message takes its final width here while the previous one is still visible. The border is as wide as that of a card. -->
+      <Border x:Name="Stage" BorderThickness="1" BorderBrush="Transparent" Opacity="0" IsHitTestVisible="False" ClipToBounds="True"
+              AutomationProperties.AccessibilityView="Raw"/>
+      <TextBlock x:Name="Notice" TextWrapping="Wrap" IsHitTestVisible="False"/>
+    </Panel>
   </DockPanel>
   <Border x:Name="EmptyState" CornerRadius="{DynamicResource ReaderCornerRadius}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">

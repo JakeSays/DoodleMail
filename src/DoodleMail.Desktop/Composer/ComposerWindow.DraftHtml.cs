@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using AngleSharp;
 using AngleSharp.Html.Parser;
 using MimeKit.Text;
 
@@ -32,6 +33,10 @@ namespace DoodleMail.Desktop
 			if (body is { ChildElementCount: 1 } && body.FirstElementChild is { LocalName: "div" } wrapper && wrapper.HasAttribute (DraftBodyAttribute)) {
 				html = wrapper.InnerHtml;
 				own = true;
+
+				// The design of a quoted original depends on the document type.
+				if (!string.IsNullOrWhiteSpace (html))
+					html = parsed.Doctype?.ToHtml () + html;
 			}
 
 			HtmlField.SetHtml (html, pictures);
