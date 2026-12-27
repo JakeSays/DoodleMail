@@ -30,6 +30,7 @@ Get-ChildItem $output -File | Where-Object Extension -In '.pdb', '.dbg' | Remove
 
 $licenses = New-Item -ItemType Directory "$output/licenses"
 Copy-Item "$root/LICENSE" "$licenses/DoodleMail.txt"
+Copy-Item "$root/src/DoodleMail.Desktop/Assets/Octicons/LICENSE.txt" "$licenses/Octicons.txt"
 Copy-Item "$root/submodules/MailKit/LICENSE" "$licenses/MailKit.txt"
 Copy-Item "$root/submodules/MailKit/submodules/MimeKit/LICENSE" "$licenses/MimeKit.txt"
 

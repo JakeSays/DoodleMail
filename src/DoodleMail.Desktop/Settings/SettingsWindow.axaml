@@ -626,17 +626,30 @@
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Settings.Accessibility}" IsVisible="{Binding #AccessibilityNav.IsChecked}">
             <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="TextBlock.ShortcutGroup">
+                  <Setter Property="FontWeight" Value="SemiBold"/>
+                  <Setter Property="TextWrapping" Value="Wrap"/>
+                  <Setter Property="Margin" Value="0,12,0,4"/>
+                  <Setter Property="AutomationProperties.HeadingLevel" Value="3"/>
+                </Style>
+                <Style Selector="SelectableTextBlock">
+                  <Setter Property="TextWrapping" Value="Wrap"/>
+                </Style>
+              </StackPanel.Styles>
               <TextBlock Classes="SectionTitle" Text="{x:Static loc:Settings.KeyboardShortcuts}"/>
-              <Expander Header="{x:Static loc:Settings.ViewSupportedShortcuts}" HorizontalContentAlignment="Stretch">
-                <StackPanel>
-                  <TextBlock Text="{x:Static loc:Settings.MailAndSearch}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3"/>
-                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.WindowShortcuts}"/>
-                  <TextBlock Text="{x:Static loc:Settings.MessageList}" Margin="0,12,0,0" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3"/>
-                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.MessageShortcuts}"/>
-                  <TextBlock Text="{x:Static loc:Settings.ComposerAndSignatureEditor}" Margin="0,12,0,0" FontWeight="SemiBold" AutomationProperties.HeadingLevel="3"/>
-                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ComposerShortcuts}"/>
-                </StackPanel>
-              </Expander>
+              <TextBlock Classes="ShortcutGroup" Text="{x:Static loc:Settings.MailAndFolders}" Margin="0,0,0,4"/>
+              <SelectableTextBlock Text="{x:Static loc:Settings.WindowShortcuts}"/>
+              <TextBlock Classes="ShortcutGroup" Text="{x:Static loc:Settings.Search}"/>
+              <SelectableTextBlock Text="{x:Static loc:Settings.SearchShortcuts}"/>
+              <TextBlock Classes="ShortcutGroup" Text="{x:Static loc:Settings.MessageList}"/>
+              <SelectableTextBlock Text="{x:Static loc:Settings.MessageShortcuts}"/>
+              <TextBlock Classes="ShortcutGroup" Text="{x:Static loc:Settings.Compose}"/>
+              <SelectableTextBlock Text="{x:Static loc:Settings.ComposerShortcuts}"/>
+              <TextBlock Classes="ShortcutGroup" Text="{x:Static loc:Settings.RichTextAndSignatures}"/>
+              <SelectableTextBlock Text="{x:Static loc:Settings.RichTextShortcuts}"/>
+              <TextBlock Classes="ShortcutGroup" Text="{x:Static loc:Settings.PeopleAndSettings}"/>
+              <SelectableTextBlock Text="{x:Static loc:Settings.PeopleAndSettingsShortcuts}"/>
             </StackPanel>
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Settings.AboutDoodleMail}" IsVisible="{Binding #AboutNav.IsChecked}">
@@ -669,6 +682,46 @@
               </Border>
               <Button Content="{x:Static loc:Settings.CopyAll}" Click="OnCopyVersionDetails" HorizontalAlignment="Left" Margin="0,8,0,0"
                       ToolTip.Tip="{x:Static loc:Settings.CopyVersionDetailsIncludingTheNativeWebViewBindingVersion}"/>
+              <TextBlock Classes="SectionTitle" Text="{x:Static loc:Settings.LicenseAndProjectLinks}"/>
+              <TextBlock Text="{x:Static loc:Settings.DoodleMailLicense}" TextWrapping="Wrap"/>
+              <StackPanel Margin="0,8,0,0">
+                <StackPanel.Resources>
+                  <ResourceDictionary>
+                    <ResourceDictionary.MergedDictionaries>
+                      <ResourceInclude Source="avares://DoodleMail.Desktop/Assets/Octicons/AboutIcons.axaml"/>
+                    </ResourceDictionary.MergedDictionaries>
+                  </ResourceDictionary>
+                </StackPanel.Resources>
+                <StackPanel.Styles>
+                  <Style Selector="HyperlinkButton">
+                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                    <Setter Property="Padding" Value="0,4"/>
+                    <Setter Property="MinHeight" Value="32"/>
+                  </Style>
+                </StackPanel.Styles>
+                <HyperlinkButton AutomationProperties.Name="{x:Static loc:Settings.ViewLicense}"
+                                 Tag="https://github.com/jstedfast/DoodleMail/blob/master/LICENSE" Click="OnOpenAboutLink">
+                  <Grid ColumnDefinitions="16,*" ColumnSpacing="8">
+                    <PathIcon Data="{StaticResource LicenseScales}" Width="16" Height="16" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{x:Static loc:Settings.ViewLicense}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </Grid>
+                </HyperlinkButton>
+                <HyperlinkButton AutomationProperties.Name="{x:Static loc:Settings.DoodleMailWebsite}"
+                                 Tag="https://doodlemail.app/" Click="OnOpenAboutLink">
+                  <Grid ColumnDefinitions="16,*" ColumnSpacing="8">
+                    <Image Source="/Assets/Icons/doodle-mail-64.png" Width="16" Height="16" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{x:Static loc:Settings.DoodleMailWebsite}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </Grid>
+                </HyperlinkButton>
+                <HyperlinkButton AutomationProperties.Name="{x:Static loc:Settings.DoodleMailOnGitHub}"
+                                 Tag="https://github.com/jstedfast/DoodleMail" Click="OnOpenAboutLink">
+                  <Grid ColumnDefinitions="16,*" ColumnSpacing="8">
+                    <PathIcon Data="{StaticResource GitHubMark}" Width="16" Height="16" VerticalAlignment="Center"
+                              Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    <TextBlock Grid.Column="1" Text="{x:Static loc:Settings.DoodleMailOnGitHub}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </Grid>
+                </HyperlinkButton>
+              </StackPanel>
             </StackPanel>
           </HeaderedContentControl>
         </Grid>

@@ -364,6 +364,15 @@ namespace DoodleMail.Desktop {
 			RuntimeVersion.Text = HtmlView.Runtime is { } info ? $"{info.Type} {info.Version}".TrimEnd () : Localization.Settings.NotInitialized;
 		}
 
+		async void OnOpenAboutLink (object? sender, RoutedEventArgs e)
+		{
+			e.Handled = true;
+
+			if (sender is HyperlinkButton { Tag: string url } && !DesktopLauncher.Open (url))
+				await MessageBox.ShowAsync (this, Localization.Settings.CannotOpenLinkInBrowser, Localization.Settings.AboutDoodleMail,
+					MessageBoxButton.OK, MessageBoxImage.Error);
+		}
+
 		async void OnCopyVersionDetails (object? sender, RoutedEventArgs e)
 		{
 			var details = string.Join (Environment.NewLine,

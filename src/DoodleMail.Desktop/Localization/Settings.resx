@@ -164,6 +164,9 @@
   <data name="CannotLoadTheSavedFolderList" xml:space="preserve">
     <value>Cannot load the saved folder list: {0}</value>
   </data>
+  <data name="CannotOpenLinkInBrowser" xml:space="preserve">
+    <value>Cannot open the link in your web browser.</value>
+  </data>
   <data name="CannotOpenWindowsDateTimeSettings" xml:space="preserve">
     <value>Cannot open Windows Date &amp; time settings.</value>
   </data>
@@ -257,15 +260,17 @@
   <data name="Compose" xml:space="preserve">
     <value>Compose</value>
   </data>
-  <data name="ComposerAndSignatureEditor" xml:space="preserve">
-    <value>Composer and signature editor</value>
-  </data>
   <data name="ComposerShortcuts" xml:space="preserve">
-    <value>Ctrl+S in the composer: Save the draft.
-Ctrl+B, Ctrl+I, Ctrl+U in rich text: Toggle bold, italic, or underline.
-Ctrl+K in rich text: Insert or edit a link.
-Alt+N in the signature editor: Focus the signature name.
-Alt+T in the signature editor: Focus the signature body.</value>
+    <value>Ctrl+S: Save the draft.
+Alt+A: Attach a file.
+Alt+L in an HTML message: Insert or edit a link.
+Alt+P in an HTML message: Insert a picture.
+Enter in a recipient field: Add the address.
+Backspace in an empty recipient field: Edit the previous address.
+Up or Down: Choose a recipient or emoji suggestion.
+Tab: Accept the suggestion. Enter also accepts a selected recipient.
+Tab or Shift+Tab in the HTML body: Move focus forward or back when suggestions are closed.
+Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   </data>
   <data name="CompositionFont" xml:space="preserve">
     <value>Composition font</value>
@@ -399,8 +404,17 @@ Alt+T in the signature editor: Focus the signature body.</value>
   <data name="DoodleMailAutomaticallySelectsASigningCertificateFrom" xml:space="preserve">
     <value>Doodle Mail automatically selects a signing certificate from your personal certificate store. It must be trusted, match your From address, and have a private key. If signing fails, the message stays open and is not queued. When encryption is also selected, Doodle Mail signs first, then encrypts.</value>
   </data>
+  <data name="DoodleMailLicense" xml:space="preserve">
+    <value>Doodle Mail is licensed under the GNU General Public License, version 3 only (GPL-3.0-only).</value>
+  </data>
+  <data name="DoodleMailOnGitHub" xml:space="preserve">
+    <value>Doodle Mail on GitHub</value>
+  </data>
   <data name="DoodleMailVersion" xml:space="preserve">
     <value>Doodle Mail version:</value>
+  </data>
+  <data name="DoodleMailWebsite" xml:space="preserve">
+    <value>Doodle Mail website</value>
   </data>
   <data name="DownloadCanceledOrTimedOut" xml:space="preserve">
     <value>Download canceled or timed out.</value>
@@ -619,7 +633,7 @@ Alt+T in the signature editor: Focus the signature body.</value>
     <value>Keys</value>
   </data>
   <data name="KeywordsAccessibilityNav" xml:space="preserve">
-    <value>keyboard shortcuts view supported shortcuts hotkeys</value>
+    <value>keyboard shortcuts keybindings hotkeys</value>
   </data>
   <data name="KeywordsActionConfirmations" xml:space="preserve">
     <value>move delete archive successful status</value>
@@ -640,7 +654,7 @@ Alt+T in the signature editor: Focus the signature body.</value>
     <value>message format sending account sender field</value>
   </data>
   <data name="KeywordsAppVersion" xml:space="preserve">
-    <value>app version build Avalonia MailKit MimeKit WebView2 WebKit native browser copy all</value>
+    <value>app version build Avalonia MailKit MimeKit WebView2 WebKit native browser copy all license GPL website GitHub source code</value>
   </data>
   <data name="KeywordsAppearanceNav" xml:space="preserve">
     <value>choose mode theme light dark use system settings accent color swatches Windows</value>
@@ -819,6 +833,9 @@ Alt+T in the signature editor: Focus the signature body.</value>
   <data name="Layout" xml:space="preserve">
     <value>Layout</value>
   </data>
+  <data name="LicenseAndProjectLinks" xml:space="preserve">
+    <value>License and project links</value>
+  </data>
   <data name="Light" xml:space="preserve">
     <value>Light</value>
   </data>
@@ -837,8 +854,8 @@ Alt+T in the signature editor: Focus the signature body.</value>
   <data name="Mail" xml:space="preserve">
     <value>_Mail</value>
   </data>
-  <data name="MailAndSearch" xml:space="preserve">
-    <value>Mail and search</value>
+  <data name="MailAndFolders" xml:space="preserve">
+    <value>Mail and folders</value>
   </data>
   <data name="MailKitVersion" xml:space="preserve">
     <value>MailKit version:</value>
@@ -909,8 +926,12 @@ Mail on the server, messages in Local Inbox, and queued Outbox messages will not
     <value>Message organization</value>
   </data>
   <data name="MessageShortcuts" xml:space="preserve">
-    <value>Ctrl+A: Select all messages in the current results.
+    <value>Up or Down: Move to the previous or next message.
+Home or End: Go to the first or last message.
 Shift+Up or Shift+Down: Extend the selection.
+Shift+Home or Shift+End: Extend the selection to the first or last message.
+Space: Select or deselect the focused message when checkboxes are shown.
+Ctrl+A: Select all messages in the current results.
 Delete: Delete the selected messages.
 Enter on a draft: Open it for editing.</value>
   </data>
@@ -1031,6 +1052,17 @@ Enter on a draft: Open it for editing.</value>
   <data name="People" xml:space="preserve">
     <value>_People</value>
   </data>
+  <data name="PeopleAndSettings" xml:space="preserve">
+    <value>People and settings</value>
+  </data>
+  <data name="PeopleAndSettingsShortcuts" xml:space="preserve">
+    <value>Enter in People: Open the selected contact or list when the window is narrow.
+Arrow keys when cropping a contact photo: Move the photo.
+Up or Down on an account's reorder handle: Move the account.
+Down in Settings search: Focus the first result.
+Enter in Settings search: Open the selected setting.
+Esc in Settings search: Clear the search.</value>
+  </data>
   <data name="PersonalizeYourMessageListLayout" xml:space="preserve">
     <value>Personalize your message list layout</value>
   </data>
@@ -1117,6 +1149,19 @@ Enter on a draft: Open it for editing.</value>
   </data>
   <data name="ReturnToTheAccountListWithoutSavingChanges" xml:space="preserve">
     <value>Return to the account list without saving changes</value>
+  </data>
+  <data name="RichTextAndSignatures" xml:space="preserve">
+    <value>Rich text and signatures</value>
+  </data>
+  <data name="RichTextShortcuts" xml:space="preserve">
+    <value>Ctrl+B, Ctrl+I or Ctrl+U: Toggle bold, italic or underline.
+Ctrl+K: Insert or edit a link.
+Ctrl+Z or Ctrl+Y: Undo or redo.
+Arrow keys in the table picker: Choose a size.
+Enter or Space in the table picker: Insert the table.
+Tab in the table picker: Choose a custom size.
+Alt+N in the signature editor: Focus the signature name.
+Alt+T in the signature editor: Focus the signature body.</value>
   </data>
   <data name="Right" xml:space="preserve">
     <value>_Right</value>
@@ -1298,6 +1343,13 @@ Choose No to discard them, or Cancel to keep editing.</value>
   </data>
   <data name="SearchSettings" xml:space="preserve">
     <value>Search settings</value>
+  </data>
+  <data name="SearchShortcuts" xml:space="preserve">
+    <value>Ctrl+Shift+S in the search box: Cycle through Auto, Semantic and Keyword when semantic search is enabled.
+Up or Down: Highlight a search suggestion.
+Tab: Accept the highlighted suggestion or the first one if none is highlighted.
+Enter: Accept the highlighted suggestion or run the search.
+Esc: Dismiss suggestions if open. Otherwise, clear the search.</value>
   </data>
   <data name="SearchShowFavorites" xml:space="preserve">
     <value>Mail → Folder Pane → Show favorites</value>
@@ -1550,8 +1602,8 @@ This cache contains unsynced changes. Deleting it will discard those changes per
   <data name="View" xml:space="preserve">
     <value>View</value>
   </data>
-  <data name="ViewSupportedShortcuts" xml:space="preserve">
-    <value>View supported shortcuts</value>
+  <data name="ViewLicense" xml:space="preserve">
+    <value>View license</value>
   </data>
   <data name="WarnMeWhenAMessageMayBeMissing" xml:space="preserve">
     <value>Warn me when a message may be missing an attachment</value>
@@ -1572,9 +1624,9 @@ This cache contains unsynced changes. Deleting it will discard those changes per
     <value>Where do you want the reading pane?</value>
   </data>
   <data name="WindowShortcuts" xml:space="preserve">
-    <value>Alt+F: Open the main window menu.
-Enter in the search box: Run the search.
-Esc in the search box: Clear the search.</value>
+    <value>Alt+F: Open the File menu.
+Ctrl+Shift+1 through Ctrl+Shift+9: Open the assigned smart folder.
+F2: Rename the selected folder. Enter saves the name and Esc cancels.</value>
   </data>
   <data name="WithoutTLSSomeoneOnTheNetworkMayRead" xml:space="preserve">
     <value>Without TLS, someone on the network may read your mail and password. Save anyway?</value>
