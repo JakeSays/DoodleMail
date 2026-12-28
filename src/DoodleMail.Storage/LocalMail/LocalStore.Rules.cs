@@ -178,6 +178,31 @@ namespace DoodleMail.Storage {
 		/// <returns>The original membership identities and proposed actions for matching messages.</returns>
 		public RulePreview PreviewRules (AccountBook book, long folder, Guid? account, MailRule? draft = null, CancellationToken cancellationToken = default)
 		{
+			return PreviewRulesCore (book, folder, account, draft, null, cancellationToken);
+		}
+
+		/// <summary>
+		/// Previews enabled manual rules on selected POP3 messages in one local folder.
+		/// </summary>
+		/// <remarks>
+		/// Each membership is examined at most once, using the receiving account recorded at delivery.
+		/// Missing memberships and messages without a linked POP3 receipt are skipped. An empty
+		/// selection never means the whole folder. No changes are made until the preview is applied.
+		/// </remarks>
+		/// <param name="book">The caller's account and contact cache.</param>
+		/// <param name="folder">Persistent local source folder ID.</param>
+		/// <param name="uids">Folder-local UIDs, not sequence positions or archive-wide email IDs.</param>
+		/// <param name="cancellationToken">Cancels loading and evaluation.</param>
+		/// <returns>The matching memberships and proposed actions within the selection.</returns>
+		public RulePreview PreviewSelectedRules (AccountBook book, long folder, long[] uids, CancellationToken cancellationToken = default)
+		{
+			ArgumentNullException.ThrowIfNull (uids);
+
+			return PreviewRulesCore (book, folder, null, null, uids, cancellationToken);
+		}
+
+		RulePreview PreviewRulesCore (AccountBook book, long folder, Guid? account, MailRule? draft, long[]? uids, CancellationToken cancellationToken)
+		{
 			if (folder == LocalMailbox.Outbox)
 				throw new ArgumentException ("Cannot run rules on the submission queue.", nameof (folder));
 
@@ -226,14 +251,17 @@ namespace DoodleMail.Storage {
 			var now = DateTimeOffset.Now;
 			int examined = 0;
 
-			cmd.CommandText = """
+			cmd.CommandText = $"""
 				SELECT m.uid,e.id,e.subject,e.sender,e.internal_ticks,e.size,m.unread,m.flagged,m.answered,p.account
 				FROM memberships m JOIN emails e ON e.id=m.email JOIN pop_receipts p ON p.email=e.id
 				WHERE m.mailbox=$folder AND m.deleted=0 AND ($account IS NULL OR p.account=$account)
+				{(uids == null ? string.Empty : "AND m.uid IN (SELECT value FROM json_each($uids))")}
 				ORDER BY m.uid DESC
 				""";
 			cmd.Parameters.AddWithValue ("$folder", folder);
 			cmd.Parameters.AddWithValue ("$account", (object?) account ?? DBNull.Value);
+			if (uids != null)
+				cmd.Parameters.AddWithValue ("$uids", JsonSerializer.Serialize (uids, StorageJson.Default.Int64Array));
 
 			using var reader = cmd.ExecuteReader ();
 

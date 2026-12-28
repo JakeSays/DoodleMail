@@ -304,13 +304,21 @@ namespace DoodleMail.Storage.Tests {
 			var second = store.ImportPop (account.Id, "2", new MemoryStream (Original))!;
 			var third = store.ImportPop (other, "1", new MemoryStream (Original))!;
 
-			store.Import (new MemoryStream (Original));
+			var imported = store.Import (new MemoryStream (Original));
+
 			store.SaveRules ([move with { Id = Guid.NewGuid (), Triggers = RuleTrigger.Delivery },
 				move with { Id = Guid.NewGuid (), Enabled = false }, mark, move]);
 
 			var all = store.PreviewRules (book, LocalMailbox.Inbox, null);
 			var scoped = store.PreviewRules (book, LocalMailbox.Inbox, account.Id);
+			var selected = store.PreviewSelectedRules (book, LocalMailbox.Inbox, [third.Uid, first.Uid, imported.Uid, first.Uid]);
 
+			Assert.That (store.PreviewSelectedRules (book, LocalMailbox.Inbox, []).Examined, Is.Zero);
+			Assert.That (selected.Examined, Is.EqualTo (2));
+			Assert.That (selected.Matches.Select (item => item.Uid), Is.EqualTo (new[] { third.Uid, first.Uid }));
+			Assert.That (selected.Matches[0].Plan.MatchedRules, Is.EqualTo (new[] { mark.Id }));
+			Assert.That (selected.Matches[1].Plan.MatchedRules, Is.EqualTo (new[] { mark.Id, move.Id }));
+			Assert.Throws<ArgumentException> (() => selected.Apply ([first.Uid, second.Uid]));
 			Assert.That (all.Examined, Is.EqualTo (3));
 			Assert.That (all.Matches.Single (item => item.Uid == third.Uid).Plan.MatchedRules, Is.EqualTo (new[] { mark.Id }));
 			Assert.That (scoped.Matches.Select (item => item.Uid), Is.EqualTo (new[] { second.Uid, first.Uid }));

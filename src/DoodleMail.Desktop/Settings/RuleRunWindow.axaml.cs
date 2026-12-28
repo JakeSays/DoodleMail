@@ -26,6 +26,7 @@ namespace DoodleMail.Desktop {
 		readonly RuleChoices choices;
 		readonly Guid? account;
 		readonly MailRule? draft;
+		readonly long[]? selectedUids;
 		CancellationTokenSource? operation;
 		RulePreview? preview;
 
@@ -54,6 +55,22 @@ namespace DoodleMail.Desktop {
 			UpdateButtons ();
 		}
 
+		/// <summary>
+		/// Previews a snapshot of selected folder-local UIDs on opening. The source is fixed
+		/// and the user must confirm which matching messages to change.
+		/// </summary>
+		internal RuleRunWindow (LocalStore archive, AccountBook book, RuleChoices choices, long folder, long[] uids)
+			: this (archive, book, choices, null)
+		{
+			selectedUids = [.. uids];
+			Title = Texts.RunSelection;
+			Hint.Text = Texts.SelectionHint;
+			SourceFolder.ItemsSource = new[] { choices.Folders.First (item => item.Value == folder) };
+			SourceFolder.SelectedIndex = 0;
+			UpdateButtons ();
+			Opened += async (_, _) => await PreviewAsync ();
+		}
+
 		void ClearPreview ()
 		{
 			preview = null;
@@ -67,7 +84,8 @@ namespace DoodleMail.Desktop {
 			int count = Matches.SelectedItems!.Count;
 			bool idle = operation == null;
 
-			SourceFolder.IsEnabled = PreviewButton.IsEnabled = Matches.IsEnabled = idle;
+			SourceFolder.IsEnabled = idle && selectedUids == null;
+			PreviewButton.IsEnabled = Matches.IsEnabled = idle;
 			SelectAllButton.IsEnabled = idle && Matches.ItemCount > 0;
 			ApplyButton.IsEnabled = idle && draft == null && preview != null && count > 0;
 			ApplyButton.Content = count > 0 ? Plural.Format (nameof (Counts.RulesSelectedOther), count) : Texts.ApplySelected;
@@ -81,7 +99,9 @@ namespace DoodleMail.Desktop {
 			return new MatchRow (match, string.IsNullOrWhiteSpace (match.Subject) ? Localization.Outbox.NoSubject : match.Subject, summary);
 		}
 
-		async void OnPreview (object? sender, RoutedEventArgs e)
+		async void OnPreview (object? sender, RoutedEventArgs e) => await PreviewAsync ();
+
+		async Task PreviewAsync ()
 		{
 			if (operation != null || SourceFolder.SelectedItem is not RuleChoice<long> folder)
 				return;
@@ -93,9 +113,14 @@ namespace DoodleMail.Desktop {
 			Status.Text = Texts.Previewing;
 
 			try {
-				preview = await Task.Run (() => archive.PreviewRules (book, folder.Value, account, draft, request.Token));
+				preview = await Task.Run (() => selectedUids == null ? archive.PreviewRules (book, folder.Value, account, draft, request.Token) :
+					archive.PreviewSelectedRules (book, folder.Value, selectedUids, request.Token));
 				Matches.ItemsSource = preview.Matches.Select (match => Describe (folder.Value, match)).ToArray ();
-				Status.Text = Plural.Format (nameof (Counts.RulesExaminedOther), preview.Examined) + " " +
+				if (selectedUids != null)
+					Matches.SelectAll ();
+
+				Status.Text = selectedUids != null && preview.Examined == 0 ? Texts.NoSelectedMail :
+					Plural.Format (nameof (Counts.RulesExaminedOther), preview.Examined) + " " +
 					Plural.Format (nameof (Counts.RulesMatchedOther), preview.Matches.Length);
 			} catch (OperationCanceledException) when (request.IsCancellationRequested) {
 				ClearPreview ();

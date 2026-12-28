@@ -746,6 +746,7 @@ namespace DoodleMail.Desktop {
 			ContextArchive.IsEnabled = CanMoveSelection (SpecialFolder.Archive);
 			ContextJunk.IsEnabled = ContextNotJunk.IsEnabled = CanReportJunk ();
 			ContextRuleLog.IsVisible = ContextCreateRule.IsVisible = archive != null && RuleSource (row, location, singleContextMessage, notificationAccounts) != null;
+			ContextRunRules.IsVisible = SelectedRuleFolder (row) != null;
 			ContextCopy.IsEnabled = ContextMove.IsEnabled = false;
 
 			try {
@@ -764,15 +765,83 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		internal static ArchiveRow? RuleSource (IFolderEntry row, Location current, bool single, IReadOnlyList<MailAccount> accounts)
 		{
+			return single && RuleFolder (row, current, accounts) != null ? Membership (row) as ArchiveRow : null;
+		}
+
+		/// <summary>
+		/// Resolves the clicked local membership and rejects selections that span source folders.
+		/// Search results use the underlying location, not the folder that launched the search.
+		/// </summary>
+		internal static Location? RuleFolder (IFolderEntry row, Location current, IReadOnlyList<MailAccount> accounts,
+			IEnumerable<Location>? selectedFolders = null)
+		{
 			var folder = (row as SearchHit)?.Folder ?? current;
 
-			if (!single || Membership (row) is not ArchiveRow message || folder.LocalId is LocalMailbox.Drafts or LocalMailbox.Outbox)
+			if (Membership (row) is not ArchiveRow || folder.LocalId is LocalMailbox.Drafts or LocalMailbox.Outbox)
 				return null;
 
 			if (folder.Kind is not (Destination.Inbox or Destination.Local) && folder is not { Kind: Destination.Account, Account.Provider: MailHost.Pop3 })
 				return null;
 
-			return accounts.Any (account => account.Provider == MailHost.Pop3) ? message : null;
+			if (!accounts.Any (account => account.Provider == MailHost.Pop3) || selectedFolders?.Any (source => source != folder) == true)
+				return null;
+
+			return folder;
+		}
+
+		Location? SelectedRuleFolder (IFolderEntry row)
+		{
+			if (!CanTransferSelection || !CanMoveFromView)
+				return null;
+
+			return RuleFolder (row, location, notificationAccounts, SearchHitsReady ? SelectedHitFolders () : [location]);
+		}
+
+		async void OnRunSelectedRules (object? sender, RoutedEventArgs e)
+		{
+			if (archive is not { } store || contextMessage is not { } row || SelectedRuleFolder (row) is not { } source)
+				return;
+
+			var selection = CaptureFilingSelection (null);
+			var stop = deliveryStop.Token;
+
+			if (selection.Count == 0 || selection.Count != (Messages.SelectedResult?.Count ?? Messages.SelectedCount)) {
+				Status.Text = Localization.Shell.TheSelectedMessagesAreNotAvailableRefreshThe;
+				return;
+			}
+
+			CancelAutoRead ();
+			try {
+				var group = selection.Groups?.Single ();
+				var folder = GetLocalFolder (source);
+				var rows = group == null ? selection.Rows : group.Hits.Select (hit => hit.Entry).ToArray ();
+				var ids = group?.Uids?.ToList () ?? await ResolveMoveUidsAsync (folder, selection.Result, selection.Ranges, rows, stop);
+
+				if (stop.IsCancellationRequested || selection.Source != location || !ReferenceEquals (selection.View, Messages.SelectableResult))
+					return;
+
+				var choices = new RuleChoices (book, store);
+				var dialog = new RuleRunWindow (store, book, choices, folder.Id, ids.Select (uid => (long) uid.Id).ToArray ());
+
+				if (await dialog.ShowDialog<IReadOnlySet<long>?> (this) is { } changed && !stop.IsCancellationRequested)
+					RefreshRuleChanges (changed);
+			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+			} catch (Exception ex) when (RuleChoices.IsRuleError (ex)) {
+				if (!stop.IsCancellationRequested)
+					await MessageBox.ShowAsync (this, string.Format (Localization.Rules.RunError, ex.Message), Localization.Rules.Title,
+						MessageBoxButton.OK, MessageBoxImage.Error);
+			}
+		}
+
+		void RefreshRuleChanges (IReadOnlySet<long> changed)
+		{
+			if (changed.Count == 0)
+				return;
+
+			RefreshPopFolders (changed, refreshList: false);
+
+			if (search is { } current && (!IsRemote || current.Combined))
+				StartSortedList (current.Text, preserveViewport: true);
 		}
 
 		async void OnMessageRuleLog (object? sender, RoutedEventArgs e)
@@ -951,12 +1020,7 @@ namespace DoodleMail.Desktop {
 
 				await settings.ShowDialog<bool?> (owner);
 
-				if (settings.RuleChanges.Count > 0) {
-					RefreshPopFolders (settings.RuleChanges, refreshList: false);
-
-					if (search is { } current && (!IsRemote || current.Combined))
-						StartSortedList (current.Text, preserveViewport: true);
-				}
+				RefreshRuleChanges (settings.RuleChanges);
 
 				ModePicker.IsVisible = SemanticModel.SearchEnabled;
 

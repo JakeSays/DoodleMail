@@ -170,6 +170,15 @@
   <data name="RunNow" xml:space="preserve">
     <value>Run now</value>
   </data>
+  <data name="RunSelection" xml:space="preserve">
+    <value>Run rules…</value>
+  </data>
+  <data name="SelectionHint" xml:space="preserve">
+    <value>Only the selected messages with a recorded POP3 account are checked. Review the matches and deselect any you want to leave unchanged.</value>
+  </data>
+  <data name="NoSelectedMail" xml:space="preserve">
+    <value>None of the selected messages have a recorded POP3 account in this folder. Imported and older messages without an account are skipped.</value>
+  </data>
   <data name="ViewLog" xml:space="preserve">
     <value>View log</value>
   </data>

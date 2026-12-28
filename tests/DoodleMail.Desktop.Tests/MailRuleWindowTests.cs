@@ -266,6 +266,71 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Manual runs accept one local source in a combined view, never a mixture of folders or providers.
+		/// </summary>
+		[Test]
+		public void RunRulesRequiresOneLocalSourceAcrossSearchHits ()
+		{
+			var unified = new Location (Destination.UnifiedInbox);
+			var inbox = new Location (Destination.Inbox);
+			var sent = new Location (Destination.Local, LocalId: LocalMailbox.Sent);
+			var remote = new Location (Destination.Account, account with { Provider = MailHost.Other });
+			var row = archive.ReadPage ().Single ();
+			var hit = new SearchHit (inbox, "Inbox", row, null);
+
+			Assert.That (MainWindow.RuleFolder (hit, unified, [account], [inbox]), Is.EqualTo (inbox));
+			Assert.That (MainWindow.RuleFolder (hit, remote, [account], [inbox]), Is.EqualTo (inbox));
+			Assert.That (MainWindow.RuleFolder (hit, unified, [account], [inbox, remote]), Is.Null);
+			Assert.That (MainWindow.RuleFolder (hit, inbox, [account], [sent, inbox]), Is.Null);
+			Assert.That (MainWindow.RuleFolder (row, remote, [account], [remote]), Is.Null);
+		}
+
+		/// <summary>
+		/// A selection opens directly on its matches and requires confirmation before applying only the retained rows.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task RunRulesLocksThePreviewToTheOriginalSelection ()
+		{
+			var owner = new Window ();
+			var folder = archive.CreateFolder ("Receipts");
+			var inbox = archive.GetFolder (LocalMailbox.Inbox);
+			var row = archive.ReadPage ().Single ();
+			var first = inbox.CopyTo (row.Uid, folder);
+			var second = inbox.CopyTo (row.Uid, folder);
+			var outside = inbox.CopyTo (row.Uid, folder);
+			var rule = new MailRule (Guid.NewGuid (), "Flag", new RuleCondition.AllMessages (), new RuleActions (Flag: true));
+			var dialog = new RuleRunWindow (archive, book, new RuleChoices (book, archive), folder.Id, [first, second]);
+			var ready = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+
+			try {
+				archive.SaveRules ([rule]);
+				dialog.PreviewButton.PropertyChanged += (_, e) => {
+					if (e.Property == Button.IsEnabledProperty && dialog.PreviewButton.IsEnabled)
+						ready.TrySetResult ();
+				};
+				owner.Show ();
+				var result = dialog.ShowDialog<IReadOnlySet<long>?> (owner);
+
+				await ready.Task.WaitAsync (TimeSpan.FromSeconds (10));
+				Assert.That (dialog.SourceFolder.IsEnabled, Is.False);
+				Assert.That (dialog.Matches.ItemCount, Is.EqualTo (2), dialog.Status.Text);
+				Assert.That (dialog.Matches.SelectedItems!.Count, Is.EqualTo (2));
+				Assert.That (archive.ReadRuleActivity (), Is.Empty);
+				dialog.Matches.SelectedItems.RemoveAt (0);
+				Click (dialog.ApplyButton);
+				Assert.That (await result.WaitAsync (TimeSpan.FromSeconds (10)), Is.EquivalentTo (new[] { folder.Id }));
+				var flags = archive.ReadPage (mailbox: folder.Id).ToDictionary (item => item.Uid, item => item.Flagged);
+
+				Assert.That (flags[first], Is.True);
+				Assert.That (flags[second], Is.False);
+				Assert.That (flags[outside], Is.False);
+				Assert.That (archive.ReadPage ().Single ().Flagged, Is.False);
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		/// <summary>
 		/// A valid list ID takes precedence over the sender, while the receipt alone sets the account scope.
 		/// </summary>
 		[AvaloniaTest]

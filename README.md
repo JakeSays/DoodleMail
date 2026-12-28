@@ -201,8 +201,16 @@ folders. Moving or copying a message does not run delivery rules again.
 
 Saving or reordering rules never changes existing mail. To process downloaded
 mail, choose **Run now**, preview a local folder, select the matches you want
-to change, then choose **Apply selected**. Doodle Mail uses the recorded
-receiving account even after a move or copy. Imports and older messages
+to change, then choose **Apply selected**.
+
+For just a few messages, select them in the message list, right-click and
+choose **Run rules…**. This also works in search results and Unified Inbox
+when the selection comes from one local folder, excluding Drafts and Outbox.
+Only matching messages from your selection appear in the preview. Deselect
+any you want to leave alone, then confirm with **Apply**.
+
+Doodle Mail uses the recorded receiving account even after a move or copy.
+Imports and older messages
 without that record are skipped, not assigned to an account based on their
 To or Cc headers.
 
