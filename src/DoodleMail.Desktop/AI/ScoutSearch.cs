@@ -52,6 +52,16 @@ namespace DoodleMail.Desktop {
 		internal IProgress<ScoutSearchProgress>? Progress { get; init; }
 
 		/// <summary>
+		/// Selects the index for a mailbox and encoder without enabling persistence.
+		/// </summary>
+		internal Func<Guid?, EmbeddingProfile, SemanticIndex> IndexFor { get; init; } = SemanticIndex.ForAccount;
+
+		/// <summary>
+		/// Gets the memory-only cache shared by the window's queued searches.
+		/// </summary>
+		internal ScoutPassageCache Cache { get; init; } = new ScoutPassageCache ();
+
+		/// <summary>
 		/// Borrows the archive and folder adapters for the duration of a queued cache read.
 		/// </summary>
 		internal ScoutSearch (LocalStore archive, Func<Location, IFolderSource> source)
@@ -86,6 +96,24 @@ namespace DoodleMail.Desktop {
 			return string.Join (' ', text.Split ((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
 		}
 
+		static FolderResult WithOriginals (FolderResult result, Dictionary<Guid, ScoutPassageCache.Stamp> originals,
+			CancellationToken cancellationToken)
+		{
+			if (result.CachedKeys is not { } keys || result.SelectPositions is not { } select)
+				return result;
+
+			var positions = new List<int> ();
+
+			for (int i = 0; i < keys.Count; i++) {
+				cancellationToken.ThrowIfCancellationRequested ();
+
+				if (originals.ContainsKey (keys[i]))
+					positions.Add (i);
+			}
+
+			return positions.Count == result.Count ? result : select (positions, cancellationToken);
+		}
+
 		/// <summary>
 		/// Ranks only body passages, keeping a bounded shortlist across all eligible folders.
 		/// </summary>
@@ -115,6 +143,7 @@ namespace DoodleMail.Desktop {
 			if (terms.Length == 0)
 				return [];
 
+			using var timing = ActionTiming.Start ("scout.search");
 			var queries = new List<string> ();
 			var prompt = encoder == null ? null : new SemanticPrompt (topic, text => {
 				queries.Add (text);
@@ -124,32 +153,79 @@ namespace DoodleMail.Desktop {
 			var frequencies = new int[terms.Length];
 			var keywords = terms.Select (_ => new List<Candidate> ()).ToArray ();
 			var semantic = new List<Candidate> ();
-			int documents = 0;
+			var inventories = new Dictionary<Guid, Dictionary<Guid, ScoutPassageCache.Stamp>> ();
+			Func<string, CancellationToken, IEnumerable<string>> split = encoder == null ? Windows : encoder.Passages;
+			TimeSpan pagesTime = default, bodiesTime = default, scanTime = default;
+			int requested = 0, documents = 0, scanned = 0, encoded = 0, reused = 0, skipped = 0;
 
+			timing.Mark ("prompt", requested: queries.Count);
 			Progress?.Report (progress);
 
 			foreach (var (target, path) in folders) {
 				cancellationToken.ThrowIfCancellationRequested ();
 
+				var started = Stopwatch.GetTimestamp ();
+				Dictionary<Guid, ScoutPassageCache.Stamp>? originals = null;
+				MailAccount? imap;
 				FolderResult result;
 
 				try {
 					result = await source (target).QueryCachedAsync (query, cancellationToken).ConfigureAwait (false);
-				} catch (Exception ex) when (ex is FolderNotFoundException or KeyNotFoundException or FileNotFoundException) {
+					imap = result.LocalUids == null ? target.Account : null;
+
+					if (imap != null && result.Count > 0) {
+						int memberships = result.Count;
+
+						if (!inventories.TryGetValue (imap.Id, out originals))
+							inventories[imap.Id] = originals = ScoutPassageCache.Originals (imap, cancellationToken);
+
+						result = WithOriginals (result, originals, cancellationToken);
+						if (result.Count < memberships) {
+							skipped += memberships - result.Count;
+							progress = progress with { Examined = progress.Examined + memberships - result.Count };
+							Progress?.Report (progress);
+						}
+					}
+				} catch (Exception ex) when (ex is FolderNotFoundException or KeyNotFoundException or FileNotFoundException or DirectoryNotFoundException) {
 					Trace.TraceWarning ("Scout folder unavailable ({0}).", ex.GetType ().Name);
 					continue;
 				}
 
-				var index = encoder == null ? null : SemanticIndex.ForAccount (target.Account?.Id, encoder.Profile);
+				timing.MarkSince ("folder.query", started);
+
+				var index = encoder == null ? null : IndexFor (imap?.Id, encoder.Profile);
 				var passages = index?.Storage == SemanticStorage.Passages ? index.Bodies : null;
+				int pageSize = imap == null ? 32 : 128;
 
-				for (int start = 0; start < result.Count; start += 32) {
-					var page = await result.ReadRangeAsync (start, Math.Min (32, result.Count - start), cancellationToken).ConfigureAwait (false);
-					var bodies = await CachedBody.ReadAsync (archive, target.Account, page, cancellationToken).ConfigureAwait (false);
-					var seen = new Dictionary<int, uint> ();
+				for (int start = 0; start < result.Count; start += pageSize) {
+					int count = Math.Min (pageSize, result.Count - start);
 					var hits = new Dictionary<int, SearchHit> ();
+					var seen = new Dictionary<int, uint> ();
+					IReadOnlyDictionary<int, object> page;
+					IEnumerable<(int Position, string Text)> texts;
 
-					ScanPassages (bodies, encoder, prompt, passages, cancellationToken, (position, text, score) => {
+					// Both readers borrow the same offline account. Release it before
+					// inference so a refresh can change the summary policy between pages.
+					started = Stopwatch.GetTimestamp ();
+
+					using (var lease = imap == null ? null : SemanticIndexer.OpenCache (ImapInbox.DirectoryFor (imap), imap.Id, cancellationToken)) {
+						page = await result.ReadRangeAsync (start, count, cancellationToken).ConfigureAwait (false);
+						pagesTime += Stopwatch.GetElapsedTime (started);
+
+						started = Stopwatch.GetTimestamp ();
+						var batch = await Cache.ReadAsync (archive, imap?.Id, lease?.Account, originals, page,
+							encoder?.Profile, split, cancellationToken).ConfigureAwait (false);
+
+						texts = batch.Passages;
+						reused += batch.Reused;
+					}
+
+					bodiesTime += Stopwatch.GetElapsedTime (started);
+					requested += count;
+
+					started = Stopwatch.GetTimestamp ();
+					encoded += ScanPassages (texts, encoder, prompt, passages, cancellationToken, (position, text, score) => {
+						scanned++;
 						if (page[position] is not IFolderEntry entry || entry is InboxRow { Deleted: true })
 							return;
 
@@ -179,10 +255,16 @@ namespace DoodleMail.Desktop {
 							frequencies[BitOperations.TrailingZeroCount (bits)]++;
 					}
 
+					scanTime += Stopwatch.GetElapsedTime (started);
 					progress = progress with { Examined = progress.Examined + page.Count };
 					Progress?.Report (progress);
 				}
 			}
+
+			timing.MarkScan ("summaries", pagesTime, requested + skipped, progress.Examined - skipped);
+			timing.MarkScan ("bodies", bodiesTime, progress.Examined - skipped, documents);
+			timing.Mark ("passage-cache", requested: progress.Examined - skipped, returned: reused);
+			timing.MarkScan ("passages", scanTime, scanned, encoded);
 
 			var weights = frequencies.Select (count => 1 + MathF.Log ((documents + 1f) / (count + 1f))).ToArray ();
 			float total = weights.Sum ();
@@ -191,6 +273,7 @@ namespace DoodleMail.Desktop {
 				.Take (SemanticSearch.Limit).ToArray ();
 			var verified = new List<(Candidate Candidate, float Score)> ();
 			var alternatives = new CachedBody ();
+			var verification = Stopwatch.GetTimestamp ();
 
 			for (int i = 0; i < best.Length; i++) {
 				var candidate = best[i].Candidate.Source;
@@ -213,7 +296,7 @@ namespace DoodleMail.Desktop {
 			if (alternatives.Parts.Count > 0) {
 				var replacements = new Dictionary<int, (Candidate Candidate, float Score)> ();
 
-				ScanPassages (alternatives, encoder, prompt, null, cancellationToken, (position, text, similarity) => {
+				ScanPassages (alternatives.Passages (split, cancellationToken), encoder, prompt, null, cancellationToken, (position, text, similarity) => {
 					uint matches = MatchTerms (text, terms);
 					float score = Score (matches, similarity, weights, total);
 
@@ -227,6 +310,8 @@ namespace DoodleMail.Desktop {
 				verified.AddRange (replacements.Values);
 			}
 
+			timing.MarkScan ("verify", Stopwatch.GetElapsedTime (verification), best.Length, verified.Count);
+
 			if (verified.Count == 0)
 				return [];
 
@@ -237,21 +322,29 @@ namespace DoodleMail.Desktop {
 				.Take (MaxSources).Select (item => item.Candidate.Source).ToArray ();
 		}
 
-		static void ScanPassages (CachedBody bodies, ISemanticEncoder? encoder, SemanticPrompt? prompt,
+		static int ScanPassages (IEnumerable<(int Position, string Text)> passages, ISemanticEncoder? encoder, SemanticPrompt? prompt,
 			SemanticIndex? index, CancellationToken cancellationToken, Action<int, string, float> visit)
 		{
+			int encoded = 0;
+
 			if (encoder != null && prompt != null) {
-				SemanticSearch.Process (bodies.Passages (encoder.Passages, cancellationToken), index, encoder.Encode, cancellationToken,
-					(position, text, vector) => {
-						if (text.Length <= PassageLength)
-							visit (position, text, prompt.Score (vector, text).GetValueOrDefault ());
-					});
+				SemanticSearch.Process (passages, index, text => {
+					encoded++;
+					return encoder.Encode (text);
+				}, cancellationToken, (position, text, vector) => {
+					if (text.Length <= PassageLength)
+						visit (position, text, prompt.Score (vector, text).GetValueOrDefault ());
+				});
 			} else {
-				foreach (var (position, text) in bodies.Passages (Windows, cancellationToken)) {
+				foreach (var (position, text) in passages) {
+					cancellationToken.ThrowIfCancellationRequested ();
+
 					if (!string.IsNullOrWhiteSpace (text))
 						visit (position, text, 0);
 				}
 			}
+
+			return encoded;
 		}
 
 		static uint MatchTerms (string text, string[] terms)

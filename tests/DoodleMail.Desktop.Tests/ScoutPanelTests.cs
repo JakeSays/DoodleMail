@@ -772,6 +772,7 @@ namespace DoodleMail.Desktop.Tests {
 				var inbox = store.GetFolder (LocalMailbox.Inbox);
 				var updates = new List<ScoutSearchProgress> ();
 				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) {
+					IndexFor = (id, profile) => new SemanticIndex (root.FullName, id, profile: profile),
 					Progress = new Progress<ScoutSearchProgress> (updates.Add)
 				};
 				var uid = inbox.Append (message, MessageFlags.None)!.Value;
@@ -947,12 +948,14 @@ namespace DoodleMail.Desktop.Tests {
 			try {
 				using var store = new LocalStore (root.FullName);
 				using var encoder = new OfferEncoder ();
+				var index = new SemanticIndex (root.FullName, null, profile: encoder.Profile);
 				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
 
 				store.Connect ("localhost");
+				index.Storage = SemanticStorage.Passages;
 
 				var inbox = store.GetFolder (LocalMailbox.Inbox);
-				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) { IndexFor = (_, _) => index };
 
 				foreach (var text in new[] { "discount", "Birthday sale", "Monthly statement" }) {
 					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
@@ -963,6 +966,22 @@ namespace DoodleMail.Desktop.Tests {
 				var results = await search.FindAsync ("discount", folders, encoder, default);
 
 				Assert.That (results.Select (source => source.Passage), Is.EqualTo (new[] { "discount", "Birthday sale" }));
+
+				var next = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) { Cache = search.Cache, IndexFor = search.IndexFor };
+				var repeated = await next.FindAsync ("discount", folders, encoder, default);
+
+				Assert.That (repeated.Select (source => source.Passage), Is.EqualTo (results.Select (source => source.Passage)));
+				Assert.That (encoder.PassageEncodings, Is.EqualTo (3));
+				Assert.That (encoder.PartsSplit, Is.EqualTo (3));
+
+				using var newer = new MimeMessage { Body = new TextPart ("plain") { Text = "Today's update" } };
+
+				inbox.Append (newer, MessageFlags.None);
+				var changed = await next.FindAsync ("statement", folders, encoder, default);
+
+				Assert.That (changed.First ().Passage, Is.EqualTo ("Monthly statement"));
+				Assert.That (await next.ReadAsync (changed.First (), default), Does.Contain ("Monthly statement"));
+				Assert.That (encoder.PartsSplit, Is.EqualTo (4));
 			} finally {
 				root.Delete (true);
 			}
@@ -976,14 +995,37 @@ namespace DoodleMail.Desktop.Tests {
 			public EmbeddingProfile Profile { get; } = new EmbeddingProfile ("scout-offer", 2);
 
 			/// <summary>
+			/// Counts cache misses independently of query encoding.
+			/// </summary>
+			internal int PassageEncodings { get; private set; }
+
+			/// <summary>
+			/// Counts text parts split before consulting the embedding index.
+			/// </summary>
+			internal int PartsSplit { get; private set; }
+
+			/// <summary>
 			/// Treats a discount and a sale as equivalent without installing a model.
 			/// </summary>
-			public float[] Encode (string text) => text is "discount" or "Birthday sale" ? [1, 0] : [0, 1];
+			public float[] EncodeQuery (string topic) => topic is "discount" or "Birthday sale" ? [1, 0] : [0, 1];
+
+			/// <summary>
+			/// Encodes an uncached passage in the same vector space as the query.
+			/// </summary>
+			public float[] Encode (string text)
+			{
+				PassageEncodings++;
+				return EncodeQuery (text);
+			}
 
 			/// <summary>
 			/// Returns the entire short test message as one passage.
 			/// </summary>
-			public IEnumerable<string> Passages (string text, CancellationToken cancellationToken) => [text.Trim ()];
+			public IEnumerable<string> Passages (string text, CancellationToken cancellationToken)
+			{
+				PartsSplit++;
+				return [text.Trim ()];
+			}
 
 			/// <summary>
 			/// Releases no resources; this encoder holds no native session.
@@ -1053,10 +1095,22 @@ namespace DoodleMail.Desktop.Tests {
 
 				Assert.That (result.Passage, Is.EqualTo ("Birthday sale"));
 				Assert.That (result.Hit.Folder, Is.EqualTo (target));
+				Assert.That ((await search.FindAsync ("discount", folders, encoder, stop.Token)).Single ().Passage, Is.EqualTo (result.Passage));
+				Assert.That (encoder.PartsSplit, Is.EqualTo (1));
 				Assert.That (wire.Count (line => line.Contains ("BODY.PEEK[]")), Is.EqualTo (1));
 				Assert.That (cache.GetCachedMembership (key)!.IsSeen, Is.False);
+
+				cache.TrimContent (0);
+				var encodings = encoder.PassageEncodings;
+
+				Assert.That (await search.FindAsync ("discount", folders, encoder, stop.Token), Is.Empty);
+				Assert.That (encoder.PassageEncodings, Is.EqualTo (encodings));
+				await ImapInbox.DownloadAsync (account, client, "INBOX", key, stop.Token, null);
+				Assert.That ((await search.FindAsync ("discount", folders, encoder, stop.Token)).Single ().Passage, Is.EqualTo (result.Passage));
+
 				cache.QueueAddFlags (key, MessageFlags.Seen);
 				Assert.That (await search.ReadAsync (result, stop.Token), Is.Null);
+				Assert.That (await search.FindAsync ("unread mail about discount", folders, encoder, stop.Token), Is.Empty);
 			} finally {
 				await peer;
 				root.Delete (true);

@@ -136,6 +136,10 @@ Scout gives more weight to words that appear in fewer messages in the search
 scope. Repeating a word in one email doesn't give it extra weight. If you've
 enabled MiniLM, Scout also searches by meaning. It leaves out weaker matches
 rather than filling all five source slots. It doesn't download missing mail.
+For IMAP, Scout skips messages without a cached original because a preview
+or an individual part isn't enough to verify a source. It reuses recently
+extracted passages in memory across chats in the same window. This cache
+doesn't write message text to disk or replace verification of the original.
 If Scout can't verify any matching passages, it doesn't send your question
 to the chat server.
 

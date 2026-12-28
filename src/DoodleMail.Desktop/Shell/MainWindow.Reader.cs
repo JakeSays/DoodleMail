@@ -15,6 +15,7 @@ namespace DoodleMail.Desktop {
 		readonly DispatcherTimer readTimer = new DispatcherTimer ();
 		readonly DispatcherTimer autoReadTimer = new DispatcherTimer ();
 		readonly ReaderConnection queryReader = new ReaderConnection ();
+		readonly ScoutPassageCache scoutPassages = new ScoutPassageCache ();
 		(Location Folder, IFolderEntry Row, ReadReceiptRequest Request)? pendingReceipt;
 		(Location Folder, AutoReadTarget Selection) autoReadTarget;
 		AutoReadMode autoReadMode = Preferences.User.AutomaticRead;
@@ -231,7 +232,7 @@ namespace DoodleMail.Desktop {
 		{
 			return QueueScoutReadAsync (async token => {
 				var folders = ScoutFolders ();
-				var searcher = new ScoutSearch (archive!, target => GetFolderSource (target)) { Progress = progress };
+				var searcher = new ScoutSearch (archive!, target => GetFolderSource (target)) { Progress = progress, Cache = scoutPassages };
 				var sources = await Task.Run (async () => {
 					if (previous.Length == 0) {
 						using var encoder = SemanticModel.SearchEnabled ? await SemanticModel.OpenAsync (SemanticModel.FilePath, token) : null;

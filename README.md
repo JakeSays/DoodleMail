@@ -1568,6 +1568,15 @@ For `message.open`, compare `dequeued`, `cache-hit` or `downloaded`,
 Empty result views also report a page. Command `end` means the handler returned,
 not necessarily that a dialog was accepted.
 
+For `scout.search`, `summaries`, `bodies`, and `passages` total the time
+spent across all pages. `summaries` compares the number of memberships in
+scope with the number loaded after skipping missing IMAP originals.
+`passage-cache` reports how many of those messages reused in-memory text
+in `returned`. On `passages`, `requested` counts passages scanned
+and `returned` counts new passage encodings. With semantic search enabled,
+zero new encodings means the scan reused existing vectors. `verify` measures
+the separate check against reader-visible originals.
+
 Logs contain operation names and timings, not search strings, message contents,
 account or mailbox names, credentials, or keystrokes. The writer runs off the UI
 thread, rolls files at about 1 MiB, and keeps the newest eight. If its bounded
