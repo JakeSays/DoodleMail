@@ -12,7 +12,7 @@
     <value>Mail &gt; Rules</value>
   </data>
   <data name="Keywords" xml:space="preserve">
-    <value>rules filters POP3 incoming mail move copy flag run manually</value>
+    <value>rules filters POP3 incoming mail move copy flag run manually activity log</value>
   </data>
   <data name="Introduction" xml:space="preserve">
     <value>Rules run from top to bottom on downloaded POP3 mail. Changes are saved immediately. To apply rules to existing mail, choose Run now.</value>
@@ -100,6 +100,54 @@
   </data>
   <data name="RunNow" xml:space="preserve">
     <value>Run now</value>
+  </data>
+  <data name="ViewLog" xml:space="preserve">
+    <value>View log</value>
+  </data>
+  <data name="WhyMoved" xml:space="preserve">
+    <value>Why was this message moved?</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>Rule activity</value>
+  </data>
+  <data name="LogHint" xml:space="preserve">
+    <value>The local log keeps the latest 500 rule decisions across all accounts. Rules and folders are shown with their current names.</value>
+  </data>
+  <data name="LoadingLog" xml:space="preserve">
+    <value>Loading rule activity…</value>
+  </data>
+  <data name="EmptyLog" xml:space="preserve">
+    <value>No recent rule activity for the selected accounts.</value>
+  </data>
+  <data name="NoMessageActivity" xml:space="preserve">
+    <value>No recent rule activity was recorded for this message. The log does not track moves outside of rules.</value>
+  </data>
+  <data name="LogError" xml:space="preserve">
+    <value>Could not load rule activity: {0}</value>
+  </data>
+  <data name="LogDetails" xml:space="preserve">
+    <value>{0:G} · {1} · {2} · Source: {3}</value>
+  </data>
+  <data name="LogDelivery" xml:space="preserve">
+    <value>Delivery</value>
+  </data>
+  <data name="LogManual" xml:space="preserve">
+    <value>Manual run</value>
+  </data>
+  <data name="RemovedAccount" xml:space="preserve">
+    <value>Removed account</value>
+  </data>
+  <data name="RemovedRule" xml:space="preserve">
+    <value>Removed rule ({0})</value>
+  </data>
+  <data name="MatchedRules" xml:space="preserve">
+    <value>Matched rules: {0}</value>
+  </data>
+  <data name="FilterFailed" xml:space="preserve">
+    <value>Filtering failed.</value>
+  </data>
+  <data name="InboxFallback" xml:space="preserve">
+    <value>Delivered unread to Inbox without applying rules.</value>
   </data>
   <data name="ReorderHint" xml:space="preserve">
     <value>Drag to reorder or use Alt with Up, Down, Home or End.</value>

@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using DoodleMail.Storage;
-using MailKit;
 using MimeKit;
 using MimeKit.Text;
 using Counts = DoodleMail.Desktop.Localization.Counts;
@@ -77,16 +76,9 @@ namespace DoodleMail.Desktop {
 
 		MatchRow Describe (long source, RuleMatch match)
 		{
-			var plan = match.Plan;
-			var changed = match.Flags ^ plan.Flags;
-			var actions = new RuleActions (plan.FolderId == source ? null : plan.FolderId,
-				changed.HasFlag (MessageFlags.Seen) ? plan.Flags.HasFlag (MessageFlags.Seen) : null,
-				changed.HasFlag (MessageFlags.Flagged) ? plan.Flags.HasFlag (MessageFlags.Flagged) : null,
-				draft != null && plan.SuppressNotification) { CopyTo = plan.CopyTo };
-			var summary = choices.Summary (actions, false);
+			var summary = choices.Summary (source, match.Flags, match.Plan, draft != null);
 
-			return new MatchRow (match, string.IsNullOrWhiteSpace (match.Subject) ? Localization.Outbox.NoSubject : match.Subject,
-				summary.Length == 0 ? Texts.NoChange : summary);
+			return new MatchRow (match, string.IsNullOrWhiteSpace (match.Subject) ? Localization.Outbox.NoSubject : match.Subject, summary);
 		}
 
 		async void OnPreview (object? sender, RoutedEventArgs e)

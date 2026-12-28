@@ -1012,7 +1012,11 @@
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Rules.Title}" IsVisible="{Binding #RulesNav.IsChecked}">
             <StackPanel Spacing="10">
-              <TextBlock Text="{x:Static loc:Rules.Introduction}" TextWrapping="Wrap"/>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="ViewRuleLog" Content="{x:Static loc:Rules.ViewLog}" Click="OnViewRuleLog"
+                        Margin="10,0,0,0" VerticalAlignment="Top"/>
+                <TextBlock Text="{x:Static loc:Rules.Introduction}" TextWrapping="Wrap"/>
+              </DockPanel>
               <TextBlock x:Name="RuleError" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                          IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <StackPanel x:Name="RuleControls" Spacing="10">

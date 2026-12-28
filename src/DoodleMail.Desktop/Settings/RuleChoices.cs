@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DoodleMail.Storage;
+using MailKit;
 using Microsoft.Data.Sqlite;
 using Texts = DoodleMail.Desktop.Localization.Rules;
 
@@ -79,6 +80,21 @@ namespace DoodleMail.Desktop {
 			}
 
 			return contacts = choices.ToArray ();
+		}
+
+		/// <summary>
+		/// Describes resolved changes relative to the original membership. Manual runs never send alerts.
+		/// </summary>
+		internal string Summary (long source, MessageFlags original, RuleExecutionPlan plan, bool includeNotification)
+		{
+			var changed = original ^ plan.Flags;
+			var actions = new RuleActions (plan.FolderId == source ? null : plan.FolderId,
+				changed.HasFlag (MessageFlags.Seen) ? plan.Flags.HasFlag (MessageFlags.Seen) : null,
+				changed.HasFlag (MessageFlags.Flagged) ? plan.Flags.HasFlag (MessageFlags.Flagged) : null,
+				includeNotification && plan.SuppressNotification) { CopyTo = plan.CopyTo };
+			var summary = Summary (actions, false);
+
+			return summary.Length == 0 ? Texts.NoChange : summary;
 		}
 
 		/// <summary>

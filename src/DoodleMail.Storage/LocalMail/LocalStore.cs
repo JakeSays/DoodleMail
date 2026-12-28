@@ -155,7 +155,14 @@ namespace DoodleMail.Storage {
 				cmd.ExecuteNonQuery ();
 			}
 
-			cmd.CommandText = "CREATE TABLE IF NOT EXISTS read_receipts (account TEXT NOT NULL, original TEXT NOT NULL, PRIMARY KEY(account,original)) WITHOUT ROWID";
+			cmd.CommandText = """
+				CREATE TABLE IF NOT EXISTS read_receipts (account TEXT NOT NULL, original TEXT NOT NULL, PRIMARY KEY(account,original)) WITHOUT ROWID;
+				CREATE TABLE IF NOT EXISTS rule_activity (
+					id INTEGER PRIMARY KEY, email TEXT NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+					recorded INTEGER NOT NULL, trigger_kind INTEGER NOT NULL, source INTEGER NOT NULL,
+					original_flags INTEGER NOT NULL, plan TEXT NOT NULL, failed INTEGER NOT NULL);
+				CREATE INDEX IF NOT EXISTS rule_activity_email ON rule_activity(email);
+				""";
 			cmd.ExecuteNonQuery ();
 			transaction.Commit ();
 

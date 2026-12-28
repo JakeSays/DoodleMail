@@ -245,5 +245,12 @@ namespace DoodleMail.Desktop {
 			if (await dialog.ShowDialog<IReadOnlySet<long>?> (this) is { } changed)
 				ruleChanges.UnionWith (changed);
 		}
+
+		async void OnViewRuleLog (object? sender, RoutedEventArgs e)
+		{
+			var dialog = new RuleLogWindow (archive, book, SelectedScope, null);
+
+			await dialog.ShowDialog (this);
+		}
 	}
 }

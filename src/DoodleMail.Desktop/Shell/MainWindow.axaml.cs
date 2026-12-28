@@ -745,7 +745,7 @@ namespace DoodleMail.Desktop {
 			DeleteLocalMessage.IsVisible = singleContextMessage && archive != null && Membership (row) is ArchiveRow;
 			ContextArchive.IsEnabled = CanMoveSelection (SpecialFolder.Archive);
 			ContextJunk.IsEnabled = singleContextMessage && CanFileSelected (junkTarget);
-			ContextCreateRule.IsVisible = archive != null && RuleSource (row, location, singleContextMessage, notificationAccounts) != null;
+			ContextRuleLog.IsVisible = ContextCreateRule.IsVisible = archive != null && RuleSource (row, location, singleContextMessage, notificationAccounts) != null;
 			ContextCopy.IsEnabled = ContextMove.IsEnabled = false;
 
 			try {
@@ -773,6 +773,17 @@ namespace DoodleMail.Desktop {
 				return null;
 
 			return accounts.Any (account => account.Provider == MailHost.Pop3) ? message : null;
+		}
+
+		async void OnMessageRuleLog (object? sender, RoutedEventArgs e)
+		{
+			if (archive is not { } store || FolderTree.SelectedLocation != location || contextMessage is not { } row ||
+				RuleSource (row, location, singleContextMessage, notificationAccounts) is not { } message)
+				return;
+
+			var dialog = new RuleLogWindow (store, book, null, message.EmailId);
+
+			await dialog.ShowDialog (this);
 		}
 
 		async void OnCreateRule (object? sender, RoutedEventArgs e)

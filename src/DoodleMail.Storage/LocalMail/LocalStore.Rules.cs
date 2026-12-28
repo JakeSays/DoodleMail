@@ -7,8 +7,92 @@ using Microsoft.Data.Sqlite;
 using MimeKit;
 
 namespace DoodleMail.Storage {
+	/// <summary>
+	/// Describes a committed rule decision for one archived message, shared across moves and copies.
+	/// </summary>
+	/// <remarks>
+	/// The subject and receiving account come from the archive at read time. The activity log stores
+	/// rule and folder IDs, not names, conditions, message content or exception text.
+	/// </remarks>
+	/// <param name="Recorded">UTC time of the decision.</param>
+	/// <param name="EmailId">Archive-wide message ID, not a folder UID or MIME Message-Id.</param>
+	/// <param name="AccountId">Receiving POP3 account from the linked receipt.</param>
+	/// <param name="Subject">Current archived subject for display.</param>
+	/// <param name="Trigger">Delivery or an explicitly applied manual run.</param>
+	/// <param name="Source">Original folder ID, or Inbox for delivery.</param>
+	/// <param name="OriginalFlags">Flags before the rules ran.</param>
+	/// <param name="Plan">Resolved placement, flags, notification decision and ordered matching rule IDs.</param>
+	/// <param name="Failed">Whether filtering failed and the message was delivered to Inbox instead.</param>
+	public sealed record RuleActivity (DateTimeOffset Recorded, Guid EmailId, Guid AccountId, string Subject, RuleTrigger Trigger,
+		long Source, MessageFlags OriginalFlags, RuleExecutionPlan Plan, bool Failed);
+
 	public sealed partial class LocalStore
 	{
+		/// <summary>
+		/// Records a match or Inbox fallback in the same transaction as the resulting memberships.
+		/// </summary>
+		internal static void RecordRuleActivity (SqliteTransaction transaction, Guid emailId, RuleTrigger trigger, long source,
+			MessageFlags originalFlags, RuleExecutionPlan plan, bool failed)
+		{
+			using var cmd = transaction.Connection!.CreateCommand ();
+
+			cmd.Transaction = transaction;
+			cmd.CommandText = """
+				INSERT INTO rule_activity(email,recorded,trigger_kind,source,original_flags,plan,failed)
+				VALUES ($email,$time,$trigger,$source,$flags,$plan,$failed);
+				DELETE FROM rule_activity WHERE id <= (SELECT id FROM rule_activity ORDER BY id DESC LIMIT 1 OFFSET 500);
+				""";
+			cmd.Parameters.AddWithValue ("$email", emailId.ToString ("N"));
+			cmd.Parameters.AddWithValue ("$time", DateTimeOffset.UtcNow.UtcTicks);
+			cmd.Parameters.AddWithValue ("$trigger", (int) trigger);
+			cmd.Parameters.AddWithValue ("$source", source);
+			cmd.Parameters.AddWithValue ("$flags", (int) originalFlags);
+			cmd.Parameters.AddWithValue ("$plan", JsonSerializer.Serialize (plan, RuleJson.Default.RuleExecutionPlan));
+			cmd.Parameters.AddWithValue ("$failed", failed);
+			cmd.ExecuteNonQuery ();
+		}
+
+		/// <summary>
+		/// Reads recent rule decisions, newest first, optionally restricted to one receiving account or message.
+		/// </summary>
+		/// <remarks>
+		/// The local archive retains at most 500 decisions across all accounts. Removing the last copy
+		/// of a message removes its history. Previews and duplicate POP3 downloads create no entries.
+		/// </remarks>
+		/// <param name="account">Receiving account ID, or null for all accounts.</param>
+		/// <param name="emailId">Archive-wide message ID, or null for all messages.</param>
+		/// <returns>A snapshot of matching decisions without opening any MIME files.</returns>
+		public RuleActivity[] ReadRuleActivity (Guid? account = null, Guid? emailId = null)
+		{
+			using var db = OpenDatabase ();
+			using var cmd = db.CreateCommand ();
+			var entries = new List<RuleActivity> ();
+
+			cmd.CommandText = """
+				SELECT a.recorded,a.email,p.account,e.subject,a.trigger_kind,a.source,a.original_flags,a.plan,a.failed
+				FROM rule_activity a JOIN emails e ON e.id=a.email JOIN pop_receipts p ON p.email=a.email
+				WHERE ($account IS NULL OR p.account=$account) AND ($email IS NULL OR a.email=$email)
+				ORDER BY a.id DESC
+				""";
+			cmd.Parameters.AddWithValue ("$account", (object?) account ?? DBNull.Value);
+			cmd.Parameters.AddWithValue ("$email", (object?) emailId?.ToString ("N") ?? DBNull.Value);
+
+			using var reader = cmd.ExecuteReader ();
+
+			while (reader.Read ()) {
+				var plan = JsonSerializer.Deserialize (reader.GetString (7), RuleJson.Default.RuleExecutionPlan);
+
+				if (plan == null || plan.MatchedRules.IsDefault || plan.CopyTo.IsDefault)
+					throw new InvalidDataException ("Invalid rule activity.");
+
+				entries.Add (new RuleActivity (new DateTimeOffset (reader.GetInt64 (0), TimeSpan.Zero), Guid.ParseExact (reader.GetString (1), "N"),
+					reader.GetGuid (2), reader.GetString (3), (RuleTrigger) reader.GetInt32 (4), reader.GetInt64 (5),
+					(MessageFlags) reader.GetInt32 (6), plan, reader.GetBoolean (8)));
+			}
+
+			return entries.ToArray ();
+		}
+
 		/// <summary>
 		/// Reads the ordered rule definitions, retaining references to folders that no longer exist.
 		/// </summary>
@@ -225,6 +309,8 @@ namespace DoodleMail.Storage {
 					InsertMembership (cmd, destination);
 					changed.Add (destination);
 				}
+
+				RecordRuleActivity (transaction, match.EmailId, RuleTrigger.Manual, folder, match.Flags, plan, false);
 
 				if (keep && plan.Flags == match.Flags)
 					continue;

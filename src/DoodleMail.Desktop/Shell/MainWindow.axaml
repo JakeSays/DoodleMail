@@ -535,6 +535,7 @@
                 <MenuItem.Icon><PathIcon Data="{StaticResource Copy}"/></MenuItem.Icon>
               </MenuItem>
               <MenuItem x:Name="ContextCreateRule" Header="{x:Static loc:Rules.CreateFromMessage}" IsVisible="False" Click="OnCreateRule"/>
+              <MenuItem x:Name="ContextRuleLog" Header="{x:Static loc:Rules.WhyMoved}" IsVisible="False" Click="OnMessageRuleLog"/>
               <Separator/>
               <MenuItem x:Name="ContextMarkRead" Header="{x:Static loc:Common.MarkAsRead}" Click="OnMarkSelection">
                 <MenuItem.Icon><PathIcon Data="{StaticResource MailRead}"/></MenuItem.Icon>

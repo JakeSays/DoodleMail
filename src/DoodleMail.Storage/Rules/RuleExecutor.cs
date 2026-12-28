@@ -123,7 +123,13 @@ namespace DoodleMail.Storage {
 						return plan;
 					});
 
-				return entry == null ? null : new PopDelivery (entry, plan, error);
+				if (entry == null)
+					return null;
+
+				if (!plan.MatchedRules.IsEmpty || error != null)
+					LocalStore.RecordRuleActivity (tx, entry.EmailId, RuleTrigger.Delivery, LocalMailbox.Inbox, MessageFlags.None, plan, error != null);
+
+				return new PopDelivery (entry, plan, error);
 			}, cancellationToken);
 		}
 

@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DoodleMail.Storage;
 using MailKit;
+using Microsoft.Data.Sqlite;
 using NUnit.Framework;
 
 namespace DoodleMail.Desktop.Tests {
@@ -333,6 +334,88 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (group.Children[1] is RuleCondition.Not { Operand: RuleCondition.Group { Children: [RuleCondition.HasAttachments] } }, Is.True);
 				Assert.That (archive.ReadPage ().Single ().Unread, Is.True);
 				Assert.That (settings.RuleChanges, Is.Empty);
+			} finally {
+				settings.Close ();
+			}
+		}
+
+		/// <summary>
+		/// The history shows the committed result after rules change, not a fresh evaluation.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MessageLogShowsTheResolvedMoveAndIdentifiesRemovedRules ()
+		{
+			var message = archive.ReadPage ().Single ();
+			var folder = archive.CreateFolder ("Receipts");
+			var first = new MailRule (Guid.NewGuid (), "First", new RuleCondition.AllMessages (), new RuleActions (LocalMailbox.Sent, Flag: true)) {
+				StopProcessing = false
+			};
+			var last = new MailRule (Guid.NewGuid (), "File", new RuleCondition.AllMessages (), new RuleActions (folder.Id, Flag: false));
+			var dialog = new RuleLogWindow (archive, book, null, message.EmailId);
+			var loaded = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+
+			try {
+				archive.SaveRules ([first, last]);
+				archive.PreviewRules (book, LocalMailbox.Inbox, null).Apply ([message.Uid]);
+				archive.SaveRules ([last with { Name = "Renamed", Actions = new RuleActions (LocalMailbox.Inbox) }]);
+				dialog.Status.PropertyChanged += (_, e) => {
+					if (e.Property == TextBlock.TextProperty)
+						loaded.TrySetResult ();
+				};
+				dialog.Show ();
+				await loaded.Task.WaitAsync (TimeSpan.FromSeconds (10));
+
+				Assert.That (dialog.Entries.ItemCount, Is.EqualTo (1), dialog.Status.Text);
+				var row = (RuleLogWindow.ActivityRow) dialog.Entries.Items[0]!;
+
+				Assert.That (row.Subject, Is.EqualTo ("Invoice"));
+				Assert.That (row.Rules, Does.Contain (first.Id.ToString ()).And.Contain ("Renamed"));
+				Assert.That (row.Result, Is.EqualTo (string.Format (Localization.Rules.MoveTo, folder.FullName)));
+				Assert.That (archive.ReadPage (mailbox: folder.Id).Single ().Unread, Is.True);
+			} finally {
+				dialog.Close ();
+			}
+		}
+
+		/// <summary>
+		/// A broken definition must not prevent inspecting the delivery that fell back to Inbox.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SettingsLogRemainsAvailableWhenRulesCannotLoad ()
+		{
+			using var db = new SqliteConnection ($"Data Source={Path.Combine (root.FullName, "archive.db")};Pooling=False");
+			using var cmd = db.CreateCommand ();
+			var settings = new SettingsWindow (book, archive, false, _ => { }, () => { }, _ => throw new NotSupportedException (),
+				(_, _, _, _) => throw new NotSupportedException (), (_, _) => throw new NotSupportedException ());
+			var loaded = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+
+			try {
+				db.Open ();
+				cmd.CommandText = "INSERT INTO mail_rules(id,definitions) VALUES (1,'invalid')";
+				cmd.ExecuteNonQuery ();
+				using var source = new MemoryStream ("Subject: Fallback\r\n\r\nBody"u8.ToArray ());
+
+				new RuleExecutor (archive, book, account).Deliver ("fallback", source);
+				settings.Show ();
+				settings.MailTab.IsSelected = true;
+				settings.RulesNav.IsChecked = true;
+				Assert.That (settings.RuleError.Text, Is.Not.Empty);
+				Assert.That (settings.ViewRuleLog.IsEffectivelyEnabled, Is.True);
+				Click (settings.ViewRuleLog);
+				var dialog = settings.OwnedWindows.OfType<RuleLogWindow> ().Single ();
+
+				dialog.Status.PropertyChanged += (_, e) => {
+					if (e.Property == TextBlock.TextProperty)
+						loaded.TrySetResult ();
+				};
+				if (dialog.Status.Text == Localization.Rules.LoadingLog)
+					await loaded.Task.WaitAsync (TimeSpan.FromSeconds (10));
+
+				Assert.That (dialog.Status.IsVisible, Is.True);
+				Assert.That (dialog.Entries.ItemCount, Is.EqualTo (1), dialog.Status.Text);
+				var row = (RuleLogWindow.ActivityRow) dialog.Entries.Items[0]!;
+
+				Assert.That (row.Result, Is.EqualTo (Localization.Rules.InboxFallback));
 			} finally {
 				settings.Close ();
 			}

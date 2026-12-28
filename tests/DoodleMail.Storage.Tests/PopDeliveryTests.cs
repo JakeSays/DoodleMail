@@ -59,7 +59,7 @@ namespace DoodleMail.Storage.Tests {
 				id = store.ImportPop (account.Id, "old", source)!.EmailId;
 
 			Execute ("accounts.db", "ALTER TABLE options DROP COLUMN auto_download_pop; PRAGMA user_version=8;");
-			Execute ("archive.db", "DROP TABLE mail_rules; DROP INDEX pop_email; ALTER TABLE pop_receipts DROP COLUMN email; PRAGMA user_version=10;");
+			Execute ("archive.db", "DROP TABLE rule_activity; DROP TABLE mail_rules; DROP INDEX pop_email; ALTER TABLE pop_receipts DROP COLUMN email; PRAGMA user_version=10;");
 
 			using var reopened = new LocalStore (root.FullName);
 			var executor = new RuleExecutor (reopened, book, account);
@@ -74,6 +74,7 @@ namespace DoodleMail.Storage.Tests {
 			var added = executor.Deliver ("new", source)!;
 
 			Assert.That (added.Entry.Unread, Is.True);
+			Assert.That (reopened.ReadRuleActivity (), Is.Empty);
 			Assert.That (reopened.GetReceivingAccount (added.Entry.EmailId), Is.EqualTo (account.Id));
 			reopened.GetFolder (LocalMailbox.Inbox).Delete (added.Entry.Uid);
 			Assert.That (reopened.GetPopReceipts (account.Id), Does.Contain ("new"));
@@ -140,6 +141,21 @@ namespace DoodleMail.Storage.Tests {
 			var second = new RuleExecutor (archive, book, account with { Id = Guid.NewGuid () });
 			source.Position = 0;
 			Assert.That (second.Deliver ("1", source)!.Plan.MatchedRules, Is.Empty);
+			source.Position = 0;
+			Assert.That (executor.Deliver ("1", source), Is.Null);
+
+			using var reopened = new LocalStore (root.FullName);
+			var log = reopened.ReadRuleActivity ().Single ();
+
+			Assert.That (log.EmailId, Is.EqualTo (row.EmailId));
+			Assert.That (log.Trigger, Is.EqualTo (RuleTrigger.Delivery));
+			Assert.That (log.Source, Is.EqualTo (LocalMailbox.Inbox));
+			Assert.That (log.Plan.MatchedRules, Is.EqualTo (result.Plan.MatchedRules));
+			Assert.That (log.Plan.FolderId, Is.EqualTo (target));
+			Assert.That (log.Plan.CopyTo, Is.EqualTo (new[] { copy }));
+			Assert.That (log.Plan.Flags, Is.EqualTo (MessageFlags.Seen | MessageFlags.Flagged));
+			Assert.That (log.Plan.SuppressNotification, Is.True);
+			Assert.That (log.Failed, Is.False);
 		}
 
 		/// <summary>
@@ -176,7 +192,15 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (store.ReadPage (), Has.Count.EqualTo (4));
 			Assert.That (store.ReadPage ().Single (row => row.Uid == first.Uid).Unread, Is.True);
 			Assert.Throws<ArgumentException> (() => scoped.Apply ([first.Uid, third.Uid]));
+			Assert.That (store.ReadRuleActivity (), Is.Empty);
 			Assert.That (scoped.Apply ([first.Uid]), Is.EquivalentTo (new[] { LocalMailbox.Inbox, receipts.Id, copies.Id }));
+			Assert.That (store.ReadRuleActivity (other), Is.Empty);
+			Assert.That (store.ReadRuleActivity (emailId: second.EmailId), Is.Empty);
+			var log = store.ReadRuleActivity (account.Id, first.EmailId).Single ();
+
+			Assert.That (log.Trigger, Is.EqualTo (RuleTrigger.Manual));
+			Assert.That (log.Plan.MatchedRules, Is.EqualTo (new[] { mark.Id, move.Id }));
+			Assert.That (log.Plan.FolderId, Is.EqualTo (receipts.Id));
 			Assert.That (store.ReadPage (), Has.Count.EqualTo (3));
 			Assert.That (store.ReadPage ().Single (row => row.Uid == second.Uid).Unread, Is.True);
 
@@ -244,6 +268,44 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (store.ReadPage (mailbox: LocalMailbox.Sent), Is.Empty);
 			Assert.That (store.ReadPage (), Has.Count.EqualTo (2));
 			Assert.That (store.ReadPage ().Any (item => item.Flagged), Is.False);
+			Assert.That (store.ReadRuleActivity (), Is.Empty);
+		}
+
+		/// <summary>
+		/// New entries evict the oldest decision across accounts. The last membership owns the history.
+		/// </summary>
+		[Test]
+		public void RuleHistoryIsBoundedAndFollowsTheArchivedMessage ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var actions = new RuleActions (Flag: true) { CopyTo = [LocalMailbox.Sent] };
+			var rule = new MailRule (Guid.NewGuid (), "Flag", new RuleCondition.AllMessages (), actions);
+			var book = new AccountBook (root.FullName);
+
+			store.SaveRules ([rule]);
+			var first = new RuleExecutor (store, book, account).Deliver ("1", new MemoryStream (Original))!.Entry;
+
+			Execute ("archive.db", """
+				WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<499)
+				INSERT INTO rule_activity(email,recorded,trigger_kind,source,original_flags,plan,failed)
+				SELECT email,n,trigger_kind,source,original_flags,plan,failed FROM rule_activity CROSS JOIN numbers;
+				""");
+
+			var other = account with { Id = Guid.NewGuid () };
+			var last = new RuleExecutor (store, book, other).Deliver ("1", new MemoryStream (Original))!.Entry;
+			var entries = store.ReadRuleActivity ();
+
+			Assert.That (entries, Has.Length.EqualTo (500));
+			Assert.That (entries[0].EmailId, Is.EqualTo (last.EmailId));
+			Assert.That (entries[^1].Recorded.UtcTicks, Is.EqualTo (1));
+			Assert.That (store.ReadRuleActivity (account.Id), Has.Length.EqualTo (499));
+			store.GetFolder (LocalMailbox.Inbox).Delete (first.Uid);
+			Assert.That (store.ReadRuleActivity (emailId: first.EmailId), Has.Length.EqualTo (499));
+			var copy = store.ReadPage (mailbox: LocalMailbox.Sent).Single (row => row.EmailId == first.EmailId);
+
+			store.GetFolder (LocalMailbox.Sent).Delete (copy.Uid);
+			Assert.That (store.ReadRuleActivity ().Single ().EmailId, Is.EqualTo (last.EmailId));
+			Assert.That (store.GetPopReceipts (account.Id), Does.Contain ("1"));
 		}
 
 		/// <summary>
@@ -290,6 +352,11 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (result.Entry.Flagged, Is.False);
 			Assert.That (store.ReadPage (mailbox: LocalMailbox.Sent), Is.Empty);
 			Assert.That (store.GetPopReceipts (account.Id), Does.Contain ("1"));
+			var fallback = store.ReadRuleActivity ().Single ();
+
+			Assert.That (fallback.Failed, Is.True);
+			Assert.That (fallback.Plan.FolderId, Is.EqualTo (LocalMailbox.Inbox));
+			Assert.That (fallback.Plan.MatchedRules, Is.Empty);
 		}
 
 		/// <summary>
@@ -314,6 +381,7 @@ namespace DoodleMail.Storage.Tests {
 			Assert.Throws<SqliteException> (() => executor.Deliver ("1", source));
 			Assert.That (store.ReadPage (), Is.Empty);
 			Assert.That (store.GetPopReceipts (account.Id), Is.Empty);
+			Assert.That (store.ReadRuleActivity (), Is.Empty);
 			Assert.That (root.GetFiles ("*", SearchOption.AllDirectories).Where (file => file.Extension is ".eml" or ".tmp"), Is.Empty);
 			Execute ("archive.db", "DROP TRIGGER fail_copy");
 			source.Position = 0;
