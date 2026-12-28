@@ -194,6 +194,19 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		internal (CachedBody Reply, CachedBody History) SplitReply (CancellationToken cancellationToken)
 		{
+			return SplitReply (cancellationToken, keepInlineQuotes: false);
+		}
+
+		/// <summary>
+		/// Separates reply text from history, optionally keeping first-level quotes
+		/// in the reply alongside the responses that follow them.
+		/// </summary>
+		/// <remarks>
+		/// History still includes all quoted text. Retained lines keep their quote
+		/// markers so the reader can distinguish them from the author's own words.
+		/// </remarks>
+		internal (CachedBody Reply, CachedBody History) SplitReply (CancellationToken cancellationToken, bool keepInlineQuotes)
+		{
 			var reply = new CachedBody ();
 			var history = new CachedBody ();
 
@@ -208,6 +221,7 @@ namespace DoodleMail.Desktop {
 
 				var current = new StringBuilder ();
 				var quoted = new StringBuilder ();
+				StringBuilder? pending = null;
 				bool inHistory = false, dated = false;
 				int from = -1, attribution = -1;
 
@@ -228,7 +242,13 @@ namespace DoodleMail.Desktop {
 					}
 
 					if (marked) {
-						trimmed = line.TrimStart ();
+						trimmed = line.TrimStart ()[1..].TrimStart ();
+
+						if (keepInlineQuotes && !inHistory && !trimmed.IsEmpty && !trimmed.StartsWith (">")) {
+							pending ??= new StringBuilder ();
+							pending.Append ("> ").Append (trimmed).Append ('\n');
+						}
+
 						while (trimmed.StartsWith (">"))
 							trimmed = trimmed[1..].TrimStart ();
 
@@ -245,7 +265,12 @@ namespace DoodleMail.Desktop {
 							dated = trimmed.StartsWith ("On ", StringComparison.OrdinalIgnoreCase);
 						} else if (trimmed.StartsWith ("From:", StringComparison.OrdinalIgnoreCase)) {
 							from = current.Length;
+						} else if (!separator && pending != null) {
+							current.Append (pending);
 						}
+
+						// Only a response commits the quote, never another history boundary.
+						pending = null;
 
 						// A lone "From:" is not enough. Confirm it with another mail
 						// header or a separator introducing the next older message.
@@ -259,7 +284,7 @@ namespace DoodleMail.Desktop {
 						inHistory |= separator;
 					}
 
-					if (!separator)
+					if (!separator && pending == null)
 						(inHistory ? quoted : current).Append (line).Append ('\n');
 				}
 
@@ -273,7 +298,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Omits lines whose first non-whitespace character is a reply quote marker.
 		/// </summary>
-		static string WithoutQuotes (string text, CancellationToken cancellationToken)
+		internal static string WithoutQuotes (string text, CancellationToken cancellationToken)
 		{
 			if (!text.Contains ('>'))
 				return text;

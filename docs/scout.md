@@ -109,8 +109,10 @@ Nothing is sent until you send a question.
 | **This conversation** | Cached text from the selected thread, including collapsed replies. Choose a thread with multiple messages, then try “What did we agree on?” |
 
 For a conversation, Scout reads up to the 20 most recent messages from
-the local cache, removes recognizable quoted history and sends the remaining
-text oldest first. It doesn't download missing messages or mark them read.
+the local cache and sends excerpts oldest first. It skips trailing and nested
+quotes but keeps first-level quotes with inline replies, so you can tell
+which question each answer addresses. If space is tight, Scout keeps the
+answers before the quotes. It doesn't download missing messages or mark them read.
 Follow-ups use the same excerpts. To include newly cached replies, start a
 new chat and select **This conversation** again.
 

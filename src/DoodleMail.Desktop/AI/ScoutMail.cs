@@ -52,6 +52,8 @@ namespace DoodleMail.Desktop {
 		/// <remarks>
 		/// The caller supplies a cache-only opener. Each stream is disposed before moving on.
 		/// Missing bodies never trigger a download, and no message is marked read.
+		/// Inline replies retain first-level quotes when they fit in the message's share
+		/// of the text budget. The author's own words take priority over quoted text.
 		/// </remarks>
 		/// <returns>New contributions in receipt order, or null if none are readable.</returns>
 		internal static ScoutMail? FromConversation (IFolderEntry[] members, Func<IFolderEntry, Stream> open, CancellationToken cancellationToken)
@@ -78,7 +80,7 @@ namespace DoodleMail.Desktop {
 				}
 			}
 
-			var replies = bodies.SplitReply (cancellationToken).Reply.Parts;
+			var replies = bodies.SplitReply (cancellationToken, keepInlineQuotes: true).Reply.Parts;
 			var messages = replies.Select (part => part.Text.Trim ()).Where (text => text.Length > 0).ToArray ();
 
 			if (messages.Length == 0)
@@ -90,8 +92,13 @@ namespace DoodleMail.Desktop {
 			foreach (int index in Enumerable.Range (0, messages.Length).OrderBy (i => messages[i].Length)) {
 				int limit = remaining / count--;
 
-				partial |= messages[index].Length > limit;
-				messages[index] = Clip (messages[index], limit);
+				if (messages[index].Length > limit) {
+					var text = CachedBody.WithoutQuotes (messages[index], cancellationToken).Trim ();
+
+					messages[index] = Clip (text, limit);
+					partial = true;
+				}
+
 				remaining -= messages[index].Length;
 			}
 

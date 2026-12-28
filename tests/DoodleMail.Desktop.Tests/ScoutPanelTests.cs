@@ -447,6 +447,56 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Inline answers keep their own quoted prompts in the request, not nested or trailing history.
+		/// </summary>
+		[AvaloniaTest]
+		public void ConversationPairsQuotesWithInlineReplies ()
+		{
+			IFolderEntry[] members = [Member (2), Member (1)];
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http) {
+				CurrentConversation = () => members,
+				ReadConversationAsync = (rows, token) => Task.FromResult (ScoutMail.FromConversation (rows, member =>
+					member == members[0] ? MessageStream (new TextPart ("html") {
+						Text = "<p>On Tuesday, Jo wrote:</p><blockquote><blockquote>Old plans</blockquote>Which room?</blockquote>" +
+							"<p>Room 4.</p><blockquote>Earlier schedule</blockquote>"
+					}) : MessageStream (new TextPart ("plain") {
+						Text = "Pat wrote:\n> Which day?\n\nFriday.\n> > Last week\n> What time\n> works best?\nNoon.\n> Old plans"
+					}), token))
+			};
+
+			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+			panel.ThisConversation.IsChecked = true;
+			panel.Prompt.Text = "When and where?";
+			Click (panel.Send);
+
+			using var input = JsonDocument.Parse (server.Requests.Single ()[1].Content);
+			var excerpts = input.RootElement.GetProperty ("conversation");
+
+			Assert.That (excerpts.GetArrayLength (), Is.EqualTo (2));
+			Assert.That (excerpts[0].GetString ()!.Split ('\n', StringSplitOptions.RemoveEmptyEntries),
+				Is.EqualTo (new[] { "> Which day?", "Friday.", "> What time", "> works best?", "Noon." }));
+			Assert.That (excerpts[1].GetString (), Is.EqualTo ("> Which room?\nRoom 4."));
+			Assert.That (input.RootElement.GetProperty ("partial").GetBoolean (), Is.False);
+		}
+
+		/// <summary>
+		/// Quoted text cannot displace the answer when the message exceeds its budget.
+		/// </summary>
+		[AvaloniaTest]
+		public void ConversationPrioritizesAnswersOverLongQuotes ()
+		{
+			var mail = ScoutMail.FromConversation ([Member (1), Member (2)], member =>
+				MessageStream (new TextPart ("plain") {
+					Text = ((ArchiveRow) member).Uid == 1 ? "Proposal" : "> " + new string ('a', 6000) + "\nApproved."
+				}), default);
+
+			Assert.That (mail!.Messages, Is.EqualTo (new[] { "Proposal", "Approved." }));
+			Assert.That (mail.Partial, Is.True);
+		}
+
+		/// <summary>
 		/// A missing cache or a thread replacement during the read must not turn a scoped question into general chat.
 		/// </summary>
 		[AvaloniaTest]
