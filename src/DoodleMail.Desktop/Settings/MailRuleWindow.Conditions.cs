@@ -13,6 +13,19 @@ namespace DoodleMail.Desktop {
 	internal partial class MailRuleWindow
 	{
 		/// <summary>
+		/// Seeds an unsaved rule from local search criteria without inferring a receiving account from the folder.
+		/// </summary>
+		internal static MailRuleWindow FromSearch (LocalStore archive, AccountBook book, RuleCondition condition)
+		{
+			var editor = new MailRuleWindow (archive, book, new RuleChoices (book, archive), null, null);
+
+			editor.Conditions.Content = new ConditionGroup (editor, condition);
+			editor.SearchHint.IsVisible = true;
+
+			return editor;
+		}
+
+		/// <summary>
 		/// Opens a new draft for an archived message, preferring a valid mailing list over the author.
 		/// </summary>
 		/// <remarks>

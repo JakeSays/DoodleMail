@@ -19,6 +19,8 @@ namespace DoodleMail.Desktop {
 		readonly IReadOnlyList<SavedSearch> searches;
 		readonly SearchSyntax syntax;
 		readonly bool remoteFolder;
+		Func<Storage.RuleCondition, Task>? createRule;
+		FolderFilter filter;
 		RuleGroup? rules;
 		(string Original, string Remaining, string Rules)? imported;
 
@@ -127,6 +129,16 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal event Action<string, SearchArea>? SaveRequested;
 
+		/// <summary>
+		/// Offers rule creation for local scopes without submitting the search or closing this window.
+		/// </summary>
+		internal void EnableRuleCreation (FolderFilter filter, Func<Storage.RuleCondition, Task> createRule)
+		{
+			this.filter = filter;
+			this.createRule = createRule;
+			CreateRuleButton.IsVisible = !AllowsRemote;
+		}
+
 		bool AllowsRemote {
 			get { return Area.CanSearchRemote (remoteFolder); }
 		}
@@ -141,6 +153,7 @@ namespace DoodleMail.Desktop {
 			ValuePopup.Dismiss ();
 			Area = new SearchArea (scope, IncludeJunkAndTrash.IsChecked == true);
 			IncludeJunkAndTrash.IsEnabled = scope != SearchScope.CurrentFolder;
+			CreateRuleButton.IsVisible = createRule != null && !AllowsRemote;
 
 			if (AllowsRemote != previous)
 				rules?.UpdateScope ();
@@ -287,6 +300,22 @@ namespace DoodleMail.Desktop {
 
 			if (SaveSearchButton.IsEnabled && Preview.Text is { } text)
 				SaveRequested?.Invoke (text.Trim (), Area);
+		}
+
+		async void OnCreateRule (object? sender, RoutedEventArgs e)
+		{
+			UpdatePreview ();
+
+			if (createRule == null || AllowsRemote || !SaveSearchButton.IsEnabled || Preview.Text is not { } text)
+				return;
+
+			try {
+				var condition = RuleSearch.Convert (text.Trim (), syntax, filter);
+
+				await createRule (condition);
+			} catch (FormatException ex) {
+				ErrorText.Text = ex.Message;
+			}
 		}
 
 		void OnSearch (object? sender, RoutedEventArgs e)

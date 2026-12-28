@@ -47,6 +47,15 @@
   <data name="CreateFromMessage" xml:space="preserve">
     <value>Create rule…</value>
   </data>
+  <data name="CreateFromSearch" xml:space="preserve">
+    <value>Create rule from search…</value>
+  </data>
+  <data name="UnsupportedSearch" xml:space="preserve">
+    <value>Remove or replace these search criteria before creating a rule: {0}</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Rules apply to the selected POP3 accounts, not just the searched folders. Address conditions match email addresses, not display names.</value>
+  </data>
   <data name="CreateError" xml:space="preserve">
     <value>Could not create rule</value>
   </data>

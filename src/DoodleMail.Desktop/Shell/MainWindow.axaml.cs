@@ -781,12 +781,17 @@ namespace DoodleMail.Desktop {
 				RuleSource (row, location, singleContextMessage, notificationAccounts) is not { } message)
 				return;
 
+			await CreateRuleAsync (this, store, stop => MailRuleWindow.FromMessageAsync (store, book, message.EmailId, stop));
+		}
+
+		async Task CreateRuleAsync (Window owner, LocalStore store, Func<CancellationToken, Task<MailRuleWindow>> createEditor)
+		{
 			var stop = deliveryStop.Token;
 
 			try {
-				var editor = await MailRuleWindow.FromMessageAsync (store, book, message.EmailId, stop);
+				var editor = await createEditor (stop);
 
-				if (await editor.ShowDialog<MailRule?> (this) is not { } rule || stop.IsCancellationRequested)
+				if (await editor.ShowDialog<MailRule?> (owner) is not { } rule || stop.IsCancellationRequested)
 					return;
 
 				store.SaveRules (store.LoadRules ().Append (rule));
@@ -795,7 +800,7 @@ namespace DoodleMail.Desktop {
 				return;
 			} catch (Exception ex) when (RuleChoices.IsRuleError (ex)) {
 				if (!stop.IsCancellationRequested)
-					await MessageBox.ShowAsync (this, ex.Message, Localization.Rules.CreateError, MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (owner, ex.Message, Localization.Rules.CreateError, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 

@@ -5,6 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DoodleMail.Storage;
+using MailKit;
 using NUnit.Framework;
 
 namespace DoodleMail.Desktop.Tests {
@@ -39,6 +40,135 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		static void Click (Button button) => button.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+
+		/// <summary>
+		/// The local shortcut uses the current preview and keeps the list filter outside the alternatives.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SearchRulePreservesGroupsAndNegationThroughTheEditor ()
+		{
+			var search = new SearchOptionsWindow (string.Empty, SearchSyntax.Gmail, false, default);
+			MailRuleWindow? editor = null;
+			Task<MailRule?>? result = null;
+
+			try {
+				search.Show ();
+				Assert.That (search.CreateRuleButton.IsVisible, Is.False);
+				search.EnableRuleCreation (FolderFilter.Unread, condition => {
+					editor = MailRuleWindow.FromSearch (archive, book, condition);
+					result = editor.ShowDialog<MailRule?> (search);
+					return result;
+				});
+				Assert.That (search.CreateRuleButton.IsEnabled, Is.False);
+				search.ScopePicker.SelectedValue = SearchScope.AllAccounts;
+				Assert.That (search.CreateRuleButton.IsVisible, Is.False);
+				search.ScopePicker.SelectedValue = SearchScope.CurrentFolder;
+				Assert.That (search.CreateRuleButton.IsVisible, Is.True);
+
+				Click (search.EditQuery);
+				search.Preview.Text = "from:ada@example.org -(subject:Cancelled OR has:attachment) OR is:starred";
+				Assert.That (search.CreateRuleButton.IsEnabled, Is.True, search.ErrorText.Text);
+				Click (search.CreateRuleButton);
+				Assert.That (editor, Is.Not.Null, search.ErrorText.Text);
+				editor!.RuleName.Text = "Customer invoices";
+				editor.FlagState.SelectedIndex = 1;
+				Click (editor.SaveButton);
+				var rule = await result!.WaitAsync (TimeSpan.FromSeconds (5));
+
+				Assert.That (rule!.AccountId, Is.Null);
+				Assert.That (rule.When is RuleCondition.Group { MatchAny: false, Children: [
+					RuleCondition.Group { MatchAny: true, Children: [
+						RuleCondition.Group { MatchAny: false, Children: [
+							RuleCondition.Text { Field: RuleField.From, Value: "ada@example.org" },
+							RuleCondition.Not { Operand: RuleCondition.Group { MatchAny: true, Children: [
+								RuleCondition.Text { Field: RuleField.Subject, Value: "Cancelled" }, RuleCondition.HasAttachments
+							] } }
+						] }, RuleCondition.HasFlag { Flag: MessageFlags.Flagged }
+					] }, RuleCondition.Not { Operand: RuleCondition.HasFlag { Flag: MessageFlags.Seen } }
+				] }, Is.True);
+				Assert.That (archive.PreviewRules (book, LocalMailbox.Inbox, null, rule).Matches.Length, Is.EqualTo (1));
+				Assert.That (archive.LoadRules (), Is.Empty);
+				Assert.That (search.IsVisible, Is.True);
+			} finally {
+				search.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Unsupported alternatives are identified together, without opening a partial draft.
+		/// </summary>
+		[AvaloniaTest]
+		public void SearchRuleRejectsUnsupportedTermsWithoutChangingTheSearch ()
+		{
+			const string query = "subject:Invoice -(folder:Sent OR thread:(from:ada)) to:me";
+			var search = new SearchOptionsWindow (query, SearchSyntax.Gmail, false, default);
+
+			try {
+				search.EnableRuleCreation (FolderFilter.All, _ => throw new AssertionException ("Unexpected partial rule."));
+				search.Show ();
+				Click (search.CreateRuleButton);
+				Assert.That (search.ErrorText.Text, Does.Contain ("folder:Sent").And.Contain ("thread:(from:ada)").And.Contain ("to:me"));
+				Assert.That (search.Preview.Text, Is.EqualTo (query));
+				Assert.That (search.SearchButton.IsEnabled, Is.True);
+			} finally {
+				search.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Outlook aliases and strict size limits become typed conditions, not search text.
+		/// </summary>
+		[Test]
+		public void OutlookSearchRuleUsesCanonicalFieldsAndInclusiveBounds ()
+		{
+			const string query = "content:invoice NOT isread:no hasattachments:false messagesize:>2 KB received:2025-02..2025-03";
+			var group = (RuleCondition.Group) RuleSearch.Convert (query, SearchSyntax.Outlook, FolderFilter.All);
+
+			Assert.That (group.Children, Is.EqualTo (new RuleCondition[] {
+				new RuleCondition.Text (RuleField.Body, RuleComparison.Contains, "invoice"),
+				new RuleCondition.HasFlag (MessageFlags.Seen),
+				new RuleCondition.Not (new RuleCondition.HasAttachments ()),
+				new RuleCondition.Size (2049, null),
+				new RuleCondition.Date (false, new DateOnly (2025, 2, 1), new DateOnly (2025, 3, 31))
+			}));
+		}
+
+		/// <summary>
+		/// Scoped alternatives, literal colons and filename wildcards retain their distinct comparisons.
+		/// </summary>
+		[Test]
+		public void SearchRulePreservesFieldScopesAndMimeComparisons ()
+		{
+			const string query = "subject:(invoice OR receipt) header:\"X-Tag:order:paid\" filename:*.pdf mimetype:image/* -before:2024/03/01";
+			var group = (RuleCondition.Group) RuleSearch.Convert (query, SearchSyntax.Gmail, FolderFilter.All);
+			var subjects = (RuleCondition.Group) group.Children[0];
+
+			Assert.That (subjects.MatchAny, Is.True);
+			Assert.That (subjects.Children, Is.EqualTo (new RuleCondition[] {
+				new RuleCondition.Text (RuleField.Subject, RuleComparison.Contains, "invoice"),
+				new RuleCondition.Text (RuleField.Subject, RuleComparison.Contains, "receipt")
+			}));
+			Assert.That (group.Children.Skip (1), Is.EqualTo (new RuleCondition[] {
+				new RuleCondition.Text (RuleField.Header, RuleComparison.Contains, "order:paid", "X-Tag"),
+				new RuleCondition.Text (RuleField.AttachmentName, RuleComparison.Wildcard, "*.pdf"),
+				new RuleCondition.Text (RuleField.MimeType, RuleComparison.StartsWith, "image/"),
+				new RuleCondition.Not (new RuleCondition.Date (false, null, new DateOnly (2024, 2, 29)))
+			}));
+		}
+
+		/// <summary>
+		/// Search-only constructs must not turn into literal text or fixed dates.
+		/// </summary>
+		[TestCase ("subject:inv*")]
+		[TestCase ("query:Receipts")]
+		[TestCase ("before:today")]
+		[TestCase ("recipient:ada")]
+		[TestCase ("smaller:0")]
+		public void UnsupportedSearchRuleNamesTheCriterion (string term)
+		{
+			Assert.That (() => RuleSearch.Convert ("from:ada OR " + term, SearchSyntax.Gmail, FolderFilter.All),
+				Throws.TypeOf<FormatException> ().With.Message.Contains (term));
+		}
 
 		/// <summary>
 		/// The shortcut follows the underlying membership in mixed results, not the view containing it.

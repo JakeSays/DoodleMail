@@ -30,6 +30,7 @@
           <CheckBox x:Name="Manual" Content="{x:Static loc:Rules.Manual}"/>
         </StackPanel>
         <Separator/>
+        <TextBlock x:Name="SearchHint" IsVisible="False" Text="{x:Static loc:Rules.SearchHint}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left"/>
         <DockPanel>
           <TextBlock Classes="Heading" Text="{x:Static loc:Rules.Conditions}"/>
           <ComboBox x:Name="MessageConditions" IsVisible="False" HorizontalAlignment="Right" MaxWidth="480"

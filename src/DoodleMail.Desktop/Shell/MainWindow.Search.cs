@@ -426,6 +426,11 @@ namespace DoodleMail.Desktop {
 
 			dialog.SaveRequested += (query, area) => SaveSearch (dialog, target, query, area, syntax);
 
+			if (archive is { } store && notificationAccounts.Any (account => account.Provider == MailHost.Pop3)) {
+				dialog.EnableRuleCreation (Messages.Filter, condition =>
+					CreateRuleAsync (dialog, store, _ => Task.FromResult (MailRuleWindow.FromSearch (store, book, condition))));
+			}
+
 			if (await dialog.ShowDialog<bool?> (this) != true || location != target)
 				return;
 

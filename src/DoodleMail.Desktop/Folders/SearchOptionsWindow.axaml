@@ -51,11 +51,15 @@
                ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{x:Static loc:Folders.SearchQueryPreview}"/>
       <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
       <DockPanel>
-        <Button x:Name="SaveSearchButton" Classes="MailAction" Tag="{StaticResource Save}" Content="{x:Static loc:Folders.SaveSearchLabel}" Click="OnSaveSearch"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button IsCancel="True" Padding="12,4" Margin="4" Content="{x:Static loc:Common.CancelAccessKey}" Click="OnCancel"/>
           <Button x:Name="SearchButton" IsDefault="True" Padding="12,4" Margin="4" Content="{x:Static loc:Folders.Search}" Click="OnSearch" Theme="{StaticResource AccentActionButton}"/>
         </StackPanel>
+        <WrapPanel ItemSpacing="6">
+          <Button x:Name="SaveSearchButton" Classes="MailAction" Tag="{StaticResource Save}" Content="{x:Static loc:Folders.SaveSearchLabel}" Click="OnSaveSearch"/>
+          <Button x:Name="CreateRuleButton" Classes="MailAction" Tag="{StaticResource FolderArrowRight}" Content="{x:Static loc:Rules.CreateFromSearch}"
+                  IsVisible="False" IsEnabled="{Binding #SaveSearchButton.IsEnabled}" Click="OnCreateRule"/>
+        </WrapPanel>
       </DockPanel>
     </StackPanel>
     <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
