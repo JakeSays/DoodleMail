@@ -42,17 +42,61 @@ namespace DoodleMail.Storage.Tests {
 
 		[TestCase (SearchSyntax.Gmail)]
 		[TestCase (SearchSyntax.Outlook)]
-		public void EveryOperatorForcesKeywordDetection (SearchSyntax syntax)
+		public void OnlyTheSemanticOperatorForcesRanking (SearchSyntax syntax)
 		{
 			var mode = new SearchInputMode ();
 
 			foreach (var field in MailSearchOperator.ForSyntax (syntax)) {
 				foreach (var name in field.Aliases.Prepend (field.Name)) {
 					Assert.That (mode.ByMeaning ("the email from my landlord about the lease renewal", syntax, true), Is.True);
-					Assert.That (mode.ByMeaning ($"the email about the lease {name}:alice", syntax, true), Is.False, name);
+					Assert.That (mode.ByMeaning ($"the email about the lease {name}:alice", syntax, true),
+						Is.EqualTo (field.ValueKind == SearchValueKind.Semantic), name);
 					Assert.That (mode.Ambiguous, Is.False);
 				}
 			}
+		}
+
+		/// <summary>
+		/// A saved ranking can be reopened and refined but cannot act as a Boolean filter.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail)]
+		[TestCase (SearchSyntax.Outlook)]
+		public void SavedRankingPreservesFiltersAndTopicAcrossFollowUps (SearchSyntax syntax)
+		{
+			var text = FolderQuery.AddFilters ("semantic:roof", new FolderSearchOptions (Unread: true), syntax);
+			var saved = new SavedSearch ("Roof", text, syntax, default, "local", FolderFilter.All, MailSortField.Date, true);
+			var query = FolderQuery.FromInput (saved.Text, saved.Field, saved.Descending, saved.Filter, saved.Syntax, true, false, [saved]);
+			var refined = FolderQuery.FromInput (text, saved.Field, saved.Descending, saved.Filter, syntax, true, true, [saved], ["with attachments"]);
+
+			Assert.That (query.Natural!.Topic, Is.EqualTo ("roof"));
+			Assert.That (query.Criteria (false).Candidates, Is.SameAs (SearchQuery.NotSeen));
+			Assert.That (refined.Plan!.WithAttachments, Is.SameAs (SearchQuery.NotSeen));
+			Assert.That (refined.Plan.WithoutAttachments, Is.Null);
+			Assert.That (refined.Natural!.TopicOnly, Is.EqualTo (text));
+			Assert.That (refined.Description, Is.EqualTo (text));
+			Assert.Throws<InvalidOperationException> (() => refined.Criteria (false, Gmail));
+			Assert.Throws<FormatException> (() => FolderQuery.Parse ("query:Roof", saved.Field, true, saved.Filter, syntax, true, [saved]));
+		}
+
+		/// <summary>
+		/// Suggestions and mode selection must distinguish the field from literal text.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail)]
+		[TestCase (SearchSyntax.Outlook)]
+		public void SemanticOperatorCompletesAndOverridesKeywordMode (SearchSyntax syntax)
+		{
+			var mode = new SearchInputMode { Override = false };
+
+			Assert.That (SearchSuggestion.Find ("sem", 3, syntax, false).Single ().Text, Is.EqualTo ("semantic:"));
+			Assert.That (SearchSuggestion.Find ("-sem", 4, syntax, false), Is.Empty);
+			Assert.That (SearchSuggestion.Find ("(sem", 4, syntax, true), Is.Empty);
+			Assert.That (SearchSuggestion.Find ("semantic:x sem", 14, syntax, true), Is.Empty);
+			Assert.That (SearchSuggestion.Find ("semantic:x fro", 14, syntax, true).Single ().Text, Is.EqualTo ("from:"));
+			Assert.That (mode.ByMeaning ("semantic:x", syntax, true), Is.True);
+			Assert.That (mode.ByMeaning ("semantic:\"unfinished", syntax, true), Is.True);
+			Assert.That (mode.ByMeaning ("subject:\"semantic:x\"", syntax, true), Is.False);
+			Assert.That (mode.ByMeaning ("subject:semantic:x", syntax, true), Is.False);
+			Assert.That (mode.ByMeaning ("\"semantic:x\"", syntax, true), Is.False);
 		}
 
 		[TestCase ("roof repairs")]

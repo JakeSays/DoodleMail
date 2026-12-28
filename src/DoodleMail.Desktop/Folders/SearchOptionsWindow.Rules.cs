@@ -215,7 +215,7 @@ namespace DoodleMail.Desktop {
 			{
 				var available = MailSearchOperator.ForSyntax (dialog.syntax);
 
-				fields = [null, .. available.Where (item => item.ValueKind is not (SearchValueKind.Thread or SearchValueKind.Regex) &&
+				fields = [null, .. available.Where (item => item.ValueKind is not (SearchValueKind.Thread or SearchValueKind.Regex or SearchValueKind.Semantic) &&
 					(dialog.AllowsRemote || item.Requirement == SearchRequirement.None || item == selected))];
 				field.ItemsSource = fields.Select (FieldLabel).ToArray ();
 				field.SelectedIndex = Array.IndexOf (fields, selected);
@@ -227,7 +227,7 @@ namespace DoodleMail.Desktop {
 					return [];
 
 				if (selected.ValueKind == SearchValueKind.SavedSearch)
-					return dialog.searches.Select (item => item.Name).Order (StringComparer.CurrentCultureIgnoreCase).ToArray ();
+					return dialog.searches.Where (item => item.CanReference).Select (item => item.Name).Order (StringComparer.CurrentCultureIgnoreCase).ToArray ();
 
 				return selected.PortableSuggestions.Concat (selected.GmailOnlyValues.Where (item => dialog.AllowsRemote || item.Value == current))
 					.Select (item => item.Value).ToArray ();

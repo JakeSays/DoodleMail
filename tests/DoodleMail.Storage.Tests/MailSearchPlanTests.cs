@@ -378,8 +378,9 @@ namespace DoodleMail.Storage.Tests {
 					continue;
 				}
 
-				var plan = MailSearchPlan.ParseWithSavedSearches (field.Example, syntax, [receipts]);
+				var (plan, topic) = MailSearchPlan.ParseWithRanking (field.Example, syntax, [receipts]);
 
+				Assert.That (topic != null, Is.EqualTo (field.ValueKind == SearchValueKind.Semantic), field.Example);
 				Assert.That (plan.IsStructured, Is.True, field.Example);
 				Assert.That (plan.RequiresFuzzy, Is.EqualTo (field.Requirement == SearchRequirement.Fuzzy), field.Example);
 
@@ -398,6 +399,43 @@ namespace DoodleMail.Storage.Tests {
 					Assert.That (alternate.CanUseGmailRaw, Is.EqualTo (plan.CanUseGmailRaw), text);
 				}
 			}
+		}
+
+		/// <summary>
+		/// Ranking never turns the topic into a keyword, an IMAP expression or a match-all alternative.
+		/// </summary>
+		[TestCase (SearchSyntax.Gmail, "has:attachment")]
+		[TestCase (SearchSyntax.Outlook, "hasattachment:yes")]
+		public void RankingKeepsTheTopicSeparateFromCandidatePredicates (SearchSyntax syntax, string attachments)
+		{
+			var text = "(from:amy OR from:pat) AND SEMANTIC:\"from Jeff about \\\"repairs\\\" last year\" " + attachments;
+			var (plan, topic) = MailSearchPlan.ParseWithRanking (text, syntax, []);
+
+			Assert.That (topic, Is.EqualTo ("from Jeff about \"repairs\" last year"));
+			Assert.That (Describe (plan.WithAttachments), Is.EqualTo ("Or(FromContains:amy,FromContains:pat)"));
+			Assert.That (plan.WithoutAttachments, Is.Null);
+			Assert.That (plan.CanUseGmailRaw, Is.False);
+			Assert.Throws<FormatException> (() => MailSearchPlan.Parse (text, syntax));
+		}
+
+		/// <summary>
+		/// Reject requests that cannot be ranked as a single cache-only result set.
+		/// </summary>
+		[TestCase ("semantic:")]
+		[TestCase ("semantic:\"   \"")]
+		[TestCase ("semantic:roof semantic:travel")]
+		[TestCase ("-semantic:roof")]
+		[TestCase ("NOT semantic:roof")]
+		[TestCase ("semantic:roof OR from:pat")]
+		[TestCase ("from:pat OR semantic:roof")]
+		[TestCase ("{from:pat semantic:roof}")]
+		[TestCase ("thread:(semantic:roof)")]
+		[TestCase ("semantic:roof thread:(from:pat)")]
+		[TestCase ("semantic:roof fuzzy:repairs")]
+		[TestCase ("label:travel semantic:roof")]
+		public void InvalidRankingCannotDeferToGmail (string text)
+		{
+			Assert.Throws<FormatException> (() => FolderQuery.Parse (text, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail, true));
 		}
 
 		/// <summary>

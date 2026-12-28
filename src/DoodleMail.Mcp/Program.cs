@@ -33,7 +33,9 @@ namespace DoodleMail.Mcp {
 			is:starred, has:attachment, filename:, ext:pdf, larger:5M. Plain text alone matches a whole phrase. With operators, adjacent terms mean AND.
 			Quote phrases, use * at word edges, uppercase AND/OR/NOT, parentheses or - to exclude. No server-only or thread operators.
 			Example: from:amy subject:"release notes" -is:starred.
-			Use semantic for a topic or paraphrase when wording is unknown, e.g. from "Pat Lee" about repairing a leaky roof.
+			For a topic with exact filters, prefer from:"Pat Lee" is:unread semantic:"repairing a leaky roof" in the default mode.
+			Use one semantic: word or quoted topic outside groups and negation. Group OR filters separately. Filters apply before ranking.
+			For prose, use mode semantic, e.g. from "Pat Lee" about repairing a leaky roof. Both forms require MiniLM enabled.
 			If semantic is unavailable or misses the target, try keyword with distinctive terms or synonyms, e.g. from:"Pat Lee" (roof OR shingles).
 			If exact wording misses, try a description instead. Keyword returns newest first, semantic best first. Read using messageId.
 			""";
@@ -46,7 +48,7 @@ namespace DoodleMail.Mcp {
 			Describe ("search_messages", SearchHelp,
 				"""{"type":"object","properties":{""" + Account + """
 				,"folderId":{"type":"string","description":"Optional id from list_folders."},
-				"query":{"type":"string","minLength":1,"maxLength":512,"description":"Keyword: prefer from: for a likely sender or brand, subject: for likely subject words and after: for recency. Bare words also search bodies. Semantic: natural-language description."},
+				"query":{"type":"string","minLength":1,"maxLength":512,"description":"Gmail-style filters with optional semantic: topic for local ranking, or a natural-language description in semantic mode."},
 				"mode":{"type":"string","enum":["keyword","semantic"],"default":"keyword","description":"Semantic requires MiniLM enabled in Doodle Mail."},
 				"includeExcerpts":{"type":"boolean","default":false,"description":"Request short snippets in addition to headers. Requires both search and individual message read permissions."},
 				"limit":{"type":"integer","minimum":1,"maximum":20,"default":10}},

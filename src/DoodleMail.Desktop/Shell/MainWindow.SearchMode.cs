@@ -40,16 +40,16 @@ namespace DoodleMail.Desktop {
 
 		void ShowSearchMode ()
 		{
-			bool semantic = searchMode.Semantic;
+			bool prose = searchMode.NaturalLanguage;
 
-			SemanticFocus.IsVisible = semantic && SearchBox.IsFocused;
-			SearchOptionsButton.IsEnabled = !semantic;
-			ToolTip.SetTip (SearchBox, semantic ?
+			SemanticFocus.IsVisible = searchMode.Semantic && SearchBox.IsFocused;
+			SearchOptionsButton.IsEnabled = !prose;
+			ToolTip.SetTip (SearchBox, prose ?
 				Localization.Shell.TryUnreadEmailsFromJeffLastMonthAbout :
 				string.Format (Localization.Shell.TypeAWordOrPhraseUseTabTo, searchSyntax));
 			UpdateSearchActivity ();
 
-			if (semantic) {
+			if (prose) {
 				CloseSearchSuggestions ();
 			} else if (SearchBox.IsFocused && !searchSuggestionsPending) {
 				searchSuggestionsPending = true;

@@ -52,7 +52,12 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Gets the mode to display and submit, including any manual selection.
 		/// </summary>
-		internal bool Semantic => Override ?? detected;
+		internal bool Semantic => ExplicitTopic || (Override ?? detected);
+
+		/// <summary>
+		/// Gets whether semantic: selects ranking without switching the editor to prose input.
+		/// </summary>
+		internal bool ExplicitTopic { get; private set; }
 
 		/// <summary>
 		/// Gets whether the last classification fell between the switching thresholds.
@@ -70,6 +75,8 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal bool ByMeaning (string? text, SearchSyntax syntax, bool installed)
 		{
+			ExplicitTopic = false;
+
 			if (!installed || string.IsNullOrWhiteSpace (text)) {
 				Override = null;
 				Ambiguous = detected = false;
@@ -77,7 +84,16 @@ namespace DoodleMail.Desktop {
 			}
 
 			text = text.Trim ();
-			if (HasOperators (text, syntax) || text.Length < options.MinimumCharacters) {
+
+			try {
+				ExplicitTopic = MailSearchPlan.HasSemanticOperator (text, syntax);
+			} catch (FormatException) {
+				// Keep editing malformed input; submission reports the parser diagnostic.
+				Ambiguous = detected = false;
+				return Semantic;
+			}
+
+			if (ExplicitTopic || HasOperators (text, syntax) || text.Length < options.MinimumCharacters) {
 				Ambiguous = detected = false;
 				return Semantic;
 			}
@@ -126,7 +142,6 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal static bool HasOperators (string text, SearchSyntax syntax)
 		{
-			// TODO: Support mixed operator and prose queries when both can be evaluated together.
 			try {
 				if (!MailSearchPlan.HasExplicitSyntax (text, syntax))
 					return false;
@@ -179,6 +194,12 @@ namespace DoodleMail.Desktop {
 		/// belong to individual follow-ups, not the text in the main search box.
 		/// </summary>
 		internal IReadOnlyList<Filter> FollowUps { get; private init; } = [];
+
+		/// <summary>
+		/// Gets whether the main box contains explicit predicates and a semantic: topic.
+		/// Only follow-up phrases are removable chips in this case.
+		/// </summary>
+		internal bool Structured { get; init; }
 
 		/// <summary>
 		/// Gets the filters to apply before ranking, in the order shown above the results.
@@ -362,7 +383,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Gets the editable topic without letting a leading word like "from" become a new filter.
 		/// </summary>
-		internal string TopicOnly => clause.IsMatch (Topic, introduction.Match (Topic).Length) ? "about " + Topic : Topic;
+		internal string TopicOnly => Structured ? Text : clause.IsMatch (Topic, introduction.Match (Topic).Length) ? "about " + Topic : Topic;
 
 		/// <summary>
 		/// Removes one chip without treating a follow-up's offset as a position in the

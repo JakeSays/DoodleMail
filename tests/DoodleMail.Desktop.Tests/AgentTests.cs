@@ -26,6 +26,26 @@ namespace DoodleMail.Desktop.Tests {
 			return new JsonObject { ["client"] = "Test client", ["tool"] = tool, ["arguments"] = arguments ?? new JsonObject () };
 		}
 
+		/// <summary>
+		/// The default MCP mode and the legacy prose mode both honor explicit Gmail filters.
+		/// </summary>
+		[TestCase (null)]
+		[TestCase ("keyword")]
+		[TestCase ("semantic")]
+		public void SearchRequestsRankExplicitTopicsAfterGmailFilters (string? mode)
+		{
+			var args = new JsonObject { ["query"] = "is:unread semantic:\"from Pat last month\"" };
+
+			if (mode != null)
+				args["mode"] = mode;
+
+			var query = AgentRequest.Parse ("search_messages", args)!.CreateSearchQuery ();
+
+			Assert.That (query.Syntax, Is.EqualTo (SearchSyntax.Gmail));
+			Assert.That (query.Natural!.Topic, Is.EqualTo ("from Pat last month"));
+			Assert.That (query.Criteria (false).Candidates, Is.SameAs (SearchQuery.NotSeen));
+		}
+
 		[Test]
 		public async Task AccountListingIncludesCustomNamesOnlyForApprovedAccounts ()
 		{

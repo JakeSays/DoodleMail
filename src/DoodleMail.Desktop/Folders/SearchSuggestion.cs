@@ -33,7 +33,7 @@ namespace DoodleMail.Desktop {
 		/// <returns>Up to ten matching names, with prefix matches first.</returns>
 		internal List<SearchSuggestion> SavedSearches (IEnumerable<SavedSearch> searches)
 		{
-			return searches.Where (item => item.Name.Contains (Prefix, Comparison) && !item.Name.Equals (Prefix, Comparison))
+			return searches.Where (item => item.Name.Contains (Prefix, Comparison) && !item.Name.Equals (Prefix, Comparison) && item.CanReference)
 				.OrderByDescending (item => item.Name.StartsWith (Prefix, Comparison))
 				.ThenBy (item => item.Name, StringComparer.CurrentCultureIgnoreCase)
 				.Take (10)
@@ -175,9 +175,9 @@ namespace DoodleMail.Desktop {
 
 		// The parser requires a complete expression. Only track scopes that restrict
 		// operators and values in the unfinished expression to the left of the caret.
-		static bool CanSuggest (ReadOnlySpan<char> before, out bool fuzzy, out bool thread, out bool regex, out MailSearchOperator? group)
+		static bool CanSuggest (ReadOnlySpan<char> before, out bool fuzzy, out bool thread, out bool regex, out bool topLevel, out MailSearchOperator? group)
 		{
-			int depth = 0, valueDepth = 0, fuzzyDepth = 0, threadDepth = 0, regexDepth = 0;
+			int depth = 0, braces = 0, valueDepth = 0, fuzzyDepth = 0, threadDepth = 0, regexDepth = 0;
 			bool quoted = false;
 
 			group = null;
@@ -189,6 +189,10 @@ namespace DoodleMail.Desktop {
 					i++;
 				} else if (c == '"') {
 					quoted = !quoted;
+				} else if (!quoted && c == '{') {
+					braces++;
+				} else if (!quoted && c == '}' && braces > 0) {
+					braces--;
 				} else if (!quoted && c == '(') {
 					var field = FieldBefore (before[..i], out _);
 
@@ -227,6 +231,7 @@ namespace DoodleMail.Desktop {
 			fuzzy = fuzzyDepth > 0;
 			thread = threadDepth > 0;
 			regex = regexDepth > 0;
+			topLevel = depth == 0 && braces == 0;
 
 			return !quoted;
 		}
@@ -334,7 +339,7 @@ namespace DoodleMail.Desktop {
 
 			var before = text.AsSpan (0, start);
 
-			if (!CanSuggest (before, out bool fuzzy, out bool thread, out bool regex, out var group))
+			if (!CanSuggest (before, out bool fuzzy, out bool thread, out bool regex, out bool topLevel, out var group))
 				return matches;
 
 			var direct = FieldBefore (before, out var spelling);
@@ -381,7 +386,8 @@ namespace DoodleMail.Desktop {
 				return matches;
 			}
 
-			if (start < caret && text[start] == '-')
+			bool negated = start < caret && text[start] == '-';
+			if (negated)
 				start++;
 
 			if (start == caret || !IsTermStart (text.AsSpan (0, start)))
@@ -389,9 +395,19 @@ namespace DoodleMail.Desktop {
 
 			string prefix = text[start..caret];
 			int end = colon ? caret + 1 : caret;
+			bool ranked;
+
+			try {
+				ranked = MailSearchPlan.HasSemanticOperator (text, syntax);
+			} catch (FormatException) {
+				// Do not offer fields until the preceding value is complete.
+				return matches;
+			}
 
 			foreach (var field in MailSearchOperator.ForSyntax (syntax)) {
 				if ((!remote && field.Requirement != SearchRequirement.None) || (fuzzy && !field.SupportsFuzzy) || (regex && !field.SupportsRegex) ||
+					(field.ValueKind == SearchValueKind.Semantic && (!topLevel || negated || ranked && !colon)) ||
+					(ranked && (field.ValueKind == SearchValueKind.Thread || field.Requirement != SearchRequirement.None)) ||
 					(thread && (field.ValueKind == SearchValueKind.Thread || field.Requirement == SearchRequirement.Gmail)))
 					continue;
 

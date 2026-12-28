@@ -28,7 +28,7 @@ namespace DoodleMail.Desktop {
 		{
 			var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
 			var save = new MenuItem { Header = Localization.Shell.SaveCurrentSearch, Icon = MenuIcon ("Save"),
-				IsEnabled = !searchMode.Semantic && !string.IsNullOrWhiteSpace (SearchBox.Text) };
+				IsEnabled = !searchMode.NaturalLanguage && !string.IsNullOrWhiteSpace (SearchBox.Text) };
 			var pins = new MenuItem { Header = Localization.Shell.PinToSmartFolders, Icon = MenuIcon ("PinGlyph") };
 			var remove = new MenuItem { Header = Localization.Shell.DeleteSavedSearch, Icon = MenuIcon ("Delete") };
 			SavedSearch[] searches;
@@ -179,7 +179,10 @@ namespace DoodleMail.Desktop {
 			try {
 				bool remote = target.Kind == Destination.UnifiedInbox || target.Account is { Provider: not MailHost.Pop3 };
 
-				FolderQuery.Parse (saved.Text, saved.Field, saved.Descending, saved.Filter, saved.Syntax, saved.Area.CanSearchRemote (remote), savedSearches);
+				var query = FolderQuery.Parse (saved.Text, saved.Field, saved.Descending, saved.Filter, saved.Syntax, saved.Area.CanSearchRemote (remote), savedSearches);
+
+				if (query.Natural != null && !SemanticModel.SearchEnabled)
+					throw new FormatException (Localization.Shell.EnableSemanticSearchInSettingsMailSearch);
 			} catch (FormatException ex) {
 				if (FolderTree.SelectedSmartFolder == saved)
 					LeaveSmartFolder ();

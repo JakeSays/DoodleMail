@@ -58,12 +58,10 @@ namespace DoodleMail.Desktop {
 
 		async Task<JsonObject> SearchAsync (AgentRequest request, AgentFolder[] folders, CancellationToken cancellationToken)
 		{
-			if (request.Semantic && !SemanticModel.SearchEnabled)
-				return AgentSession.Error ("Enable semantic search and install MiniLM in Doodle Mail before searching by meaning.");
+			var query = request.CreateSearchQuery ();
 
-			var query = request.Semantic ?
-				FolderQuery.ByMeaning (request.Query!, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail) :
-				FolderQuery.Parse (request.Query!, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail, false);
+			if (query.Natural != null && !SemanticModel.SearchEnabled)
+				return AgentSession.Error ("Enable semantic search and install MiniLM in Doodle Mail before searching by meaning.");
 
 			if (query.SearchesThreads)
 				return AgentSession.Error ("Thread filters are unavailable. Use get_conversation on a result instead.");

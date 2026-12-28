@@ -24,7 +24,7 @@ namespace DoodleMail.Desktop {
 			if (e.Property == TextBox.TextProperty)
 				UpdateSearchActivity ();
 
-			if (searchMode.Semantic || !SearchBox.IsFocused || searchSuggestionsPending)
+			if (searchMode.NaturalLanguage || !SearchBox.IsFocused || searchSuggestionsPending)
 				return;
 
 			if (e.Property == TextBox.TextProperty || e.Property == TextBox.CaretIndexProperty ||
@@ -178,7 +178,7 @@ namespace DoodleMail.Desktop {
 
 			searchSuggestionsPending = false;
 
-			if (searchMode.Semantic || !IsActive || !SearchBox.IsFocused || SearchBox.SelectionStart != SearchBox.SelectionEnd ||
+			if (searchMode.NaturalLanguage || !IsActive || !SearchBox.IsFocused || SearchBox.SelectionStart != SearchBox.SelectionEnd ||
 				SearchBox.Text is not { Length: > 0 } text) {
 				CloseSearchSuggestions ();
 				return;

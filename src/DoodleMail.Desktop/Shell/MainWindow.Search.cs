@@ -382,7 +382,7 @@ namespace DoodleMail.Desktop {
 
 		void OnSearchKey (object? sender, KeyEventArgs e)
 		{
-			if (searchMode.HandleKey (e) || !searchMode.Semantic && OnSearchSuggestionKey (e))
+			if (searchMode.HandleKey (e) || !searchMode.NaturalLanguage && OnSearchSuggestionKey (e))
 				return;
 
 			if (e.Key == Key.Enter)
@@ -532,8 +532,13 @@ namespace DoodleMail.Desktop {
 			}
 
 			try {
-				query = semantic ? FolderQuery.ByMeaning (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax, followUps: followUps) :
-					FolderQuery.Parse (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax, area.CanSearchRemote (CanSearchImap), savedSearches);
+				query = FolderQuery.FromInput (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax,
+					area.CanSearchRemote (CanSearchImap), semantic, savedSearches, followUps);
+				semantic = query.Natural != null;
+
+				if (semantic && !SemanticModel.SearchEnabled)
+					throw new FormatException (Localization.Shell.EnableSemanticSearchInSettingsMailSearch);
+
 				query = WithSearchIdentities (query);
 
 				if (!unified && area.Scope == SearchScope.CurrentFolder)

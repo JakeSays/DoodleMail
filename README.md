@@ -778,9 +778,12 @@ request you didn't initiate. Use **Disconnect all** under **Active connections**
 to end current grants, or turn access off to stop listening.
 
 The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
-`get_message`, `get_conversation` and `open_message`. Search uses the
-[Gmail-style keyword syntax](docs/search.md) or local semantic ranking. It
-returns up to 20 summaries; excerpts also require permission to read messages. Server-only
+`get_message`, `get_conversation` and `open_message`. Agents always use
+[Gmail-style filters](docs/search.md), regardless of the desktop preference.
+In the default mode, `from:pat is:unread semantic:"roof repairs"` filters
+cached mail before ranking it by meaning. `mode: "semantic"` also accepts
+natural-language descriptions. Search returns up to 20 summaries; excerpts
+also require permission to read messages. Server-only
 operators and thread filters aren't supported. Searches, conversation reads
 and read-only previews use cached mail only. An approved `get_message` call
 uses a result handle from the same connection. If the text isn't cached,
@@ -823,6 +826,11 @@ quoted phrases like `"leaky roof"` and operators like `subject:roof` default
 to keyword search. Click the magnifying glass or sparkle to choose **Auto**,
 **Semantic** or **Keyword**, or press **Ctrl+Shift+S** in the search box.
 A lock marks your choice until you clear the box or return to **Auto**.
+
+Use `semantic:vacation` to rank even a single word, or combine a topic
+with exact filters: `from:pat semantic:"travel arrangements"`. This works
+in both syntaxes, overrides the mode picker and can be saved as a bookmark.
+See the [search guide](docs/search.md) for examples and restrictions.
 
 The message list shows up to 20 closest matches in the selected scope.
 Matching words and phrases get a boost, but a message about replacing

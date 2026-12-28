@@ -62,6 +62,11 @@ namespace DoodleMail.Desktop {
 
 			var filter = saved.Filter == FolderFilter.Flagged ? FolderFilter.Flagged : FolderFilter.Unread;
 			var search = WithSearchIdentities (FolderQuery.Parse (saved.Text, MailSortField.Index, false, filter, saved.Syntax, remote: true, searches: savedSearches));
+
+			// Counting candidates would include messages that do not survive local ranking.
+			if (search.Natural != null)
+				return (0, false);
+
 			var folders = FolderTree.SearchFolders (target, saved.Area, search).ToArray ();
 			bool complete = saved.Area.Scope != SearchScope.AllAccounts || !FolderTree.UnlistedAccounts (notificationAccounts, search).Any ();
 			int unread = 0;

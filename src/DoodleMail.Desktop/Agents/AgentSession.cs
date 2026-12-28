@@ -25,6 +25,18 @@ namespace DoodleMail.Desktop {
 		string? Query, bool Semantic, bool Excerpts, int Limit)
 	{
 		/// <summary>
+		/// Builds a cached search using the agent's fixed Gmail syntax, independent of desktop preferences.
+		/// An explicit semantic: topic takes precedence over the prose mode flag.
+		/// </summary>
+		internal FolderQuery CreateSearchQuery ()
+		{
+			if (Query == null)
+				throw new InvalidOperationException ("A search request is required.");
+
+			return FolderQuery.FromInput (Query, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail, remote: false, byMeaning: Semantic);
+		}
+
+		/// <summary>
 		/// Validates the wire arguments independently of the MCP client's schema checks.
 		/// </summary>
 		internal static AgentRequest? Parse (string tool, JsonObject args)
