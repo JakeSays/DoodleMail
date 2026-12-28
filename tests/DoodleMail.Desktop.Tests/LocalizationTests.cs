@@ -63,6 +63,22 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Slackware's broken aliases must not hide the primary families or valid localized names.
+		/// </summary>
+		[Test]
+		public void FontChoicesExcludeEscapedAndMisdecodedBengaliAliases ()
+		{
+			var families = MailFontChoices.GetFamilies ([
+				"Ani", "\u00e0\u00a6\u2026\u00e0\u00a6\u00a8\u00e0\u00a6\u00bf  Dvf",
+				"Mitra Mono", @"\u09ae\u09bf\u09a4\u09cd\u09b0",
+				"Mukti Narrow", "\u00e0\u00a6\u00ae\u00e0\u00a7\u0081\u00e0\u00a6\u2022\u00e0\u00a7\u008d\u00e0\u00a6\u00a4\u00e0\u00a6\u00bf",
+				"Mukti Narrow", "মুক্তি  পাতনা", "さざなみゴシック", "À La Carte"
+			]);
+
+			Assert.That (families, Is.EquivalentTo (new[] { "Ani", "Mitra Mono", "Mukti Narrow", "মুক্তি  পাতনা", "さざなみゴシック", "À La Carte" }));
+		}
+
+		/// <summary>
 		/// Checks the integer categories used to select translated count forms.
 		/// </summary>
 		[TestCase ("pl", 22, "Few")]
