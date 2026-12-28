@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\AccountSignIn.Submission.cs" Link="AccountSignIn.Submission.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\GoogleOAuth.cs" Link="GoogleOAuth.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\IspDatabase.cs" Link="IspDatabase.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\PopDownload.cs" Link="PopDownload.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\AI\NaturalSearch.cs" Link="NaturalSearch.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\AI\SearchIntent.cs" Link="SearchIntent.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\AI\SemanticIndex.cs" Link="SemanticIndex.cs" />
@@ -48,7 +49,7 @@
     <Compile Include="..\..\src\DoodleMail.Desktop\Imap\ImapSearchCriteria.cs" Link="ImapSearchCriteria.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Imap\ImapSortCache.cs" Link="ImapSortCache.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Imap\ImapWatchRecovery.cs" Link="ImapWatchRecovery.cs" />
-    <Compile Include="..\..\src\DoodleMail.Desktop\Imap\InboxArrivalTracker.cs" Link="InboxArrivalTracker.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\Shell\InboxArrivalTracker.cs" Link="InboxArrivalTracker.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Imap\InboxUidWindow.cs" Link="InboxUidWindow.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Imap\MailboxPositions.cs" Link="MailboxPositions.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Imap\SummaryBackfill.cs" Link="SummaryBackfill.cs" />

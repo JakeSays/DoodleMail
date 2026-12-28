@@ -89,6 +89,7 @@ namespace DoodleMail.Desktop {
 		readonly Action applySenderPhotos;
 		readonly Action<bool> setLayout;
 		readonly AccountBook book;
+		readonly LocalStore archive;
 
 		readonly Dictionary<Guid, (MailSignature[] Saved, MailSignature[] Current)> accountSignatures = [];
 		string[] savedImageHosts = [];
@@ -118,13 +119,14 @@ namespace DoodleMail.Desktop {
 		/// Account changes run through the host callbacks so the settings list can reflect the resulting profiles.
 		/// </remarks>
 		/// <param name="book">Account book used to populate the initial list.</param>
+		/// <param name="archive">The host-owned local archive for POP3 rules and their destinations.</param>
 		/// <param name="below">Whether the reader starts below the list.</param>
 		/// <param name="setLayout">Applies the chosen reading pane position.</param>
 		/// <param name="applySenderPhotos">Refreshes sender photos after the permissions are saved.</param>
 		/// <param name="addAccount">Runs account setup with the dialog as owner.</param>
 		/// <param name="saveAccount">Saves profile and credential changes and returns the refreshed account list.</param>
 		/// <param name="deleteAccount">Removes a confirmed account and returns the resulting list.</param>
-		internal SettingsWindow (AccountBook book, bool below, Action<bool> setLayout, Action applySenderPhotos, Func<Window, Task<List<MailAccount>?>> addAccount,
+		internal SettingsWindow (AccountBook book, LocalStore archive, bool below, Action<bool> setLayout, Action applySenderPhotos, Func<Window, Task<List<MailAccount>?>> addAccount,
 			Func<MailAccount, byte[]?, byte[]?, bool, Task<List<MailAccount>>> saveAccount, Func<Window, MailAccount, Task<List<MailAccount>>> deleteAccount)
 		{
 			InitializeComponent ();
@@ -150,6 +152,8 @@ namespace DoodleMail.Desktop {
 				new SearchEntry (Localization.Settings.SearchKeepUnreadInFilter, Localization.Settings.KeywordsKeepUnreadInFilter, MailTab, KeepUnreadInFilter),
 				new SearchEntry (Localization.Settings.SearchAskReceipt, Localization.Settings.KeywordsAskReceipt, MailTab, AskReceipt),
 				new SearchEntry (Localization.Settings.SearchActionConfirmations, Localization.Settings.KeywordsActionConfirmations, MailTab, ActionConfirmations),
+				new SearchEntry (Localization.Rules.SearchPath, Localization.Rules.Keywords, MailTab, RuleScope),
+				new SearchEntry (Localization.Rules.JunkPath, Localization.Rules.JunkKeywords, MailTab, JunkAccount),
 				new SearchEntry (Localization.Settings.SearchEncryptByDefault, Localization.Settings.KeywordsEncryptByDefault, MailTab, EncryptByDefault),
 				new SearchEntry (Localization.Settings.SearchSignByDefault, Localization.Settings.KeywordsSignByDefault, MailTab, SignByDefault),
 				new SearchEntry (Localization.Settings.SearchOpenDigitalIdImport, Localization.Settings.KeywordsOpenDigitalIdImport, MailTab, OpenDigitalIdImport),
@@ -227,6 +231,10 @@ namespace DoodleMail.Desktop {
 			Servers.SmtpHost.TextChanged += OnOutgoingIdentityChanged;
 			Servers.SmtpUser.TextChanged += OnOutgoingIdentityChanged;
 			this.book = book;
+			this.archive = archive;
+			RulesNav.IsCheckedChanged += (_, _) => LoadRulesPage ();
+			JunkNav.IsCheckedChanged += (_, _) => LoadJunkPage ();
+			RuleList.AddHandler (KeyDownEvent, OnRuleKey, RoutingStrategies.Tunnel);
 			Closed += (_, _) => {
 				senderRefresh?.Cancel ();
 				modelDownload?.Cancel ();
@@ -352,7 +360,7 @@ namespace DoodleMail.Desktop {
 			return [
 				YourAccounts, SignaturesNav, LanguageNav, AppearanceNav, NotificationsNav, AccessibilityNav, AboutNav,
 				MessageListNav, ReadingPaneNav, FolderPaneNav, ComposeNav, AttachmentsNav, CustomizeActionsNav, MessageHandlingNav,
-				MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
+				RulesNav, JunkNav, MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
 			];
 		}
 
@@ -484,6 +492,10 @@ namespace DoodleMail.Desktop {
 					page = OpenPgpKeysNav;
 				else if (entry.Target == ImmediateRead || entry.Target == KeepUnreadInFilter || entry.Target == AskReceipt || entry.Target == ActionConfirmations)
 					page = MessageHandlingNav;
+				else if (entry.Target == RuleScope)
+					page = RulesNav;
+				else if (entry.Target == JunkAccount)
+					page = JunkNav;
 				else if (entry.Target == AlwaysShowBcc || entry.Target == AlwaysShowFrom || entry.Target == HtmlFormat ||
 					entry.Target == ComposeFamily || entry.Target == HtmlPasteChoice || entry.Target == CommaRecipientSeparator || entry.Target == UndoSendDelay)
 					page = ComposeNav;
@@ -1644,6 +1656,8 @@ namespace DoodleMail.Desktop {
 			SignatureAccount.IsEnabled = rows.Length > 1;
 			SignatureAccount.SelectionChanged += OnSignatureAccountChanged;
 			LoadSignatures ();
+			LoadRulesPage ();
+			LoadJunkPage ();
 		}
 
 		async void OnAddAccount (object? sender, RoutedEventArgs e)
@@ -1735,8 +1749,10 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			EditError.Text = "";
+			EditError.Text = string.Empty;
 			FilingSection.IsVisible = account.Provider != MailHost.Pop3;
+			AutoDownloadPop.IsVisible = account.Provider == MailHost.Pop3;
+			AutoDownloadPop.IsChecked = account.AutoDownloadPop;
 
 			if (FilingSection.IsVisible)
 				LoadFilingFolders (account);
@@ -1762,7 +1778,7 @@ namespace DoodleMail.Desktop {
 			DefaultSender.ItemsSource = choices;
 			DefaultSender.SelectedItem = choices.FirstOrDefault (item => preferred != null &&
 				preferred.Equals (item.Tag as string, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
-			SenderStatus.Text = providerDefault.IsProviderManaged ? "" : Localization.Settings.ChooseRefreshToRetrieveYourSendingIdentities;
+			SenderStatus.Text = providerDefault.IsProviderManaged ? string.Empty : Localization.Settings.ChooseRefreshToRetrieveYourSendingIdentities;
 		}
 
 		void OnManageSenders (object? sender, RoutedEventArgs e)
@@ -1813,7 +1829,7 @@ namespace DoodleMail.Desktop {
 				var choices = MailDiscovery.CachedFolders (account);
 
 				FilingFolders.LoadAccount (account, choices);
-				EditError.Text = choices.Names.Length == 0 ? Localization.Settings.NoFoldersHaveBeenSyncedReconnectToThis : "";
+				EditError.Text = choices.Names.Length == 0 ? Localization.Settings.NoFoldersHaveBeenSyncedReconnectToThis : string.Empty;
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or
 				InvalidOperationException or JsonException) {
 				FilingSection.IsVisible = false;
@@ -1829,7 +1845,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			ManageActions.IsEnabled = false;
-			EditError.Text = "";
+			EditError.Text = string.Empty;
 			DeleteStatus.Text = Localization.Settings.CheckingForUnsyncedChanges;
 			DeleteStatus.IsVisible = true;
 
@@ -1874,7 +1890,7 @@ namespace DoodleMail.Desktop {
 			if (!smtpPrefilled || ManagePage.DataContext is not AccountRow { Account.Smtp: { } smtp })
 				return;
 
-			if (StringComparer.OrdinalIgnoreCase.Equals (smtp.Host, (Servers.SmtpHost.Text ?? "").Trim ()) && smtp.Username == (Servers.SmtpUser.Text ?? "").Trim ())
+			if (StringComparer.OrdinalIgnoreCase.Equals (smtp.Host, (Servers.SmtpHost.Text ?? string.Empty).Trim ()) && smtp.Username == (Servers.SmtpUser.Text ?? string.Empty).Trim ())
 				return;
 
 			Servers.SmtpPassword.Clear ();
@@ -1911,14 +1927,18 @@ namespace DoodleMail.Desktop {
 			var account = row.Account;
 			var updated = FilingSection.IsVisible && FilingFolders.HasChanges ? FilingFolders.Apply (account) : account;
 
-			updated = updated with { Description = (AccountDescription.Text ?? "").Trim () };
+			updated = updated with { Description = (AccountDescription.Text ?? string.Empty).Trim () };
+
+			if (account.Provider == MailHost.Pop3)
+				updated = updated with { AutoDownloadPop = AutoDownloadPop.IsChecked == true };
 
 			if (account.Provider is MailHost.Other or MailHost.Pop3)
-				updated = updated with { DisplayName = (SenderName.Text ?? "").Trim () };
+				updated = updated with { DisplayName = (SenderName.Text ?? string.Empty).Trim () };
 			else if (account.Provider is MailHost.Gmail or MailHost.Microsoft365)
 				updated = updated with { PreferredSender = (DefaultSender.SelectedItem as ComboBoxItem)?.Tag as string };
 
-			string password = "", outgoing = "";
+			string password = string.Empty;
+			string outgoing = string.Empty;
 			bool clear = false;
 
 			if (account.Provider != MailHost.Gmail) {
@@ -1938,7 +1958,7 @@ namespace DoodleMail.Desktop {
 						Localization.Settings.UnencryptedConnection, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
-				updated = updated with { Port = int.Parse (Servers.IncomingPort.Text ?? ""), Security = security, Smtp = smtp };
+				updated = updated with { Port = int.Parse (Servers.IncomingPort.Text ?? string.Empty), Security = security, Smtp = smtp };
 				password = Servers.IncomingPassword.Password;
 				outgoing = Servers.SmtpPassword.Password;
 				clear = outgoing.Length == 0;

@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="JunkTitle" xml:space="preserve">
+    <value>Junk email</value>
+  </data>
+  <data name="JunkPath" xml:space="preserve">
+    <value>Mail &gt; Junk email</value>
+  </data>
+  <data name="JunkKeywords" xml:space="preserve">
+    <value>junk spam Bayesian filter trusted blocked senders POP3 training</value>
+  </data>
+  <data name="JunkTraining" xml:space="preserve">
+    <value>To train the filter, select local messages and choose Report junk or Not junk from the message menu. Start with at least three examples of each. All POP3 accounts share this training on this device. Moving messages between folders does not train the filter.</value>
+  </data>
+  <data name="TrainingCounts" xml:space="preserve">
+    <value>Training examples: {0:N0} junk, {1:N0} not junk</value>
+  </data>
+  <data name="EnableJunk" xml:space="preserve">
+    <value>Filter new mail for this POP3 account</value>
+  </data>
+  <data name="JunkPolicy" xml:space="preserve">
+    <value>Mail from blocked senders and high-confidence junk go to Junk Mail without alerts. Trusted senders bypass the filter. No messages are permanently deleted.</value>
+  </data>
+  <data name="RunRulesOnJunk" xml:space="preserve">
+    <value>Run rules on junk, allowing rules to change the destination</value>
+  </data>
+  <data name="SenderHint" xml:space="preserve">
+    <value>Enter one email address per line. The filter compares the From address, which can be forged. Save before switching accounts.</value>
+  </data>
+  <data name="TrustedSenders" xml:space="preserve">
+    <value>Trusted senders</value>
+  </data>
+  <data name="BlockedSenders" xml:space="preserve">
+    <value>Blocked senders</value>
+  </data>
+  <data name="JunkSaved" xml:space="preserve">
+    <value>Junk email settings saved.</value>
+  </data>
+  <data name="JunkSaveError" xml:space="preserve">
+    <value>Could not save junk email settings: {0}</value>
+  </data>
+  <data name="JunkLoadError" xml:space="preserve">
+    <value>Could not load junk email settings: {0}</value>
+  </data>
+  <data name="InvalidSenders" xml:space="preserve">
+    <value>Enter one email address per line, without a display name. An address cannot be both trusted and blocked.</value>
+  </data>
+  <data name="NotJunk" xml:space="preserve">
+    <value>Not junk</value>
+  </data>
+  <data name="ReportAllNotJunk" xml:space="preserve">
+    <value>Train the filter on all {0:N0} messages as not junk? Messages in Junk Mail will move to Inbox.</value>
+  </data>
+  <data name="NotJunkTip" xml:space="preserve">
+    <value>Train the filter and return messages in Junk Mail to Inbox</value>
+  </data>
+  <data name="Classification" xml:space="preserve">
+    <value>Junk classification</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Probability" xml:space="preserve">
+    <value>Junk probability (%)</value>
+  </data>
+  <data name="LogVerdict" xml:space="preserve">
+    <value>Junk filter: {0}</value>
+  </data>
+  <data name="LogProbability" xml:space="preserve">
+    <value>Junk filter: {0} (junk probability: {1:P1})</value>
+  </data>
+  <data name="SearchPath" xml:space="preserve">
+    <value>Mail &gt; Rules</value>
+  </data>
+  <data name="Keywords" xml:space="preserve">
+    <value>rules filters POP3 incoming mail move copy flag run manually activity log</value>
+  </data>
+  <data name="Introduction" xml:space="preserve">
+    <value>Rules run from top to bottom on downloaded POP3 mail. Changes are saved immediately. To apply rules to existing mail, choose Run now.</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>No rules for this account. Add a rule to organize incoming mail.</value>
+  </data>
+  <data name="NoAccounts" xml:space="preserve">
+    <value>Add a POP3 account to download mail and apply rules automatically.</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Receiving account</value>
+  </data>
+  <data name="AllAccounts" xml:space="preserve">
+    <value>All POP3 accounts</value>
+  </data>
+  <data name="MissingAccount" xml:space="preserve">
+    <value>Choose an available POP3 account.</value>
+  </data>
+  <data name="MissingContact" xml:space="preserve">
+    <value>Choose an available address book, list or category.</value>
+  </data>
+  <data name="MissingFolder" xml:space="preserve">
+    <value>Missing folder (ID {0})</value>
+  </data>
+  <data name="ReplaceMissing" xml:space="preserve">
+    <value>A destination no longer exists. Choose another folder or remove the action.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add rule</value>
+  </data>
+  <data name="CreateFromMessage" xml:space="preserve">
+    <value>Create rule…</value>
+  </data>
+  <data name="CreateFromSearch" xml:space="preserve">
+    <value>Create rule from search…</value>
+  </data>
+  <data name="UnsupportedSearch" xml:space="preserve">
+    <value>Remove or replace these search criteria before creating a rule: {0}</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Rules apply to the selected POP3 accounts, not just the searched folders. Address conditions match email addresses, not display names.</value>
+  </data>
+  <data name="CreateError" xml:space="preserve">
+    <value>Could not create rule</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Rule saved. Manage it in Settings &gt; Mail &gt; Rules.</value>
+  </data>
+  <data name="SetFirstCondition" xml:space="preserve">
+    <value>Set first condition from message</value>
+  </data>
+  <data name="ListRule" xml:space="preserve">
+    <value>Mailing list: {0}</value>
+  </data>
+  <data name="FromRule" xml:space="preserve">
+    <value>From: {0}</value>
+  </data>
+  <data name="FromDomainRule" xml:space="preserve">
+    <value>From domain: {0}</value>
+  </data>
+  <data name="SenderRule" xml:space="preserve">
+    <value>Sender: {0}</value>
+  </data>
+  <data name="SenderDomainRule" xml:space="preserve">
+    <value>Sender domain: {0}</value>
+  </data>
+  <data name="RecipientRule" xml:space="preserve">
+    <value>To or Cc: {0}</value>
+  </data>
+  <data name="SubjectRule" xml:space="preserve">
+    <value>Subject contains: {0}</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit rule</value>
+  </data>
+  <data name="Duplicate" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="CopyName" xml:space="preserve">
+    <value>Copy of {0}</value>
+  </data>
+  <data name="ConfirmDelete" xml:space="preserve">
+    <value>Delete the rule "{0}"?</value>
+  </data>
+  <data name="RunNow" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="RunSelection" xml:space="preserve">
+    <value>Run rules…</value>
+  </data>
+  <data name="SelectionHint" xml:space="preserve">
+    <value>Only the selected messages with a recorded POP3 account are checked. Review the matches and deselect any you want to leave unchanged.</value>
+  </data>
+  <data name="NoSelectedMail" xml:space="preserve">
+    <value>None of the selected messages have a recorded POP3 account in this folder. Imported and older messages without an account are skipped.</value>
+  </data>
+  <data name="ViewLog" xml:space="preserve">
+    <value>View log</value>
+  </data>
+  <data name="WhyMoved" xml:space="preserve">
+    <value>Why was this message moved?</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>Rule activity</value>
+  </data>
+  <data name="LogHint" xml:space="preserve">
+    <value>The local log keeps the latest 500 rule decisions across all accounts. Rules and folders are shown with their current names.</value>
+  </data>
+  <data name="LoadingLog" xml:space="preserve">
+    <value>Loading rule activity…</value>
+  </data>
+  <data name="EmptyLog" xml:space="preserve">
+    <value>No recent rule activity for the selected accounts.</value>
+  </data>
+  <data name="NoMessageActivity" xml:space="preserve">
+    <value>No recent rule activity was recorded for this message. The log does not track moves outside of rules.</value>
+  </data>
+  <data name="LogError" xml:space="preserve">
+    <value>Could not load rule activity: {0}</value>
+  </data>
+  <data name="LogDetails" xml:space="preserve">
+    <value>{0:G} · {1} · {2} · Source: {3}</value>
+  </data>
+  <data name="LogDelivery" xml:space="preserve">
+    <value>Delivery</value>
+  </data>
+  <data name="LogManual" xml:space="preserve">
+    <value>Manual run</value>
+  </data>
+  <data name="RemovedAccount" xml:space="preserve">
+    <value>Removed account</value>
+  </data>
+  <data name="RemovedRule" xml:space="preserve">
+    <value>Removed rule ({0})</value>
+  </data>
+  <data name="MatchedRules" xml:space="preserve">
+    <value>Matched rules: {0}</value>
+  </data>
+  <data name="FilterFailed" xml:space="preserve">
+    <value>Filtering failed.</value>
+  </data>
+  <data name="InboxFallback" xml:space="preserve">
+    <value>Delivered unread to Inbox without applying rules.</value>
+  </data>
+  <data name="ReorderHint" xml:space="preserve">
+    <value>Drag to reorder or use Alt with Up, Down, Home or End.</value>
+  </data>
+  <data name="Top" xml:space="preserve">
+    <value>Move to top</value>
+  </data>
+  <data name="Up" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="Down" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="Bottom" xml:space="preserve">
+    <value>Move to bottom</value>
+  </data>
+  <data name="LoadError" xml:space="preserve">
+    <value>Could not load rules: {0}</value>
+  </data>
+  <data name="SaveError" xml:space="preserve">
+    <value>Could not save rules: {0}</value>
+  </data>
+  <data name="ScopeAndTriggers" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Delivery" xml:space="preserve">
+    <value>Receiving new mail</value>
+  </data>
+  <data name="Manual" xml:space="preserve">
+    <value>Run manually</value>
+  </data>
+  <data name="Both" xml:space="preserve">
+    <value>Receiving new mail and manual runs</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Rule name</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Conditions" xml:space="preserve">
+    <value>Apply this rule when</value>
+  </data>
+  <data name="Except" xml:space="preserve">
+    <value>Except when</value>
+  </data>
+  <data name="MatchAll" xml:space="preserve">
+    <value>Match all</value>
+  </data>
+  <data name="MatchAny" xml:space="preserve">
+    <value>Match any</value>
+  </data>
+  <data name="AllMessages" xml:space="preserve">
+    <value>Match all messages</value>
+  </data>
+  <data name="Not" xml:space="preserve">
+    <value>Not</value>
+  </data>
+  <data name="RemoveGroup" xml:space="preserve">
+    <value>Remove group</value>
+  </data>
+  <data name="RemoveCondition" xml:space="preserve">
+    <value>Remove condition</value>
+  </data>
+  <data name="EmptyGroup" xml:space="preserve">
+    <value>Add a condition or remove the empty group.</value>
+  </data>
+  <data name="Field" xml:space="preserve">
+    <value>Condition field</value>
+  </data>
+  <data name="Sender" xml:space="preserve">
+    <value>Sender</value>
+  </data>
+  <data name="ReplyTo" xml:space="preserve">
+    <value>Reply-To</value>
+  </data>
+  <data name="Cc" xml:space="preserve">
+    <value>Cc</value>
+  </data>
+  <data name="ToOrCc" xml:space="preserve">
+    <value>To or Cc</value>
+  </data>
+  <data name="AddressedToMe" xml:space="preserve">
+    <value>My address in To or Cc</value>
+  </data>
+  <data name="Body" xml:space="preserve">
+    <value>Body</value>
+  </data>
+  <data name="SubjectOrBody" xml:space="preserve">
+    <value>Subject or body</value>
+  </data>
+  <data name="Header" xml:space="preserve">
+    <value>Message header</value>
+  </data>
+  <data name="HeaderName" xml:space="preserve">
+    <value>Header name</value>
+  </data>
+  <data name="EnterHeader" xml:space="preserve">
+    <value>Enter a header name.</value>
+  </data>
+  <data name="ListId" xml:space="preserve">
+    <value>Mailing list (List-Id)</value>
+  </data>
+  <data name="AttachmentName" xml:space="preserve">
+    <value>Attachment name</value>
+  </data>
+  <data name="Extension" xml:space="preserve">
+    <value>Attachment extension</value>
+  </data>
+  <data name="MimeType" xml:space="preserve">
+    <value>MIME type</value>
+  </data>
+  <data name="Signed" xml:space="preserve">
+    <value>Declared signed</value>
+  </data>
+  <data name="Encrypted" xml:space="preserve">
+    <value>Declared encrypted</value>
+  </data>
+  <data name="Size" xml:space="preserve">
+    <value>Size in bytes</value>
+  </data>
+  <data name="Age" xml:space="preserve">
+    <value>Age in days</value>
+  </data>
+  <data name="Minimum" xml:space="preserve">
+    <value>At least</value>
+  </data>
+  <data name="Maximum" xml:space="preserve">
+    <value>At most</value>
+  </data>
+  <data name="SentDate" xml:space="preserve">
+    <value>Date sent</value>
+  </data>
+  <data name="ReceivedDate" xml:space="preserve">
+    <value>Date received</value>
+  </data>
+  <data name="OnOrAfter" xml:space="preserve">
+    <value>On or after</value>
+  </data>
+  <data name="OnOrBefore" xml:space="preserve">
+    <value>On or before</value>
+  </data>
+  <data name="Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="Read" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="Answered" xml:space="preserve">
+    <value>Answered</value>
+  </data>
+  <data name="Contact" xml:space="preserve">
+    <value>From a contact in</value>
+  </data>
+  <data name="Category" xml:space="preserve">
+    <value>{0} · Category: {1}</value>
+  </data>
+  <data name="ContactList" xml:space="preserve">
+    <value>{0} · List: {1}</value>
+  </data>
+  <data name="Comparison" xml:space="preserve">
+    <value>Comparison</value>
+  </data>
+  <data name="Value" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="Is" xml:space="preserve">
+    <value>is</value>
+  </data>
+  <data name="Contains" xml:space="preserve">
+    <value>contains</value>
+  </data>
+  <data name="DomainIs" xml:space="preserve">
+    <value>domain is</value>
+  </data>
+  <data name="StartsWith" xml:space="preserve">
+    <value>starts with</value>
+  </data>
+  <data name="EndsWith" xml:space="preserve">
+    <value>ends with</value>
+  </data>
+  <data name="Wildcard" xml:space="preserve">
+    <value>matches wildcard</value>
+  </data>
+  <data name="Regex" xml:space="preserve">
+    <value>matches regular expression</value>
+  </data>
+  <data name="Exists" xml:space="preserve">
+    <value>exists</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Move to</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy to</value>
+  </data>
+  <data name="MoveTo" xml:space="preserve">
+    <value>Move to {0}</value>
+  </data>
+  <data name="CopyTo" xml:space="preserve">
+    <value>Copy to {0}</value>
+  </data>
+  <data name="AddCopy" xml:space="preserve">
+    <value>Add copy destination</value>
+  </data>
+  <data name="RemoveCopy" xml:space="preserve">
+    <value>Remove copy destination</value>
+  </data>
+  <data name="ReadState" xml:space="preserve">
+    <value>Read status</value>
+  </data>
+  <data name="FollowUp" xml:space="preserve">
+    <value>Follow-up flag</value>
+  </data>
+  <data name="NoChange" xml:space="preserve">
+    <value>No change</value>
+  </data>
+  <data name="Suppress" xml:space="preserve">
+    <value>Suppress new mail notifications</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Stop processing more rules</value>
+  </data>
+  <data name="Test" xml:space="preserve">
+    <value>Test rule</value>
+  </data>
+  <data name="InvalidRule" xml:space="preserve">
+    <value>Check this rule: {0}</value>
+  </data>
+  <data name="EnterName" xml:space="preserve">
+    <value>Enter a rule name.</value>
+  </data>
+  <data name="SelectTrigger" xml:space="preserve">
+    <value>Choose when to run this rule.</value>
+  </data>
+  <data name="SelectAction" xml:space="preserve">
+    <value>Choose at least one action.</value>
+  </data>
+  <data name="TestHint" xml:space="preserve">
+    <value>Test this rule by itself on downloaded POP3 mail. No messages will change.</value>
+  </data>
+  <data name="RunHint" xml:space="preserve">
+    <value>Preview enabled manual rules on downloaded POP3 mail. Select the matches to change, then choose Apply selected.</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Local folder</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Previewing" xml:space="preserve">
+    <value>Checking messages...</value>
+  </data>
+  <data name="Applying" xml:space="preserve">
+    <value>Applying rules...</value>
+  </data>
+  <data name="Matches" xml:space="preserve">
+    <value>Matching messages</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Select all matches</value>
+  </data>
+  <data name="ApplySelected" xml:space="preserve">
+    <value>Apply selected</value>
+  </data>
+  <data name="OpenMessage" xml:space="preserve">
+    <value>View message</value>
+  </data>
+  <data name="UnavailableBody" xml:space="preserve">
+    <value>No message text is available.</value>
+  </data>
+  <data name="RunError" xml:space="preserve">
+    <value>Could not run rules: {0}</value>
+  </data>
+  <data name="PreviewError" xml:space="preserve">
+    <value>Could not preview messages: {0}</value>
+  </data>
+</root>

@@ -115,6 +115,7 @@
     </StackPanel>
     <StackPanel x:Name="ServerPage" IsVisible="False">
       <local:ServerSettingsForm x:Name="Servers"/>
+      <CheckBox x:Name="AutoDownloadPop" IsVisible="False" IsChecked="True" Content="{x:Static loc:Settings.AutoDownloadPop}"/>
     </StackPanel>
     <StackPanel>
       <CheckBox x:Name="EditFolders" IsVisible="False" Content="{x:Static loc:Accounts.ReviewSentDraftsAndArchiveFolders}"/>

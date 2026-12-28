@@ -66,7 +66,7 @@
     <value>Doodle Mail will look up the mail servers for your address.</value>
   </data>
   <data name="DownloadNewMessagesToLocalInboxLeaveOriginals" xml:space="preserve">
-    <value>Download new messages to Local Inbox (leave originals on server)</value>
+    <value>Download new messages now (leave originals on server)</value>
   </data>
   <data name="Drafts" xml:space="preserve">
     <value>_Drafts</value>

@@ -191,6 +191,22 @@
   <Style Selector="Button.ForwardAction PathIcon.MailActionGlyph">
     <Setter Property="Foreground" Value="{DynamicResource ForwardIconBrush}"/>
   </Style>
+  <Style Selector=".condition-builder Button.MailAction">
+    <Setter Property="Theme" Value="{DynamicResource EditorToolbarButton}"/>
+    <Style Selector="^ PathIcon.MailActionGlyph">
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+    </Style>
+    <Style Selector="^.add-condition">
+      <Setter Property="Tag">
+        <StreamGeometry>M7.25,1 H8.75 V7.25 H15 V8.75 H8.75 V15 H7.25 V8.75 H1 V7.25 H7.25 Z</StreamGeometry>
+      </Setter>
+    </Style>
+    <Style Selector="^.add-group">
+      <Setter Property="Tag">
+        <StreamGeometry>M0,0 H12 V2 H1.5 V10 H0 Z M3,3.5 H15 V8 H13.5 V5 H4.5 V12 H8 V13.5 H3 Z M11.75,9 H13.25 V11.75 H16 V13.25 H13.25 V16 H11.75 V13.25 H9 V11.75 H11.75 Z</StreamGeometry>
+      </Setter>
+    </Style>
+  </Style>
   <!-- Rounded strip behind toolbars. -->
   <Style Selector="Border.EditorToolbarSurface">
     <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>

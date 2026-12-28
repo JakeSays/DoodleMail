@@ -533,6 +533,7 @@ namespace DoodleMail.Storage.Tests {
 					cmd.ExecuteNonQuery ();
 					File.Delete (cachePath);
 					cmd.CommandText = """
+						ALTER TABLE options DROP COLUMN auto_download_pop;
 						ALTER TABLE profiles DROP COLUMN sort_order;
 						DROP TABLE sending_identities;
 						ALTER TABLE sender_names DROP COLUMN preferred_sender;
@@ -955,7 +956,7 @@ namespace DoodleMail.Storage.Tests {
 					db.Open ();
 					using var cmd = db.CreateCommand ();
 
-					cmd.CommandText = "ALTER TABLE profiles DROP COLUMN sort_order; PRAGMA user_version=7;";
+					cmd.CommandText = "ALTER TABLE options DROP COLUMN auto_download_pop; ALTER TABLE profiles DROP COLUMN sort_order; PRAGMA user_version=7;";
 					cmd.ExecuteNonQuery ();
 				}
 
@@ -1025,6 +1026,7 @@ namespace DoodleMail.Storage.Tests {
 					using var cmd = db.CreateCommand ();
 
 					cmd.CommandText = """
+						ALTER TABLE options DROP COLUMN auto_download_pop;
 						ALTER TABLE profiles DROP COLUMN sort_order;
 						DROP TABLE sending_identities;
 						ALTER TABLE sender_names DROP COLUMN preferred_sender;
@@ -1076,7 +1078,7 @@ namespace DoodleMail.Storage.Tests {
 					db.Open ();
 					using var cmd = db.CreateCommand ();
 					cmd.CommandText = "PRAGMA user_version";
-					Assert.That (cmd.ExecuteScalar (), Is.EqualTo (8));
+					Assert.That (cmd.ExecuteScalar (), Is.EqualTo (9));
 				}
 
 				var accounts = book.List ();
@@ -1112,6 +1114,7 @@ namespace DoodleMail.Storage.Tests {
 					db.Open ();
 					using var cmd = db.CreateCommand ();
 					cmd.CommandText = """
+						ALTER TABLE options DROP COLUMN auto_download_pop;
 						ALTER TABLE profiles DROP COLUMN sort_order;
 						DROP TABLE sending_identities;
 						ALTER TABLE sender_names DROP COLUMN preferred_sender;

@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<Window x:Class="DoodleMail.Desktop.RuleLogWindow" x:ClassModifier="internal"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:local="clr-namespace:DoodleMail.Desktop"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="760" Height="540" MinWidth="440" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="18" RowSpacing="10">
+    <TextBlock Text="{x:Static loc:Rules.LogHint}" TextWrapping="Wrap"/>
+    <TextBlock Grid.Row="1" x:Name="Status" Text="{x:Static loc:Rules.LoadingLog}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <ListBox Grid.Row="2" x:Name="Entries" IsVisible="False" AutomationProperties.Name="{x:Static loc:Rules.Activity}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:RuleLogWindow+ActivityRow">
+          <StackPanel Margin="0,4" Spacing="3">
+            <TextBlock Text="{Binding Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Details}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Rules}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Result}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Button Grid.Row="3" HorizontalAlignment="Right" Content="{x:Static loc:Common.Close}" IsCancel="True" Click="OnClose"/>
+  </Grid>
+</Window>

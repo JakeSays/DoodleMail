@@ -51,6 +51,16 @@ namespace DoodleMail.Desktop {
 		internal MailAccount? Connected { get; private set; }
 
 		/// <summary>
+		/// Gets the on-demand retrieval, including messages filed before a canceled reconnect.
+		/// </summary>
+		internal PopDownload? Download { get; private set; }
+
+		/// <summary>
+		/// Gets the pending reconnect so the owner can wait for a canceled download to release the archive.
+		/// </summary>
+		internal Task Reconnect { get; private set; } = Task.CompletedTask;
+
+		/// <summary>
 		/// Gets the mailbox count reported during sign-in.
 		/// </summary>
 		/// <remarks>
@@ -121,7 +131,8 @@ namespace DoodleMail.Desktop {
 			Info.Text = Localization.Accounts.ConnectingSecurely;
 
 			try {
-				await ConnectAccountAsync (existing, "");
+				Reconnect = ConnectAccountAsync (existing, string.Empty);
+				await Reconnect;
 			} finally {
 				Connect.IsEnabled = true;
 			}
@@ -132,15 +143,16 @@ namespace DoodleMail.Desktop {
 			e.Handled = true;
 
 			if ((sender as Control)?.Tag is string url && !DesktopLauncher.Open (url))
-				await MessageBox.ShowAsync (this, Localization.Accounts.CannotOpenTheHelpPageInAWeb, Title ?? "", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, Localization.Accounts.CannotOpenTheHelpPageInAWeb, Title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		async Task ConnectAccountAsync (MailAccount account, string password)
 		{
 			try {
+				Download = existing?.Provider == MailHost.Pop3 && DownloadPop.IsChecked == true ? new PopDownload (archive) : null;
 				(Connected, MessageCount, InboxPage) = await AccountSignIn.ConnectAsync (book, account, password, existing != null,
 					!account.FoldersConfigured || EditFolders.IsChecked == true ? ChooseFolders : null,
-					existing?.Provider == MailHost.Pop3 && DownloadPop.IsChecked == true ? archive : null, stop.Token, connection: ReaderConnection);
+					Download, stop.Token, connection: ReaderConnection);
 
 				if (IsVisible)
 					Close (true);

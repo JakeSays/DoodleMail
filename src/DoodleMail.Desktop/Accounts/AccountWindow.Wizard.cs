@@ -113,6 +113,7 @@ namespace DoodleMail.Desktop {
 			IdentityDetails.IsVisible = next == SetupPage.Identity;
 			ServerPage.IsVisible = next is SetupPage.Incoming or SetupPage.Outgoing;
 			Servers.IncomingSection.IsVisible = next == SetupPage.Incoming;
+			AutoDownloadPop.IsVisible = next == SetupPage.Incoming && Protocol.SelectedIndex == 1;
 			Servers.OutgoingSection.IsVisible = next == SetupPage.Outgoing;
 			Back.IsVisible = next != SetupPage.Address;
 			Continue.IsVisible = next != SetupPage.Provider;
@@ -316,6 +317,7 @@ namespace DoodleMail.Desktop {
 		{
 			var account = new MailAccount (Guid.NewGuid (), Protocol.SelectedIndex == 1 ? MailHost.Pop3 : MailHost.Other,
 				(Servers.IncomingUser.Text ?? string.Empty).Trim (), (Servers.IncomingHost.Text ?? string.Empty).Trim (), int.Parse (Servers.IncomingPort.Text ?? string.Empty)) {
+				AutoDownloadPop = Protocol.SelectedIndex == 1 && AutoDownloadPop.IsChecked == true,
 				EmailAddress = (Email.Text ?? string.Empty).Trim (),
 				Description = (AccountDescription.Text ?? string.Empty).Trim (),
 				DisplayName = (SenderName.Text ?? string.Empty).Trim (),

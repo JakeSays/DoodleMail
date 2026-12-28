@@ -5,24 +5,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:DoodleMail.Desktop"
         Title="{x:Static loc:Folders.SearchOptions}" Width="680" MinWidth="520" Height="716" MinHeight="420" Icon="/Assets/Icons/DoodleMail.ico"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Classes="condition-builder">
   <Window.Styles>
-    <Style Selector="Button.MailAction">
-      <Setter Property="Theme" Value="{StaticResource EditorToolbarButton}"/>
-      <Style Selector="^ PathIcon.MailActionGlyph">
-        <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
-      </Style>
-    </Style>
-    <Style Selector="Button.add-condition">
-      <Setter Property="Tag">
-        <StreamGeometry>M7.25,1 H8.75 V7.25 H15 V8.75 H8.75 V15 H7.25 V8.75 H1 V7.25 H7.25 Z</StreamGeometry>
-      </Setter>
-    </Style>
-    <Style Selector="Button.add-group">
-      <Setter Property="Tag">
-        <StreamGeometry>M0,0 H12 V2 H1.5 V10 H0 Z M3,3.5 H15 V8 H13.5 V5 H4.5 V12 H8 V13.5 H3 Z M11.75,9 H13.25 V11.75 H16 V13.25 H13.25 V16 H11.75 V13.25 H9 V11.75 H11.75 Z</StreamGeometry>
-      </Setter>
-    </Style>
     <Style Selector="Button#EditQuery.MailAction">
       <Setter Property="Content" Value="{x:Static loc:Folders.EditAsText}"/>
       <Setter Property="AutomationProperties.Name" Value="{x:Static loc:Folders.EditAsTextLabel}"/>
@@ -67,11 +51,15 @@
                ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{x:Static loc:Folders.SearchQueryPreview}"/>
       <TextBlock x:Name="ErrorText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
       <DockPanel>
-        <Button x:Name="SaveSearchButton" Classes="MailAction" Tag="{StaticResource Save}" Content="{x:Static loc:Folders.SaveSearchLabel}" Click="OnSaveSearch"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button IsCancel="True" Padding="12,4" Margin="4" Content="{x:Static loc:Common.CancelAccessKey}" Click="OnCancel"/>
           <Button x:Name="SearchButton" IsDefault="True" Padding="12,4" Margin="4" Content="{x:Static loc:Folders.Search}" Click="OnSearch" Theme="{StaticResource AccentActionButton}"/>
         </StackPanel>
+        <WrapPanel ItemSpacing="6">
+          <Button x:Name="SaveSearchButton" Classes="MailAction" Tag="{StaticResource Save}" Content="{x:Static loc:Folders.SaveSearchLabel}" Click="OnSaveSearch"/>
+          <Button x:Name="CreateRuleButton" Classes="MailAction" Tag="{StaticResource FolderArrowRight}" Content="{x:Static loc:Rules.CreateFromSearch}"
+                  IsVisible="False" IsEnabled="{Binding #SaveSearchButton.IsEnabled}" Click="OnCreateRule"/>
+        </WrapPanel>
       </DockPanel>
     </StackPanel>
     <Grid DockPanel.Dock="Top" Margin="0,0,0,8">

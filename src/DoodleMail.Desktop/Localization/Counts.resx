@@ -153,6 +153,20 @@ Existing contacts will not be merged or replaced.</value>
   <data name="ServerCheckOther" xml:space="preserve">
     <value>Waiting for the server to check {0:N0} messages...</value>
   </data>
+  <data name="RemoteInboxOne" xml:space="preserve">
+    <value>{1}: {0:N0} message in the remote Inbox. {2}</value>
+    <comment>{1} is the account login. {2} is a sentence describing the local archive or the newest summaries.</comment>
+  </data>
+  <data name="RemoteInboxOther" xml:space="preserve">
+    <value>{1}: {0:N0} messages in the remote Inbox. {2}</value>
+    <comment>{1} is the account login. {2} is a sentence describing the local archive or the newest summaries.</comment>
+  </data>
+  <data name="ShowingNewestSummariesOne" xml:space="preserve">
+    <value>Showing {0:N0} message summary.</value>
+  </data>
+  <data name="ShowingNewestSummariesOther" xml:space="preserve">
+    <value>Showing the {0:N0} newest summaries.</value>
+  </data>
   <data name="SynchronizedOne" xml:space="preserve">
     <value>{1:N0} of {0:N0} message summary synchronized</value>
   </data>
@@ -176,5 +190,23 @@ Existing contacts will not be merged or replaced.</value>
   </data>
   <data name="KeyserverOther" xml:space="preserve">
     <value>Keyserver returned {0} keys. Select a key to import.</value>
+  </data>
+  <data name="RulesExaminedOne" xml:space="preserve">
+    <value>Examined {0:N0} message.</value>
+  </data>
+  <data name="RulesExaminedOther" xml:space="preserve">
+    <value>Examined {0:N0} messages.</value>
+  </data>
+  <data name="RulesMatchedOne" xml:space="preserve">
+    <value>{0:N0} message matched.</value>
+  </data>
+  <data name="RulesMatchedOther" xml:space="preserve">
+    <value>{0:N0} messages matched.</value>
+  </data>
+  <data name="RulesSelectedOne" xml:space="preserve">
+    <value>Apply to {0:N0} message</value>
+  </data>
+  <data name="RulesSelectedOther" xml:space="preserve">
+    <value>Apply to {0:N0} messages</value>
   </data>
 </root>

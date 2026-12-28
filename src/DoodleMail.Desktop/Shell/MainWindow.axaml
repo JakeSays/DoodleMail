@@ -534,6 +534,9 @@
               <MenuItem x:Name="ContextCopy" Header="{x:Static loc:Shell.Copy}">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Copy}"/></MenuItem.Icon>
               </MenuItem>
+              <MenuItem x:Name="ContextCreateRule" Header="{x:Static loc:Rules.CreateFromMessage}" IsVisible="False" Click="OnCreateRule"/>
+              <MenuItem x:Name="ContextRunRules" Header="{x:Static loc:Rules.RunSelection}" IsVisible="False" Click="OnRunSelectedRules"/>
+              <MenuItem x:Name="ContextRuleLog" Header="{x:Static loc:Rules.WhyMoved}" IsVisible="False" Click="OnMessageRuleLog"/>
               <Separator/>
               <MenuItem x:Name="ContextMarkRead" Header="{x:Static loc:Common.MarkAsRead}" Click="OnMarkSelection">
                 <MenuItem.Icon><PathIcon Data="{StaticResource MailRead}"/></MenuItem.Icon>
@@ -556,6 +559,8 @@
               <MenuItem x:Name="ContextJunk" Header="{x:Static loc:Shell.ReportJunk}" Click="OnFileSelected">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Junk}"/></MenuItem.Icon>
               </MenuItem>
+              <MenuItem x:Name="ContextNotJunk" Header="{x:Static loc:Rules.NotJunk}" Click="OnFileSelected"
+                        ToolTip.Tip="{x:Static loc:Rules.NotJunkTip}"/>
               <Separator/>
               <MenuItem x:Name="ContextFindRelated" Header="{x:Static loc:Shell.FindRelated}">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Search}"/></MenuItem.Icon>

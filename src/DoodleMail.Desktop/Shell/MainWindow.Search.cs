@@ -81,6 +81,11 @@ namespace DoodleMail.Desktop {
 			public FolderResult? Cached, Server;
 
 			/// <summary>
+			/// Keeps a delivery warning visible while the refreshed list finishes loading.
+			/// </summary>
+			public string? DeliveryWarning;
+
+			/// <summary>
 			/// Keeps the original single-folder snapshot available when filters replace the displayed result.
 			/// </summary>
 			public FolderResult? FullResult;
@@ -420,6 +425,11 @@ namespace DoodleMail.Desktop {
 				location.Kind == Destination.UnifiedInbox);
 
 			dialog.SaveRequested += (query, area) => SaveSearch (dialog, target, query, area, syntax);
+
+			if (archive is { } store && notificationAccounts.Any (account => account.Provider == MailHost.Pop3)) {
+				dialog.EnableRuleCreation (Messages.Filter, condition =>
+					CreateRuleAsync (dialog, store, _ => Task.FromResult (MailRuleWindow.FromSearch (store, book, condition))));
+			}
 
 			if (await dialog.ShowDialog<bool?> (this) != true || location != target)
 				return;
@@ -1610,6 +1620,9 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		static string FolderListStatus (FolderSearch state)
 		{
+			if (state.DeliveryWarning != null)
+				return state.DeliveryWarning;
+
 			if (state.Combined) {
 				bool partial = state.CompletedFolders < state.ListedFolders || state.MissingAccounts;
 

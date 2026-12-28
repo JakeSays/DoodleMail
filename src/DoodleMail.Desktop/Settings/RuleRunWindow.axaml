@@ -1,0 +1,41 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<Window x:Class="DoodleMail.Desktop.RuleRunWindow" x:ClassModifier="internal"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:local="clr-namespace:DoodleMail.Desktop"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="760" Height="600" MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="18" RowSpacing="10">
+    <StackPanel Spacing="4">
+      <TextBlock x:Name="ScopeName" FontWeight="SemiBold"/>
+      <TextBlock x:Name="Hint" TextWrapping="Wrap"/>
+    </StackPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+      <Label Content="{x:Static loc:Rules.Source}" Target="{Binding #SourceFolder}"/>
+      <ComboBox Grid.Column="1" x:Name="SourceFolder" HorizontalAlignment="Stretch"/>
+      <Button Grid.Column="2" x:Name="PreviewButton" Content="{x:Static loc:Rules.Preview}" Click="OnPreview"/>
+    </Grid>
+    <TextBlock Grid.Row="2" x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <ListBox Grid.Row="3" x:Name="Matches" SelectionMode="Multiple" AutomationProperties.Name="{x:Static loc:Rules.Matches}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:RuleRunWindow+MatchRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,4">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding Match.Sender}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Grid.Column="1" VerticalAlignment="Center" Content="{x:Static loc:Rules.OpenMessage}" Click="OnOpenMessage"/>
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <WrapPanel Grid.Row="4" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="6">
+      <Button x:Name="SelectAllButton" Content="{x:Static loc:Rules.SelectAll}" Click="OnSelectAll"/>
+      <Button x:Name="ApplyButton" Content="{x:Static loc:Rules.ApplySelected}" Theme="{StaticResource AccentActionButton}" Click="OnApply"/>
+      <Button x:Name="Dismiss" Content="{x:Static loc:Common.Close}" Click="OnClose" IsCancel="True"/>
+    </WrapPanel>
+  </Grid>
+</Window>

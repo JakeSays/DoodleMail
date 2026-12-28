@@ -476,6 +476,9 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   <data name="Export" xml:space="preserve">
     <value>Export...</value>
   </data>
+  <data name="AutoDownloadPop" xml:space="preserve">
+    <value>Automatically download new messages (leave originals on server)</value>
+  </data>
   <data name="FilingFolders" xml:space="preserve">
     <value>Filing folders</value>
   </data>

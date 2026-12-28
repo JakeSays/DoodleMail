@@ -573,7 +573,7 @@ Existing messages will not be deleted.</value>
     <value>Move</value>
   </data>
   <data name="MoveAllMessagesToJunk" xml:space="preserve">
-    <value>Move all {0:N0} messages to Junk?</value>
+    <value>Train the filter on all {0:N0} messages as junk and file them in Junk Mail?</value>
   </data>
   <data name="MoveSelectedMessagesToAFolder" xml:space="preserve">
     <value>Move selected messages to a folder</value>
@@ -588,7 +588,7 @@ Existing messages will not be deleted.</value>
     <value>Move to Junk</value>
   </data>
   <data name="MoveToLocalJunkMail" xml:space="preserve">
-    <value>Move to local Junk Mail</value>
+    <value>Train the filter and move to local Junk Mail</value>
   </data>
   <data name="MoveToTrashOrMarkForDeletionOn" xml:space="preserve">
     <value>Move to Trash, or mark for deletion on servers without MOVE or UIDPLUS</value>
@@ -942,6 +942,9 @@ No messages were deleted.</value>
   <data name="ShowingLoadedFlaggedMessagesCheckingIMAP" xml:space="preserve">
     <value>Showing {0:N0} loaded flagged messages · Checking IMAP...</value>
   </data>
+  <data name="ShowingLocalArchive" xml:space="preserve">
+    <value>Showing the local archive.</value>
+  </data>
   <data name="ShowingRecentMessagesWhileSorting" xml:space="preserve">
     <value>Showing recent messages while sorting {0}...</value>
   </data>
@@ -1045,6 +1048,15 @@ No messages were deleted.</value>
   </data>
   <data name="TypeAWordOrPhraseUseTabTo" xml:space="preserve">
     <value>Type a word or phrase, use Tab to complete a {0}-style operator or value, or open Search options.</value>
+  </data>
+  <data name="LocalMailChanged" xml:space="preserve">
+    <value>New mail arrived. Refresh to see the latest messages.</value>
+  </data>
+  <data name="PopDownloadFailed" xml:space="preserve">
+    <value>Cannot download POP3 mail for {0}: {1}</value>
+  </data>
+  <data name="PopFilteringFailed" xml:space="preserve">
+    <value>Some messages were kept unread in Local Inbox because a mail rule could not be applied: {0}</value>
   </data>
   <data name="UnifiedInboxHasChangedRefreshToSeeThe" xml:space="preserve">
     <value>Unified Inbox has changed. Refresh to see the latest messages.</value>

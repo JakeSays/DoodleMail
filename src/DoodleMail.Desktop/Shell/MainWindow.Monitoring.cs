@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using DoodleMail.Storage;
 using MailKit;
 using MailKit.Net.Imap;
-using MailKit.Net.Pop3;
 
 namespace DoodleMail.Desktop {
 	public partial class MainWindow
@@ -94,6 +93,60 @@ namespace DoodleMail.Desktop {
 				Status.Text = problem;
 		}
 
+		void ReportArrival (MailAccount account)
+		{
+			if (deliveryStop.IsCancellationRequested)
+				return;
+
+			if (Preferences.User.TaskbarEnvelope && !(IsActive && IsDisplayedInbox (FolderTree.SelectedLocation, account)) &&
+				badgedAccounts.Add (account.Id))
+				UpdateTaskbarEnvelope ();
+
+			if (Preferences.User.DesktopMailNotifications)
+				NotifyInboxArrival ();
+		}
+
+		void ShowFilteringWarning (string error)
+		{
+			var message = string.Format (Localization.Shell.PopFilteringFailed, error);
+
+			if (search != null)
+				search.DeliveryWarning = message;
+
+			Status.Text = message;
+		}
+
+		void ClearPollFailure (Guid accountId)
+		{
+			if (pollFailure is not { } failure || failure.AccountId != accountId)
+				return;
+
+			if (Status.Text == failure.Message)
+				Status.Text = search is { } state && state.Target == location ? FolderListStatus (state) : string.Empty;
+
+			pollFailure = null;
+		}
+
+		void RefreshPopFolders (IReadOnlySet<long> changed, bool refreshList = true)
+		{
+			foreach (var folder in archive!.GetFolders ()) {
+				if (folder.Id != LocalMailbox.Inbox && changed.Contains (folder.Id))
+					FolderTree.SetUnread (new Location (Destination.Local, Folder: folder.Name, LocalId: folder.Id), folder.UnreadCount);
+			}
+
+			UpdateLocalCounts ();
+			ScheduleSmartFolderCounts ();
+
+			if (!refreshList || IsRemote || location.Kind == Destination.Outbox || !changed.Contains (location.LocalId) ||
+				FolderTree.SelectedLocation != location || search is not { Text.Length: 0 } current || current.Target != location)
+				return;
+
+			if (!current.Busy && Messages.SelectedCount == 0 && Messages.SelectedResult == null)
+				StartSortedList (string.Empty, preserveViewport: true);
+			else
+				Status.Text = Localization.Shell.LocalMailChanged;
+		}
+
 		void PollVisibleFolders (object? sender, EventArgs e)
 		{
 			PollFolderCounts (null);
@@ -110,9 +163,12 @@ namespace DoodleMail.Desktop {
 			var tracker = changedFolder == null ? arrivalTracker : null;
 			var unified = changedFolder == null && search is { Busy: false } state ? state.Unified : null;
 
-			if (tracker != null)
-				targets = targets.Concat (notificationAccounts.Select (account => new Location (Destination.Account, account)));
-			else if (unified != null)
+			if (changedFolder == null) {
+				targets = targets.Concat (notificationAccounts.Where (account => account.Provider == MailHost.Pop3 ? account.AutoDownloadPop : tracker != null)
+					.Select (account => new Location (Destination.Account, account)));
+			}
+
+			if (tracker == null && unified != null)
 				targets = targets.Concat (unified.Sources.Where (source => source.Target.Account != null).Select (source => source.Target));
 
 			var groups = targets.GroupBy (l => l.Account!.Id)
@@ -124,6 +180,8 @@ namespace DoodleMail.Desktop {
 			var request = new CancellationTokenSource ();
 
 			QueueFolderWork (async previous => {
+				var changed = new HashSet<long> ();
+				string? filteringError = null;
 				bool inboxChanged = false;
 
 				try {
@@ -134,15 +192,33 @@ namespace DoodleMail.Desktop {
 							break;
 
 						try {
+							if (account.Provider == MailHost.Pop3) {
+								if (changedFolder != null || !account.AutoDownloadPop)
+									continue;
+
+								var download = new PopDownload (archive!);
+
+								try {
+									await Task.Run (() => AccountSignIn.ConnectAsync (book, account, null, true, null, download, request.Token,
+										interactive: false), request.Token);
+								} finally {
+									changed.UnionWith (download.Folders);
+									filteringError ??= download.FilteringError;
+
+									if (tracker != null && tracker == arrivalTracker && tracker.ObservePop (account.Id, download))
+										ReportArrival (account);
+								}
+
+								ClearPollFailure (account.Id);
+								continue;
+							}
+
 							var source = unified?.Sources.FirstOrDefault (item => item.Target.Account?.Id == account.Id);
 							(uint Validity, uint Next)? mailbox = null;
-							IList<string>? popIds = null;
 
 							await Task.Run (() => AccountSignIn.ConnectAsync (book, account, null, true, null, null, request.Token,
 								interactive: false, statusFolders: names, checkInbox: tracker == null && source == null ? null : async client => {
-									if (client is Pop3Client pop) {
-										popIds = await pop.GetMessageUidsAsync (request.Token);
-									} else if (client is ImapClient imap) {
+									if (client is ImapClient imap) {
 										var inbox = imap.Inbox;
 
 										await inbox.StatusAsync (StatusItems.UidValidity | StatusItems.UidNext, request.Token);
@@ -159,15 +235,8 @@ namespace DoodleMail.Desktop {
 								inboxChanged = true;
 
 							if (tracker != null && tracker == arrivalTracker &&
-								(mailbox is { } sample && tracker.ObserveImap (account.Id, sample.Validity, sample.Next) ||
-								 popIds != null && tracker.ObservePop (account.Id, popIds))) {
-								if (Preferences.User.TaskbarEnvelope && !(IsActive && IsDisplayedInbox (FolderTree.SelectedLocation, account)) &&
-									badgedAccounts.Add (account.Id))
-									UpdateTaskbarEnvelope ();
-
-								if (Preferences.User.DesktopMailNotifications)
-									NotifyInboxArrival ();
-							}
+								mailbox is { } sample && tracker.ObserveImap (account.Id, sample.Validity, sample.Next))
+								ReportArrival (account);
 
 							var counts = book.FolderUnreadCounts (account.Id);
 
@@ -179,21 +248,23 @@ namespace DoodleMail.Desktop {
 								}
 							}
 
-							if (pollFailure is { } failure && failure.AccountId == account.Id) {
-								if (Status.Text == failure.Message)
-									Status.Text = search is { } state && state.Target == location ? FolderListStatus (state) : string.Empty;
-
-								pollFailure = null;
-							}
+							ClearPollFailure (account.Id);
 						} catch (OperationCanceledException) when (request.IsCancellationRequested) {
 							break;
 						} catch (Exception ex) when (IsConnectionError (ex)) {
-							var message = $"Cannot refresh unread counts for {account.Login}: {ex.Message}";
+							var message = account.Provider == MailHost.Pop3 ? string.Format (Localization.Shell.PopDownloadFailed, account.Label, ex.Message) :
+								$"Cannot refresh unread counts for {account.Login}: {ex.Message}";
 
 							pollFailure = (account.Id, message);
 							Status.Text = message;
 						}
 					}
+
+					if (deliveryStop.IsCancellationRequested)
+						return;
+
+					if (changed.Count != 0)
+						RefreshPopFolders (changed, !inboxChanged || location.Kind != Destination.UnifiedInbox);
 
 					if (inboxChanged && !request.IsCancellationRequested && search?.Unified == unified && FolderTree.SelectedLocation == location) {
 						if (Messages.SelectedCount == 0 && Messages.SelectedResult == null)
@@ -201,6 +272,9 @@ namespace DoodleMail.Desktop {
 						else
 							Status.Text = Localization.Shell.UnifiedInboxHasChangedRefreshToSeeThe;
 					}
+
+					if (filteringError != null)
+						ShowFilteringWarning (filteringError);
 				} finally {
 					if (statusPoll == request)
 						statusPoll = null;
