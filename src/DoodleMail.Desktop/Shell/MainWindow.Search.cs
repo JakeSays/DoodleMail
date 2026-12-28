@@ -805,7 +805,6 @@ namespace DoodleMail.Desktop {
 			Func<bool> stillWanted, CancellationToken cancellationToken)
 		{
 			var result = state.Result;
-			int index = -1;
 
 			if (!stillWanted () || cancellationToken.IsCancellationRequested || search != state || !ReferenceEquals (Messages.SelectableResult, result))
 				return;
@@ -814,31 +813,13 @@ namespace DoodleMail.Desktop {
 			if (firstPage != null && uid.Validity != 0 && uid.IsValid) {
 				foreach (var pair in firstPage) {
 					if (pair.Value is InboxRow row && row.Uid.Validity == uid.Validity && row.Uid == uid) {
-						Messages.OpenMoveNeighbor (pair.Key, row);
+						Messages.OpenResultRow (pair.Key, row);
 						return;
 					}
 				}
 			}
 
-			if (result.LocalUids is { } local) {
-				for (int i = 0; i < local.Count && index < 0; i++) {
-					if (local[i] == uid.Id)
-						index = i;
-				}
-			} else if (result.OrderedUids != null) {
-				index = result.IndexOfUid (uid);
-			} else if (state.Server != null && connection.For (state.Target.Account!.Id) is { } client) {
-				var folder = await client.GetFolderAsync (state.Target.Folder, cancellationToken);
-
-				if (folder.UidValidity != uid.Validity)
-					return;
-
-				var summaries = await folder.FetchAsync (new[] { uid }, MessageSummaryItems.UniqueId, cancellationToken);
-				var match = summaries.FirstOrDefault (row => row.UniqueId == uid);
-
-				if (match != null)
-					index = state.Query.Descending ? result.Count - 1 - match.Index : match.Index;
-			}
+			int index = await FindMembershipPositionAsync (state, result, uid, cancellationToken);
 
 			if ((uint) index >= (uint) result.Count || !stillWanted ())
 				return;
@@ -862,7 +843,35 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			Messages.OpenMoveNeighbor (index, hit);
+			Messages.OpenResultRow (index, hit);
+		}
+
+		async Task<int> FindMembershipPositionAsync (FolderSearch state, FolderResult result, UniqueId uid, CancellationToken cancellationToken)
+		{
+			if (result.LocalUids is { } local) {
+				for (int i = 0; i < local.Count; i++) {
+					if (local[i] == uid.Id)
+						return i;
+				}
+
+				return -1;
+			}
+
+			if (result.OrderedUids != null)
+				return result.IndexOfUid (uid);
+
+			if (state.Server == null || connection.For (state.Target.Account!.Id) is not { } client)
+				return -1;
+
+			var folder = await client.GetFolderAsync (state.Target.Folder, cancellationToken);
+
+			if (!folder.IsOpen || folder.UidValidity != uid.Validity)
+				return -1;
+
+			var summaries = await folder.FetchAsync (new[] { uid }, MessageSummaryItems.UniqueId, cancellationToken);
+			var match = summaries.FirstOrDefault (row => row.UniqueId == uid);
+
+			return match == null ? -1 : state.Query.Descending ? result.Count - 1 - match.Index : match.Index;
 		}
 
 		/// <summary>

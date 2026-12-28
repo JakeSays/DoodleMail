@@ -28,6 +28,7 @@ namespace DoodleMail.Desktop {
 		ScoutSource[]? sources;
 		Progress<ScoutSearchProgress>? searchProgress;
 		Location? searchFolder;
+		Location? sourceRoot;
 		ScoutMail? mail;
 
 		/// <summary>
@@ -55,9 +56,14 @@ namespace DoodleMail.Desktop {
 		internal Func<string, ScoutSource[], IProgress<ScoutSearchProgress>?, CancellationToken, Task<ScoutSource[]>>? ReadSourcesAsync { get; set; }
 
 		/// <summary>
-		/// Gets or sets the read-only preview for a locally selected source, never a model-provided link.
+		/// Gets or sets the message-list navigation callback for a verified source, never a model-provided link.
 		/// </summary>
 		internal Func<ScoutSource, Task<bool>>? OpenSourceAsync { get; set; }
+
+		/// <summary>
+		/// Gets the most recent pending source click, cleared when its chat ends or navigation finishes.
+		/// </summary>
+		internal ScoutSource? OpeningSource { get; private set; }
 
 		bool HasMailContext => chatMessage != null || chatConversation != null || sources != null;
 
@@ -143,6 +149,8 @@ namespace DoodleMail.Desktop {
 			chatMessage = email;
 			chatConversation = thread;
 			sources = search ? [] : null;
+			OpeningSource = null;
+			sourceRoot = null;
 			mail = email == null ? null : ScoutMail.FromMessage (email);
 			history.Clear ();
 			Transcript.Children.Clear ();
@@ -172,7 +180,8 @@ namespace DoodleMail.Desktop {
 
 		/// <summary>
 		/// Tracks the folder behind My mail independently of the main search bar.
-		/// A different search root invalidates both pending reads and previous answers.
+		/// Following a source keeps the original scope for follow-ups. Other changes of
+		/// search root invalidate both pending reads and previous answers.
 		/// </summary>
 		internal void SetFolder (Location? selected)
 		{
@@ -185,6 +194,11 @@ namespace DoodleMail.Desktop {
 
 			if (sources == null || previous == searchFolder)
 				return;
+
+			if (OpeningSource is { } citation && citation.Hit.Folder == searchFolder) {
+				sourceRoot ??= previous;
+				return;
+			}
 
 			if (searchFolder != null && area == ScopePicker.Area) {
 				if (area.Scope == SearchScope.AllAccounts || (area.Scope == SearchScope.CurrentAccount && previous?.Account?.Id == searchFolder.Account?.Id))
@@ -200,10 +214,12 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal (Location Target, string Path)[] SearchFolders (FolderTreeView tree)
 		{
-			if (sources == null || searchFolder == null || !tree.ContainsLocation (searchFolder))
+			var root = sourceRoot ?? searchFolder;
+
+			if (sources == null || root == null || !tree.ContainsLocation (root))
 				return [];
 
-			return tree.SearchFolders (searchFolder, ScopePicker.Area).Where (folder => folder.Target.Kind != Destination.Outbox).ToArray ();
+			return tree.SearchFolders (root, ScopePicker.Area).Where (folder => folder.Target.Kind != Destination.Outbox).ToArray ();
 		}
 
 		void OnContextChanged (object? sender, RoutedEventArgs e)
@@ -331,9 +347,9 @@ namespace DoodleMail.Desktop {
 			if (sender is not Button { Tag: ScoutSource citation } button || OpenSourceAsync == null || sources == null)
 				return;
 
-			var current = sources;
 			bool opened;
 
+			OpeningSource = citation;
 			button.IsEnabled = false;
 			try {
 				opened = await OpenSourceAsync (citation);
@@ -343,8 +359,13 @@ namespace DoodleMail.Desktop {
 				button.IsEnabled = true;
 			}
 
-			if (!opened && current == sources)
-				Status.Text = Localization.Shell.ScoutSourceUnavailable;
+			if (ReferenceEquals (OpeningSource, citation)) {
+				OpeningSource = null;
+				if (!opened)
+					Status.Text = Localization.Shell.ScoutSourceUnavailable;
+				else if (Status.Text == Localization.Shell.ScoutSourceUnavailable)
+					Status.Text = null;
+			}
 		}
 
 		void AddMessage (string speaker, string text, ScoutSource[]? citations = null)

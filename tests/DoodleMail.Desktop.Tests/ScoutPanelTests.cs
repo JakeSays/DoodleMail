@@ -525,7 +525,7 @@ namespace DoodleMail.Desktop.Tests {
 				var pop = new MailAccount (Guid.NewGuid (), MailHost.Pop3, "user", "pop.example.org", 995);
 				var panel = new ScoutPanel {
 					ReadSourcesAsync = (_, _, _, _) => throw new AssertionException ("Changing scope must not search."),
-					OpenSourceAsync = _ => throw new AssertionException ("Unexpected preview.")
+					OpenSourceAsync = _ => throw new AssertionException ("Unexpected navigation.")
 				};
 
 				store.Connect ("localhost");
@@ -562,6 +562,115 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (panel.Prompt.IsEnabled, Is.False);
 			} finally {
 				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Following a source in a subfolder keeps sibling sources in scope until the next chat.
+		/// </summary>
+		[AvaloniaTest]
+		public void SourceNavigationKeepsTheOriginalSearchRoot ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-navigation-");
+			using var http = new HttpClient (new ChatServer ());
+			var panel = new ScoutPanel (http);
+			var window = new Window { Content = panel, Width = 320, Height = 560 };
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var tree = new FolderTreeView (new Preferences (Path.Combine (root.FullName, "settings.json")));
+				var inbox = new Location (Destination.Inbox);
+				var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+
+				store.Connect ("localhost");
+
+				var child = store.CreateFolder ("Flights", LocalMailbox.Inbox);
+
+				tree.Populate ([], store.GetFolders (), []);
+				panel.SetFolder (inbox);
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				panel.IsVisible = true;
+				window.Show ();
+				panel.ReadSourcesAsync = (_, _, _, _) => {
+					var folder = panel.SearchFolders (tree).Single (item => item.Target.LocalId == child.Id);
+					var hit = new SearchHit (folder.Target, folder.Path, Member (1), null);
+
+					return Task.FromResult (new[] { new ScoutSource (hit, "Flight to Boston.", query) });
+				};
+				panel.OpenSourceAsync = source => {
+					panel.SetFolder (source.Hit.Folder);
+					return Task.FromResult (true);
+				};
+				panel.RefreshMessage ();
+				panel.MyMail.IsChecked = true;
+				SelectScope (panel, SearchScope.Subfolders);
+				panel.Prompt.Text = "Boston?";
+				Click (panel.Send);
+				Click (panel.Transcript.GetVisualDescendants ().OfType<Button> ().Single ());
+
+				Assert.That (panel.Transcript.Children, Is.Not.Empty);
+				Assert.That (panel.SearchFolders (tree).Select (item => item.Target), Does.Contain (inbox));
+				Click (panel.NewChat);
+				panel.MyMail.IsChecked = true;
+				Assert.That (panel.SearchFolders (tree).Single ().Target.LocalId, Is.EqualTo (child.Id));
+			} finally {
+				window.Close ();
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A citation identifies a specific message, even when the reader would show the latest reply.
+		/// </summary>
+		[AvaloniaTest]
+		public void SourceSelectionRevealsRepliesAndOpensTheCitedRootAlone ()
+		{
+			var parent = Member (1) with { MessageId = "parent@example.org" };
+			var reply = Member (2) with { MessageId = "reply@example.org", ThreadReferences = [parent.MessageId] };
+			var list = new MessageListView ();
+
+			list.SetThreaded (true);
+			list.ItemsSource = new[] { reply, parent };
+			Assert.That (list.Messages.ItemCount, Is.EqualTo (1));
+			Assert.That (list.OpenResultRow (0, reply, expand: true), Is.True);
+			Assert.That (list.SelectedItem, Is.SameAs (reply));
+			list.ToggleSelectedConversation ();
+			Assert.That (list.CollapsedSelection, Is.Not.Null);
+			Assert.That (list.OpenResultRow (1, parent, expand: true), Is.True);
+			Assert.That (list.SelectedItem, Is.SameAs (parent));
+			Assert.That (list.CollapsedSelection, Is.Null);
+		}
+
+		/// <summary>
+		/// A source can be outside the loaded page, and selecting it must replace a bulk selection.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SourceSelectionScrollsToAnUnloadedMessage ()
+		{
+			var rows = Enumerable.Range (1, 200).Select (Member).ToArray ();
+			var result = new FolderResult (rows.Length, (start, count, _) =>
+				Task.FromResult<IReadOnlyDictionary<int, object>> (Enumerable.Range (start, count).ToDictionary (i => i, i => (object) rows[i])));
+			var list = new MessageListView ();
+			var window = new Window { Content = list, Width = 400, Height = 320 };
+
+			try {
+				list.SetThreaded (false);
+				list.SetVirtualSource (rows.Length, result.ReadRangeAsync, ex => throw ex, () => { });
+				list.SetSelectableResult (result);
+				window.Show ();
+				window.UpdateLayout ();
+				list.SelectAllMessages.IsChecked = true;
+				Assert.That (list.Messages.ContainerFromIndex (180), Is.Null);
+				Assert.That (list.OpenResultRow (180, rows[180], expand: true), Is.True);
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				window.UpdateLayout ();
+
+				Assert.That (list.SelectedResult, Is.Null);
+				Assert.That (list.SelectedItem, Is.SameAs (rows[180]));
+				Assert.That (list.Messages.ContainerFromIndex (180), Is.Not.Null);
+			} finally {
+				list.ItemsSource = null;
+				window.Close ();
 			}
 		}
 
@@ -742,6 +851,123 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
+		/// <summary>
+		/// A rare name must survive a full shortlist of newer matches for two commonplace words.
+		/// Counts span folders and do not depend on which one is searched first.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailWeightsKeywordsAcrossTheWholeScope ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-rarity-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var announcement = new MimeMessage { Body = new TextPart ("plain") { Text = "Cedarworks relocated to Portland." } };
+				var target = new Location (Destination.Inbox);
+				var sent = new Location (Destination.Local, Folder: "Sent", LocalId: LocalMailbox.Sent);
+				var folders = new[] { (target, "Inbox"), (sent, "Sent") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, folder => new LocalFolderSource (store.GetFolder (folder.LocalId)));
+
+				store.GetFolder (LocalMailbox.Sent).Append (announcement, MessageFlags.Seen);
+				for (int i = 0; i < 35; i++) {
+					using var report = new MimeMessage { Body = new TextPart ("plain") { Text = $"More investments are moving overseas. Report {i}." } };
+
+					inbox.Append (report, MessageFlags.Seen);
+				}
+
+				foreach (var scope in new[] { folders, folders.Reverse ().ToArray () }) {
+					var results = await search.FindAsync ("Where is Cedarworks and More moving to?", scope, null, default);
+
+					Assert.That (results.Select (source => source.Passage), Is.EqualTo (new[] { "Cedarworks relocated to Portland." }));
+				}
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Keep corroborating matches but don't fill the remaining slots with weaker financial mail.
+		/// Only verified, reader-visible passages can set the cutoff.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailDropsWeakMatchesWhenBetterEvidenceExists ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-cutoff-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+				const string question = "Where is Cedarworks and More moving to?";
+				const string first = "Cedarworks and More is moving to Portland.";
+				const string second = "Moving day for Cedarworks and More is Monday.";
+				const string partial = "Cedarworks and More will relocate to Portland.";
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+				using var notice = new MimeMessage { Body = new TextPart ("plain") { Text = partial } };
+				using var hidden = new MimeMessage {
+					Body = new MultipartAlternative {
+						new TextPart ("plain") { Text = "Cedarworks and More is moving to a new office." },
+						new TextPart ("html") { Text = "<p>Unrelated.</p>" }
+					}
+				};
+
+				inbox.Append (notice, MessageFlags.Seen);
+				inbox.Append (hidden, MessageFlags.Seen);
+				Assert.That ((await search.FindAsync (question, folders, null, default)).Single ().Passage, Is.EqualTo (partial));
+
+				foreach (var text in new[] { first, second, "More funds are moving overseas." }) {
+					using var announcement = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (announcement, MessageFlags.None);
+				}
+
+				var results = await search.FindAsync (question, folders, null, default);
+
+				Assert.That (results.Select (source => source.Passage), Is.EquivalentTo (new[] { first, second }));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A strong semantic paraphrase can accompany a literal hit, even with no shared words.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailRetainsStrongParaphrasesAlongsideExactMatches ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-paraphrase-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var encoder = new OfferEncoder ();
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				foreach (var text in new[] { "discount", "Birthday sale", "Monthly statement" }) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				var results = await search.FindAsync ("discount", folders, encoder, default);
+
+				Assert.That (results.Select (source => source.Passage), Is.EqualTo (new[] { "discount", "Birthday sale" }));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
 		sealed class OfferEncoder : ISemanticEncoder
 		{
 			/// <summary>
@@ -798,7 +1024,7 @@ namespace DoodleMail.Desktop.Tests {
 				var tree = new FolderTreeView (new Preferences (Path.Combine (root.FullName, "settings.json")));
 				var panel = new ScoutPanel {
 					ReadSourcesAsync = (_, _, _, _) => throw new AssertionException ("Changing scope must not search."),
-					OpenSourceAsync = _ => throw new AssertionException ("Unexpected preview.")
+					OpenSourceAsync = _ => throw new AssertionException ("Unexpected navigation.")
 				};
 
 				store.Connect ("localhost");
@@ -1002,7 +1228,7 @@ namespace DoodleMail.Desktop.Tests {
 			var pending = new TaskCompletionSource<ScoutSource[]> ();
 			var panel = new ScoutPanel (http) {
 				ReadSourcesAsync = (_, _, _, _) => Task.FromResult (Array.Empty<ScoutSource> ()),
-				OpenSourceAsync = _ => throw new AssertionException ("Unexpected preview.")
+				OpenSourceAsync = _ => throw new AssertionException ("Unexpected navigation.")
 			};
 
 			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));

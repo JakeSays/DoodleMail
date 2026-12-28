@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.IO;
+using System.Numerics;
 using System.Text.RegularExpressions;
 using DoodleMail.Storage;
 using MailKit;
@@ -27,6 +28,15 @@ namespace DoodleMail.Desktop {
 	{
 		const int MaxSources = 5;
 		const int PassageLength = ScoutMail.MaxText / MaxSources;
+		const int MaxTerms = sizeof (uint) * 8;
+		const float MinimumSemantic = 0.3f;
+		// A perfect paraphrase with no literal overlap scores 0.75 in SemanticPrompt.
+		const float RelativeCutoff = 0.75f;
+
+		// One bit per query term lets overlapping passages and MIME alternatives count
+		// only once for document frequency, without keeping every message in memory.
+		sealed record Candidate (ScoutSource Source, uint Matches, float Semantic);
+
 		static readonly HashSet<string> stopWords = new HashSet<string> (StringComparer.OrdinalIgnoreCase) {
 			"a", "about", "an", "and", "are", "at", "can", "could", "did", "do", "does", "email", "emails", "find",
 			"for", "from", "has", "have", "how", "i", "in", "is", "it", "mail", "me", "message", "messages", "much",
@@ -100,7 +110,7 @@ namespace DoodleMail.Desktop {
 
 			var topic = natural.Topic;
 			var terms = Regex.Matches (topic, @"[\p{L}\p{N}]+").Select (match => match.Value)
-				.Where (word => !stopWords.Contains (word)).Distinct (StringComparer.OrdinalIgnoreCase).Take (32).ToArray ();
+				.Where (word => !stopWords.Contains (word)).Distinct (StringComparer.OrdinalIgnoreCase).Take (MaxTerms).ToArray ();
 
 			if (terms.Length == 0)
 				return [];
@@ -111,7 +121,10 @@ namespace DoodleMail.Desktop {
 				return encoder.EncodeQuery (text);
 			}, cancellationToken, encoder.Profile);
 			var progress = new ScoutSearchProgress (query.Text, terms, queries, folders.Length, 0);
-			var best = new List<(ScoutSource Source, float Score)> ();
+			var frequencies = new int[terms.Length];
+			var keywords = terms.Select (_ => new List<Candidate> ()).ToArray ();
+			var semantic = new List<Candidate> ();
+			int documents = 0;
 
 			Progress?.Report (progress);
 
@@ -133,30 +146,54 @@ namespace DoodleMail.Desktop {
 				for (int start = 0; start < result.Count; start += 32) {
 					var page = await result.ReadRangeAsync (start, Math.Min (32, result.Count - start), cancellationToken).ConfigureAwait (false);
 					var bodies = await CachedBody.ReadAsync (archive, target.Account, page, cancellationToken).ConfigureAwait (false);
-					var scores = RankPassages (bodies, terms, encoder, prompt, passages, cancellationToken);
+					var seen = new Dictionary<int, uint> ();
+					var hits = new Dictionary<int, SearchHit> ();
 
-					foreach (var (position, (text, score)) in scores) {
+					ScanPassages (bodies, encoder, prompt, passages, cancellationToken, (position, text, score) => {
 						if (page[position] is not IFolderEntry entry || entry is InboxRow { Deleted: true })
-							continue;
+							return;
 
-						var hit = new SearchHit (target, path, entry, null);
+						uint matches = MatchTerms (text, terms);
 
-						best.Add ((new ScoutSource (hit, Normalize (text), query), score));
+						seen[position] = seen.GetValueOrDefault (position) | matches;
+						if (matches == 0 && score < MinimumSemantic)
+							return;
+
+						if (!hits.TryGetValue (position, out var hit))
+							hits[position] = hit = new SearchHit (target, path, entry, null);
+
+						var candidate = new Candidate (new ScoutSource (hit, Normalize (text), query), matches, score);
+
+						// Rarity isn't known until the last folder. Reserve space for each
+						// keyword so common terms cannot crowd out a rare name on an early page.
+						for (uint bits = matches; bits != 0; bits &= bits - 1)
+							Keep (keywords[BitOperations.TrailingZeroCount (bits)], candidate, byMeaning: false);
+
+						if (score >= MinimumSemantic)
+							Keep (semantic, candidate, byMeaning: true);
+					});
+
+					documents += seen.Count;
+					foreach (uint matches in seen.Values) {
+						for (uint bits = matches; bits != 0; bits &= bits - 1)
+							frequencies[BitOperations.TrailingZeroCount (bits)]++;
 					}
-
-					best = best.OrderByDescending (item => item.Score).ThenByDescending (item => item.Source.Hit.Received)
-						.DistinctBy (item => item.Source.Passage).Take (SemanticSearch.Limit).ToList ();
 
 					progress = progress with { Examined = progress.Examined + page.Count };
 					Progress?.Report (progress);
 				}
 			}
 
-			var verified = new List<(ScoutSource Source, float Score)> ();
+			var weights = frequencies.Select (count => 1 + MathF.Log ((documents + 1f) / (count + 1f))).ToArray ();
+			float total = weights.Sum ();
+			var candidates = keywords.SelectMany (list => list).Concat (semantic).Distinct ();
+			var best = Ranked (candidates.Select (item => (item, Score (item.Matches, item.Semantic, weights, total))))
+				.Take (SemanticSearch.Limit).ToArray ();
+			var verified = new List<(Candidate Candidate, float Score)> ();
 			var alternatives = new CachedBody ();
 
-			for (int i = 0; i < best.Count; i++) {
-				var candidate = best[i].Source;
+			for (int i = 0; i < best.Length; i++) {
+				var candidate = best[i].Candidate.Source;
 				var body = await ReadBodyAsync (candidate, cancellationToken).ConfigureAwait (false);
 
 				if (string.IsNullOrEmpty (body))
@@ -174,49 +211,98 @@ namespace DoodleMail.Desktop {
 			// Search sees every MIME alternative and image description. Only the reader's
 			// visible text can supply a replacement passage, and it must earn its own score.
 			if (alternatives.Parts.Count > 0) {
-				var scores = RankPassages (alternatives, terms, encoder, prompt, null, cancellationToken);
+				var replacements = new Dictionary<int, (Candidate Candidate, float Score)> ();
 
-				foreach (var (position, (text, score)) in scores)
-					verified.Add ((best[position].Source with { Passage = Normalize (text) }, score));
+				ScanPassages (alternatives, encoder, prompt, null, cancellationToken, (position, text, similarity) => {
+					uint matches = MatchTerms (text, terms);
+					float score = Score (matches, similarity, weights, total);
+
+					if (score <= 0 || (replacements.TryGetValue (position, out var previous) && previous.Score >= score))
+						return;
+
+					var source = best[position].Candidate.Source with { Passage = Normalize (text) };
+
+					replacements[position] = (new Candidate (source, matches, similarity), score);
+				});
+				verified.AddRange (replacements.Values);
 			}
 
-			return verified.OrderByDescending (item => item.Score).ThenByDescending (item => item.Source.Hit.Received)
-				.Select (item => item.Source).DistinctBy (item => item.Passage).Take (MaxSources).ToArray ();
+			if (verified.Count == 0)
+				return [];
+
+			// Only evidence the reader can verify sets the bar for the other sources.
+			float cutoff = verified.Max (item => item.Score) * RelativeCutoff;
+
+			return Ranked (verified).TakeWhile (item => item.Score >= cutoff)
+				.Take (MaxSources).Select (item => item.Candidate.Source).ToArray ();
 		}
 
-		static Dictionary<int, (string Text, float Score)> RankPassages (CachedBody bodies, string[] terms,
-			ISemanticEncoder? encoder, SemanticPrompt? prompt, SemanticIndex? index, CancellationToken cancellationToken)
+		static void ScanPassages (CachedBody bodies, ISemanticEncoder? encoder, SemanticPrompt? prompt,
+			SemanticIndex? index, CancellationToken cancellationToken, Action<int, string, float> visit)
 		{
-			var scores = new Dictionary<int, (string Text, float Score)> ();
-
 			if (encoder != null && prompt != null) {
-				SemanticSearch.Process (bodies.Passages (encoder.Passages, cancellationToken), index,
-					encoder.Encode, cancellationToken, (position, text, vector) =>
-						Rank (scores, position, text, terms, prompt.Score (vector, text)));
+				SemanticSearch.Process (bodies.Passages (encoder.Passages, cancellationToken), index, encoder.Encode, cancellationToken,
+					(position, text, vector) => {
+						if (text.Length <= PassageLength)
+							visit (position, text, prompt.Score (vector, text).GetValueOrDefault ());
+					});
 			} else {
-				foreach (var (position, text) in bodies.Passages (Windows, cancellationToken))
-					Rank (scores, position, text, terms, null);
+				foreach (var (position, text) in bodies.Passages (Windows, cancellationToken)) {
+					if (!string.IsNullOrWhiteSpace (text))
+						visit (position, text, 0);
+				}
 			}
-
-			return scores;
 		}
 
-		static void Rank (Dictionary<int, (string Text, float Score)> scores, int position, string text, string[] terms, float? semantic)
+		static uint MatchTerms (string text, string[] terms)
 		{
-			if (text.Length > PassageLength || string.IsNullOrWhiteSpace (text))
+			uint matches = 0;
+
+			for (int i = 0; i < terms.Length; i++) {
+				if (SemanticPrompt.IndexOfTerm (text, terms[i]) >= 0)
+					matches |= 1u << i;
+			}
+
+			return matches;
+		}
+
+		static void Keep (List<Candidate> candidates, Candidate candidate, bool byMeaning)
+		{
+			candidates.Add (candidate);
+			if (candidates.Count < SemanticSearch.Limit * 2)
 				return;
 
-			int matches = terms.Count (term => SemanticPrompt.IndexOfTerm (text, term) >= 0);
-			float lexical = (float) matches / terms.Length;
+			var best = candidates.OrderByDescending (item => byMeaning ? item.Semantic : BitOperations.PopCount (item.Matches))
+				.ThenByDescending (item => item.Semantic).ThenByDescending (item => item.Source.Hit.Received)
+				.DistinctBy (item => item.Source.Hit).DistinctBy (item => item.Source.Passage).Take (SemanticSearch.Limit).ToArray ();
 
-			// A loose search hit isn't necessarily strong enough to share with the chat server.
-			if (lexical < 0.5f && semantic is not >= 0.3f)
-				return;
+			candidates.Clear ();
+			candidates.AddRange (best);
+		}
 
-			float score = lexical + semantic.GetValueOrDefault ();
+		static float Score (uint matches, float semantic, float[] weights, float total)
+		{
+			float matched = 0;
 
-			if (!scores.TryGetValue (position, out var previous) || score > previous.Score)
-				scores[position] = (text, score);
+			for (uint bits = matches; bits != 0; bits &= bits - 1)
+				matched += weights[BitOperations.TrailingZeroCount (bits)];
+
+			float lexical = matched / total;
+
+			if (lexical < 0.5f && semantic < MinimumSemantic)
+				return 0;
+
+			// The semantic scorer already includes keyword overlap. Adding the two
+			// would let a weak match on both outrank a complete keyword match.
+			return Math.Max (lexical, semantic);
+		}
+
+		static IEnumerable<(Candidate Candidate, float Score)> Ranked (IEnumerable<(Candidate Candidate, float Score)> candidates)
+		{
+			return candidates.Where (item => item.Score > 0)
+				.OrderByDescending (item => item.Score).ThenByDescending (item => item.Candidate.Semantic)
+				.ThenByDescending (item => item.Candidate.Source.Hit.Received)
+				.DistinctBy (item => item.Candidate.Source.Hit).DistinctBy (item => item.Candidate.Source.Passage);
 		}
 
 		static bool ContainsPassage (string body, string passage, CancellationToken cancellationToken)
@@ -227,7 +313,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Rechecks the membership, filter and exact passage against the current cached original.
 		/// </summary>
-		/// <returns>Visible body text for a read-only preview, or null if the evidence is no longer available.</returns>
+		/// <returns>Visible body text, or null if the evidence is no longer available.</returns>
 		internal async Task<string?> ReadAsync (ScoutSource citation, CancellationToken cancellationToken)
 		{
 			var body = await ReadBodyAsync (citation, cancellationToken).ConfigureAwait (false);

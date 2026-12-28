@@ -132,15 +132,21 @@ Open **Search details** to see the scope, folder count, filters, body keywords
 and any queries sent to the local semantic model. These details stay in
 Doodle Mail. Follow-ups reuse the original search rather than running a new one.
 
-Scout matches words in message bodies and also searches by meaning if you've
-enabled MiniLM. It doesn't download missing mail. If Scout can't verify any
-matching passages, it doesn't send your question to the chat server.
+Scout gives more weight to words that appear in fewer messages in the search
+scope. Repeating a word in one email doesn't give it extra weight. If you've
+enabled MiniLM, Scout also searches by meaning. It leaves out weaker matches
+rather than filling all five source slots. It doesn't download missing mail.
+If Scout can't verify any matching passages, it doesn't send your question
+to the chat server.
 
 Use the numbered **Sources** below a reply to check the model's answer.
-Each button opens a read-only preview of the cached message without marking
-it read. The buttons come from Doodle Mail, not the model. Follow-ups use the
-same passages, checked again before each request. For a different topic,
-choose **New chat** and select **My mail** again.
+Each button selects the message in the message list and shows it in the
+reader. If the message isn't in the current view, Doodle Mail opens its
+folder and clears any search or filter. Normal folder sync and mark-as-read
+settings apply. Following a source keeps your chat and its original scope.
+The buttons come from Doodle Mail, not the model. Follow-ups use the same
+passages, checked again before each request. For a different topic, choose
+**New chat** and select **My mail** again.
 
 All mail contexts have a limit of 6,000 characters of plain text per request,
 not counting your questions and chat history. For a selected email or

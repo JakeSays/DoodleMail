@@ -1930,23 +1930,34 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Selects a verified membership after a move without jumping to the top of the refreshed viewport.
+		/// Selects and scrolls to a verified membership in the current result.
 		/// </summary>
 		/// <remarks>
-		/// A conversation projection may need to unfold ancestors before selecting the neighbor.
-		/// Its new display index need not match its position in either folder snapshot.
+		/// A conversation projection may need to unfold ancestors before selecting the message.
+		/// Its display index need not match its position in the folder snapshot.
 		/// </remarks>
-		/// <param name="index">Zero-based backing position in the refreshed result, not the pre-move display index.</param>
-		/// <param name="hit">Unwrapped summary verified against the captured neighbor UID.</param>
-		internal void OpenMoveNeighbor (int index, object hit)
+		/// <param name="index">Zero-based backing position before grouping.</param>
+		/// <param name="hit">Verified summary or folder-qualified hit at that position.</param>
+		/// <param name="expand">Expand the target itself so the reader opens that message rather than the newest reply.</param>
+		/// <returns>True if the row became the sole selection.</returns>
+		internal bool OpenResultRow (int index, object hit, bool expand = false)
 		{
 			object? item;
+
+			if (expand)
+				TakeViewportControl ();
+
+			SelectAllMessages.IsChecked = false;
+			ranges = [];
+
+			if (Messages.Selection.Count > 1)
+				Messages.UnselectAll ();
 
 			if (conversation is { } view) {
 				int visible = RevealConversationPosition (view, index);
 
 				if (visible < 0)
-					return;
+					return false;
 
 				item = view.Wrap (visible, hit);
 				view.List.Replace (visible, item);
@@ -1954,8 +1965,19 @@ namespace DoodleMail.Desktop {
 			} else if (source is VirtualMessageList list) {
 				list.Replace (index, hit);
 				item = hit;
-			} else {
+			} else if (threaded && source is not SearchHit[]) {
 				item = RevealConversation (ConversationRow.Key (hit));
+			} else {
+				item = (uint) index < (uint) Messages.ItemCount ? Messages.Items[index] : null;
+
+				if (item == null || ConversationRow.Key (item) != ConversationRow.Key (hit))
+					return false;
+			}
+
+			if (expand && item is ConversationRow { Expanded: false, HasReplies: true } branch) {
+				ToggleReplies (branch);
+				item = conversation is { } projection ? projection.List.ResidentPositions.GetValueOrDefault (projection.Index (index)) :
+					FindConversationRow (ConversationRow.Key (hit));
 			}
 
 			if (item != null) {
@@ -1966,6 +1988,8 @@ namespace DoodleMail.Desktop {
 				if (conversation is not { RevealMoveNeighbor: true, UnresolvedTop: not null })
 					QueueViewportRestore (restorePending ? pendingAnchor : null, Messages.SelectedIndex);
 			}
+
+			return item != null && ReferenceEquals (Messages.SelectedItem, item);
 		}
 
 		void ShowArrivalCount (int count)
