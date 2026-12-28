@@ -539,6 +539,13 @@ namespace DoodleMail.Desktop {
 	internal sealed record ContactSort (ContactSortField Field, bool Descending);
 
 	/// <summary>
+	/// Identifies the OpenAI-compatible service and chat model selected for Scout.
+	/// </summary>
+	/// <param name="Endpoint">The loopback API base URL, including its version path.</param>
+	/// <param name="Model">The server's model identifier, not a display name.</param>
+	internal sealed record ScoutConnection (string Endpoint, string Model);
+
+	/// <summary>
 	/// Generates the serialization code for every type stored in settings.json, so preferences work without runtime reflection.
 	/// </summary>
 	/// <remarks>
@@ -563,6 +570,7 @@ namespace DoodleMail.Desktop {
 	[JsonSerializable (typeof (WindowDimensions))]
 	[JsonSerializable (typeof (MessageColumnWidths))]
 	[JsonSerializable (typeof (ContactSort))]
+	[JsonSerializable (typeof (ScoutConnection))]
 	[JsonSerializable (typeof (JsonObject))]
 	[JsonSerializable (typeof (JsonArray))]
 	internal sealed partial class PreferencesJson : JsonSerializerContext
@@ -920,6 +928,15 @@ namespace DoodleMail.Desktop {
 		internal string[]? ExpandedRefinements {
 			get => Get<string[]> ("expandedRefinements");
 			set => Set ("expandedRefinements", value);
+		}
+
+		/// <summary>
+		/// Gets or sets Scout's server and model independently of semantic search.
+		/// </summary>
+		/// <value>The saved selection, or null when Scout has no chat provider.</value>
+		internal ScoutConnection? Scout {
+			get => Get<ScoutConnection> ("scout");
+			set => Set ("scout", value);
 		}
 
 		/// <summary>

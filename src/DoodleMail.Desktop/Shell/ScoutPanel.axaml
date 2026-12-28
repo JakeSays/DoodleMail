@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<UserControl x:Class="DoodleMail.Desktop.ScoutPanel" x:ClassModifier="internal"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:DoodleMail.Desktop.Localization"
+             IsVisible="False" AutomationProperties.Name="{x:Static loc:Shell.AskScout}">
+  <Border Background="{DynamicResource MailSurfaceBackground}" BorderBrush="{DynamicResource MailRowDivider}"
+          BorderThickness="1" CornerRadius="8,8,0,0">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <DockPanel Margin="16,8,8,0">
+        <Button x:Name="Dismiss" DockPanel.Dock="Right" Theme="{StaticResource EditorToolbarButton}"
+                Width="32" Height="32" Padding="0" ToolTip.Tip="{x:Static loc:Common.Close}"
+                AutomationProperties.Name="{x:Static loc:Common.Close}">
+          <Path Data="{StaticResource CloseGlyph}" Stroke="{DynamicResource TextFillColorPrimaryBrush}"
+                StrokeThickness="1.5" Width="16" Height="16"/>
+        </Button>
+        <Button x:Name="NewChat" DockPanel.Dock="Right" Classes="MailAction" Theme="{StaticResource EditorToolbarButton}"
+                Tag="{StaticResource Compose}" Content="{x:Static loc:Shell.ScoutNewChat}" IsVisible="False" Click="OnNewChat"/>
+        <TextBlock Text="{x:Static loc:Shell.AskScout}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </DockPanel>
+      <ScrollViewer x:Name="Welcome" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel VerticalAlignment="Center" Margin="20,12,20,40" Spacing="6">
+          <Image Source="/Assets/Icons/scout.png" Width="128" Height="128" Margin="0,0,0,10"
+                 HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <TextBlock Text="{x:Static loc:Shell.ScoutGreeting}" FontSize="23" FontWeight="SemiBold"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock Text="{x:Static loc:Shell.ScoutTagline}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock x:Name="Description" Text="{x:Static loc:Shell.ScoutWelcome}" Margin="0,12,0,8"
+                     TextAlignment="Center" TextWrapping="Wrap"/>
+          <Button x:Name="Setup" Content="{x:Static loc:Shell.SetUpScout}" HorizontalAlignment="Center"
+                  Theme="{StaticResource AccentActionButton}"/>
+        </StackPanel>
+      </ScrollViewer>
+      <ScrollViewer x:Name="Conversation" Grid.Row="1" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Transcript" Margin="16,12" Spacing="14"/>
+      </ScrollViewer>
+      <StackPanel x:Name="Chat" Grid.Row="2" Margin="12,6,12,12" Spacing="6" IsVisible="False">
+        <TextBlock Text="{x:Static loc:Shell.ScoutContext}" FontWeight="SemiBold"/>
+        <StackPanel>
+          <RadioButton x:Name="GeneralChat" GroupName="ScoutContext" Content="{x:Static loc:Shell.ScoutGeneralChat}" IsChecked="True"/>
+          <RadioButton x:Name="ThisEmail" GroupName="ScoutContext" Content="{x:Static loc:Shell.ScoutThisEmail}" IsEnabled="False"/>
+          <RadioButton x:Name="ThisConversation" GroupName="ScoutContext" Content="{x:Static loc:Shell.ScoutThisConversation}" IsEnabled="False"/>
+        </StackPanel>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock x:Name="ChatNotice" TextWrapping="Wrap" FontSize="12" AutomationProperties.LiveSetting="Polite"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBox x:Name="Prompt" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="96"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="{x:Static loc:Shell.ScoutPlaceholder}"
+                   AutomationProperties.Name="{x:Static loc:Shell.ScoutPlaceholder}"/>
+          <Button x:Name="Send" Grid.Column="1" Content="{x:Static loc:Composer.Send}" VerticalAlignment="Bottom"
+                  IsEnabled="False" Theme="{StaticResource AccentActionButton}" Click="OnSend"/>
+          <Button x:Name="Cancel" Grid.Column="1" Content="{x:Static loc:Common.Cancel}" VerticalAlignment="Bottom"
+                  IsVisible="False" Click="OnCancel"/>
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

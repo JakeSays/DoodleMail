@@ -61,6 +61,14 @@ namespace DoodleMail.Desktop {
 
 			InitializeComponent ();
 
+			Scout.Attach (AskScoutButton);
+			Scout.CurrentMessage = CurrentScoutMessage;
+			Scout.CurrentConversation = CurrentScoutConversation;
+			Scout.ReadConversationAsync = ReadScoutConversationAsync;
+			Body.VisibleMessageChanged += Scout.RefreshMessage;
+			Scout.ShowConnection (Preferences.User.Scout);
+			Scout.Setup.Click += (_, _) => ShowSettings (this, settings => settings.ShowScoutSettings ());
+
 			welcomeFeatures = [
 				(semanticSearch.CreateOffer (), RefreshSemanticSearch),
 				(AgentClient.CreateOffer (), ShowAgentSetup)
@@ -298,6 +306,7 @@ namespace DoodleMail.Desktop {
 
 			MailWorkspace.IsVisible = !people;
 			PeopleWorkspace.IsVisible = people;
+			Scout.RefreshMessage ();
 
 			bool previousViewTab = ViewRibbon.IsSelected;
 
@@ -349,6 +358,21 @@ namespace DoodleMail.Desktop {
 			MessageSurface.CornerRadius = new CornerRadius (8, below ? 8 : 0, 0, 0);
 			Body.Resources["ReaderCornerRadius"] = new CornerRadius (0, below ? 0 : 8, 0, 0);
 			Body.BorderThickness = below ? new Thickness (1, 0, 1, 1) : new Thickness (0, 1, 1, 1);
+		}
+
+		void OnMailPanesSizeChanged (object? sender, SizeChangedEventArgs e)
+		{
+			if (!e.WidthChanged)
+				return;
+
+			var columns = MailPanes.ColumnDefinitions;
+			double available = e.NewSize.Width - FolderSplitter.Width - columns[2].MinWidth - columns[3].Width.Value;
+			bool compact = available < 250;
+
+			// Constrain rather than overwrite the user's folder width while Scout is open.
+			FolderSidebar.IsVisible = FolderSplitter.IsVisible = !compact;
+			columns[0].MinWidth = compact ? 0 : 250;
+			columns[0].MaxWidth = compact ? 0 : available;
 		}
 
 		void OnReadingAreaSizeChanged (object? sender, SizeChangedEventArgs e)
@@ -1020,6 +1044,7 @@ namespace DoodleMail.Desktop {
 
 				await settings.ShowDialog<bool?> (owner);
 
+				Scout.ShowConnection (Preferences.User.Scout);
 				RefreshRuleChanges (settings.RuleChanges);
 
 				ModePicker.IsVisible = SemanticModel.SearchEnabled;

@@ -56,6 +56,26 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (preferences.Get<string> ("displayLanguage"), Is.EqualTo ("unavailable"));
 		}
 
+		/// <summary>
+		/// Saving and disabling Scout leaves the independent semantic search preference untouched.
+		/// </summary>
+		[Test]
+		public void ScoutSelectionSurvivesRestartAndCanBeRemoved ()
+		{
+			var preferences = new Preferences (path);
+			var connection = new ScoutConnection ("http://127.0.0.1:1234/v1", "local-chat");
+
+			Assert.That (preferences.Scout, Is.Null);
+			preferences.SetSearchByMeaning (false);
+			preferences.Update (edit => edit.Scout = connection);
+			Assert.That (new Preferences (path).Scout, Is.EqualTo (connection));
+			Assert.That (preferences.CanSearchByMeaning (true), Is.False);
+
+			preferences.Scout = null;
+			Assert.That (new Preferences (path).Scout, Is.Null);
+			Assert.That (preferences.CanSearchByMeaning (true), Is.False);
+		}
+
 		[Test]
 		public void FirstRunReadsDefaultsWithoutMissingFileExceptions ()
 		{

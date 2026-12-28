@@ -62,6 +62,9 @@ namespace DoodleMail.Desktop {
 
 		async Task<bool> SavePreferences ()
 		{
+			if (pending.ContainsKey (nameof (EditScout)) && !ValidateScout (ScoutSelection, requireModel: true))
+				return false;
+
 			try {
 				Preferences.User.Update (p => {
 					foreach (var edit in pending.Values)

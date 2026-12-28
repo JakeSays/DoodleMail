@@ -183,6 +183,65 @@ namespace DoodleMail.Desktop {
 
 		Location ReaderFolder => (ReaderEntry as SearchHit)?.Folder ?? location;
 
+		MessageContent? CurrentScoutMessage ()
+		{
+			if (!MailWorkspace.IsVisible || !Body.IsVisible || Body.VisibleMessage is not { } message || Messages.SelectedResult != null ||
+				FolderTree.SelectedLocation != location || ReaderEntry is not { } selected || Body.VisibleCard is not { } card ||
+				ConversationRow.Key (selected) != ConversationRow.Key (card) ||
+				ConversationRow.Key (Membership (selected)).Id != message.Headers.MessageKey)
+				return null;
+
+			return message;
+		}
+
+		IFolderEntry[]? CurrentScoutConversation ()
+		{
+			if (!MailWorkspace.IsVisible || !Body.IsVisible || deliveryStop.IsCancellationRequested ||
+				FolderTree.SelectedLocation != location || Messages.SelectedResult != null)
+				return null;
+
+			if (SearchContextSelected || ReaderBranchSelected)
+				return cards.Length > 1 && activeCard != null ? cards : null;
+
+			return Messages.CollapsedSelection?.Members;
+		}
+
+		Task<ScoutMail?> ReadScoutConversationAsync (IFolderEntry[] members, CancellationToken cancellationToken)
+		{
+			var completion = new TaskCompletionSource<ScoutMail?> (TaskCreationOptions.RunContinuationsAsynchronously);
+			var target = location;
+
+			// Drain these cache reads with the other folder work before disposing the archive.
+			QueueFolderWork (async previous => {
+				using var stop = CancellationTokenSource.CreateLinkedTokenSource (deliveryStop.Token, cancellationToken);
+
+				try {
+					await previous;
+
+					stop.Token.ThrowIfCancellationRequested ();
+
+					if (target != location || !ReferenceEquals (members, CurrentScoutConversation ())) {
+						completion.SetResult (null);
+						return;
+					}
+
+					var mail = await Task.Run (() => ScoutMail.FromConversation (members, member => {
+						var folder = (member as SearchHit)?.Folder ?? target;
+
+						return GetFolderSource (folder).OpenContent (Membership (member));
+					}, stop.Token), stop.Token);
+
+					completion.SetResult (mail);
+				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+					completion.SetCanceled (stop.Token);
+				} catch (Exception ex) {
+					completion.SetException (ex);
+				}
+			});
+
+			return completion.Task;
+		}
+
 		bool UsesReadTimer => autoReadMode is AutoReadMode.AfterDelay or AutoReadMode.Immediately;
 
 		bool CanAutoRead => MailWorkspace.IsVisible && Body.IsDocumentVisible && !RequiresExplicitRead && autoReadMode != AutoReadMode.Never &&

@@ -1030,6 +1030,28 @@ ones. Without that body, `Update` and `Please see below.` alone could not
 distinguish the topics. These are controlled stress cases, not estimates of
 how often these conditions occur in a mailbox.
 
+### Setting up Scout
+
+See the [Scout setup guide](docs/scout.md) for Windows and Linux installation
+instructions, a small example chat model and troubleshooting tips for Ollama
+and LM Studio.
+
+Click the dog portrait on the mail toolbar and choose **Set up Scout**, or
+open **Settings → AI → Scout**. Start the OpenAI-compatible server in Ollama
+or LM Studio and choose its preset. For another server on this computer,
+choose **Custom** and enter its API base URL, such as `http://localhost:8080/v1`.
+Only loopback connections without API keys are supported.
+
+Choose **List models** or enter a chat model ID. **Test connection** sends a
+short request asking the model to reply with “OK”, not any of your mail.
+A local server can forward requests to a cloud model, so check its settings
+first. Choose **Save** to keep the selection, or select **None** and save to
+remove it. Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
+Under [Context](docs/scout.md#choose-a-context), choose **This email** or
+**This conversation** to include mail text with your questions. **General
+chat** is the default and doesn't include mail automatically. Mail search
+works independently of chat.
+
 ### Comparing compact search models
 
 MiniLM remains the opt-in encoder. Changing a conversational model does not
@@ -1064,7 +1086,7 @@ and [Microsoft.ML.Tokenizers 3.0.0](https://www.nuget.org/packages/Microsoft.ML.
 (both MIT). The optional [MiniLM conversion](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9)
 declares Apache-2.0. `SemanticModel` pins the revision and verifies the graph
 and vocabulary individually. The English parser interprets filters without
-a generative model. The app does not contact a model server.
+a generative model. Mail search does not contact a model server.
 
 The **developer-only** search intent benchmark compares that parser with an
 instruction model using 24 synthetic requests in English, French, Spanish

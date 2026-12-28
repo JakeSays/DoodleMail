@@ -269,6 +269,8 @@ namespace DoodleMail.Desktop {
 
 			if (!changed || selected == null || !PageVisible)
 				UpdateConversationSurface (joiningConversation && matches != null);
+
+			VisibleMessageChanged?.Invoke ();
 		}
 
 		static string? CardLabel (IFolderEntry entry, IReadOnlySet<(Guid, long)>? matches)
@@ -471,6 +473,17 @@ namespace DoodleMail.Desktop {
 		internal event Action? DocumentShown;
 
 		/// <summary>
+		/// Signals when the active message is shown, hidden, folded or replaced.
+		/// </summary>
+		internal event Action? VisibleMessageChanged;
+
+		/// <summary>
+		/// Gets the prepared message for the active, expanded reader card only.
+		/// </summary>
+		/// <value>Null during loading, on previews and notices, or while the body is locked or folded.</value>
+		internal MessageContent? VisibleMessage => IsDocumentVisible && currentExpanded ? pictures?.Content : null;
+
+		/// <summary>
 		/// Requests that the host open a link activated in the currently visible message.
 		/// </summary>
 		internal event Action<string>? LinkActivated;
@@ -560,6 +573,8 @@ namespace DoodleMail.Desktop {
 						RememberCard ();
 					else
 						expandedFrames.Remove (ConversationRow.Key (currentCard));
+
+					VisibleMessageChanged?.Invoke ();
 				} else if (value?.StartsWith ("fold:", StringComparison.Ordinal) == true && cardEntries.TryGetValue (value[5..], out var folded)) {
 					expandedFrames.Remove (ConversationRow.Key (folded));
 				} else if (value?.Split (':', 3) is ["card", var token, var offset] && cardEntries.TryGetValue (token, out var entry) &&
@@ -734,6 +749,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			BrowserHost.IsEnabled = AlternateBrowserHost.IsEnabled = visible;
+			VisibleMessageChanged?.Invoke ();
 			PrintAvailabilityChanged?.Invoke ();
 		}
 

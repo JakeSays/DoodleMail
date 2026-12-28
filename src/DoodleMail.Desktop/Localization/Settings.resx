@@ -782,6 +782,9 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   <data name="KeywordsRightPane" xml:space="preserve">
     <value>position right bottom below</value>
   </data>
+  <data name="KeywordsScout" xml:space="preserve">
+    <value>chat assistant provider model Ollama LM Studio llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
+  </data>
   <data name="KeywordsSemanticHeading" xml:space="preserve">
     <value>AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages</value>
   </data>
@@ -1173,6 +1176,72 @@ Alt+T in the signature editor: Focus the signature body.</value>
     <value>Save your changes before leaving this page?
 Choose No to discard them, or Cancel to keep editing.</value>
   </data>
+  <data name="Scout" xml:space="preserve">
+    <value>Scout</value>
+  </data>
+  <data name="ScoutChooseModel" xml:space="preserve">
+    <value>Choose a chat model from the list or enter its ID.</value>
+  </data>
+  <data name="ScoutCustom" xml:space="preserve">
+    <value>Custom (OpenAI-compatible)</value>
+  </data>
+  <data name="ScoutDescription" xml:space="preserve">
+    <value>Choose a chat server running on this computer. Scout doesn't install models or change your mail search settings.</value>
+  </data>
+  <data name="ScoutEndpoint" xml:space="preserve">
+    <value>API base URL</value>
+  </data>
+  <data name="ScoutEnterModel" xml:space="preserve">
+    <value>Enter a chat model ID</value>
+  </data>
+  <data name="ScoutHttpError" xml:space="preserve">
+    <value>The server returned HTTP {0}. Check the API base URL and model. Scout doesn't send API keys or follow redirects.</value>
+  </data>
+  <data name="ScoutInvalidEndpoint" xml:space="preserve">
+    <value>Enter an HTTP or HTTPS base URL on localhost, 127.0.0.1 or [::1], without credentials, a query or a fragment.</value>
+  </data>
+  <data name="ScoutInvalidResponse" xml:space="preserve">
+    <value>The server didn't return a valid OpenAI-compatible response. Check the API base URL and model.</value>
+  </data>
+  <data name="ScoutListing" xml:space="preserve">
+    <value>Fetching available models...</value>
+  </data>
+  <data name="ScoutListModels" xml:space="preserve">
+    <value>List models</value>
+  </data>
+  <data name="ScoutModel" xml:space="preserve">
+    <value>Chat model</value>
+  </data>
+  <data name="ScoutNoModels" xml:space="preserve">
+    <value>The server listed no models. Check the server or enter a chat model ID.</value>
+  </data>
+  <data name="ScoutPrivacy" xml:space="preserve">
+    <value>A local server can forward requests to the cloud. Check where your model runs before testing.</value>
+  </data>
+  <data name="ScoutServerError" xml:space="preserve">
+    <value>The chat server couldn't complete the request (HTTP {0}). Try again. If it keeps happening, check the server logs or restart the model.</value>
+  </data>
+  <data name="ScoutProvider" xml:space="preserve">
+    <value>AI provider</value>
+  </data>
+  <data name="ScoutTest" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="ScoutTestDescription" xml:space="preserve">
+    <value>Testing asks the model to reply with “OK”. No mail is sent.</value>
+  </data>
+  <data name="ScoutTesting" xml:space="preserve">
+    <value>Waiting for the chat model to reply...</value>
+  </data>
+  <data name="ScoutTestSucceeded" xml:space="preserve">
+    <value>Connection successful. The chat model replied.</value>
+  </data>
+  <data name="ScoutTimeout" xml:space="preserve">
+    <value>The server took too long to respond. Check whether the model is still loading.</value>
+  </data>
+  <data name="ScoutUnavailable" xml:space="preserve">
+    <value>Couldn't connect. Check that the local server is running and the API base URL is correct.</value>
+  </data>
   <data name="Search" xml:space="preserve">
     <value>Search</value>
   </data>
@@ -1331,6 +1400,9 @@ Choose No to discard them, or Cancel to keep editing.</value>
   </data>
   <data name="SearchSemanticHeading" xml:space="preserve">
     <value>Mail → Search → Semantic search</value>
+  </data>
+  <data name="SearchScout" xml:space="preserve">
+    <value>AI → Scout</value>
   </data>
   <data name="SearchSemanticSetup" xml:space="preserve">
     <value>AI → Models → MiniLM</value>

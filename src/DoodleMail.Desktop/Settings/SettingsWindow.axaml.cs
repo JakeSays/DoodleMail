@@ -175,6 +175,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry (Localization.Settings.SearchImageHostName, Localization.Settings.KeywordsImageHostName, MailTab, ImageHostName),
 				new SearchEntry (Localization.Settings.SearchGmailSearch, Localization.Settings.KeywordsGmailSearch, MailTab, GmailSearch),
 				new SearchEntry (Localization.Settings.SearchSemanticSetup, Localization.Settings.KeywordsSemanticSetup, AiTab, SemanticSetup),
+				new SearchEntry (Localization.Settings.SearchScout, Localization.Settings.KeywordsScout, AiTab, ScoutProvider),
 				new SearchEntry (Localization.Settings.SearchAgentAccess, Localization.Settings.KeywordsAgentAccess, AiTab, AgentAccess),
 				new SearchEntry (Localization.Settings.SearchSemanticHeading, Localization.Settings.KeywordsSemanticHeading, MailTab, SemanticHeading),
 				new SearchEntry (Localization.Settings.SearchDownloadForSearch, Localization.Settings.KeywordsDownloadForSearch, MailTab, DownloadForSearch),
@@ -238,6 +239,7 @@ namespace DoodleMail.Desktop {
 			Closed += (_, _) => {
 				senderRefresh?.Cancel ();
 				modelDownload?.Cancel ();
+				scoutRequest?.Cancel ();
 				ClearPasswords ();
 			};
 			this.setLayout = setLayout;
@@ -246,6 +248,7 @@ namespace DoodleMail.Desktop {
 			ShowSenderPhotos (Preferences.User.SenderPhotos);
 			ShowSearchSyntax (Preferences.User.SearchSyntax);
 			ShowSemanticSetup ();
+			InitializeScout ();
 			AutoShowRefinements.IsChecked = Preferences.User.AutoShowRefinements;
 			DownloadForSearch.IsChecked = Preferences.User.DownloadForSearch;
 			SearchCacheSize.Minimum = Preferences.MinimumSearchCacheMiB;
@@ -360,7 +363,7 @@ namespace DoodleMail.Desktop {
 			return [
 				YourAccounts, SignaturesNav, LanguageNav, AppearanceNav, NotificationsNav, AccessibilityNav, AboutNav,
 				MessageListNav, ReadingPaneNav, FolderPaneNav, ComposeNav, AttachmentsNav, CustomizeActionsNav, MessageHandlingNav,
-				RulesNav, JunkNav, MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
+				RulesNav, JunkNav, MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, ScoutNav, AgentsNav, PeopleViewNav
 			];
 		}
 
@@ -462,7 +465,7 @@ namespace DoodleMail.Desktop {
 			} else if (entry.Page == PeopleTab) {
 				page = PeopleViewNav;
 			} else if (entry.Page == AiTab) {
-				page = entry.Target == AgentAccess ? AgentsNav : ModelsNav;
+				page = entry.Target == AgentAccess ? AgentsNav : entry.Target == ScoutProvider ? ScoutNav : ModelsNav;
 			} else if (entry.Page == GeneralTab) {
 				if (entry.Target == AppearanceNav)
 					page = AppearanceNav;

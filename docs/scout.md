@@ -1,0 +1,153 @@
+# Set up Scout with a local chat model
+
+Choose **one** server to run on the same computer as Doodle Mail. If you
+already have a server and a chat model, skip to [Connect Scout](#connect-scout).
+
+| Server | Good for | API base URL used by Scout |
+| --- | --- | --- |
+| [Ollama](#ollama) | A quick setup from a terminal | `http://127.0.0.1:11434/v1` |
+| [LM Studio](#lm-studio) | Browsing, downloading and loading models in a desktop app | `http://127.0.0.1:1234/v1` |
+
+Scout lets you chat with the selected model or [ask about the selected
+email or conversation](#choose-a-context).
+Scout can't search your mailbox. [Mail search](search.md), including
+semantic search with MiniLM, works independently of Scout.
+
+**Privacy:** Scout uses the OpenAI-compatible API, not an OpenAI account.
+It connects only to this computer, but a local server can forward requests
+to a cloud model. Choose a downloaded model for on-device processing. Scout
+doesn't download models, send mail during setup or fall back to another server.
+
+## Ollama
+
+1. Install Ollama for your operating system:
+   - **Windows:** [Download Ollama for Windows](https://ollama.com/download/windows),
+     choose **Download manually** and run `OllamaSetup.exe`. Ollama normally
+     starts in the background. Open a new PowerShell window after installation.
+   - **Linux:** Follow the [Ollama Linux installation instructions](https://docs.ollama.com/linux).
+     If you installed the systemd service, start it with `sudo systemctl start ollama`.
+2. Run `ollama list` in a terminal. If it prints a table, even an empty one,
+   the server is running. If it can't connect, launch Ollama from the Windows
+   Start menu or run `ollama serve` in a separate terminal. Leave that terminal
+   open while you use Scout. Don't start a second server if one is already running.
+3. If you don't already have a local chat model, download
+   [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b). It's about 398 MB
+   in addition to Ollama itself and is enough for a connection test.
+
+   ```sh
+   ollama pull qwen2.5:0.5b
+   ollama list
+   ```
+
+4. Check that `qwen2.5:0.5b` appears in the **NAME** column, then
+   [connect Scout](#connect-scout). You don't need to start an interactive
+   `ollama run` session.
+
+## LM Studio
+
+1. [Download the LM Studio desktop app](https://lmstudio.ai/download) for
+   your operating system. On **Windows**, run the installer. On **Linux**,
+   mark the downloaded AppImage as executable in your file manager's
+   permissions and open it.
+2. Open **Discover** (`Ctrl+2`). Search for
+   [`Qwen/Qwen2.5-0.5B-Instruct-GGUF`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF)
+   and download the `Q4_K_M` variant, or use a chat model you already have.
+   You only need one variant.
+3. Open **Chat**, open the model picker at the top and select the downloaded
+   model to load it. Wait for it to finish loading.
+4. Open **Developer**. In [Server Settings](https://lmstudio.ai/docs/developer/core/server/settings),
+   check that **Server Port** is `1234` and **Serve on Local Network** is off.
+   Scout doesn't send API tokens, so use a loopback-only server that doesn't
+   require authentication.
+5. Turn on **Start server**. Leave the server running while you use Scout.
+   If you've already configured the [LM Studio server](https://lmstudio.ai/docs/developer/core/server),
+   you can also start it with `lms server start`.
+
+## Connect Scout
+
+1. Click the dog portrait on Doodle Mail's toolbar and choose **Set up Scout**,
+   or open **Settings → AI → Scout**.
+2. Under **AI provider**, choose **Ollama** or **LM Studio**. If you changed
+   the port, choose **Custom (OpenAI-compatible)** and enter the API base URL,
+   for example `http://localhost:8080/v1`. Include `/v1`, not `/v1/models`
+   or `/v1/chat/completions`.
+3. Choose **List models** and select a chat model, or type its exact ID.
+   Use the ID your server reports, which may differ from the download name.
+   Embedding models such as MiniLM can't reply to chat requests.
+4. Choose **Test connection**. Scout sends only the prompt `Reply with just
+   the word OK.` The first request may take longer while the server loads the
+   model. Look for **Connection successful. The chat model replied.**
+5. Choose **Save** and close Settings to [chat with Scout](#chat-with-scout).
+   To disconnect later, select **None** and save. This doesn't stop the
+   server or delete downloaded models.
+
+## Chat with Scout
+
+Click the dog portrait and type a message. Press **Enter** or choose **Send**.
+Use **Shift+Enter** for a new line. For example, try “Suggest three subject
+lines for a picnic invitation,” then “Make the second one shorter.”
+
+By default, Scout sends only what you type and the previous messages and
+replies in this chat to your selected server. Anything you paste into the
+box is part of your message.
+
+**Cancel** stops waiting for a reply and restores your draft. Closing the
+panel also cancels a pending reply but keeps an ordinary chat in memory.
+Choose **New chat** to start over. Doodle Mail clears the chat when you
+change the server or model or quit the app. Your server may have its own
+retention policy. To change providers, open **Settings → AI → Scout**.
+
+## Choose a context
+
+Choose **Context** above the input box. Changing context starts a fresh chat.
+Nothing is sent until you send a question.
+
+| Context | What Scout includes with each question |
+| --- | --- |
+| **General chat** (default) | Only your prompts and replies in this chat. |
+| **This email** | The open email's body, including any signatures or quoted replies. Wait for the message to appear in the reader, then try “What do I need to do by Friday?” |
+| **This conversation** | Cached text from the selected thread, including collapsed replies. Choose a thread with multiple messages, then try “What did we agree on?” |
+
+For a conversation, Scout reads up to the 20 most recent messages from
+the local cache, removes recognizable quoted history and sends the remaining
+text oldest first. It doesn't download missing messages or mark them read.
+Follow-ups use the same excerpts. To include newly cached replies, start a
+new chat and select **This conversation** again.
+
+Both mail contexts share a limit of 6,000 characters of plain text per
+request, not counting your questions and chat history. A note above the
+input flags missing or shortened text. Scout doesn't add headers, attachments
+or images. Encrypted messages aren't available to Scout, even after you
+unlock them in the reader.
+
+**New chat**, closing Scout or leaving the selected email or thread ends a
+mail chat and returns to **General chat**. Canceling a request can't recall
+text already sent. A local server can keep requests or forward them to
+another service, so check where your model runs before sharing mail.
+
+## Troubleshooting
+
+To check the server independently of Doodle Mail, open the model list in a
+browser: [Ollama](http://127.0.0.1:11434/v1/models) or
+[LM Studio](http://127.0.0.1:1234/v1/models). Look for your model's `id`
+in the JSON `data` array. This check doesn't send a chat prompt.
+
+| Symptom | What to check |
+| --- | --- |
+| Can't connect | Confirm the server is running and the port matches the selected provider. In LM Studio, opening **Chat** alone doesn't start the API server. |
+| No models listed | Run `ollama list` or load the model in LM Studio, then choose **List models** again. |
+| HTTP 401 or 403 | The server may require authentication. Scout doesn't support API keys. Don't put credentials in the URL. |
+| HTTP 404 | Check the base URL and exact model ID. LM Studio's OpenAI-compatible API uses `/v1`, not `/api/v1`. |
+| HTTP 500 after a successful chat | Scout restores your question but doesn't resend it. Try **Send** again. If it persists, check the server log at the time of the failure. |
+| Test times out | Try the model in the provider's own chat first. Once it responds, retry in Scout. If it won't load, try a smaller model. |
+
+On Windows, Ollama logs server errors in `%LOCALAPPDATA%\Ollama\server.log`.
+A completion error ending in `EOF` means the connection to the model runner
+closed early. If this keeps happening, wait until the model is idle, run
+`ollama stop qwen2.5:0.5b` (substitute your model ID), then retry in Scout.
+Ollama reloads the model on the next request.
+
+For developers, **List models** calls `GET /v1/models`. **Test connection**
+calls `POST /v1/chat/completions` with one user message and `stream: false`.
+Scout expects nonempty text in `choices[0].message.content`. A successful
+model listing alone doesn't verify that the model can chat.

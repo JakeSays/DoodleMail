@@ -220,7 +220,7 @@
     </Grid>
     <local:PeopleView Grid.Row="1" x:Name="PeopleWorkspace" IsVisible="False" Classes.viewRibbon="{Binding #ViewRibbon.IsSelected}"/>
     <DockPanel Grid.Row="1" x:Name="MailWorkspace" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
-    <Border DockPanel.Dock="Top" Background="{DynamicResource MailNavigationBackground}">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Background="{DynamicResource MailNavigationBackground}">
     <Border Classes="EditorToolbarSurface" Padding="6,3" Margin="8,0,8,6" BoxShadow="0 1 3 0 #18000000">
     <Grid>
     <local:ResponsiveToolbar x:Name="MailActions" IsVisible="{Binding #HomeRibbon.IsSelected}" AutomationProperties.Name="{x:Static loc:Shell.MailActions}">
@@ -334,7 +334,35 @@
     </local:ResponsiveToolbar>
     </Grid>
     </Border>
-    </Border>
+    <ToggleButton x:Name="AskScoutButton" Grid.Column="1" Margin="0,0,8,6" VerticalAlignment="Center"
+                  Width="40" Height="40" MinWidth="0" Background="White" CornerRadius="20"
+                  ToolTip.Tip="{x:Static loc:Shell.AskScout}" AutomationProperties.Name="{x:Static loc:Shell.AskScout}">
+      <ToggleButton.Template>
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                  BoxShadow="0 1 3 0 #18000000">
+            <Image Source="/Assets/Icons/scout.png" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="HighQuality">
+              <Image.Clip><EllipseGeometry Rect="0,0,36,36"/></Image.Clip>
+            </Image>
+          </Border>
+        </ControlTemplate>
+      </ToggleButton.Template>
+      <ToggleButton.Styles>
+        <Style Selector="ToggleButton">
+          <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+          <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="ToggleButton:pointerover, ToggleButton:checked">
+          <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+          <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+        <Style Selector="ToggleButton:pressed">
+          <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+      </ToggleButton.Styles>
+    </ToggleButton>
+    </Grid>
     <DockPanel Margin="0,0,0,8">
     <DockPanel x:Name="DeliveryPanel" DockPanel.Dock="Top" Margin="8,0,8,8" IsVisible="False">
       <Button x:Name="RetryDelivery" DockPanel.Dock="Right" IsVisible="False" Content="{x:Static loc:Shell.RetryDelivery}" Click="OnRetryDelivery" Padding="8,3"/>
@@ -370,10 +398,11 @@
       <TextBlock x:Name="Status" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right" ToolTip.Tip="{Binding $self.Text}"/>
     </DockPanel>
     </Border>
-    <Grid x:Name="MailPanes" Grid.IsSharedSizeScope="True">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="250" MinWidth="250"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="300"/><ColumnDefinition Width="8"/></Grid.ColumnDefinitions>
+    <local:ScoutPanel x:Name="Scout" DockPanel.Dock="Right" Width="320" Margin="0,0,8,0"/>
+    <Grid x:Name="MailPanes" Grid.IsSharedSizeScope="True" SizeChanged="OnMailPanesSizeChanged">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="250" MinWidth="250"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MinWidth="300"/><ColumnDefinition Width="8"/></Grid.ColumnDefinitions>
       <Border Grid.Column="3" Background="{DynamicResource MailNavigationBackground}"/>
-      <Grid RowDefinitions="Auto,*" Background="{DynamicResource MailNavigationBackground}">
+      <Grid x:Name="FolderSidebar" RowDefinitions="Auto,*" Background="{DynamicResource MailNavigationBackground}">
         <StackPanel x:Name="RefinementTabs" Orientation="Horizontal" Margin="10,0,0,4" Spacing="6" IsVisible="False">
           <Grid>
             <Button Theme="{StaticResource EditorToolbarButton}" Content="{x:Static loc:Shell.Folders}" Click="OnShowFolders"/>
@@ -498,7 +527,7 @@
           </ScrollViewer>
         </Grid>
       </Grid>
-      <GridSplitter x:Name="FolderSplitter" Grid.Column="1" HorizontalAlignment="Stretch" ResizeDirection="Columns" Background="{DynamicResource MailNavigationBackground}"/>
+      <GridSplitter x:Name="FolderSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" ResizeDirection="Columns" Background="{DynamicResource MailNavigationBackground}"/>
       <Canvas x:Name="ReadingAreaHost" Grid.Column="2" ClipToBounds="True" SizeChanged="OnReadingAreaSizeChanged">
       <Grid x:Name="ReadingArea" Width="{Binding #ReadingAreaHost.Bounds.Width}"
             Height="{Binding #ReadingAreaHost.Bounds.Height}">

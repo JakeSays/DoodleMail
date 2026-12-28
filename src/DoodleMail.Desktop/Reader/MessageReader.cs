@@ -127,6 +127,12 @@ namespace DoodleMail.Desktop {
 	internal sealed record MessageContent (MessageHeaders Headers, string Html, IReadOnlyDictionary<string, ReaderImage> Images, IReadOnlyDictionary<string, Uri> RemoteImages, IReadOnlyList<ReaderAttachment> Attachments)
 	{
 		/// <summary>
+		/// Gets the sanitized body fragment without the reader's print-only headers or fallback notice.
+		/// </summary>
+		/// <value>A slice of the prepared document, empty for missing or encrypted bodies, even after unlocking.</value>
+		internal ReadOnlyMemory<char> BodyMarkup { get; private init; }
+
+		/// <summary>
 		/// Gets whether the displayed MIME body is plain text and can use the reader's colors.
 		/// </summary>
 		/// <value>True for a rendered plain-text part or inspected inline OpenPGP text.</value>
@@ -199,7 +205,7 @@ namespace DoodleMail.Desktop {
 
 			progress?.Update ("Preparing message");
 
-			var content = Prepare (message, IncomingAutocrypt.Keys, cancellationToken);
+			var content = Prepare (message, IncomingAutocrypt.Keys, cancellationToken, retainBodyMarkup: true);
 
 			if (delivery is { } incoming) {
 				using var phase = ActionTiming.Measure ("reader.autocrypt");
@@ -257,7 +263,7 @@ namespace DoodleMail.Desktop {
 			try {
 				message.Body = clear;
 
-				var content = Prepare (message, keys, cancellationToken, signatures is { Count: > 0 });
+				var content = Prepare (message, keys, cancellationToken, hasEmbeddedSignature: signatures is { Count: > 0 });
 
 				if (content.IsLocked)
 					throw new NotSupportedException ("Nested encrypted messages are not supported.");
@@ -276,7 +282,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		static MessageContent Prepare (MimeMessage message, OpenPgpKeyStore keys, CancellationToken cancellationToken,
-			bool hasEmbeddedSignature = false, InlinePgpText? unlocked = null)
+			bool retainBodyMarkup = false, bool hasEmbeddedSignature = false, InlinePgpText? unlocked = null)
 		{
 			var headers = new MessageHeaders (message.Subject ?? "(no subject)", new HeaderAddresses (message.From, message.To, message.Cc),
 				message.Date == DateTimeOffset.MinValue ? null : message.Date) {
@@ -322,8 +328,11 @@ namespace DoodleMail.Desktop {
 			using (ActionTiming.Measure ("reader.attachments"))
 				attachments = ReaderAttachment.List (message, cancellationToken);
 
-			return new MessageContent (headers, ReaderDocument.Body (html ?? "(No displayable message body.)", plainText, printHeaders),
-				preview.Images, preview.RemoteImages, attachments) {
+			var document = ReaderDocument.Body (html ?? "(No displayable message body.)", plainText, printHeaders);
+
+			// ReaderDocument appends the fragment verbatim. Keep a view rather than a second copy.
+			return new MessageContent (headers, document, preview.Images, preview.RemoteImages, attachments) {
+				BodyMarkup = retainBodyMarkup && html != null ? document.AsMemory (document.Length - html.Length) : default,
 				Receipt = ReadReceiptRequest.FromMessage (message),
 				Signatures = signatures,
 				InlineEncryption = unlocked != null,

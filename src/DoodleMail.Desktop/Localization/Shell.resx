@@ -41,6 +41,9 @@
   <data name="Ask" xml:space="preserve">
     <value>↵ Ask</value>
   </data>
+  <data name="AskScout" xml:space="preserve">
+    <value>Ask Scout</value>
+  </data>
   <data name="Attachments" xml:space="preserve">
     <value>Attachments</value>
   </data>
@@ -821,6 +824,78 @@ No messages were deleted.</value>
   </data>
   <data name="ScheduledFor" xml:space="preserve">
     <value>Scheduled for {0:f}</value>
+  </data>
+  <data name="ScoutChatNotice" xml:space="preserve">
+    <value>No email included.</value>
+  </data>
+  <data name="ScoutChatWelcome" xml:space="preserve">
+    <value>What can I fetch for you today?</value>
+  </data>
+  <data name="ScoutContext" xml:space="preserve">
+    <value>Context</value>
+  </data>
+  <data name="ScoutConversationError" xml:space="preserve">
+    <value>Couldn't read the cached conversation. Refresh the folder and try again.</value>
+  </data>
+  <data name="ScoutConversationNotice" xml:space="preserve">
+    <value>Each question includes cached text from this conversation.</value>
+  </data>
+  <data name="ScoutConversationPartial" xml:space="preserve">
+    <value>Using text from {0} of {1} messages. Some text is missing or shortened.</value>
+  </data>
+  <data name="ScoutConversationWelcome" xml:space="preserve">
+    <value>Ask me what was decided or which questions are still open.</value>
+  </data>
+  <data name="ScoutGeneralChat" xml:space="preserve">
+    <value>General chat</value>
+  </data>
+  <data name="ScoutGreeting" xml:space="preserve">
+    <value>Hi, I'm Scout!</value>
+  </data>
+  <data name="ScoutMessageChanged" xml:space="preserve">
+    <value>The selection changed. Scout is back in general chat.</value>
+  </data>
+  <data name="ScoutMessageNotice" xml:space="preserve">
+    <value>Each question includes this email's text.</value>
+  </data>
+  <data name="ScoutMessageWelcome" xml:space="preserve">
+    <value>Ask me to summarize this email or find action items and deadlines.</value>
+  </data>
+  <data name="ScoutNewChat" xml:space="preserve">
+    <value>New chat</value>
+  </data>
+  <data name="ScoutNoText" xml:space="preserve">
+    <value>This message has no text to share.</value>
+  </data>
+  <data name="ScoutNoThreadText" xml:space="preserve">
+    <value>No readable replies are cached. Open the messages in the reader and try again.</value>
+  </data>
+  <data name="ScoutPlaceholder" xml:space="preserve">
+    <value>Message Scout</value>
+  </data>
+  <data name="ScoutTagline" xml:space="preserve">
+    <value>Your inbox's best friend.</value>
+  </data>
+  <data name="ScoutThinking" xml:space="preserve">
+    <value>Thinking...</value>
+  </data>
+  <data name="ScoutThisConversation" xml:space="preserve">
+    <value>This conversation</value>
+  </data>
+  <data name="ScoutThisEmail" xml:space="preserve">
+    <value>This email</value>
+  </data>
+  <data name="ScoutTruncated" xml:space="preserve">
+    <value>Each question includes only the beginning of this long email.</value>
+  </data>
+  <data name="ScoutWelcome" xml:space="preserve">
+    <value>Let's connect to a chat model on this computer. You can keep searching your mail without setting me up.</value>
+  </data>
+  <data name="ScoutYou" xml:space="preserve">
+    <value>You</value>
+  </data>
+  <data name="SetUpScout" xml:space="preserve">
+    <value>Set up Scout</value>
   </data>
   <data name="Search" xml:space="preserve">
     <value>↵ Search</value>
