@@ -175,6 +175,84 @@ Each row shows its source. Read and flag changes, Archive and Delete apply
 to the original mailbox, even when you select messages from several accounts.
 **Current folder** searches just these Inboxes.
 
+## POP3 rules and junk filtering
+
+Scheduled downloads and **Download new messages now** use the same filters.
+They file mail locally and leave the originals on the server. Unless a rule
+or the junk filter changes delivery, mail arrives unread in the local Inbox.
+
+### Set up and test a rule
+
+In **Settings → Mail → Rules**, choose one receiving account or **All POP3
+accounts**, then **Add rule**. Choose **Receiving new mail**, **Run manually**,
+or both. For example, match the sender's domain and a subject containing
+`invoice`, move the message to a local Receipts folder, and flag it. Use
+**Test rule** to see what this rule alone would do before saving it.
+
+You can also start with **Create rule…** on a local message or **Create rule
+from search…** in local search options. The editor opens a draft. If a search
+uses criteria that rules can't express, Doodle Mail identifies them instead
+of silently dropping them.
+
+Enabled rules run from top to bottom. Each checks the original message and
+flags. Unless you select **Stop processing more rules**, the last matching
+move and the last change to each flag win. Copies go to distinct additional
+folders. Moving or copying a message does not run delivery rules again.
+
+Saving or reordering rules never changes existing mail. To process downloaded
+mail, choose **Run now**, preview a local folder, select the matches you want
+to change, then choose **Apply selected**. Doodle Mail uses the recorded
+receiving account even after a move or copy. Imports and older messages
+without that record are skipped, not assigned to an account based on their
+To or Cc headers.
+
+### Train the junk filter
+
+The Bayesian filter starts empty. All POP3 accounts share its training on
+this device, but filtering is **off by default** for each account.
+
+1. Select known spam in a local folder, right-click and choose **Report junk**.
+   This moves it to Junk Mail. You can also report messages already there.
+2. Select legitimate local mail and choose **Not junk**. This returns messages
+   in Junk Mail to Inbox and leaves other messages in their current folders.
+3. Open **Settings → Mail → Junk email** to check the training counts. Select
+   the POP3 account, enable **Filter new mail for this POP3 account** and
+   choose **Save**. Repeat for each account you want to filter.
+
+You can select several examples at once, including imports and historical
+mail. Start with at least three distinct messages of each kind. The filter
+also needs at least three informative words in a new message to estimate a
+probability. With too little evidence it returns **Unknown**. Labeling the
+same message or a copy twice counts only once. Choosing the opposite label
+corrects the previous one. Ordinary moves, previews and automatic filing
+never train the filter.
+
+**Trusted senders** and **Blocked senders** work immediately when filtering
+is enabled. Enter one email address per line and save before switching
+accounts. These lists match the From address, which can be forged. They
+override the model without assigning a probability. The filter does not
+trust spam verdicts in message headers.
+
+Mail from blocked senders and messages scoring at least 99% go to Junk Mail
+without alerts or ordinary delivery rules. Enable **Run rules on junk** to
+let rules change that destination. Alerts stay suppressed. For other mail,
+including mail from trusted senders, ordinary rules still run.
+
+To flag borderline messages for review, use **Junk probability (%)** with a
+minimum of `80` and leave the maximum blank. With the default junk policy,
+scores of 99% or higher bypass that rule. **Junk classification** can also
+match **Junk**, **Not junk** or **Unknown**. Turning filtering off supplies
+neither a classification nor a score.
+
+### Find out why mail moved
+
+Choose **Why was this message moved?** on a local message, or **View log**
+in **Settings → Mail → Rules**. The local log keeps the latest 500 decisions
+across all accounts, including automatic junk filing and filtering failures.
+If a destination is missing, Doodle Mail reports the problem and tries to
+keep the message unread in Inbox. If it cannot save the message, the next
+download can retry it.
+
 ## Folder search
 
 See the [Doodle Mail search syntax guide](docs/search.md) for supported
@@ -1749,7 +1827,9 @@ still on the server. Turn off **Automatically download new messages** during
 setup or under **Settings → Accounts → Manage** to download only on demand.
 When reconnecting, select **Download new messages now**. Both paths leave
 originals on the server and remember each account's UIDLs across restarts.
-Reliable incremental downloads require distinct UIDLs.
+Reliable incremental downloads require distinct UIDLs. See
+[POP3 rules and junk filtering](#pop3-rules-and-junk-filtering) to organize
+new mail and train the local filter.
 
 Outbox marks affected messages **Delivery on hold**. Hover over the label or
 select the message to read the saved error, including after restarting.
