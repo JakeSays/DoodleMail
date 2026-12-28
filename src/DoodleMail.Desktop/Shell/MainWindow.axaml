@@ -558,6 +558,8 @@
               <MenuItem x:Name="ContextJunk" Header="{x:Static loc:Shell.ReportJunk}" Click="OnFileSelected">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Junk}"/></MenuItem.Icon>
               </MenuItem>
+              <MenuItem x:Name="ContextNotJunk" Header="{x:Static loc:Rules.NotJunk}" Click="OnFileSelected"
+                        ToolTip.Tip="{x:Static loc:Rules.NotJunkTip}"/>
               <Separator/>
               <MenuItem x:Name="ContextFindRelated" Header="{x:Static loc:Shell.FindRelated}">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Search}"/></MenuItem.Icon>

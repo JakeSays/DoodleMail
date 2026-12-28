@@ -573,7 +573,7 @@ Existing messages will not be deleted.</value>
     <value>Move</value>
   </data>
   <data name="MoveAllMessagesToJunk" xml:space="preserve">
-    <value>Move all {0:N0} messages to Junk?</value>
+    <value>Train the filter on all {0:N0} messages as junk and file them in Junk Mail?</value>
   </data>
   <data name="MoveSelectedMessagesToAFolder" xml:space="preserve">
     <value>Move selected messages to a folder</value>
@@ -588,7 +588,7 @@ Existing messages will not be deleted.</value>
     <value>Move to Junk</value>
   </data>
   <data name="MoveToLocalJunkMail" xml:space="preserve">
-    <value>Move to local Junk Mail</value>
+    <value>Train the filter and move to local Junk Mail</value>
   </data>
   <data name="MoveToTrashOrMarkForDeletionOn" xml:space="preserve">
     <value>Move to Trash, or mark for deletion on servers without MOVE or UIDPLUS</value>

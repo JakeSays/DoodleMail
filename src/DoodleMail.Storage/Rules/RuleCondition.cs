@@ -145,6 +145,8 @@ namespace DoodleMail.Storage {
 	[JsonDerivedType (typeof (RuleCondition.Account), "account")]
 	[JsonDerivedType (typeof (RuleCondition.AddressedToMe), "addressedToMe")]
 	[JsonDerivedType (typeof (RuleCondition.Contact), "contact")]
+	[JsonDerivedType (typeof (RuleCondition.Classification), "classification")]
+	[JsonDerivedType (typeof (RuleCondition.JunkProbability), "junkProbability")]
 	public abstract record RuleCondition
 	{
 		/// <summary>
@@ -222,5 +224,15 @@ namespace DoodleMail.Storage {
 		/// Guid.Empty selects Local Contacts. A null group selects the entire address book.
 		/// </summary>
 		public sealed record Contact (Guid AddressBookId, string? GroupId = null) : RuleCondition;
+
+		/// <summary>
+		/// Matches a verdict, including Unknown. Disabled filtering supplies no verdict.
+		/// </summary>
+		public sealed record Classification (JunkClassification Value) : RuleCondition;
+
+		/// <summary>
+		/// Matches an inclusive range of junk percentages from 0 to 100 when the model has a score.
+		/// </summary>
+		public sealed record JunkProbability (int? Minimum, int? Maximum) : RuleCondition;
 	}
 }

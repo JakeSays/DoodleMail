@@ -45,6 +45,132 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// A sender override applies before ordinary rules, with no synthetic probability or automatic training.
+		/// </summary>
+		[Test]
+		public void JunkPolicyPrecedesRulesAndOnlyAppliesToEnabledAccounts ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var book = new AccountBook (root.FullName);
+			var settings = new JunkSettings { Enabled = true, Blocked = ["ADA@example.org"] };
+			var junkRule = new MailRule (Guid.NewGuid (), "Review", new RuleCondition.Classification (JunkClassification.Junk),
+				new RuleActions (MoveTo: LocalMailbox.Inbox, Flag: true));
+			var negative = new MailRule (Guid.NewGuid (), "No low scores", new RuleCondition.Not (new RuleCondition.JunkProbability (null, 50)),
+				new RuleActions (MarkRead: true));
+
+			store.Connect ("localhost");
+			var junk = (LocalFolder) store.GetFolder (SpecialFolder.Junk)!;
+
+			store.SaveRules ([negative, junkRule]);
+			store.SaveJunkSettings (account.Id, settings);
+			var first = new RuleExecutor (store, book, account);
+			var blocked = first.Deliver ("1", new MemoryStream (Original))!;
+
+			Assert.That (blocked.FilteringError, Is.Null);
+			Assert.That (blocked.Plan.FolderId, Is.EqualTo (junk.Id));
+			Assert.That (blocked.Plan.SuppressNotification, Is.True);
+			Assert.That (blocked.Plan.MatchedRules, Is.Empty);
+			Assert.That (blocked.Plan.Verdict, Is.EqualTo (new JunkVerdict (JunkClassification.Junk, null)));
+			Assert.That (store.ReadRuleActivity ().Single ().Plan.Verdict, Is.EqualTo (blocked.Plan.Verdict));
+			Assert.That (first.Deliver ("1", new MemoryStream (Original)), Is.Null);
+			Assert.That (store.ReadPage (mailbox: junk.Id).Single ().EmailId, Is.EqualTo (blocked.Entry.EmailId));
+			Assert.That (store.PreviewRules (book, junk.Id, null).Matches.Single ().Plan.MatchedRules, Is.EqualTo (new[] { junkRule.Id }));
+
+			store.SaveJunkSettings (account.Id, settings with { RunRulesOnJunk = true });
+			var reviewed = new RuleExecutor (store, book, account).Deliver ("2", new MemoryStream (Original))!;
+			var other = new RuleExecutor (store, book, account with { Id = Guid.NewGuid () }).Deliver ("1", new MemoryStream (Original))!;
+
+			Assert.That (reviewed.Plan.FolderId, Is.EqualTo (LocalMailbox.Inbox));
+			Assert.That (reviewed.Plan.Flags, Is.EqualTo (MessageFlags.Flagged));
+			Assert.That (reviewed.Plan.SuppressNotification, Is.True);
+			Assert.That (other.Plan.Verdict, Is.Null);
+			Assert.That (other.Plan.Flags, Is.EqualTo (MessageFlags.None));
+			Assert.That (other.Plan.SuppressNotification, Is.False);
+			Assert.That (store.GetJunkTrainingCounts (), Is.EqualTo ((0, 0)));
+		}
+
+		/// <summary>
+		/// Explicit feedback from imports survives restart, is shared across accounts and can be corrected via a copy.
+		/// </summary>
+		[Test]
+		public void SharedTrainingUsesDistinctArchiveIdsAndReversesCorrections ()
+		{
+			var book = new AccountBook (root.FullName);
+			var other = account with { Id = Guid.NewGuid () };
+			var spam = "From: ada@example.org\r\nSubject: Prize\r\n\r\njackpot winner reward"u8.ToArray ();
+			var good = "Subject: Planning\r\n\r\nproject meeting minutes schedule"u8.ToArray ();
+			long copy = 0;
+			long junk;
+
+			using (var store = new LocalStore (root.FullName)) {
+				store.Connect ("localhost");
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var settings = new JunkSettings { Enabled = true };
+
+				junk = ((LocalFolder) store.GetFolder (SpecialFolder.Junk)!).Id;
+				store.SaveJunkSettings (account.Id, settings);
+				store.SaveJunkSettings (other.Id, settings);
+
+				for (int i = 0; i < 3; i++) {
+					var row = inbox.Import (new MemoryStream (spam));
+					var legitimate = inbox.Import (new MemoryStream (good));
+
+					copy = inbox.CopyTo (row.Uid, inbox);
+					store.ReportJunk (inbox.Id, row.Uid, true);
+					store.ReportJunk (inbox.Id, legitimate.Uid, false);
+				}
+				store.ReportJunk (junk, store.ReadPage (mailbox: junk).First ().Uid, true);
+				Assert.That (store.GetJunkTrainingCounts (), Is.EqualTo ((3, 3)));
+			}
+
+			using var reopened = new LocalStore (root.FullName);
+			var engine = new RuleExecutor (reopened, book, other);
+			var delivered = engine.Deliver ("1", new MemoryStream (spam))!;
+			var condition = new RuleCondition.JunkProbability (99, null);
+			var rule = new MailRule (Guid.NewGuid (), "High score", condition, new RuleActions (Flag: true));
+
+			Assert.That (delivered.Plan.FolderId, Is.EqualTo (junk), delivered.FilteringError);
+			Assert.That (delivered.Plan.Verdict!.Probability, Is.GreaterThanOrEqualTo (0.99));
+			Assert.That (engine.Deliver ("2", new MemoryStream (good))!.Plan.Verdict!.Classification, Is.EqualTo (JunkClassification.NotJunk));
+			Assert.That (reopened.PreviewRules (book, junk, null, rule).Matches.Single ().EmailId, Is.EqualTo (delivered.Entry.EmailId));
+			Assert.That (reopened.GetJunkTrainingCounts (), Is.EqualTo ((3, 3)));
+
+			reopened.SaveJunkSettings (account.Id, new JunkSettings { Enabled = true, Trusted = ["ada@example.org"] });
+			var trusted = new RuleExecutor (reopened, book, account).Deliver ("1", new MemoryStream (spam))!;
+
+			Assert.That (trusted.Plan.Verdict, Is.EqualTo (new JunkVerdict (JunkClassification.NotJunk, null)));
+			reopened.ReportJunk (LocalMailbox.Inbox, copy, false);
+			reopened.ReportJunk (LocalMailbox.Inbox, copy, false);
+			Assert.That (reopened.GetJunkTrainingCounts (), Is.EqualTo ((2, 4)));
+			Assert.That (new RuleExecutor (reopened, book, other).Deliver ("3", new MemoryStream (spam))!.Plan.Verdict!.Classification,
+				Is.EqualTo (JunkClassification.Unknown));
+			Assert.That (reopened.ReportJunk (junk, delivered.Entry.Uid, false), Is.EqualTo (LocalMailbox.Inbox));
+			Assert.That (reopened.ReadPage ().Any (row => row.EmailId == delivered.Entry.EmailId), Is.True);
+		}
+
+		/// <summary>
+		/// Spam headers and display names cannot supply verdicts, and failed filing rolls back training.
+		/// </summary>
+		[Test]
+		public void ColdStartIgnoresSpamHeadersAndFailedFeedback ()
+		{
+			using var store = new LocalStore (root.FullName);
+			var settings = new JunkSettings { Enabled = true, Blocked = ["ada@example.org"] };
+			using var raw = new MemoryStream ("From: \"ada@example.org\" <someone@example.org>\r\nX-Spam-Flag: YES\r\n\r\nBody"u8.ToArray ());
+
+			Assert.Throws<ArgumentException> (() => store.SaveJunkSettings (account.Id, settings with { Trusted = ["ADA@example.org"] }));
+			store.SaveJunkSettings (account.Id, settings);
+			var delivered = new RuleExecutor (store, new AccountBook (root.FullName), account).Deliver ("1", raw)!;
+
+			Assert.That (delivered.Plan.Verdict, Is.EqualTo (new JunkVerdict (JunkClassification.Unknown, null)));
+			Assert.That (delivered.Plan.FolderId, Is.EqualTo (LocalMailbox.Inbox));
+			Execute ("archive.db", "CREATE TRIGGER reject_move BEFORE INSERT ON memberships BEGIN SELECT RAISE(ABORT, 'failed move'); END;");
+			Assert.Throws<SqliteException> (() => store.ReportJunk (LocalMailbox.Inbox, delivered.Entry.Uid, true));
+			Assert.That (store.GetJunkTrainingCounts (), Is.EqualTo ((0, 0)));
+			Assert.That (store.ReadPage ().Single ().EmailId, Is.EqualTo (delivered.Entry.EmailId));
+		}
+
+		/// <summary>
 		/// Legacy receipts still prevent downloads but cannot establish the original receiving account.
 		/// </summary>
 		[Test]

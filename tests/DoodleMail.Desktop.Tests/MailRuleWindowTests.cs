@@ -43,6 +43,77 @@ namespace DoodleMail.Desktop.Tests {
 		static void Click (Button button) => button.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
 
 		/// <summary>
+		/// The junk page keeps overrides separate by receiving account and never trains on save.
+		/// </summary>
+		[AvaloniaTest]
+		public void JunkSettingsRejectConflictsAndScopeOverridesToOneAccount ()
+		{
+			var other = account with { Id = Guid.NewGuid (), Login = "other@example.org" };
+
+			book.Save (other, [2]);
+
+			var settings = new SettingsWindow (book, archive, false, _ => { }, () => { }, _ => throw new NotSupportedException (),
+				(_, _, _, _) => throw new NotSupportedException (), (_, _) => throw new NotSupportedException ());
+
+			try {
+				settings.Show ();
+				settings.MailTab.IsSelected = true;
+				settings.JunkNav.IsChecked = true;
+				var profiles = settings.JunkAccount.Items.Cast<RuleChoice<Guid?>> ().ToArray ();
+
+				settings.JunkAccount.SelectedItem = profiles.Single (item => item.Value == account.Id);
+				Assert.That (settings.JunkControls.IsVisible, Is.True, settings.JunkStatus.Text);
+				Assert.That (settings.EnableJunk.IsChecked, Is.False);
+				settings.EnableJunk.IsChecked = true;
+				settings.RunRulesOnJunk.IsChecked = true;
+				settings.TrustedSenders.Text = " ada@example.org \r\nfriend@example.net";
+				settings.BlockedSenders.Text = "ADA@example.org";
+				Click (settings.SaveJunk);
+				Assert.That (settings.JunkStatus.Text, Is.EqualTo (Localization.Rules.InvalidSenders));
+				Assert.That (archive.GetJunkSettings (account.Id).Enabled, Is.False);
+
+				settings.BlockedSenders.Text = "spam@example.org";
+				Click (settings.SaveJunk);
+				settings.JunkAccount.SelectedItem = profiles.Single (item => item.Value == other.Id);
+				Assert.That (settings.EnableJunk.IsChecked, Is.False);
+				Assert.That (settings.TrustedSenders.Text, Is.Empty);
+				settings.JunkAccount.SelectedItem = profiles.Single (item => item.Value == account.Id);
+				Assert.That (settings.RunRulesOnJunk.IsChecked, Is.True);
+				Assert.That (settings.BlockedSenders.Text, Is.EqualTo ("spam@example.org"));
+				Assert.That (archive.GetJunkSettings (account.Id).Trusted, Is.EqualTo (new[] { "ada@example.org", "friend@example.net" }));
+				Assert.That (archive.GetJunkTrainingCounts (), Is.EqualTo ((0, 0)));
+				Assert.That (archive.ReadPage ().Single ().Unread, Is.True);
+			} finally {
+				settings.Close ();
+			}
+		}
+
+		/// <summary>
+		/// The rule editor preserves the classification and inclusive percentage bounds.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task JunkPredicatesRoundTripThroughTheEditor ()
+		{
+			var rule = new MailRule (Guid.NewGuid (), "Review", new RuleCondition.Classification (JunkClassification.Unknown),
+				new RuleActions (Flag: true)) { Except = new RuleCondition.JunkProbability (0, 65) };
+			var editor = new MailRuleWindow (archive, book, new RuleChoices (book, archive), rule, account.Id);
+			var owner = new Window ();
+
+			try {
+				owner.Show ();
+				var result = editor.ShowDialog<MailRule?> (owner);
+
+				Click (editor.SaveButton);
+				var saved = await result.WaitAsync (TimeSpan.FromSeconds (5));
+
+				Assert.That (saved!.When, Is.EqualTo (rule.When));
+				Assert.That (saved.Except, Is.EqualTo (rule.Except));
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		/// <summary>
 		/// The local shortcut uses the current preview and keeps the list filter outside the alternatives.
 		/// </summary>
 		[AvaloniaTest]

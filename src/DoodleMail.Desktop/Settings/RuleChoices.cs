@@ -131,6 +131,16 @@ namespace DoodleMail.Desktop {
 		internal string Folder (long id) => Folders.FirstOrDefault (item => item.Value == id)?.Label ?? string.Format (Texts.MissingFolder, id);
 
 		/// <summary>
+		/// Gets the localized classification shared by the rule editor and activity log.
+		/// </summary>
+		internal static string Classification (JunkClassification value) => value switch {
+			JunkClassification.Junk => Localization.Shell.Junk,
+			JunkClassification.NotJunk => Texts.NotJunk,
+			JunkClassification.Unknown => Texts.Unknown,
+			_ => throw new ArgumentOutOfRangeException (nameof (value))
+		};
+
+		/// <summary>
 		/// Identifies validation, pattern and local data failures to report in the rules UI.
 		/// </summary>
 		internal static bool IsRuleError (Exception ex) => ex is IOException or InvalidDataException or UnauthorizedAccessException or

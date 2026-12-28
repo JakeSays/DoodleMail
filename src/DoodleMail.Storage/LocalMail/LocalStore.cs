@@ -162,6 +162,10 @@ namespace DoodleMail.Storage {
 					recorded INTEGER NOT NULL, trigger_kind INTEGER NOT NULL, source INTEGER NOT NULL,
 					original_flags INTEGER NOT NULL, plan TEXT NOT NULL, failed INTEGER NOT NULL);
 				CREATE INDEX IF NOT EXISTS rule_activity_email ON rule_activity(email);
+				CREATE TABLE IF NOT EXISTS junk_settings (account TEXT PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID;
+				CREATE TABLE IF NOT EXISTS junk_training (email TEXT PRIMARY KEY, junk INTEGER NOT NULL) WITHOUT ROWID;
+				CREATE TABLE IF NOT EXISTS junk_tokens (token INTEGER PRIMARY KEY, junk INTEGER NOT NULL CHECK(junk>=0),
+					good INTEGER NOT NULL CHECK(good>=0));
 				""";
 			cmd.ExecuteNonQuery ();
 			transaction.Commit ();
@@ -593,15 +597,24 @@ namespace DoodleMail.Storage {
 		/// </exception>
 		internal long FileMessage (long source, long uid, long destination, bool move)
 		{
+			using var db = OpenDatabase ();
+			using var transaction = db.BeginTransaction ();
+			var assigned = FileMessage (transaction, source, uid, destination, move);
+
+			transaction.Commit ();
+
+			return assigned;
+		}
+
+		static long FileMessage (SqliteTransaction transaction, long source, long uid, long destination, bool move)
+		{
 			if (destination == LocalMailbox.Outbox || move && source == LocalMailbox.Outbox)
 				throw new InvalidOperationException ("Use the submission queue for Outbox operations.");
 
 			if (move && destination == source)
 				throw new InvalidOperationException ("The message already belongs to that folder.");
 
-			using var db = OpenDatabase ();
-			using var transaction = db.BeginTransaction ();
-			using var cmd = db.CreateCommand ();
+			using var cmd = transaction.Connection!.CreateCommand ();
 
 			cmd.Transaction = transaction;
 			cmd.Parameters.AddWithValue ("$dest", destination);
@@ -626,8 +639,6 @@ namespace DoodleMail.Storage {
 				cmd.CommandText = "DELETE FROM memberships WHERE mailbox=$src AND uid=$uid";
 				cmd.ExecuteNonQuery ();
 			}
-
-			transaction.Commit ();
 
 			return assigned;
 		}

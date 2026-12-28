@@ -29,6 +29,8 @@ namespace DoodleMail.Storage {
 		readonly IReadOnlySet<string>? identities;
 		readonly LocalStore archive;
 		readonly Guid accountId;
+		readonly JunkSettings settings = new JunkSettings ();
+		readonly JunkClassifier? classifier;
 		readonly RuleEngine? engine;
 		readonly string? loadError;
 
@@ -50,6 +52,10 @@ namespace DoodleMail.Storage {
 			accountId = account.Id;
 
 			try {
+				settings = archive.GetJunkSettings (accountId);
+				if (settings.Enabled)
+					classifier = archive.LoadJunkClassifier (cancellationToken);
+
 				var rules = archive.LoadRules (out var compiled);
 				var conditions = new HashSet<RuleCondition.Contact> ();
 				bool needsIdentities = false;
@@ -126,7 +132,7 @@ namespace DoodleMail.Storage {
 				if (entry == null)
 					return null;
 
-				if (!plan.MatchedRules.IsEmpty || error != null)
+				if (!plan.MatchedRules.IsEmpty || plan.Verdict?.Classification == JunkClassification.Junk || error != null)
 					LocalStore.RecordRuleActivity (tx, entry.EmailId, RuleTrigger.Delivery, LocalMailbox.Inbox, MessageFlags.None, plan, error != null);
 
 				return new PopDelivery (entry, plan, error);
@@ -136,18 +142,31 @@ namespace DoodleMail.Storage {
 		(RuleExecutionPlan, string?) PlanDelivery (SqliteTransaction tx, MimeMessage? message, long size, DateTimeOffset received,
 			CancellationToken cancellationToken)
 		{
-			if (engine == null || loadError != null)
+			if (engine == null && classifier == null || loadError != null)
 				return (Inbox, loadError);
 
 			if (message == null)
 				return (Inbox, "Cannot inspect the message's MIME structure.");
 
-			var input = new RuleMessage (message, accountId, size, received) { Contacts = contacts, Identities = identities };
 			RuleExecutionPlan plan;
 
 			try {
+				var verdict = classifier?.Classify (message, settings, cancellationToken);
+				bool junk = verdict?.Classification == JunkClassification.Junk;
+				var folder = junk ? LocalStore.JunkFolderId (tx) : LocalMailbox.Inbox;
+
+				if (engine == null || junk && !settings.RunRulesOnJunk)
+					return (Inbox with { FolderId = folder, SuppressNotification = junk, Verdict = verdict }, null);
+
+				var input = new RuleMessage (message, accountId, size, received, folder) {
+					Contacts = contacts, Identities = identities, Verdict = verdict
+				};
+
 				plan = engine.Evaluate (input, RuleTrigger.Delivery, received, cancellationToken);
-			} catch (Exception ex) when (ex is FormatException or IOException or ArgumentException or NotSupportedException or RegexMatchTimeoutException) {
+
+				if (junk)
+					plan = plan with { SuppressNotification = true };
+			} catch (Exception ex) when (ex is FormatException or IOException or ArgumentException or NotSupportedException or RegexMatchTimeoutException or FolderNotFoundException) {
 				return (Inbox, ex.Message);
 			}
 

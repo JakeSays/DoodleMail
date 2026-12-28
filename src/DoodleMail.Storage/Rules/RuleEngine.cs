@@ -121,7 +121,7 @@ namespace DoodleMail.Storage {
 
 			copies.Remove (folder);
 
-			return new RuleExecutionPlan (folder, [.. copies], flags, suppress, matched.ToImmutable ());
+			return new RuleExecutionPlan (folder, [.. copies], flags, suppress, matched.ToImmutable ()) { Verdict = message.Verdict };
 		}
 	}
 }

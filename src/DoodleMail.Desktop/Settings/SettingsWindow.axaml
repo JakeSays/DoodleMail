@@ -741,6 +741,7 @@
               <RadioButton x:Name="CustomizeActionsNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.CustomizeActions}"/>
               <RadioButton x:Name="MessageHandlingNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.MessageHandling}"/>
               <RadioButton x:Name="RulesNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Rules.Title}"/>
+              <RadioButton x:Name="JunkNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Rules.JunkTitle}"/>
               <RadioButton x:Name="MailSearchNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.Search}"/>
               <RadioButton x:Name="ImagesAndPrivacyNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.ImagesAndPrivacy}"/>
               <RadioButton x:Name="SecureMailNav" Theme="{StaticResource SettingsSubpage}" Content="S/MIME"/>
@@ -1008,6 +1009,28 @@
               <CheckBox x:Name="ActionConfirmations" Click="OnActionConfirmations">
                 <TextBlock Text="{x:Static loc:Settings.ShowAConfirmationAfterIMoveDeleteOr}" TextWrapping="Wrap"/>
               </CheckBox>
+            </StackPanel>
+          </HeaderedContentControl>
+          <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Rules.JunkTitle}" IsVisible="{Binding #JunkNav.IsChecked}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{x:Static loc:Rules.JunkTraining}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="TrainingCounts" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <ComboBox x:Name="JunkAccount" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static loc:Rules.Scope}"
+                        SelectionChanged="OnJunkAccountChanged"/>
+              <StackPanel x:Name="JunkControls" Spacing="8">
+                <CheckBox x:Name="EnableJunk" Content="{x:Static loc:Rules.EnableJunk}"/>
+                <TextBlock Text="{x:Static loc:Rules.JunkPolicy}" TextWrapping="Wrap"/>
+                <CheckBox x:Name="RunRulesOnJunk" IsEnabled="{Binding #EnableJunk.IsChecked}">
+                  <TextBlock Text="{x:Static loc:Rules.RunRulesOnJunk}" TextWrapping="Wrap"/>
+                </CheckBox>
+                <TextBlock Text="{x:Static loc:Rules.SenderHint}" TextWrapping="Wrap"/>
+                <TextBlock Text="{x:Static loc:Rules.TrustedSenders}" FontWeight="SemiBold"/>
+                <TextBox x:Name="TrustedSenders" AcceptsReturn="True" Height="92" AutomationProperties.Name="{x:Static loc:Rules.TrustedSenders}"/>
+                <TextBlock Text="{x:Static loc:Rules.BlockedSenders}" FontWeight="SemiBold"/>
+                <TextBox x:Name="BlockedSenders" AcceptsReturn="True" Height="92" AutomationProperties.Name="{x:Static loc:Rules.BlockedSenders}"/>
+                <Button x:Name="SaveJunk" Theme="{StaticResource AccentActionButton}" Content="{x:Static loc:Common.Save}" Click="OnSaveJunk"/>
+              </StackPanel>
+              <TextBlock x:Name="JunkStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </StackPanel>
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Rules.Title}" IsVisible="{Binding #RulesNav.IsChecked}">

@@ -107,6 +107,11 @@ namespace DoodleMail.Storage {
 		/// Missing sets are unknown, distinct from known empty lists.
 		/// </summary>
 		public IReadOnlyDictionary<RuleCondition.Contact, IReadOnlySet<string>>? Contacts { get; init; }
+
+		/// <summary>
+		/// Gets the local verdict, or null when classification is disabled or unavailable.
+		/// </summary>
+		public JunkVerdict? Verdict { get; init; }
 	}
 
 	/// <summary>
@@ -115,8 +120,14 @@ namespace DoodleMail.Storage {
 	/// <param name="FolderId">The final primary local folder ID.</param>
 	/// <param name="CopyTo">Distinct additional folder IDs, excluding the primary destination.</param>
 	/// <param name="Flags">Initial flags for the resulting memberships, independent after delivery.</param>
-	/// <param name="SuppressNotification">Whether a matched rule suppressed the delivery alert.</param>
+	/// <param name="SuppressNotification">Whether junk policy or a matched rule suppressed the delivery alert.</param>
 	/// <param name="MatchedRules">Stable IDs of rules applied, in execution order.</param>
 	public sealed record RuleExecutionPlan (long FolderId, ImmutableArray<long> CopyTo, MessageFlags Flags,
-		bool SuppressNotification, ImmutableArray<Guid> MatchedRules);
+		bool SuppressNotification, ImmutableArray<Guid> MatchedRules)
+	{
+		/// <summary>
+		/// Gets the verdict at evaluation time, independent of later feedback or changes to sender lists.
+		/// </summary>
+		public JunkVerdict? Verdict { get; init; }
+	}
 }

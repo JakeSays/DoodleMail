@@ -307,7 +307,9 @@ namespace DoodleMail.Desktop {
 				new RuleChoice<RuleCondition> (new RuleCondition.HasFlag (MessageFlags.Flagged), Localization.MessageList.Flagged),
 				new RuleChoice<RuleCondition> (new RuleCondition.HasFlag (MessageFlags.Answered), Texts.Answered),
 				new RuleChoice<RuleCondition> (new RuleCondition.Account (Guid.Empty), Texts.Scope),
-				new RuleChoice<RuleCondition> (new RuleCondition.Contact (Guid.Empty), Texts.Contact)
+				new RuleChoice<RuleCondition> (new RuleCondition.Contact (Guid.Empty), Texts.Contact),
+				new RuleChoice<RuleCondition> (new RuleCondition.Classification (JunkClassification.Junk), Texts.Classification),
+				new RuleChoice<RuleCondition> (new RuleCondition.JunkProbability (null, null), Texts.Probability)
 			];
 
 			TextBox Input (string name, string? text, int width = 138)
@@ -364,6 +366,16 @@ namespace DoodleMail.Desktop {
 					var priority = Picker (Localization.MessageList.Importance, [new RuleChoice<int> (-1, Texts.Low),
 						new RuleChoice<int> (0, Texts.Normal), new RuleChoice<int> (1, Texts.High)], importance.Value);
 					return () => new RuleCondition.Importance (((RuleChoice<int>) priority.SelectedItem!).Value);
+				case RuleCondition.Classification classification:
+					var options = Enum.GetValues<JunkClassification> ().Select (value =>
+						new RuleChoice<JunkClassification> (value, RuleChoices.Classification (value))).ToArray ();
+					var verdict = Picker (Texts.Classification, options, classification.Value);
+					return () => new RuleCondition.Classification (((RuleChoice<JunkClassification>) verdict.SelectedItem!).Value);
+				case RuleCondition.JunkProbability probability:
+					var low = Input (Texts.Minimum, probability.Minimum?.ToString ());
+					var high = Input (Texts.Maximum, probability.Maximum?.ToString ());
+					return () => new RuleCondition.JunkProbability (string.IsNullOrWhiteSpace (low.Text) ? null : int.Parse (low.Text),
+						string.IsNullOrWhiteSpace (high.Text) ? null : int.Parse (high.Text));
 				case RuleCondition.Account account:
 					var profiles = Picker (Texts.Scope, dialog.choices.Accounts[1..], (Guid?) account.Id,
 						account.Id == Guid.Empty ? Texts.Scope : Texts.MissingAccount);

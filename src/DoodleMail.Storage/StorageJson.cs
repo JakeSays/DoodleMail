@@ -25,6 +25,7 @@ namespace DoodleMail.Storage {
 	[JsonSourceGenerationOptions (MaxDepth = 160, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
 	[JsonSerializable (typeof (MailRule[]))]
 	[JsonSerializable (typeof (RuleExecutionPlan))]
+	[JsonSerializable (typeof (JunkSettings))]
 	internal sealed partial class RuleJson : JsonSerializerContext
 	{
 	}

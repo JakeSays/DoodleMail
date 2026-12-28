@@ -8,6 +8,75 @@
   <data name="Title" xml:space="preserve">
     <value>Rules</value>
   </data>
+  <data name="JunkTitle" xml:space="preserve">
+    <value>Junk email</value>
+  </data>
+  <data name="JunkPath" xml:space="preserve">
+    <value>Mail &gt; Junk email</value>
+  </data>
+  <data name="JunkKeywords" xml:space="preserve">
+    <value>junk spam Bayesian filter trusted blocked senders POP3 training</value>
+  </data>
+  <data name="JunkTraining" xml:space="preserve">
+    <value>To train the filter, select local messages and choose Report junk or Not junk from the message menu. Start with at least three examples of each. All POP3 accounts share this training on this device. Moving messages between folders does not train the filter.</value>
+  </data>
+  <data name="TrainingCounts" xml:space="preserve">
+    <value>Training examples: {0:N0} junk, {1:N0} not junk</value>
+  </data>
+  <data name="EnableJunk" xml:space="preserve">
+    <value>Filter new mail for this POP3 account</value>
+  </data>
+  <data name="JunkPolicy" xml:space="preserve">
+    <value>Mail from blocked senders and high-confidence junk go to Junk Mail without alerts. Trusted senders bypass the filter. No messages are permanently deleted.</value>
+  </data>
+  <data name="RunRulesOnJunk" xml:space="preserve">
+    <value>Run rules on junk, allowing rules to change the destination</value>
+  </data>
+  <data name="SenderHint" xml:space="preserve">
+    <value>Enter one email address per line. The filter compares the From address, which can be forged. Save before switching accounts.</value>
+  </data>
+  <data name="TrustedSenders" xml:space="preserve">
+    <value>Trusted senders</value>
+  </data>
+  <data name="BlockedSenders" xml:space="preserve">
+    <value>Blocked senders</value>
+  </data>
+  <data name="JunkSaved" xml:space="preserve">
+    <value>Junk email settings saved.</value>
+  </data>
+  <data name="JunkSaveError" xml:space="preserve">
+    <value>Could not save junk email settings: {0}</value>
+  </data>
+  <data name="JunkLoadError" xml:space="preserve">
+    <value>Could not load junk email settings: {0}</value>
+  </data>
+  <data name="InvalidSenders" xml:space="preserve">
+    <value>Enter one email address per line, without a display name. An address cannot be both trusted and blocked.</value>
+  </data>
+  <data name="NotJunk" xml:space="preserve">
+    <value>Not junk</value>
+  </data>
+  <data name="ReportAllNotJunk" xml:space="preserve">
+    <value>Train the filter on all {0:N0} messages as not junk? Messages in Junk Mail will move to Inbox.</value>
+  </data>
+  <data name="NotJunkTip" xml:space="preserve">
+    <value>Train the filter and return messages in Junk Mail to Inbox</value>
+  </data>
+  <data name="Classification" xml:space="preserve">
+    <value>Junk classification</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Probability" xml:space="preserve">
+    <value>Junk probability (%)</value>
+  </data>
+  <data name="LogVerdict" xml:space="preserve">
+    <value>Junk filter: {0}</value>
+  </data>
+  <data name="LogProbability" xml:space="preserve">
+    <value>Junk filter: {0} (junk probability: {1:P1})</value>
+  </data>
   <data name="SearchPath" xml:space="preserve">
     <value>Mail &gt; Rules</value>
   </data>

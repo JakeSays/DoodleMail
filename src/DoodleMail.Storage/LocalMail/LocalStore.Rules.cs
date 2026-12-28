@@ -196,6 +196,9 @@ namespace DoodleMail.Storage {
 			var conditions = new HashSet<RuleCondition.Contact> ();
 			var contacts = new Dictionary<RuleCondition.Contact, IReadOnlySet<string>> ();
 			var identities = new Dictionary<Guid, IReadOnlySet<string>> ();
+			var policies = new Dictionary<Guid, JunkSettings> ();
+			JunkClassifier? classifier = null;
+			bool needsVerdict = false;
 			bool needsIdentities = false;
 
 			foreach (var rule in rules) {
@@ -204,6 +207,7 @@ namespace DoodleMail.Storage {
 
 				RuleExecutor.CollectInputs (rule.When, conditions, ref needsIdentities);
 				RuleExecutor.CollectInputs (rule.Except, conditions, ref needsIdentities);
+				needsVerdict |= UsesVerdict (rule.When) || UsesVerdict (rule.Except);
 			}
 
 			if (needsIdentities) {
@@ -242,8 +246,20 @@ namespace DoodleMail.Storage {
 				var owner = reader.GetGuid (9);
 				using var file = OpenMessage (email);
 				using var message = MimeMessage.Load (file, MimeContentStorage.Source, cancellationToken);
+				JunkVerdict? verdict = null;
+
+				if (needsVerdict) {
+					if (!policies.TryGetValue (owner, out var policy))
+						policies.Add (owner, policy = GetJunkSettings (owner));
+
+					if (policy.Enabled) {
+						classifier ??= LoadJunkClassifier (cancellationToken);
+						verdict = classifier.Classify (message, policy, cancellationToken);
+					}
+				}
+
 				var input = new RuleMessage (message, owner, reader.GetInt64 (5), received, folder, flags) {
-					Contacts = contacts, Identities = identities.GetValueOrDefault (owner)
+					Contacts = contacts, Identities = identities.GetValueOrDefault (owner), Verdict = verdict
 				};
 				var plan = engine.Evaluate (input, RuleTrigger.Manual, now, cancellationToken);
 
@@ -255,6 +271,13 @@ namespace DoodleMail.Storage {
 
 			return new RulePreview (draft == null ? this : null, folder, examined, matches.ToImmutable ());
 		}
+
+		static bool UsesVerdict (RuleCondition? condition) => condition switch {
+			RuleCondition.Classification or RuleCondition.JunkProbability => true,
+			RuleCondition.Not not => UsesVerdict (not.Operand),
+			RuleCondition.Group group => group.Children.Any (UsesVerdict),
+			_ => false
+		};
 
 		/// <summary>
 		/// Rechecks selected source UIDs and flags and commits the exact previewed decisions together.

@@ -70,6 +70,14 @@ namespace DoodleMail.Desktop {
 				var rules = entry.Failed ? Texts.FilterFailed : string.Format (Texts.MatchedRules, string.Join (", ", matched));
 				var result = entry.Failed ? Texts.InboxFallback : choices.Summary (entry.Source, entry.OriginalFlags, entry.Plan, delivery);
 
+				if (entry.Plan.Verdict is { } verdict) {
+					var label = RuleChoices.Classification (verdict.Classification);
+					var reason = verdict.Probability is double score ? string.Format (Texts.LogProbability, label, score) :
+						string.Format (Texts.LogVerdict, label);
+
+					rules = entry.Plan.MatchedRules.IsEmpty ? reason : reason + Environment.NewLine + rules;
+				}
+
 				rows.Add (new ActivityRow (string.IsNullOrWhiteSpace (entry.Subject) ? Localization.Outbox.NoSubject : entry.Subject, details, rules, result));
 			}
 

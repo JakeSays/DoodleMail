@@ -75,6 +75,10 @@ namespace DoodleMail.Storage {
 				return matcher => MailImportance.Parse (matcher.message.Headers) == importance.Value;
 			case RuleCondition.Account account when account.Id != Guid.Empty:
 				return matcher => matcher.input.AccountId == account.Id;
+			case RuleCondition.Classification classification when Enum.IsDefined (classification.Value):
+				return matcher => matcher.input.Verdict is { } verdict ? verdict.Classification == classification.Value : null;
+			case RuleCondition.JunkProbability range when range.Minimum is not (< 0 or > 100) && range.Maximum is not (< 0 or > 100):
+				return Range<double> (range.Minimum / 100.0, range.Maximum / 100.0, matcher => matcher.input.Verdict?.Probability);
 			case RuleCondition.AddressedToMe:
 				return matcher => matcher.input.Identities is { } own ? matcher.Addresses (RuleField.ToOrCc).Any (own.Contains) : null;
 			case RuleCondition.Contact contact when contact.GroupId == null || !string.IsNullOrWhiteSpace (contact.GroupId):

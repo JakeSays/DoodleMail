@@ -153,6 +153,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry (Localization.Settings.SearchAskReceipt, Localization.Settings.KeywordsAskReceipt, MailTab, AskReceipt),
 				new SearchEntry (Localization.Settings.SearchActionConfirmations, Localization.Settings.KeywordsActionConfirmations, MailTab, ActionConfirmations),
 				new SearchEntry (Localization.Rules.SearchPath, Localization.Rules.Keywords, MailTab, RuleScope),
+				new SearchEntry (Localization.Rules.JunkPath, Localization.Rules.JunkKeywords, MailTab, JunkAccount),
 				new SearchEntry (Localization.Settings.SearchEncryptByDefault, Localization.Settings.KeywordsEncryptByDefault, MailTab, EncryptByDefault),
 				new SearchEntry (Localization.Settings.SearchSignByDefault, Localization.Settings.KeywordsSignByDefault, MailTab, SignByDefault),
 				new SearchEntry (Localization.Settings.SearchOpenDigitalIdImport, Localization.Settings.KeywordsOpenDigitalIdImport, MailTab, OpenDigitalIdImport),
@@ -232,6 +233,7 @@ namespace DoodleMail.Desktop {
 			this.book = book;
 			this.archive = archive;
 			RulesNav.IsCheckedChanged += (_, _) => LoadRulesPage ();
+			JunkNav.IsCheckedChanged += (_, _) => LoadJunkPage ();
 			RuleList.AddHandler (KeyDownEvent, OnRuleKey, RoutingStrategies.Tunnel);
 			Closed += (_, _) => {
 				senderRefresh?.Cancel ();
@@ -358,7 +360,7 @@ namespace DoodleMail.Desktop {
 			return [
 				YourAccounts, SignaturesNav, LanguageNav, AppearanceNav, NotificationsNav, AccessibilityNav, AboutNav,
 				MessageListNav, ReadingPaneNav, FolderPaneNav, ComposeNav, AttachmentsNav, CustomizeActionsNav, MessageHandlingNav,
-				RulesNav, MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
+				RulesNav, JunkNav, MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
 			];
 		}
 
@@ -492,6 +494,8 @@ namespace DoodleMail.Desktop {
 					page = MessageHandlingNav;
 				else if (entry.Target == RuleScope)
 					page = RulesNav;
+				else if (entry.Target == JunkAccount)
+					page = JunkNav;
 				else if (entry.Target == AlwaysShowBcc || entry.Target == AlwaysShowFrom || entry.Target == HtmlFormat ||
 					entry.Target == ComposeFamily || entry.Target == HtmlPasteChoice || entry.Target == CommaRecipientSeparator || entry.Target == UndoSendDelay)
 					page = ComposeNav;
@@ -1653,6 +1657,7 @@ namespace DoodleMail.Desktop {
 			SignatureAccount.SelectionChanged += OnSignatureAccountChanged;
 			LoadSignatures ();
 			LoadRulesPage ();
+			LoadJunkPage ();
 		}
 
 		async void OnAddAccount (object? sender, RoutedEventArgs e)

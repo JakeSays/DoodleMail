@@ -744,7 +744,7 @@ namespace DoodleMail.Desktop {
 			ContextDelete.IsEnabled = CanMoveSelection (SpecialFolder.Trash);
 			DeleteLocalMessage.IsVisible = singleContextMessage && archive != null && Membership (row) is ArchiveRow;
 			ContextArchive.IsEnabled = CanMoveSelection (SpecialFolder.Archive);
-			ContextJunk.IsEnabled = singleContextMessage && CanFileSelected (junkTarget);
+			ContextJunk.IsEnabled = ContextNotJunk.IsEnabled = CanReportJunk ();
 			ContextRuleLog.IsVisible = ContextCreateRule.IsVisible = archive != null && RuleSource (row, location, singleContextMessage, notificationAccounts) != null;
 			ContextCopy.IsEnabled = ContextMove.IsEnabled = false;
 
