@@ -108,7 +108,7 @@ to pick a different context or search scope.
 | **General chat** (default) | Only your prompts and replies in this chat. |
 | **This email** | The open email's body, including any signatures or quoted replies. Wait for the message to appear in the reader, then try “What do I need to do by Friday?” |
 | **This conversation** | Cached text from the selected thread, including collapsed replies. Choose a thread with multiple messages, then try “What did we agree on?” |
-| **My mail** | Up to five matching passages from cached mail in the selected scope. Try “When is my flight to Boston?” |
+| **My mail** | Up to five matching passages from cached mail in the selected scope, with subjects and available sent and received dates. Try “When is my flight to Boston?” |
 
 For a conversation, Scout reads up to the 20 most recent messages from
 the local cache and sends excerpts oldest first. It skips trailing and nested
@@ -137,7 +137,9 @@ scope. Repeating a word in one email doesn't give it extra weight. If you've
 enabled MiniLM, Scout also searches by meaning. It leaves out weaker matches
 rather than filling all five source slots. It doesn't download missing mail.
 For IMAP, Scout skips messages without a cached original because a preview
-or an individual part isn't enough to verify a source. It reuses recently
+or an individual part isn't enough to verify a source. It ranks passages
+using cached membership keys, arrival dates and deletion flags, then loads
+the shortlisted messages' summaries to verify sources. It reuses recently
 extracted passages in memory across chats in the same window. This cache
 doesn't write message text to disk or replace verification of the original.
 If Scout can't verify any matching passages, it doesn't send your question
@@ -155,8 +157,12 @@ passages, checked again before each request. For a different topic, choose
 All mail contexts have a limit of 6,000 characters of plain text per request,
 not counting your questions and chat history. For a selected email or
 conversation, a note above the input flags missing or shortened text.
-Scout doesn't add headers, attachments or images. Encrypted messages aren't
-available to Scout, even after you unlock them in the reader.
+**My mail** includes up to 160 characters of each subject, the date in the
+original email's Date header and the local mailbox receipt date when known.
+These dates tell you when a notification was sent or received, not necessarily
+when the event happened. Scout doesn't add other headers, attachments or images.
+Encrypted messages aren't available to Scout, even after you unlock them
+in the reader.
 
 **New chat** or closing Scout ends a mail chat and returns to **General chat**.
 Leaving the selected email or thread also ends a chat about that selection.

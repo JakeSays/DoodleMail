@@ -96,26 +96,22 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		internal async Task<(IEnumerable<(int Position, string Text)> Passages, int Reused)> ReadAsync (
 			LocalStore archive, Guid? account, OfflineImapAccount? cache, Dictionary<Guid, Stamp>? originals,
-			IReadOnlyDictionary<int, object> page, EmbeddingProfile? profile,
+			IReadOnlyList<SearchMembership> page, EmbeddingProfile? profile,
 			Func<string, CancellationToken, IEnumerable<string>> split, CancellationToken cancellationToken)
 		{
 			var rows = new List<IEnumerable<(int Position, string Text)>> (page.Count);
 			int reused = 0;
 
-			foreach (var (position, item) in page) {
+			for (int position = 0; position < page.Count; position++) {
 				cancellationToken.ThrowIfCancellationRequested ();
 
-				Key key;
-
-				if (item is ArchiveRow local && cache == null)
-					key = new Key (null, local.EmailId, default, profile);
-				else if (item is InboxRow { Deleted: false } remote && cache != null && originals != null && originals.TryGetValue (remote.Key, out var stamp))
-					key = new Key (account, remote.Key, stamp, profile);
-				else
-					continue;
+				var id = page[position].Id;
+				var key = new Key (account, id, originals == null ? default : originals[id], profile);
 
 				if (entries.TryGetValue (key, out var cached)) {
-					rows.Add (cached.Select (text => (position, text)));
+					int index = position;
+
+					rows.Add (cached.Select (text => (index, text)));
 					reused++;
 					continue;
 				}

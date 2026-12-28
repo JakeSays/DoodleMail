@@ -10,9 +10,11 @@ using MailKit;
 namespace DoodleMail.Desktop {
 	/// <summary>
 	/// Binds a numbered passage to its original folder membership and search filters.
-	/// Only the passage and its number leave the desktop.
 	/// </summary>
-	internal sealed record ScoutSource (SearchHit Hit, string Passage, FolderQuery Query);
+	/// <remarks>
+	/// Sent is the calendar date in the verified original's Date header, not the mailbox arrival date.
+	/// </remarks>
+	internal sealed record ScoutSource (SearchHit Hit, string Passage, FolderQuery Query, DateOnly? Sent = null);
 
 	/// <summary>
 	/// Describes the local filters, ranking inputs and cumulative message count for one search.
@@ -35,7 +37,7 @@ namespace DoodleMail.Desktop {
 
 		// One bit per query term lets overlapping passages and MIME alternatives count
 		// only once for document frequency, without keeping every message in memory.
-		sealed record Candidate (ScoutSource Source, uint Matches, float Semantic);
+		sealed record Candidate (SearchMembership Message, string Passage, uint Matches, float Semantic);
 
 		static readonly HashSet<string> stopWords = new HashSet<string> (StringComparer.OrdinalIgnoreCase) {
 			"a", "about", "an", "and", "are", "at", "can", "could", "did", "do", "does", "email", "emails", "find",
@@ -96,22 +98,11 @@ namespace DoodleMail.Desktop {
 			return string.Join (' ', text.Split ((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
 		}
 
-		static FolderResult WithOriginals (FolderResult result, Dictionary<Guid, ScoutPassageCache.Stamp> originals,
-			CancellationToken cancellationToken)
+		static async Task<SearchMembership[]> LocalPageAsync (FolderResult result, Location target, string path, int start, int count, CancellationToken cancellationToken)
 		{
-			if (result.CachedKeys is not { } keys || result.SelectPositions is not { } select)
-				return result;
+			var page = await result.ReadRangeAsync (start, count, cancellationToken).ConfigureAwait (false);
 
-			var positions = new List<int> ();
-
-			for (int i = 0; i < keys.Count; i++) {
-				cancellationToken.ThrowIfCancellationRequested ();
-
-				if (originals.ContainsKey (keys[i]))
-					positions.Add (i);
-			}
-
-			return positions.Count == result.Count ? result : select (positions, cancellationToken);
+			return page.Values.Cast<ArchiveRow> ().Select (row => new SearchMembership (target, path, row.EmailId, row.Received, row.Uid)).ToArray ();
 		}
 
 		/// <summary>
@@ -166,25 +157,39 @@ namespace DoodleMail.Desktop {
 
 				var started = Stopwatch.GetTimestamp ();
 				Dictionary<Guid, ScoutPassageCache.Stamp>? originals = null;
-				MailAccount? imap;
-				FolderResult result;
+				MailAccount? imap = null;
+				FolderResult? local = null;
+				var remote = new List<SearchMembership> ();
 
 				try {
-					result = await source (target).QueryCachedAsync (query, cancellationToken).ConfigureAwait (false);
-					imap = result.LocalUids == null ? target.Account : null;
+					var folder = source (target);
 
-					if (imap != null && result.Count > 0) {
-						int memberships = result.Count;
+					if (folder is ImapFolderSource cached && target.Account is { } account) {
+						var arrivals = cached.CachedArrivals (query, cancellationToken);
 
+						if (arrivals.Length == 0) {
+							timing.MarkSince ("folder.query", started);
+							continue;
+						}
+
+						imap = account;
 						if (!inventories.TryGetValue (imap.Id, out originals))
 							inventories[imap.Id] = originals = ScoutPassageCache.Originals (imap, cancellationToken);
 
-						result = WithOriginals (result, originals, cancellationToken);
-						if (result.Count < memberships) {
-							skipped += memberships - result.Count;
-							progress = progress with { Examined = progress.Examined + memberships - result.Count };
+						foreach (var (key, date, deleted) in arrivals) {
+							cancellationToken.ThrowIfCancellationRequested ();
+
+							if (deleted != true && originals.ContainsKey (key))
+								remote.Add (new SearchMembership (target, path, key, date));
+						}
+
+						if (remote.Count < arrivals.Length) {
+							skipped += arrivals.Length - remote.Count;
+							progress = progress with { Examined = progress.Examined + arrivals.Length - remote.Count };
 							Progress?.Report (progress);
 						}
+					} else {
+						local = await folder.QueryCachedAsync (query, cancellationToken).ConfigureAwait (false);
 					}
 				} catch (Exception ex) when (ex is FolderNotFoundException or KeyNotFoundException or FileNotFoundException or DirectoryNotFoundException) {
 					Trace.TraceWarning ("Scout folder unavailable ({0}).", ex.GetType ().Name);
@@ -196,23 +201,22 @@ namespace DoodleMail.Desktop {
 				var index = encoder == null ? null : IndexFor (imap?.Id, encoder.Profile);
 				var passages = index?.Storage == SemanticStorage.Passages ? index.Bodies : null;
 				int pageSize = imap == null ? 32 : 128;
+				int length = local?.Count ?? remote.Count;
 
-				for (int start = 0; start < result.Count; start += pageSize) {
-					int count = Math.Min (pageSize, result.Count - start);
-					var hits = new Dictionary<int, SearchHit> ();
+				for (int start = 0; start < length; start += pageSize) {
+					int count = Math.Min (pageSize, length - start);
 					var seen = new Dictionary<int, uint> ();
-					IReadOnlyDictionary<int, object> page;
 					IEnumerable<(int Position, string Text)> texts;
 
-					// Both readers borrow the same offline account. Release it before
-					// inference so a refresh can change the summary policy between pages.
 					started = Stopwatch.GetTimestamp ();
+					IReadOnlyList<SearchMembership> page = local == null ? remote.GetRange (start, count) :
+						await LocalPageAsync (local, target, path, start, count, cancellationToken).ConfigureAwait (false);
+					pagesTime += Stopwatch.GetElapsedTime (started);
 
+					// Release the offline account before inference so a refresh can
+					// change the summary policy between pages.
+					started = Stopwatch.GetTimestamp ();
 					using (var lease = imap == null ? null : SemanticIndexer.OpenCache (ImapInbox.DirectoryFor (imap), imap.Id, cancellationToken)) {
-						page = await result.ReadRangeAsync (start, count, cancellationToken).ConfigureAwait (false);
-						pagesTime += Stopwatch.GetElapsedTime (started);
-
-						started = Stopwatch.GetTimestamp ();
 						var batch = await Cache.ReadAsync (archive, imap?.Id, lease?.Account, originals, page,
 							encoder?.Profile, split, cancellationToken).ConfigureAwait (false);
 
@@ -226,19 +230,13 @@ namespace DoodleMail.Desktop {
 					started = Stopwatch.GetTimestamp ();
 					encoded += ScanPassages (texts, encoder, prompt, passages, cancellationToken, (position, text, score) => {
 						scanned++;
-						if (page[position] is not IFolderEntry entry || entry is InboxRow { Deleted: true })
-							return;
-
 						uint matches = MatchTerms (text, terms);
 
 						seen[position] = seen.GetValueOrDefault (position) | matches;
 						if (matches == 0 && score < MinimumSemantic)
 							return;
 
-						if (!hits.TryGetValue (position, out var hit))
-							hits[position] = hit = new SearchHit (target, path, entry, null);
-
-						var candidate = new Candidate (new ScoutSource (hit, Normalize (text), query), matches, score);
+						var candidate = new Candidate (page[position], Normalize (text), matches, score);
 
 						// Rarity isn't known until the last folder. Reserve space for each
 						// keyword so common terms cannot crowd out a rare name on an early page.
@@ -272,20 +270,22 @@ namespace DoodleMail.Desktop {
 			var best = Ranked (candidates.Select (item => (item, Score (item.Matches, item.Semantic, weights, total))))
 				.Take (SemanticSearch.Limit).ToArray ();
 			var verified = new List<(Candidate Candidate, float Score)> ();
+			var hits = new Dictionary<SearchMembership, (SearchHit Hit, DateOnly? Sent)> ();
 			var alternatives = new CachedBody ();
 			var verification = Stopwatch.GetTimestamp ();
 
 			for (int i = 0; i < best.Length; i++) {
-				var candidate = best[i].Candidate.Source;
-				var body = await ReadBodyAsync (candidate, cancellationToken).ConfigureAwait (false);
+				var candidate = best[i].Candidate;
+				var evidence = await ReadBodyAsync (candidate.Message, query, cancellationToken).ConfigureAwait (false);
 
-				if (string.IsNullOrEmpty (body))
+				if (evidence is not { } current || string.IsNullOrEmpty (current.Body))
 					continue;
 
-				if (ContainsPassage (body, candidate.Passage, cancellationToken))
+				hits[candidate.Message] = (current.Hit, current.Sent);
+				if (ContainsPassage (current.Body, candidate.Passage, cancellationToken))
 					verified.Add (best[i]);
 				else
-					alternatives.Parts.Add ((i, body));
+					alternatives.Parts.Add ((i, current.Body));
 
 				if (verified.Count == MaxSources)
 					break;
@@ -303,9 +303,7 @@ namespace DoodleMail.Desktop {
 					if (score <= 0 || (replacements.TryGetValue (position, out var previous) && previous.Score >= score))
 						return;
 
-					var source = best[position].Candidate.Source with { Passage = Normalize (text) };
-
-					replacements[position] = (new Candidate (source, matches, similarity), score);
+					replacements[position] = (new Candidate (best[position].Candidate.Message, Normalize (text), matches, similarity), score);
 				});
 				verified.AddRange (replacements.Values);
 			}
@@ -318,8 +316,11 @@ namespace DoodleMail.Desktop {
 			// Only evidence the reader can verify sets the bar for the other sources.
 			float cutoff = verified.Max (item => item.Score) * RelativeCutoff;
 
-			return Ranked (verified).TakeWhile (item => item.Score >= cutoff)
-				.Take (MaxSources).Select (item => item.Candidate.Source).ToArray ();
+			return Ranked (verified).TakeWhile (item => item.Score >= cutoff).Take (MaxSources).Select (item => {
+				var (hit, sent) = hits[item.Candidate.Message];
+
+				return new ScoutSource (hit, item.Candidate.Passage, query, sent);
+			}).ToArray ();
 		}
 
 		static int ScanPassages (IEnumerable<(int Position, string Text)> passages, ISemanticEncoder? encoder, SemanticPrompt? prompt,
@@ -366,8 +367,8 @@ namespace DoodleMail.Desktop {
 				return;
 
 			var best = candidates.OrderByDescending (item => byMeaning ? item.Semantic : BitOperations.PopCount (item.Matches))
-				.ThenByDescending (item => item.Semantic).ThenByDescending (item => item.Source.Hit.Received)
-				.DistinctBy (item => item.Source.Hit).DistinctBy (item => item.Source.Passage).Take (SemanticSearch.Limit).ToArray ();
+				.ThenByDescending (item => item.Semantic).ThenByDescending (item => item.Message.Received)
+				.DistinctBy (item => item.Message).DistinctBy (item => item.Passage).Take (SemanticSearch.Limit).ToArray ();
 
 			candidates.Clear ();
 			candidates.AddRange (best);
@@ -394,8 +395,8 @@ namespace DoodleMail.Desktop {
 		{
 			return candidates.Where (item => item.Score > 0)
 				.OrderByDescending (item => item.Score).ThenByDescending (item => item.Candidate.Semantic)
-				.ThenByDescending (item => item.Candidate.Source.Hit.Received)
-				.DistinctBy (item => item.Candidate.Source.Hit).DistinctBy (item => item.Candidate.Source.Passage);
+				.ThenByDescending (item => item.Candidate.Message.Received)
+				.DistinctBy (item => item.Candidate.Message).DistinctBy (item => item.Candidate.Passage);
 		}
 
 		static bool ContainsPassage (string body, string passage, CancellationToken cancellationToken)
@@ -404,34 +405,36 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Rechecks the membership, filter and exact passage against the current cached original.
+		/// Rechecks the membership, filter, shared metadata and exact passage against the current cached original.
 		/// </summary>
 		/// <returns>Visible body text, or null if the evidence is no longer available.</returns>
 		internal async Task<string?> ReadAsync (ScoutSource citation, CancellationToken cancellationToken)
 		{
-			var body = await ReadBodyAsync (citation, cancellationToken).ConfigureAwait (false);
+			var evidence = await ReadBodyAsync (citation.Hit.Membership, citation.Query, cancellationToken).ConfigureAwait (false);
 
-			return body != null && ContainsPassage (body, citation.Passage, cancellationToken) ? body : null;
+			if (evidence is not { } current || current.Sent != citation.Sent || current.Hit.Subject != citation.Hit.Subject ||
+				current.Hit.Received?.Date != citation.Hit.Received?.Date)
+				return null;
+
+			return ContainsPassage (current.Body, citation.Passage, cancellationToken) ? current.Body : null;
 		}
 
-		async Task<string?> ReadBodyAsync (ScoutSource citation, CancellationToken cancellationToken)
+		async Task<(SearchHit Hit, string Body, DateOnly? Sent)?> ReadBodyAsync (SearchMembership message, FolderQuery query, CancellationToken cancellationToken)
 		{
 			cancellationToken.ThrowIfCancellationRequested ();
 
 			try {
-				var hit = citation.Hit.Refresh (archive, cancellationToken);
+				var hit = message.Resolve (archive, cancellationToken);
 
 				if (hit == null || hit.Entry is InboxRow { Deleted: true })
 					return null;
 
 				var folder = source (hit.Folder);
 
-				if (citation.Query.Text.Length > 0) {
-					var result = await folder.QueryCachedAsync (citation.Query, cancellationToken).ConfigureAwait (false);
-
+				if (query.Text.Length > 0) {
 					bool matches = hit.Entry switch {
-						ArchiveRow local => result.LocalUids?.Contains (local.Uid) == true,
-						InboxRow remote => result.CachedKeys?.Contains (remote.Key) == true,
+						ArchiveRow local => (await folder.QueryCachedAsync (query, cancellationToken).ConfigureAwait (false)).LocalUids?.Contains (local.Uid) == true,
+						InboxRow remote when folder is ImapFolderSource cached => cached.CachedArrivals (query, cancellationToken).Any (row => row.Key == remote.Key),
 						_ => false
 					};
 
@@ -440,8 +443,10 @@ namespace DoodleMail.Desktop {
 				}
 
 				using var stream = folder.OpenContent (hit.Entry);
+				var content = MessageContent.Read (stream, cancellationToken);
+				DateOnly? sent = content.Headers.Date is { } date ? DateOnly.FromDateTime (date.Date) : null;
 
-				return ScoutMail.BodyText (MessageContent.Read (stream, cancellationToken));
+				return (hit, ScoutMail.BodyText (content), sent);
 			} catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or MessageNotFoundException or
 				FolderNotFoundException or KeyNotFoundException or UnauthorizedAccessException) {
 				Trace.TraceWarning ("Scout source unavailable ({0}).", ex.GetType ().Name);

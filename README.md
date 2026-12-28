@@ -1050,7 +1050,8 @@ remove it. Open Scout and type a message to [start a chat](docs/scout.md#chat-wi
 Under [Context](docs/scout.md#choose-a-context), choose **This email** or
 **This conversation** to ask about your selection. **My mail** searches
 cached mail in the current folder by default and includes up to five matching
-passages. Use its scope menu to include subfolders, the account or all accounts.
+passages with their subjects and available sent and received dates.
+Use its scope menu to include subfolders, the account or all accounts.
 Open the numbered sources to check the answer against the originals.
 **General chat** is the default and doesn't include mail automatically.
 
@@ -1568,9 +1569,10 @@ For `message.open`, compare `dequeued`, `cache-hit` or `downloaded`,
 Empty result views also report a page. Command `end` means the handler returned,
 not necessarily that a dialog was accepted.
 
-For `scout.search`, `summaries`, `bodies`, and `passages` total the time
-spent across all pages. `summaries` compares the number of memberships in
-scope with the number loaded after skipping missing IMAP originals.
+For `scout.search`, `folder.query` includes the IMAP arrival index scan.
+`summaries`, `bodies`, and `passages` total the time spent across all
+pages. `summaries` compares the number of memberships in scope with the
+number ranked after skipping deleted IMAP mail and missing originals.
 `passage-cache` reports how many of those messages reused in-memory text
 in `returned`. On `passages`, `requested` counts passages scanned
 and `returned` counts new passage encodings. With semantic search enabled,

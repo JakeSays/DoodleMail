@@ -9,7 +9,7 @@ namespace DoodleMail.Desktop {
 	/// <summary>
 	/// Holds the bounded, untrusted text included in a single Scout chat.
 	/// </summary>
-	/// <param name="Messages">Body excerpts in conversation or relevance order, without reader or message headers.</param>
+	/// <param name="Messages">Body excerpts for a selected email or thread. Empty for mailbox searches.</param>
 	/// <param name="IsConversation">Whether the excerpts represent the selected thread rather than one email.</param>
 	/// <param name="Partial">True if any messages were omitted or shortened.</param>
 	internal sealed record ScoutMail (string[] Messages, bool IsConversation, bool Partial)
@@ -23,9 +23,14 @@ namespace DoodleMail.Desktop {
 		internal const int MaxText = 6000;
 
 		/// <summary>
-		/// Gets whether the messages are numbered search passages rather than a thread or email.
+		/// Contains only the fields shared for one numbered search result.
 		/// </summary>
-		internal bool IsSearch { get; init; }
+		internal sealed record Source (string Text, string Subject, DateOnly? Sent, DateOnly? Received);
+
+		/// <summary>
+		/// Gets verified mailbox excerpts in relevance order, or null for a selected email or thread.
+		/// </summary>
+		internal Source[]? Sources { get; private init; }
 
 		static string Clip (string text, int limit)
 		{
@@ -33,6 +38,32 @@ namespace DoodleMail.Desktop {
 				return text;
 
 			return text[..(char.IsHighSurrogate (text[limit - 1]) ? limit - 1 : limit)];
+		}
+
+		/// <summary>
+		/// Prepares up to five verified passages with their subjects and available calendar dates.
+		/// </summary>
+		/// <remarks>
+		/// Count the subject and ISO dates against the mail text limit. Keep addresses, mailbox
+		/// identifiers and other headers out of the chat request.
+		/// </remarks>
+		internal static ScoutMail FromSources (ScoutSource[] sources)
+		{
+			var excerpts = new Source[sources.Length];
+			int remaining = MaxText, count = sources.Length;
+
+			foreach (int i in Enumerable.Range (0, sources.Length).OrderBy (i => sources[i].Passage.Length)) {
+				var source = sources[i];
+				var subject = Clip (source.Hit.Subject, 160);
+				DateOnly? received = source.Hit.Received is { } date ? DateOnly.FromDateTime (date.Date) : null;
+				int metadata = subject.Length + (source.Sent.HasValue ? 10 : 0) + (received.HasValue ? 10 : 0);
+				var text = Clip (source.Passage, remaining / count-- - metadata);
+
+				excerpts[i] = new Source (text, subject, source.Sent, received);
+				remaining -= text.Length + metadata;
+			}
+
+			return new ScoutMail ([], false, true) { Sources = excerpts };
 		}
 
 		/// <summary>

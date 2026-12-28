@@ -487,7 +487,7 @@ namespace DoodleMail.Desktop {
 						error = evidence.Length == 0 ? Localization.Shell.ScoutNoSources : Localization.Shell.ScoutSourceUnavailable;
 					} else {
 						evidence = found;
-						context = new ScoutMail (found.Select (source => source.Passage).ToArray (), false, true) { IsSearch = true };
+						context = ScoutMail.FromSources (found);
 					}
 				} else if (thread != null && mail == null && ReadConversationAsync != null) {
 					context = await ReadConversationAsync (thread, stop.Token);

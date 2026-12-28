@@ -421,6 +421,14 @@ namespace DoodleMail.Desktop {
 		readonly bool preferHideDeleted = Preferences.User.Get<bool> ("hideDeleted");
 
 		/// <summary>
+		/// Reads cached arrival metadata for body ranking on a worker thread, applying the folder's normal search filters.
+		/// </summary>
+		internal (Guid Key, DateTimeOffset? InternalDate, bool? IsDeleted)[] CachedArrivals (FolderQuery query, CancellationToken cancellationToken)
+		{
+			return ImapInbox.CachedArrivals (account, name, query.Criteria (HideDeleted), cancellationToken);
+		}
+
+		/// <summary>
 		/// Searches locally decidable predicates and reports whether the last synchronized inventory was covered.
 		/// </summary>
 		/// <returns>True when all matches have been reported on the scanning thread and no server query is necessary.</returns>

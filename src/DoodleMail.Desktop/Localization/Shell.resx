@@ -874,7 +874,7 @@ No messages were deleted.</value>
     <value>My mail</value>
   </data>
   <data name="ScoutMyMailNotice" xml:space="preserve">
-    <value>Shares up to five matching excerpts from cached mail in the selected scope.</value>
+    <value>Shares up to five matching excerpts with subjects and sent and received dates.</value>
   </data>
   <data name="ScoutMyMailFollowUp" xml:space="preserve">
     <value>Follow-ups use the same sources. Start a new chat to search again.</value>

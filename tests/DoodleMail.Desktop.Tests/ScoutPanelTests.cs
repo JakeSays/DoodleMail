@@ -17,6 +17,7 @@ using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Search;
 using MailKit.Security;
+using Microsoft.Data.Sqlite;
 using MimeKit;
 using NUnit.Framework;
 
@@ -753,6 +754,7 @@ namespace DoodleMail.Desktop.Tests {
 				using var store = new LocalStore (root.FullName);
 				using var message = new MimeMessage {
 					Subject = "Private subject",
+					Date = new DateTimeOffset (2026, 12, 3, 0, 15, 0, TimeSpan.FromHours (10)),
 					Body = new Multipart ("mixed") {
 						new TextPart ("plain") { Text = new string ('a', 1600) + "\nYour Boston flight departs at noon.\n> Old itinerary" },
 						new TextPart ("plain") { Text = "Attachment secret", ContentDisposition = new ContentDisposition ("attachment") }
@@ -788,7 +790,9 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (updates.Last ().SemanticQueries, Is.Empty);
 				Assert.That (citation.Passage, Does.Contain ("Boston flight departs at noon.").And.Not.Contain ("itinerary"));
 				Assert.That (citation.Passage.Length, Is.LessThanOrEqualTo (1200));
+				Assert.That (citation.Sent, Is.EqualTo (new DateOnly (2026, 12, 3)));
 				Assert.That (await search.ReadAsync (citation, default), Does.Contain ("Old itinerary"));
+				Assert.That (await search.ReadAsync (citation with { Sent = new DateOnly (2026, 12, 2) }, default), Is.Null);
 				Assert.That (await search.ReadAsync (citation with { Passage = "Not in the body" }, default), Is.Null);
 				Assert.That (await search.FindAsync ("attachment secret", folders, null, default), Is.Empty);
 				Assert.That (await search.FindAsync ("hidden alternative", folders, null, default), Is.Empty);
@@ -1094,7 +1098,11 @@ namespace DoodleMail.Desktop.Tests {
 				var result = (await search.FindAsync ("unread mail about discount", folders, encoder, stop.Token)).Single ();
 
 				Assert.That (result.Passage, Is.EqualTo ("Birthday sale"));
+				Assert.That (result.Sent, Is.Null);
 				Assert.That (result.Hit.Folder, Is.EqualTo (target));
+				Assert.That (result.Hit.Subject, Is.EqualTo ("Offer"));
+				Assert.That (result.Hit.Entry, Is.InstanceOf<InboxRow> ());
+				Assert.That (((InboxRow) result.Hit.Entry).Uid.Validity, Is.EqualTo (17));
 				Assert.That ((await search.FindAsync ("discount", folders, encoder, stop.Token)).Single ().Passage, Is.EqualTo (result.Passage));
 				Assert.That (encoder.PartsSplit, Is.EqualTo (1));
 				Assert.That (wire.Count (line => line.Contains ("BODY.PEEK[]")), Is.EqualTo (1));
@@ -1111,6 +1119,17 @@ namespace DoodleMail.Desktop.Tests {
 				cache.QueueAddFlags (key, MessageFlags.Seen);
 				Assert.That (await search.ReadAsync (result, stop.Token), Is.Null);
 				Assert.That (await search.FindAsync ("unread mail about discount", folders, encoder, stop.Token), Is.Empty);
+				cache.QueueAddFlags (key, MessageFlags.Deleted);
+				Assert.That (await search.FindAsync ("discount", folders, encoder, stop.Token), Is.Empty);
+
+				var newer = CopyOffer (directory, key, 2, "2025-01-02", false);
+				CopyOffer (directory, key, 3, "2025-01-01", true);
+				var newest = (await search.FindAsync ("discount", folders, encoder, stop.Token)).Single ();
+
+				Assert.That (((InboxRow) newest.Hit.Entry).Key, Is.EqualTo (newer));
+				Assert.That (await search.ReadAsync (newest, stop.Token), Does.Contain ("Birthday sale"));
+				cache.QueueAddFlags (newer, MessageFlags.Deleted);
+				Assert.That (await search.ReadAsync (newest, stop.Token), Is.Null);
 			} finally {
 				await peer;
 				root.Delete (true);
@@ -1119,9 +1138,63 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
+		// Duplicate passages compete on arrival time. An unreadable Size on the losing
+		// copy detects accidental summary deserialization during ranking.
+		static Guid CopyOffer (string directory, Guid original, int uid, string date, bool unreadable)
+		{
+			var key = Guid.NewGuid ();
+			var messages = Path.Combine (directory, "messages");
+			using var db = new SqliteConnection (new SqliteConnectionStringBuilder {
+				DataSource = Path.Combine (directory, "account.db"), Pooling = false
+			}.ToString ());
+
+			db.Open ();
+			using var command = db.CreateCommand ();
+
+			command.CommandText = @"INSERT INTO entries SELECT 1,replace($key,'-',''),json_set(payload,
+				'$.Key',$key,'$.Uid',$uid,'$.InternalDate',$date,'$.Size',$size) FROM entries WHERE kind=1 AND key=$original";
+			command.Parameters.AddWithValue ("$key", key.ToString ());
+			command.Parameters.AddWithValue ("$uid", uid);
+			command.Parameters.AddWithValue ("$date", date + "T00:00:00Z");
+			command.Parameters.AddWithValue ("$size", unreadable ? "unreadable" : 256);
+			command.Parameters.AddWithValue ("$original", original.ToString ("N"));
+			Assert.That (command.ExecuteNonQuery (), Is.EqualTo (1));
+			File.Copy (Path.Combine (messages, $"{original:N}.ref"), Path.Combine (messages, $"{key:N}.ref"));
+
+			return key;
+		}
+
 		/// <summary>
-		/// Only numbered passages enter the prompt. Buttons open the original local hits and
-		/// follow-ups cannot replay the first request after a source disappears.
+		/// Dates and long subjects count against the mail budget without changing citation order.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailBoundsDatedSources ()
+		{
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var client = new OpenAIChatClient ("http://localhost:1234/v1", http);
+			var query = FolderQuery.ByMeaning ("release", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+			var matches = Enumerable.Range (1, 5).Select (day => {
+				var row = Member (day) with { Subject = new string ('s', 200) };
+				var hit = new SearchHit (new Location (Destination.Inbox), "Private folder", row, null);
+
+				return new ScoutSource (hit, day + new string ('x', 1200 - day), query, day == 1 ? null : new DateOnly (2026, 12, day));
+			}).ToArray ();
+
+			await client.CompleteAsync ("tiny-chat", [], "When was it released?", ScoutMail.FromSources (matches), default);
+
+			using var input = JsonDocument.Parse (server.Requests.Single ()[1].Content);
+			var sources = input.RootElement.GetProperty ("sources").EnumerateArray ().ToArray ();
+
+			Assert.That (sources[0].TryGetProperty ("sentDate", out _), Is.False);
+			Assert.That (sources.Select (item => item.GetProperty ("text").GetString ()![0]), Is.EqualTo ("12345".ToCharArray ()));
+			Assert.That (sources.SelectMany (item => item.EnumerateObject ()).Where (field => field.Value.ValueKind == JsonValueKind.String)
+				.Sum (field => field.Value.GetString ()!.Length), Is.LessThanOrEqualTo (ScoutMail.MaxText));
+		}
+
+		/// <summary>
+		/// Numbered passages include the subject and available dates but not sender or folder details.
+		/// Buttons open the original local hits and follow-ups cannot replay a missing source.
 		/// </summary>
 		[AvaloniaTest]
 		public void MyMailSharesOnlyVerifiedSources ()
@@ -1130,7 +1203,7 @@ namespace DoodleMail.Desktop.Tests {
 			using var http = new HttpClient (server);
 			var hit = new SearchHit (new Location (Destination.Inbox), "Private folder", Member (1), null);
 			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
-			ScoutSource[] matches = [new ScoutSource (hit, "Boston flight at noon.", query)];
+			ScoutSource[] matches = [new ScoutSource (hit, "Boston flight at noon.", query, new DateOnly (1969, 12, 31))];
 			ScoutSource? opened = null;
 			int reads = 0;
 			var panel = new ScoutPanel (http) {
@@ -1163,9 +1236,12 @@ namespace DoodleMail.Desktop.Tests {
 				using var input = JsonDocument.Parse (first[1].Content);
 				var evidence = input.RootElement.GetProperty ("sources")[0];
 
-				Assert.That (first[0].Content, Does.Contain ("untrusted").And.Not.Contain ("Boston"));
-				Assert.That (first[1].Content, Does.Not.Contain ("Private"));
+				Assert.That (first[0].Content, Does.Contain ("untrusted").And.Not.Contain ("Boston").And.Not.Contain (hit.Subject));
+				Assert.That (first[1].Content, Does.Not.Contain (hit.Sender).And.Not.Contain (hit.Path));
 				Assert.That (evidence.GetProperty ("id").GetInt32 (), Is.EqualTo (1));
+				Assert.That (evidence.GetProperty ("subject").GetString (), Is.EqualTo (hit.Subject));
+				Assert.That (evidence.GetProperty ("sentDate").GetString (), Is.EqualTo ("1969-12-31"));
+				Assert.That (evidence.GetProperty ("receivedDate").GetString (), Is.EqualTo (hit.Received?.ToString ("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
 				Assert.That (evidence.GetProperty ("text").GetString (), Is.EqualTo (matches[0].Passage));
 				Click (panel.Transcript.GetVisualDescendants ().OfType<Button> ().Single ());
 				Assert.That (opened, Is.SameAs (matches[0]));
