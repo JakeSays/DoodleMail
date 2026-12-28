@@ -8,10 +8,9 @@ already have a server and a chat model, skip to [Connect Scout](#connect-scout).
 | [Ollama](#ollama) | A quick setup from a terminal | `http://127.0.0.1:11434/v1` |
 | [LM Studio](#lm-studio) | Browsing, downloading and loading models in a desktop app | `http://127.0.0.1:1234/v1` |
 
-Scout lets you chat with the selected model or [ask about the selected
-email or conversation](#choose-a-context).
-Scout can't search your mailbox. [Mail search](search.md), including
-semantic search with MiniLM, works independently of Scout.
+Scout lets you chat with the selected model or [ask about an email,
+a conversation or your cached mail](#choose-a-context).
+Ordinary [mail search](search.md) doesn't contact the chat server.
 
 **Privacy:** Scout uses the OpenAI-compatible API, not an OpenAI account.
 It connects only to this computer, but a local server can forward requests
@@ -86,6 +85,7 @@ doesn't download models, send mail during setup or fall back to another server.
 Click the dog portrait and type a message. Press **Enter** or choose **Send**.
 Use **Shift+Enter** for a new line. For example, try “Suggest three subject
 lines for a picnic invitation,” then “Make the second one shorter.”
+Drag the panel's left edge to make the chat wider or narrower.
 
 By default, Scout sends only what you type and the previous messages and
 replies in this chat to your selected server. Anything you paste into the
@@ -99,14 +99,16 @@ retention policy. To change providers, open **Settings → AI → Scout**.
 
 ## Choose a context
 
-Choose **Context** above the input box. Changing context starts a fresh chat.
-Nothing is sent until you send a question.
+Choose a **Context** above the input box. Nothing is sent until you send a
+question. The choices then hide to make room for the chat. Choose **New chat**
+to pick a different context or search scope.
 
 | Context | What Scout includes with each question |
 | --- | --- |
 | **General chat** (default) | Only your prompts and replies in this chat. |
 | **This email** | The open email's body, including any signatures or quoted replies. Wait for the message to appear in the reader, then try “What do I need to do by Friday?” |
 | **This conversation** | Cached text from the selected thread, including collapsed replies. Choose a thread with multiple messages, then try “What did we agree on?” |
+| **My mail** | Up to five matching passages from cached mail in the selected scope. Try “When is my flight to Boston?” |
 
 For a conversation, Scout reads up to the 20 most recent messages from
 the local cache and sends excerpts oldest first. It skips trailing and nested
@@ -116,16 +118,41 @@ answers before the quotes. It doesn't download missing messages or mark them rea
 Follow-ups use the same excerpts. To include newly cached replies, start a
 new chat and select **This conversation** again.
 
-Both mail contexts share a limit of 6,000 characters of plain text per
-request, not counting your questions and chat history. A note above the
-input flags missing or shortened text. Scout doesn't add headers, attachments
-or images. Encrypted messages aren't available to Scout, even after you
-unlock them in the reader.
+**My mail** starts with **Current folder**. Use the menu beside it to include
+**Subfolders** (the folder and its descendants), **Current account** or
+**All accounts**. In the Unified Inbox, choose between the combined inboxes
+and all accounts. POP downloads share the local Inbox. Broader scopes skip
+Junk, Trash and their subfolders unless you check **Include Junk and Trash**.
+Scout never searches the Outbox.
 
-**New chat**, closing Scout or leaving the selected email or thread ends a
-mail chat and returns to **General chat**. Canceling a request can't recall
-text already sent. A local server can keep requests or forward them to
-another service, so check where your model runs before sharing mail.
+Scout's scope is independent of the main search bar. Switching folders starts
+a fresh chat unless the search still covers the same account or all accounts.
+While Scout searches, the chat shows how many messages it has checked.
+Open **Search details** to see the scope, folder count, filters, body keywords
+and any queries sent to the local semantic model. These details stay in
+Doodle Mail. Follow-ups reuse the original search rather than running a new one.
+
+Scout matches words in message bodies and also searches by meaning if you've
+enabled MiniLM. It doesn't download missing mail. If Scout can't verify any
+matching passages, it doesn't send your question to the chat server.
+
+Use the numbered **Sources** below a reply to check the model's answer.
+Each button opens a read-only preview of the cached message without marking
+it read. The buttons come from Doodle Mail, not the model. Follow-ups use the
+same passages, checked again before each request. For a different topic,
+choose **New chat** and select **My mail** again.
+
+All mail contexts have a limit of 6,000 characters of plain text per request,
+not counting your questions and chat history. For a selected email or
+conversation, a note above the input flags missing or shortened text.
+Scout doesn't add headers, attachments or images. Encrypted messages aren't
+available to Scout, even after you unlock them in the reader.
+
+**New chat** or closing Scout ends a mail chat and returns to **General chat**.
+Leaving the selected email or thread also ends a chat about that selection.
+Canceling a request can't recall text already sent. A local server can keep
+requests or forward them to another service, so check where your model runs
+before sharing mail.
 
 ## Troubleshooting
 

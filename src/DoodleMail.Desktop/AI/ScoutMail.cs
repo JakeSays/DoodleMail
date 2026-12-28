@@ -9,14 +9,23 @@ namespace DoodleMail.Desktop {
 	/// <summary>
 	/// Holds the bounded, untrusted text included in a single Scout chat.
 	/// </summary>
-	/// <param name="Messages">Body excerpts in chronological order, without reader or message headers.</param>
+	/// <param name="Messages">Body excerpts in conversation or relevance order, without reader or message headers.</param>
 	/// <param name="IsConversation">Whether the excerpts represent the selected thread rather than one email.</param>
 	/// <param name="Partial">True if any messages were omitted or shortened.</param>
 	internal sealed record ScoutMail (string[] Messages, bool IsConversation, bool Partial)
 	{
 		const int MaxMarkup = 256 * 1024;
-		const int MaxText = 6000;
 		const int MaxMessages = 20;
+
+		/// <summary>
+		/// Limits the total email text included with one question.
+		/// </summary>
+		internal const int MaxText = 6000;
+
+		/// <summary>
+		/// Gets whether the messages are numbered search passages rather than a thread or email.
+		/// </summary>
+		internal bool IsSearch { get; init; }
 
 		static string Clip (string text, int limit)
 		{
@@ -26,7 +35,10 @@ namespace DoodleMail.Desktop {
 			return text[..(char.IsHighSurrogate (text[limit - 1]) ? limit - 1 : limit)];
 		}
 
-		static string BodyText (MessageContent message)
+		/// <summary>
+		/// Extracts the reader's visible body without print headers, links or image descriptions.
+		/// </summary>
+		internal static string BodyText (MessageContent message)
 		{
 			var markup = message.BodyMarkup;
 			var converter = new HtmlToText { OutputLinkUrls = false, OutputImageAltText = false };

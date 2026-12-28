@@ -130,22 +130,6 @@ namespace DoodleMail.Desktop {
 			return bodies.Passages (encoder.Passages, cancellationToken);
 		}
 
-		SearchHit? Refresh (SearchHit hit, CancellationToken cancellationToken)
-		{
-			IFolderEntry? entry;
-
-			if (hit.Entry is InboxRow remote) {
-				entry = ImapInbox.CachedHits (hit.Folder.Account!, hit.Folder.Folder, [remote.Key], cancellationToken, null).SingleOrDefault ();
-			} else {
-				var local = (ArchiveRow) hit.Entry;
-				var folder = archive.GetFolder (hit.Folder.LocalId);
-
-				entry = folder.ReadRows ([local.Uid]).SingleOrDefault (row => row.EmailId == local.EmailId);
-			}
-
-			return entry == null ? null : new SearchHit (hit.Folder, hit.Path, entry, null);
-		}
-
 		async Task<SearchHit[]> ConversationAsync (SearchHit hit, AgentFolder[] folders, CancellationToken cancellationToken)
 		{
 			var query = FolderQuery.Parse ("", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail, false);
@@ -184,7 +168,7 @@ namespace DoodleMail.Desktop {
 				return await SearchAsync (request, folders, cancellationToken);
 
 			if (selected == null || !folders.Any (folder => folder.Target == selected.Folder) ||
-				await Task.Run (() => Refresh (selected, cancellationToken), cancellationToken) is not { } hit)
+				await Task.Run (() => selected.Refresh (archive, cancellationToken), cancellationToken) is not { } hit)
 				return AgentSession.Error ("Message no longer available. Search again.");
 
 			SearchHit[] hits = request.Tool == "get_conversation" ? await ConversationAsync (hit, folders, cancellationToken) : [hit];
@@ -208,7 +192,7 @@ namespace DoodleMail.Desktop {
 					}
 
 					cachedOnly = false;
-					if (await Task.Run (() => Refresh (member, cancellationToken), cancellationToken) == null)
+					if (await Task.Run (() => member.Refresh (archive, cancellationToken), cancellationToken) == null)
 						return AgentSession.Error ("Message no longer available. Search again.");
 
 					body = await Task.Run (() => CachedBody.ReadAsync (archive, member.Folder.Account, page, cancellationToken), cancellationToken);

@@ -392,7 +392,10 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
-		static async Task ServeMessageAsync (TcpListener listener, List<string> wire, CancellationToken cancellationToken)
+		/// <summary>
+		/// Serves a single unread offer with a separate attachment, recording all IMAP commands.
+		/// </summary>
+		internal static async Task ServeMessageAsync (TcpListener listener, List<string> wire, CancellationToken cancellationToken)
 		{
 			const string body = "Content-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nBirthday sale\r\n" +
 				"--m\r\nContent-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nprivate attachment\r\n--m--\r\n";

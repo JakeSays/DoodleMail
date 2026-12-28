@@ -15,7 +15,7 @@ using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
-	/// Hosts a text-only chat optionally scoped to the selected email or conversation.
+	/// Hosts a text-only chat optionally scoped to selected or locally searched mail.
 	/// </summary>
 	internal partial class ScoutPanel : UserControl
 	{
@@ -25,6 +25,9 @@ namespace DoodleMail.Desktop {
 		CancellationTokenSource? request;
 		MessageContent? chatMessage;
 		IFolderEntry[]? chatConversation;
+		ScoutSource[]? sources;
+		Progress<ScoutSearchProgress>? searchProgress;
+		Location? searchFolder;
 		ScoutMail? mail;
 
 		/// <summary>
@@ -46,6 +49,19 @@ namespace DoodleMail.Desktop {
 		internal Func<IFolderEntry[], CancellationToken, Task<ScoutMail?>>? ReadConversationAsync { get; set; }
 
 		/// <summary>
+		/// Gets or sets the cache-only search for the first question and source validation for follow-ups.
+		/// </summary>
+		/// <value>A callback reporting query details and counts on the first search. Follow-ups return the same numbered sources or none if any are unavailable.</value>
+		internal Func<string, ScoutSource[], IProgress<ScoutSearchProgress>?, CancellationToken, Task<ScoutSource[]>>? ReadSourcesAsync { get; set; }
+
+		/// <summary>
+		/// Gets or sets the read-only preview for a locally selected source, never a model-provided link.
+		/// </summary>
+		internal Func<ScoutSource, Task<bool>>? OpenSourceAsync { get; set; }
+
+		bool HasMailContext => chatMessage != null || chatConversation != null || sources != null;
+
+		/// <summary>
 		/// Creates a closed panel without opening a mailbox or loading a model.
 		/// </summary>
 		public ScoutPanel () : this (null)
@@ -64,6 +80,7 @@ namespace DoodleMail.Desktop {
 			GeneralChat.IsCheckedChanged += OnContextChanged;
 			ThisEmail.IsCheckedChanged += OnContextChanged;
 			ThisConversation.IsCheckedChanged += OnContextChanged;
+			MyMail.IsCheckedChanged += OnContextChanged;
 			Prompt.AddHandler (KeyDownEvent, OnPromptKey, RoutingStrategies.Tunnel);
 			Prompt.PropertyChanged += (_, e) => {
 				if (e.Property == TextBox.TextProperty)
@@ -111,13 +128,13 @@ namespace DoodleMail.Desktop {
 
 		void CloseChat ()
 		{
-			if (chatMessage != null || chatConversation != null)
+			if (HasMailContext)
 				ClearChat ();
 			else
 				request?.Cancel ();
 		}
 
-		void ClearChat (MessageContent? email = null, IFolderEntry[]? thread = null, bool keepDraft = false)
+		void ClearChat (MessageContent? email = null, IFolderEntry[]? thread = null, bool keepDraft = false, bool search = false)
 		{
 			var previous = request;
 
@@ -125,9 +142,11 @@ namespace DoodleMail.Desktop {
 			previous?.Cancel ();
 			chatMessage = email;
 			chatConversation = thread;
+			sources = search ? [] : null;
 			mail = email == null ? null : ScoutMail.FromMessage (email);
 			history.Clear ();
 			Transcript.Children.Clear ();
+			ClearSearchDetails ();
 
 			if (!keepDraft) {
 				Prompt.IsUndoEnabled = false;
@@ -135,11 +154,56 @@ namespace DoodleMail.Desktop {
 				Prompt.IsUndoEnabled = true;
 			}
 
-			if (email == null && thread == null)
+			if (!search)
+				ScopePicker.Area = default;
+
+			if (!HasMailContext)
 				GeneralChat.IsChecked = true;
 
 			Status.Text = email != null && mail == null ? Localization.Shell.ScoutNoText : null;
 			UpdateChat ();
+		}
+
+		void OnScopeChanged (object? sender, EventArgs e)
+		{
+			if (sources != null)
+				ClearChat (search: true, keepDraft: history.Count == 0 && request == null);
+		}
+
+		/// <summary>
+		/// Tracks the folder behind My mail independently of the main search bar.
+		/// A different search root invalidates both pending reads and previous answers.
+		/// </summary>
+		internal void SetFolder (Location? selected)
+		{
+			var previous = searchFolder;
+			var area = ScopePicker.Area;
+
+			// POP account nodes are aliases for the shared local Inbox, not IMAP caches.
+			searchFolder = selected?.Account?.Provider == MailHost.Pop3 ? new Location (Destination.Inbox) : selected;
+			ScopePicker.SetUnifiedInbox (selected?.Kind == Destination.UnifiedInbox);
+
+			if (sources == null || previous == searchFolder)
+				return;
+
+			if (searchFolder != null && area == ScopePicker.Area) {
+				if (area.Scope == SearchScope.AllAccounts || (area.Scope == SearchScope.CurrentAccount && previous?.Account?.Id == searchFolder.Account?.Id))
+					return;
+			}
+
+			ClearChat (search: searchFolder != null);
+		}
+
+		/// <summary>
+		/// Captures eligible mailboxes for retrieval or source verification on the UI thread.
+		/// The submission queue is never a source, even when selected directly.
+		/// </summary>
+		internal (Location Target, string Path)[] SearchFolders (FolderTreeView tree)
+		{
+			if (sources == null || searchFolder == null || !tree.ContainsLocation (searchFolder))
+				return [];
+
+			return tree.SearchFolders (searchFolder, ScopePicker.Area).Where (folder => folder.Target.Kind != Destination.Outbox).ToArray ();
 		}
 
 		void OnContextChanged (object? sender, RoutedEventArgs e)
@@ -147,10 +211,10 @@ namespace DoodleMail.Desktop {
 			if (sender is not RadioButton { IsChecked: true } selected)
 				return;
 
-			bool keepDraft = chatMessage == null && chatConversation == null && history.Count == 0 && request == null;
+			bool keepDraft = !HasMailContext && history.Count == 0 && request == null;
 
 			if (selected == GeneralChat) {
-				if (chatMessage == null && chatConversation == null)
+				if (!HasMailContext)
 					return;
 
 				ClearChat ();
@@ -158,6 +222,8 @@ namespace DoodleMail.Desktop {
 				ClearChat (email: email, keepDraft: keepDraft);
 			} else if (selected == ThisConversation && SelectedConversation () is { } thread) {
 				ClearChat (thread: thread, keepDraft: keepDraft);
+			} else if (selected == MyMail && ReadSourcesAsync != null && OpenSourceAsync != null) {
+				ClearChat (search: true, keepDraft: keepDraft);
 			} else {
 				ClearChat ();
 				Status.Text = Localization.Shell.ScoutMessageChanged;
@@ -166,15 +232,21 @@ namespace DoodleMail.Desktop {
 
 		void UpdateChat ()
 		{
+			bool outbox = sources != null && searchFolder?.Kind == Destination.Outbox &&
+				ScopePicker.Area.Scope is SearchScope.CurrentFolder or SearchScope.Subfolders;
+
 			Welcome.IsVisible = Transcript.Children.Count == 0;
 			Conversation.IsVisible = !Welcome.IsVisible;
-			NewChat.IsVisible = Conversation.IsVisible || chatMessage != null || chatConversation != null;
+			NewChat.IsVisible = Conversation.IsVisible || HasMailContext;
 			Description.Text = connection == null ? Localization.Shell.ScoutWelcome :
+				sources != null ? Localization.Shell.ScoutMyMailWelcome :
 				chatConversation != null ? Localization.Shell.ScoutConversationWelcome :
 				chatMessage != null ? Localization.Shell.ScoutMessageWelcome : Localization.Shell.ScoutChatWelcome;
 
-
-			if (chatConversation != null) {
+			if (sources != null) {
+				ChatNotice.Text = outbox ? Localization.Shell.ScoutOutboxNotice :
+					sources.Length == 0 ? Localization.Shell.ScoutMyMailNotice : Localization.Shell.ScoutMyMailFollowUp;
+			} else if (chatConversation != null) {
 				ChatNotice.Text = mail is { Partial: true } ? string.Format (Localization.Shell.ScoutConversationPartial, mail.Messages.Length, chatConversation.Length) :
 					Localization.Shell.ScoutConversationNotice;
 			} else {
@@ -184,7 +256,7 @@ namespace DoodleMail.Desktop {
 
 			UpdateContexts ();
 			Prompt.IsReadOnly = Cancel.IsVisible = request != null;
-			Prompt.IsEnabled = chatMessage == null || mail != null;
+			Prompt.IsEnabled = !outbox && (chatMessage == null || mail != null);
 			Send.IsEnabled = Prompt.IsEnabled && !string.IsNullOrWhiteSpace (Prompt.Text);
 			Send.IsVisible = request == null;
 		}
@@ -203,6 +275,7 @@ namespace DoodleMail.Desktop {
 		{
 			ThisEmail.IsEnabled = connection != null && ShareableMessage () != null;
 			ThisConversation.IsEnabled = connection != null && SelectedConversation () != null;
+			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
 		}
 
 		bool CheckContext ()
@@ -253,19 +326,86 @@ namespace DoodleMail.Desktop {
 			await SendAsync ();
 		}
 
-		void AddMessage (string speaker, string text)
+		async void OnOpenSource (object? sender, RoutedEventArgs e)
+		{
+			if (sender is not Button { Tag: ScoutSource citation } button || OpenSourceAsync == null || sources == null)
+				return;
+
+			var current = sources;
+			bool opened;
+
+			button.IsEnabled = false;
+			try {
+				opened = await OpenSourceAsync (citation);
+			} catch (Exception ex) when (MainWindow.IsConnectionError (ex) || ex is MailKit.FolderNotFoundException) {
+				opened = false;
+			} finally {
+				button.IsEnabled = true;
+			}
+
+			if (!opened && current == sources)
+				Status.Text = Localization.Shell.ScoutSourceUnavailable;
+		}
+
+		void AddMessage (string speaker, string text, ScoutSource[]? citations = null)
 		{
 			var label = new TextBlock { Text = speaker, FontWeight = FontWeight.SemiBold };
 			var message = new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
 			var item = new StackPanel { Spacing = 4, Children = { label, message } };
 
 			AutomationProperties.SetLiveSetting (message, AutomationLiveSetting.Polite);
+
+			if (citations != null) {
+				item.Children.Add (new TextBlock { Text = Localization.Shell.ScoutSources, FontWeight = FontWeight.SemiBold });
+
+				for (int i = 0; i < citations.Length; i++) {
+					var hit = citations[i].Hit;
+					var title = new TextBlock { Text = $"[{i + 1}] {hit.Subject}", TextTrimming = TextTrimming.CharacterEllipsis };
+					var button = new Button { Content = title, Tag = citations[i], HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+
+					AutomationProperties.SetName (button, title.Text);
+					ToolTip.SetTip (button, $"{hit.Subject}\n{hit.Sender}\n{hit.Received:g}   {hit.Path}");
+					button.Click += OnOpenSource;
+					item.Children.Add (button);
+				}
+			}
+
 			Transcript.Children.Add (item);
 			Dispatcher.UIThread.Post (() => {
 				// Show short replies in full, but start long replies at the first line.
 				if (item.Parent == Transcript && Conversation.IsEffectivelyVisible)
 					item.BringIntoView (new Rect (0, 0, item.Bounds.Width, Math.Min (item.Bounds.Height, Conversation.Viewport.Height)));
 			}, DispatcherPriority.Loaded);
+		}
+
+		void ClearSearchDetails ()
+		{
+			searchProgress = null;
+			SearchDetails.Flyout?.Hide ();
+			SearchDetails.IsVisible = false;
+			SearchDetailsText.Text = null;
+		}
+
+		void ShowSearchDetails (ScoutSearchProgress progress)
+		{
+			var lines = new List<string> {
+				string.Format (Localization.Shell.ScoutSearchScope, ScopePicker.ScopeLabel.Text, progress.FolderCount)
+			};
+
+			if (ScopePicker.Area is { Scope: not SearchScope.CurrentFolder, IncludeJunkAndTrash: true })
+				lines.Add (Localization.Folders.IncludeJunkAndTrash);
+
+			if (progress.Filters.Length > 0)
+				lines.Add (string.Format (Localization.Shell.ScoutSearchFilters, progress.Filters));
+
+			lines.Add (string.Format (Localization.Shell.ScoutSearchKeywords, string.Join (", ", progress.Keywords)));
+			if (progress.SemanticQueries.Count > 0) {
+				lines.Add (Localization.Shell.ScoutSemanticQueries);
+				lines.AddRange (progress.SemanticQueries);
+			}
+
+			SearchDetailsText.Text = string.Join (Environment.NewLine, lines);
+			SearchDetails.IsVisible = true;
 		}
 
 		async Task SendAsync ()
@@ -277,6 +417,8 @@ namespace DoodleMail.Desktop {
 
 			var selection = connection;
 			var thread = chatConversation;
+			var evidence = sources;
+			var context = mail;
 			var client = new OpenAIChatClient (selection.Endpoint, transport);
 			using var stop = new CancellationTokenSource ();
 			string? reply = null, error = null;
@@ -284,13 +426,50 @@ namespace DoodleMail.Desktop {
 			request = stop;
 			AddMessage (Localization.Shell.ScoutYou, prompt);
 			Prompt.Clear ();
-			Status.Text = Localization.Shell.ScoutThinking;
+			Status.Text = null;
+			SearchCount.Text = null;
+			ActivityText.Text = evidence switch {
+				{ Length: 0 } => Localization.Shell.ScoutSearchingMail,
+				not null => Localization.Shell.ScoutCheckingSources,
+				_ when thread != null && mail == null => Localization.Shell.ScoutReadingConversation,
+				_ => Localization.Shell.ScoutThinking
+			};
 			UpdateChat ();
 			Prompt.Focus ();
 
 			try {
-				if (thread != null && mail == null && ReadConversationAsync != null) {
-					var context = await ReadConversationAsync (thread, stop.Token);
+				if (evidence != null) {
+					if (evidence.Length == 0) {
+						ClearSearchDetails ();
+						searchProgress = new Progress<ScoutSearchProgress> ();
+						searchProgress.ProgressChanged += (sender, progress) => {
+							if (sender != searchProgress || stop.IsCancellationRequested)
+								return;
+
+							if (!SearchDetails.IsVisible)
+								ShowSearchDetails (progress);
+
+							if (request == stop && evidence is { Length: 0 } && progress.Examined > 0)
+								SearchCount.Text = string.Format (Localization.Shell.ScoutMessagesChecked, progress.Examined);
+						};
+					}
+
+					var progress = evidence.Length == 0 ? searchProgress : null;
+					var found = ReadSourcesAsync == null ? Array.Empty<ScoutSource> () : await ReadSourcesAsync (prompt, evidence, progress, stop.Token);
+
+					if (request != stop)
+						return;
+
+					stop.Token.ThrowIfCancellationRequested ();
+
+					if (found.Length == 0) {
+						error = evidence.Length == 0 ? Localization.Shell.ScoutNoSources : Localization.Shell.ScoutSourceUnavailable;
+					} else {
+						evidence = found;
+						context = new ScoutMail (found.Select (source => source.Passage).ToArray (), false, true) { IsSearch = true };
+					}
+				} else if (thread != null && mail == null && ReadConversationAsync != null) {
+					context = await ReadConversationAsync (thread, stop.Token);
 
 					if (request != stop || !CheckContext ())
 						return;
@@ -301,16 +480,22 @@ namespace DoodleMail.Desktop {
 					UpdateChat ();
 				}
 
-				if (thread != null && mail == null)
+				if (thread != null && mail == null) {
 					error = Localization.Shell.ScoutNoThreadText;
-				else
-					reply = await client.CompleteAsync (selection.Model, history, prompt, mail, stop.Token);
+				} else if (error == null) {
+					SearchCount.Text = null;
+					ActivityText.Text = Localization.Shell.ScoutThinking;
+					reply = await client.CompleteAsync (selection.Model, history, prompt, context, stop.Token);
+				}
 			} catch (OperationCanceledException) {
 				error = Localization.Settings.ScoutTimeout;
 			} catch (HttpRequestException ex) {
 				error = OpenAIChatClient.RequestError (ex);
 			} catch (JsonException) {
 				error = Localization.Settings.ScoutInvalidResponse;
+			} catch (Exception ex) when (evidence != null && (MainWindow.IsConnectionError (ex) || SemanticModel.IsRuntimeError (ex) ||
+				ex is MailKit.FolderNotFoundException or ArgumentException)) {
+				error = Localization.Shell.ScoutSearchError;
 			} catch (Exception ex) when (thread != null && MainWindow.IsConnectionError (ex)) {
 				error = Localization.Shell.ScoutConversationError;
 			}
@@ -322,8 +507,9 @@ namespace DoodleMail.Desktop {
 			Status.Text = stop.IsCancellationRequested ? null : error;
 
 			if (reply != null && !stop.IsCancellationRequested) {
+				sources = evidence;
 				history.Add ((prompt, reply));
-				AddMessage (Localization.Settings.Scout, reply);
+				AddMessage (Localization.Settings.Scout, reply, sources);
 			} else {
 				Transcript.Children.RemoveAt (Transcript.Children.Count - 1);
 				Prompt.Text = prompt;

@@ -789,6 +789,9 @@ No messages were deleted.</value>
   <data name="ReportJunk" xml:space="preserve">
     <value>Report junk</value>
   </data>
+  <data name="ResizeScout" xml:space="preserve">
+    <value>Resize Scout</value>
+  </data>
   <data name="RetryDelivery" xml:space="preserve">
     <value>_Retry delivery</value>
   </data>
@@ -831,6 +834,9 @@ No messages were deleted.</value>
   <data name="ScoutChatWelcome" xml:space="preserve">
     <value>What can I fetch for you today?</value>
   </data>
+  <data name="ScoutCheckingSources" xml:space="preserve">
+    <value>Checking sources...</value>
+  </data>
   <data name="ScoutContext" xml:space="preserve">
     <value>Context</value>
   </data>
@@ -861,8 +867,26 @@ No messages were deleted.</value>
   <data name="ScoutMessageWelcome" xml:space="preserve">
     <value>Ask me to summarize this email or find action items and deadlines.</value>
   </data>
+  <data name="ScoutMessagesChecked" xml:space="preserve">
+    <value>Messages sniffed: {0:N0}</value>
+  </data>
+  <data name="ScoutMyMail" xml:space="preserve">
+    <value>My mail</value>
+  </data>
+  <data name="ScoutMyMailNotice" xml:space="preserve">
+    <value>Shares up to five matching excerpts from cached mail in the selected scope.</value>
+  </data>
+  <data name="ScoutMyMailFollowUp" xml:space="preserve">
+    <value>Follow-ups use the same sources. Start a new chat to search again.</value>
+  </data>
+  <data name="ScoutMyMailWelcome" xml:space="preserve">
+    <value>Ask about your cached mail. Try “When is my flight to Boston?”</value>
+  </data>
   <data name="ScoutNewChat" xml:space="preserve">
     <value>New chat</value>
+  </data>
+  <data name="ScoutNoSources" xml:space="preserve">
+    <value>I couldn't find enough relevant text in cached mail. Try more specific words or open the email to cache it.</value>
   </data>
   <data name="ScoutNoText" xml:space="preserve">
     <value>This message has no text to share.</value>
@@ -870,8 +894,41 @@ No messages were deleted.</value>
   <data name="ScoutNoThreadText" xml:space="preserve">
     <value>No readable replies are cached. Open the messages in the reader and try again.</value>
   </data>
+  <data name="ScoutOutboxNotice" xml:space="preserve">
+    <value>Scout doesn't search the Outbox. Choose another folder or a wider scope.</value>
+  </data>
   <data name="ScoutPlaceholder" xml:space="preserve">
     <value>Message Scout</value>
+  </data>
+  <data name="ScoutReadingConversation" xml:space="preserve">
+    <value>Reading the conversation...</value>
+  </data>
+  <data name="ScoutSearchDetails" xml:space="preserve">
+    <value>Search details</value>
+  </data>
+  <data name="ScoutSearchingMail" xml:space="preserve">
+    <value>Sniffing through your emails...</value>
+  </data>
+  <data name="ScoutSearchError" xml:space="preserve">
+    <value>Couldn't search cached mail. Check your folders and search settings, then try again.</value>
+  </data>
+  <data name="ScoutSearchFilters" xml:space="preserve">
+    <value>Filters: {0}</value>
+  </data>
+  <data name="ScoutSearchKeywords" xml:space="preserve">
+    <value>Body keywords: {0}</value>
+  </data>
+  <data name="ScoutSearchScope" xml:space="preserve">
+    <value>Scope: {0} (folders: {1:N0})</value>
+  </data>
+  <data name="ScoutSemanticQueries" xml:space="preserve">
+    <value>Semantic queries:</value>
+  </data>
+  <data name="ScoutSources" xml:space="preserve">
+    <value>Sources</value>
+  </data>
+  <data name="ScoutSourceUnavailable" xml:space="preserve">
+    <value>A source is no longer available. Start a new chat to search again.</value>
   </data>
   <data name="ScoutTagline" xml:space="preserve">
     <value>Your inbox's best friend.</value>

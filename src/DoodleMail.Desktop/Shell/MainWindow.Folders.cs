@@ -439,6 +439,8 @@ namespace DoodleMail.Desktop {
 
 		void OpenFolder (Location? selected, SavedSearch? saved)
 		{
+			Scout.SetFolder (selected);
+
 			if (selected != location) {
 				MarkDisplayedOnLeave ();
 				autoReadTimer.Stop ();

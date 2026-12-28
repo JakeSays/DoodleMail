@@ -398,7 +398,15 @@
       <TextBlock x:Name="Status" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right" ToolTip.Tip="{Binding $self.Text}"/>
     </DockPanel>
     </Border>
-    <local:ScoutPanel x:Name="Scout" DockPanel.Dock="Right" Width="320" Margin="0,0,8,0"/>
+    <Grid x:Name="MailAndScout">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="308"/>
+        <ColumnDefinition Width="328" MaxWidth="0"/>
+      </Grid.ColumnDefinitions>
+      <local:ScoutPanel x:Name="Scout" Grid.Column="1" Margin="0,0,8,0"/>
+      <GridSplitter x:Name="ScoutSplitter" Width="8" HorizontalAlignment="Right" ResizeDirection="Columns"
+                    ResizeBehavior="CurrentAndNext" Background="Transparent" ZIndex="1" IsVisible="{Binding #Scout.IsVisible}"
+                    AutomationProperties.Name="{x:Static loc:Shell.ResizeScout}"/>
     <Grid x:Name="MailPanes" Grid.IsSharedSizeScope="True" SizeChanged="OnMailPanesSizeChanged">
       <Grid.ColumnDefinitions><ColumnDefinition Width="250" MinWidth="250"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MinWidth="300"/><ColumnDefinition Width="8"/></Grid.ColumnDefinitions>
       <Border Grid.Column="3" Background="{DynamicResource MailNavigationBackground}"/>
@@ -614,6 +622,7 @@
                                  BorderBrush="{DynamicResource MailRowDivider}" BorderThickness="1"/>
       </Grid>
       </Canvas>
+    </Grid>
     </Grid>
     </DockPanel>
   </DockPanel>

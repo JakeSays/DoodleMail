@@ -208,8 +208,74 @@ namespace DoodleMail.Desktop {
 
 		Task<ScoutMail?> ReadScoutConversationAsync (IFolderEntry[] members, CancellationToken cancellationToken)
 		{
-			var completion = new TaskCompletionSource<ScoutMail?> (TaskCreationOptions.RunContinuationsAsynchronously);
 			var target = location;
+
+			return QueueScoutReadAsync (token => {
+				if (target != location || !ReferenceEquals (members, CurrentScoutConversation ()))
+					return Task.FromResult<ScoutMail?> (null);
+
+				return Task.Run (() => ScoutMail.FromConversation (members, member => {
+					var folder = (member as SearchHit)?.Folder ?? target;
+
+					return GetFolderSource (folder).OpenContent (Membership (member));
+				}, token), token);
+			}, cancellationToken);
+		}
+
+		(Location Target, string Path)[] ScoutFolders ()
+		{
+			return FolderTree.SelectedLocation == location ? Scout.SearchFolders (FolderTree) : [];
+		}
+
+		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSource[] previous, IProgress<ScoutSearchProgress>? progress, CancellationToken cancellationToken)
+		{
+			return QueueScoutReadAsync (async token => {
+				var folders = ScoutFolders ();
+				var searcher = new ScoutSearch (archive!, target => GetFolderSource (target)) { Progress = progress };
+				var sources = await Task.Run (async () => {
+					if (previous.Length == 0) {
+						using var encoder = SemanticModel.SearchEnabled ? await SemanticModel.OpenAsync (SemanticModel.FilePath, token) : null;
+
+						return await searcher.FindAsync (question, folders, encoder, token);
+					}
+
+					foreach (var citation in previous) {
+						if (!folders.Any (folder => folder.Target == citation.Hit.Folder) || await searcher.ReadAsync (citation, token) == null)
+							return Array.Empty<ScoutSource> ();
+					}
+
+					return previous;
+				}, token);
+				var current = ScoutFolders ().Select (folder => folder.Target).ToHashSet ();
+
+				token.ThrowIfCancellationRequested ();
+
+				return sources.All (citation => current.Contains (citation.Hit.Folder)) ? sources : Array.Empty<ScoutSource> ();
+			}, cancellationToken);
+		}
+
+		Task<bool> OpenScoutSourceAsync (ScoutSource citation)
+		{
+			return QueueScoutReadAsync (async token => {
+				if (!ScoutFolders ().Any (folder => folder.Target == citation.Hit.Folder))
+					return false;
+
+				var searcher = new ScoutSearch (archive!, target => GetFolderSource (target));
+				var text = await Task.Run (() => searcher.ReadAsync (citation, token), token);
+
+				token.ThrowIfCancellationRequested ();
+
+				if (text == null || !ScoutFolders ().Any (folder => folder.Target == citation.Hit.Folder))
+					return false;
+
+				OpenCachedMessagePreview (citation.Hit, text);
+				return true;
+			}, deliveryStop.Token);
+		}
+
+		Task<T> QueueScoutReadAsync<T> (Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+		{
+			var completion = new TaskCompletionSource<T> (TaskCreationOptions.RunContinuationsAsynchronously);
 
 			// Drain these cache reads with the other folder work before disposing the archive.
 			QueueFolderWork (async previous => {
@@ -220,18 +286,7 @@ namespace DoodleMail.Desktop {
 
 					stop.Token.ThrowIfCancellationRequested ();
 
-					if (target != location || !ReferenceEquals (members, CurrentScoutConversation ())) {
-						completion.SetResult (null);
-						return;
-					}
-
-					var mail = await Task.Run (() => ScoutMail.FromConversation (members, member => {
-						var folder = (member as SearchHit)?.Folder ?? target;
-
-						return GetFolderSource (folder).OpenContent (Membership (member));
-					}, stop.Token), stop.Token);
-
-					completion.SetResult (mail);
+					completion.SetResult (await read (stop.Token));
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 					completion.SetCanceled (stop.Token);
 				} catch (Exception ex) {

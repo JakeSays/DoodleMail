@@ -146,7 +146,14 @@ namespace DoodleMail.Desktop {
 
 			var input = new JsonObject ();
 
-			if (mail.IsConversation) {
+			if (mail.IsSearch) {
+				var sources = new JsonArray ();
+
+				for (int i = 0; i < mail.Messages.Length; i++)
+					sources.Add ((JsonNode) new JsonObject { ["id"] = i + 1, ["text"] = mail.Messages[i] });
+
+				input["sources"] = sources;
+			} else if (mail.IsConversation) {
 				var excerpts = new JsonArray ();
 
 				foreach (var text in mail.Messages)
@@ -181,7 +188,9 @@ namespace DoodleMail.Desktop {
 			var messages = new JsonArray ();
 
 			if (mail != null) {
-				var scope = mail.IsConversation ? "The conversation contains email excerpts ordered oldest to newest. " +
+				var scope = mail.IsSearch ? "The sources are excerpts from cached emails, not a complete mailbox. " +
+					"Cite supporting source IDs in brackets, like [1]. Do not invent IDs or links." :
+					mail.IsConversation ? "The conversation contains email excerpts ordered oldest to newest. " +
 					"Lines starting with > quote earlier text; the reply follows. Some replies may be missing." :
 					"The email field contains a quoted email.";
 

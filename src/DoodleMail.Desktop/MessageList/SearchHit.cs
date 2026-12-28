@@ -62,6 +62,26 @@ namespace DoodleMail.Desktop {
 		internal IFolderEntry Entry { get; private set; }
 
 		/// <summary>
+		/// Rechecks the original folder membership against the local cache without fetching mail.
+		/// </summary>
+		/// <returns>A fresh hit without search highlights, or null if this copy is gone.</returns>
+		internal SearchHit? Refresh (LocalStore archive, CancellationToken cancellationToken)
+		{
+			IFolderEntry? entry;
+
+			if (Entry is InboxRow remote) {
+				entry = ImapInbox.CachedHits (Folder.Account!, Folder.Folder, [remote.Key], cancellationToken, null).SingleOrDefault ();
+			} else {
+				var local = (ArchiveRow) Entry;
+				var folder = archive.GetFolder (Folder.LocalId);
+
+				entry = folder.ReadRows ([local.Uid]).SingleOrDefault (row => row.EmailId == local.EmailId);
+			}
+
+			return entry == null ? null : new SearchHit (Folder, Path, entry, null);
+		}
+
+		/// <summary>
 		/// Gets the subject of the matching message.
 		/// </summary>
 		public string Subject { get { return Entry.Subject; } }

@@ -90,6 +90,15 @@ namespace DoodleMail.Desktop {
 		internal IReadOnlyList<long>? LocalUids { get; init; }
 
 		/// <summary>
+		/// Gets the IMAP cache membership keys in result order for an offline key snapshot.
+		/// </summary>
+		/// <remarks>
+		/// These are not server UIDs. Recheck the originating folder and membership
+		/// before using a key to open cached content.
+		/// </remarks>
+		internal IReadOnlyList<Guid>? CachedKeys { get; init; }
+
+		/// <summary>
 		/// Creates a virtual result over a subset of the original positions in display order.
 		/// </summary>
 		/// <remarks>
@@ -540,6 +549,7 @@ namespace DoodleMail.Desktop {
 
 				return result;
 			}, operationCancellationToken)) {
+				CachedKeys = keys,
 				ReadDetails = (source, prefix, cancellationToken) => ImapInbox.ReadRefinement (account, name, source, null, keys, cancellationToken, prefix),
 				SelectPositions = (positions, _) => CachedResult (positions.Select (i => keys[i]).ToArray (), attachments)
 			};

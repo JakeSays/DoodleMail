@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -12,6 +13,10 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DoodleMail.Storage;
+using MailKit;
+using MailKit.Net.Imap;
+using MailKit.Search;
+using MailKit.Security;
 using MimeKit;
 using NUnit.Framework;
 
@@ -42,6 +47,14 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		static void Click (Button button) => button.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+
+		static void SelectScope (ScoutPanel panel, SearchScope scope)
+		{
+			var menu = (MenuFlyout) panel.ScopePicker.Flyout!;
+			var item = menu.Items.OfType<MenuItem> ().Single (item => Equals (item.CommandParameter, scope));
+
+			item.RaiseEvent (new RoutedEventArgs (MenuItem.ClickEvent));
+		}
 
 		static MessageContent ReadMessage (MimeEntity body)
 		{
@@ -416,6 +429,8 @@ namespace DoodleMail.Desktop.Tests {
 				panel.ThisEmail.IsChecked = true;
 				panel.Prompt.Text = "Just this one";
 				Click (panel.Send);
+				Assert.That (panel.ThisConversation.IsEffectivelyVisible, Is.False);
+				Click (panel.NewChat);
 				Assert.That (panel.ThisConversation.IsEffectivelyVisible, Is.True);
 				Assert.That (panel.ThisConversation.IsEnabled, Is.True);
 				panel.ThisConversation.IsChecked = true;
@@ -437,7 +452,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (server.Requests.Last (), Is.EqualTo (new[] { first[0], first[1], ("assistant", "An answer"), ("user", "Anything else?") }));
 				Assert.That (reads, Is.EqualTo (1));
 
-				panel.GeneralChat.IsChecked = true;
+				Click (panel.NewChat);
 				panel.Prompt.Text = "Hello";
 				Click (panel.Send);
 				Assert.That (server.Requests.Last (), Is.EqualTo (new[] { ("user", "Hello") }));
@@ -494,6 +509,516 @@ namespace DoodleMail.Desktop.Tests {
 
 			Assert.That (mail!.Messages, Is.EqualTo (new[] { "Proposal", "Approved." }));
 			Assert.That (mail.Partial, Is.True);
+		}
+
+		/// <summary>
+		/// Scout starts in the selected folder and expands only on request, including for POP aliases.
+		/// </summary>
+		[AvaloniaTest]
+		public void MyMailScopeUsesTheFolderHierarchy ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-scope-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var tree = new FolderTreeView (new Preferences (Path.Combine (root.FullName, "settings.json")));
+				var pop = new MailAccount (Guid.NewGuid (), MailHost.Pop3, "user", "pop.example.org", 995);
+				var panel = new ScoutPanel {
+					ReadSourcesAsync = (_, _, _, _) => throw new AssertionException ("Changing scope must not search."),
+					OpenSourceAsync = _ => throw new AssertionException ("Unexpected preview.")
+				};
+
+				store.Connect ("localhost");
+
+				var child = store.CreateFolder ("Receipts", LocalMailbox.Inbox);
+				var trash = (LocalFolder) store.GetFolder (SpecialFolder.Trash)!;
+				var nested = store.CreateFolder ("Discarded", trash.Id);
+
+				tree.Populate ([pop], store.GetFolders (), []);
+				panel.SetFolder (new Location (Destination.Account, pop));
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				panel.MyMail.IsChecked = true;
+				Assert.That (panel.SearchFolders (tree).Single ().Target, Is.EqualTo (new Location (Destination.Inbox)));
+				SelectScope (panel, SearchScope.Subfolders);
+				Assert.That (panel.SearchFolders (tree).Select (folder => folder.Target.LocalId), Is.EquivalentTo (new[] { LocalMailbox.Inbox, child.Id }));
+				SelectScope (panel, SearchScope.CurrentAccount);
+
+				var local = panel.SearchFolders (tree).Select (folder => folder.Target.LocalId).ToArray ();
+
+				Assert.That (local, Does.Contain (LocalMailbox.Sent).And.Not.Contain (trash.Id).And.Not.Contain (nested.Id));
+				panel.ScopePicker.IncludeJunkAndTrash.IsChecked = true;
+				panel.ScopePicker.IncludeJunkAndTrash.RaiseEvent (new RoutedEventArgs (MenuItem.ClickEvent));
+				Assert.That (panel.SearchFolders (tree).Select (folder => folder.Target.LocalId), Does.Contain (nested.Id));
+				panel.SetFolder (new Location (Destination.UnifiedInbox));
+				Assert.That (panel.ScopePicker.Area.Scope, Is.EqualTo (SearchScope.CurrentFolder));
+				Assert.That (panel.SearchFolders (tree).Single ().Target.Kind, Is.EqualTo (Destination.Inbox));
+				SelectScope (panel, SearchScope.AllAccounts);
+				Assert.That (panel.SearchFolders (tree).Select (folder => folder.Target.Kind), Does.Contain (Destination.Local).And.Not.Contain (Destination.Outbox));
+				Click (panel.NewChat);
+				panel.MyMail.IsChecked = true;
+				panel.SetFolder (new Location (Destination.Outbox));
+				Assert.That (panel.ScopePicker.Area, Is.EqualTo (default (SearchArea)));
+				Assert.That (panel.SearchFolders (tree), Is.Empty);
+				Assert.That (panel.Prompt.IsEnabled, Is.False);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Scope changes cancel pending reads and discard old sources without leaving My mail.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailScopeChangesStartFreshChats ()
+		{
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var inbox = new Location (Destination.Inbox);
+			var hit = new SearchHit (inbox, "Inbox", Member (1), null);
+			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+			ScoutSource[] results = [new ScoutSource (hit, "Boston flight", query)];
+			var pending = new TaskCompletionSource<ScoutSource[]> ();
+			var panel = new ScoutPanel (http) {
+				ReadSourcesAsync = (_, _, _, _) => Task.FromResult (results),
+				OpenSourceAsync = _ => Task.FromResult (true)
+			};
+			var window = new Window { Content = panel, Width = 320, Height = 560 };
+			CancellationToken read = default;
+
+			try {
+				panel.SetFolder (inbox);
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				panel.IsVisible = true;
+				window.Show ();
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.False);
+				panel.MyMail.IsChecked = true;
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.True);
+				panel.Prompt.Text = "Boston?";
+				Click (panel.Send);
+				Assert.That (panel.Transcript.Children, Is.Not.Empty);
+				Assert.That (panel.GeneralChat.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.False);
+				Click (panel.NewChat);
+				Assert.That (panel.GeneralChat.IsEffectivelyVisible, Is.True);
+				panel.MyMail.IsChecked = true;
+				SelectScope (panel, SearchScope.CurrentAccount);
+				Assert.That (panel.MyMail.IsChecked, Is.True);
+				Assert.That (panel.Transcript.Children, Is.Empty);
+				panel.Prompt.Text = "A new question";
+				Click (panel.Send);
+				Assert.That (server.Requests.Last (), Has.Length.EqualTo (2));
+				panel.SetFolder (new Location (Destination.Local, Folder: "Sent", LocalId: LocalMailbox.Sent));
+				Assert.That (panel.Transcript.Children, Is.Not.Empty);
+				Click (panel.NewChat);
+				panel.MyMail.IsChecked = true;
+				panel.ReadSourcesAsync = (_, _, _, token) => {
+					read = token;
+					return pending.Task;
+				};
+				panel.Prompt.Text = "Pending";
+				Click (panel.Send);
+				Assert.That (panel.Activity.IsEffectivelyVisible, Is.True);
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.False);
+				panel.SetFolder (inbox);
+				Assert.That (read.IsCancellationRequested, Is.True);
+				Assert.That (panel.Activity.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.True);
+				pending.SetResult (results);
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				Assert.That (server.Requests, Has.Count.EqualTo (2));
+				Assert.That (panel.Transcript.Children, Is.Empty);
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
+		/// A mailbox search ranks cached passages rather than previews and refuses stale or hidden text.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailFindsVisiblePassagesAndRechecksMembership ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-search-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var message = new MimeMessage {
+					Subject = "Private subject",
+					Body = new Multipart ("mixed") {
+						new TextPart ("plain") { Text = new string ('a', 1600) + "\nYour Boston flight departs at noon.\n> Old itinerary" },
+						new TextPart ("plain") { Text = "Attachment secret", ContentDisposition = new ContentDisposition ("attachment") }
+					}
+				};
+				using var other = new MimeMessage {
+					Body = new MultipartAlternative {
+						new TextPart ("plain") { Text = "Hidden alternative" },
+						new TextPart ("html") { Text = "<p>Boarding starts at eleven.</p>" }
+					}
+				};
+				var target = new Location (Destination.Inbox);
+				var folders = new[] { (target, "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var updates = new List<ScoutSearchProgress> ();
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) {
+					Progress = new Progress<ScoutSearchProgress> (updates.Add)
+				};
+				var uid = inbox.Append (message, MessageFlags.None)!.Value;
+
+				inbox.Append (other, MessageFlags.Seen);
+
+				var results = await search.FindAsync ("When is my flight to Boston?", folders, null, default);
+				var citation = results.Single ();
+
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				Assert.That (updates.Last ().Examined, Is.EqualTo (2));
+				Assert.That (updates.Last ().Keywords, Is.EqualTo (new[] { "flight", "Boston" }));
+				Assert.That (updates.Last ().SemanticQueries, Is.Empty);
+				Assert.That (citation.Passage, Does.Contain ("Boston flight departs at noon.").And.Not.Contain ("itinerary"));
+				Assert.That (citation.Passage.Length, Is.LessThanOrEqualTo (1200));
+				Assert.That (await search.ReadAsync (citation, default), Does.Contain ("Old itinerary"));
+				Assert.That (await search.ReadAsync (citation with { Passage = "Not in the body" }, default), Is.Null);
+				Assert.That (await search.FindAsync ("attachment secret", folders, null, default), Is.Empty);
+				Assert.That (await search.FindAsync ("hidden alternative", folders, null, default), Is.Empty);
+				Assert.That (await search.FindAsync ("unread mail about boarding", folders, null, default), Is.Empty);
+				Assert.That ((await search.FindAsync ("boarding", folders, null, default)).Single ().Passage, Is.EqualTo ("Boarding starts at eleven."));
+				Assert.That (inbox.ReadRows ([uid.Id]).Single ().Unread, Is.True);
+				var unread = (await search.FindAsync ("unread mail about Boston", folders, null, default)).Single ();
+
+				using var encoder = new OfferEncoder ();
+
+				await search.FindAsync ("unread mail about Boston flight departure time", folders, encoder, default);
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				Assert.That (updates.Last ().Filters, Is.EqualTo (unread.Query.Text).And.Not.Empty);
+				Assert.That (updates.Last ().SemanticQueries, Does.Contain ("Boston flight departure time").And.Contain ("Boston flight departure"));
+
+				inbox.Open (FolderAccess.ReadWrite);
+				inbox.AddFlags (uid, MessageFlags.Seen, true);
+				Assert.That (await search.ReadAsync (unread, default), Is.Null);
+				inbox.Delete (uid.Id);
+				Assert.That (await search.ReadAsync (citation, default), Is.Null);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// An alternate part or image description must neither hide a visible answer nor become evidence.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailRanksTheDisplayedAlternativeWhenTheCachedPassageDiffers ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-alternatives-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var announcement = new MimeMessage {
+					Body = new MultipartAlternative {
+						new TextPart ("plain") { Text = "The workshop is moving to the old address." },
+						new TextPart ("html") { Text = "<p>The workshop is moving to Portland.</p><img src=\"cid:logo\" alt=\"Newsletter logo\">" }
+					}
+				};
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				inbox.Append (announcement, MessageFlags.None);
+
+				var results = await search.FindAsync ("Where is the workshop moving?", folders, null, default);
+				var citation = results.Single ();
+
+				Assert.That (citation.Passage, Is.EqualTo ("The workshop is moving to Portland."));
+				Assert.That (await search.ReadAsync (citation, default), Does.Contain (citation.Passage));
+				Assert.That (await search.ReadAsync (citation with { Passage = "The workshop is moving to the old address." }, default), Is.Null);
+				Assert.That (await search.FindAsync ("old address", folders, null, default), Is.Empty);
+				Assert.That (await search.FindAsync ("newsletter logo", folders, null, default), Is.Empty);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		sealed class OfferEncoder : ISemanticEncoder
+		{
+			/// <summary>
+			/// Gets the isolated vector space for the synthetic IMAP account.
+			/// </summary>
+			public EmbeddingProfile Profile { get; } = new EmbeddingProfile ("scout-offer", 2);
+
+			/// <summary>
+			/// Treats a discount and a sale as equivalent without installing a model.
+			/// </summary>
+			public float[] Encode (string text) => text is "discount" or "Birthday sale" ? [1, 0] : [0, 1];
+
+			/// <summary>
+			/// Returns the entire short test message as one passage.
+			/// </summary>
+			public IEnumerable<string> Passages (string text, CancellationToken cancellationToken) => [text.Trim ()];
+
+			/// <summary>
+			/// Releases no resources; this encoder holds no native session.
+			/// </summary>
+			public void Dispose ()
+			{
+			}
+		}
+
+		/// <summary>
+		/// Semantic matching can find a paraphrase in an IMAP original but cannot fetch it or mark it read.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailSearchesImapOffline ()
+		{
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var target = new Location (Destination.Account, account);
+			var directory = ImapInbox.DirectoryFor (account);
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-imap-");
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+			var wire = new List<string> ();
+
+			Assert.That (Directory.Exists (directory), Is.False);
+			listener.Start ();
+			var peer = AgentTests.ServeMessageAsync (listener, wire, stop.Token);
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var client = new ImapClient ();
+				using var reader = new ReaderConnection ();
+				using var encoder = new OfferEncoder ();
+				using var lease = SemanticIndexer.OpenCache (directory, account.Id, stop.Token);
+				var cache = lease.Account;
+				var folder = new ImapFolderSource (account, "INBOX", new AccountBook (root.FullName), reader,
+					_ => throw new AssertionException ("Unexpected server access."), () => Task.CompletedTask);
+				var search = new ScoutSearch (store, _ => folder);
+				var tree = new FolderTreeView (new Preferences (Path.Combine (root.FullName, "settings.json")));
+				var panel = new ScoutPanel {
+					ReadSourcesAsync = (_, _, _, _) => throw new AssertionException ("Changing scope must not search."),
+					OpenSourceAsync = _ => throw new AssertionException ("Unexpected preview.")
+				};
+
+				store.Connect ("localhost");
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+				await cache.DiscoverFoldersAsync (client, stop.Token);
+				tree.Populate ([account], store.GetFolders (), []);
+				tree.UpdateBranches (account, cache.GetFolders ().ToArray (), []);
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				panel.SetFolder (target);
+				panel.MyMail.IsChecked = true;
+				SelectScope (panel, SearchScope.AllAccounts);
+				Assert.That (panel.SearchFolders (tree).Select (item => item.Target.Kind), Does.Contain (Destination.Inbox).And.Contain (Destination.Account));
+				SelectScope (panel, SearchScope.CurrentAccount);
+
+				var folders = panel.SearchFolders (tree);
+				var inbox = cache.GetFolders ().Single (item => item.FullName == "INBOX");
+				var page = await cache.RefreshFirstPageAsync (client, inbox.Key, [OrderBy.Index], 1, stop.Token);
+				var key = page.Single ().Key;
+
+				Assert.That (folders.Single ().Target, Is.EqualTo (target));
+				Assert.That (await search.FindAsync ("discount", folders, encoder, stop.Token), Is.Empty);
+				await ImapInbox.DownloadAsync (account, client, "INBOX", key, stop.Token, null);
+				Assert.That (await search.FindAsync ("discount", folders, null, stop.Token), Is.Empty);
+
+				var result = (await search.FindAsync ("unread mail about discount", folders, encoder, stop.Token)).Single ();
+
+				Assert.That (result.Passage, Is.EqualTo ("Birthday sale"));
+				Assert.That (result.Hit.Folder, Is.EqualTo (target));
+				Assert.That (wire.Count (line => line.Contains ("BODY.PEEK[]")), Is.EqualTo (1));
+				Assert.That (cache.GetCachedMembership (key)!.IsSeen, Is.False);
+				cache.QueueAddFlags (key, MessageFlags.Seen);
+				Assert.That (await search.ReadAsync (result, stop.Token), Is.Null);
+			} finally {
+				await peer;
+				root.Delete (true);
+				if (Directory.Exists (directory))
+					Directory.Delete (directory, true);
+			}
+		}
+
+		/// <summary>
+		/// Only numbered passages enter the prompt. Buttons open the original local hits and
+		/// follow-ups cannot replay the first request after a source disappears.
+		/// </summary>
+		[AvaloniaTest]
+		public void MyMailSharesOnlyVerifiedSources ()
+		{
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var hit = new SearchHit (new Location (Destination.Inbox), "Private folder", Member (1), null);
+			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+			ScoutSource[] matches = [new ScoutSource (hit, "Boston flight at noon.", query)];
+			ScoutSource? opened = null;
+			int reads = 0;
+			var panel = new ScoutPanel (http) {
+				ReadSourcesAsync = (_, previous, _, _) => {
+					reads++;
+					if (reads == 1)
+						Assert.That (previous, Is.Empty);
+					else
+						Assert.That (previous, Is.SameAs (matches));
+
+					return Task.FromResult (reads > 2 ? Array.Empty<ScoutSource> () : matches);
+				},
+				OpenSourceAsync = source => {
+					opened = source;
+					return Task.FromResult (true);
+				}
+			};
+			var window = new Window { Content = panel, Width = 320, Height = 560 };
+
+			try {
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				panel.IsVisible = true;
+				window.Show ();
+				panel.MyMail.IsChecked = true;
+				Assert.That (reads, Is.Zero);
+				panel.Prompt.Text = "When is my flight?";
+				Click (panel.Send);
+
+				var first = server.Requests.Single ();
+				using var input = JsonDocument.Parse (first[1].Content);
+				var evidence = input.RootElement.GetProperty ("sources")[0];
+
+				Assert.That (first[0].Content, Does.Contain ("untrusted").And.Not.Contain ("Boston"));
+				Assert.That (first[1].Content, Does.Not.Contain ("Private"));
+				Assert.That (evidence.GetProperty ("id").GetInt32 (), Is.EqualTo (1));
+				Assert.That (evidence.GetProperty ("text").GetString (), Is.EqualTo (matches[0].Passage));
+				Click (panel.Transcript.GetVisualDescendants ().OfType<Button> ().Single ());
+				Assert.That (opened, Is.SameAs (matches[0]));
+				panel.Prompt.Text = "Where?";
+				Click (panel.Send);
+				Assert.That (server.Requests.Last (), Is.EqualTo (new[] { first[0], first[1], ("assistant", "An answer"), ("user", "Where?") }));
+				panel.Prompt.Text = "Check again";
+				Click (panel.Send);
+				Assert.That (server.Requests, Has.Count.EqualTo (2));
+				Assert.That (panel.Status.Text, Is.EqualTo (Localization.Shell.ScoutSourceUnavailable));
+				Click (panel.NewChat);
+				Assert.That (panel.GeneralChat.IsChecked, Is.True);
+				Assert.That (panel.Transcript.Children, Is.Empty);
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Search progress belongs to the pending read, not the model reply or later follow-ups.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailShowsActivityUntilTheReplyArrives ()
+		{
+			var server = new ChatServer { Pending = new TaskCompletionSource<HttpResponseMessage> () };
+			using var http = new HttpClient (server);
+			var pending = new TaskCompletionSource<ScoutSource[]> ();
+			var hit = new SearchHit (new Location (Destination.Inbox), "Inbox", Member (1), null);
+			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+			var update = new ScoutSearchProgress ("is:unread", ["Boston"], ["Boston flight"], 1, 64);
+			IProgress<ScoutSearchProgress>? progress = null;
+			var panel = new ScoutPanel (http) {
+				ReadSourcesAsync = (_, _, reporter, token) => {
+					progress = reporter;
+					return pending.Task.WaitAsync (token);
+				},
+				OpenSourceAsync = _ => Task.FromResult (true)
+			};
+			var window = new Window { Content = panel, Width = 320, Height = 560 };
+
+			try {
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				panel.IsVisible = true;
+				window.Show ();
+				panel.MyMail.IsChecked = true;
+				panel.Prompt.Text = "Boston?";
+				Click (panel.Send);
+				progress!.Report (update);
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				Assert.That (panel.ActivityText.Text, Is.EqualTo (Localization.Shell.ScoutSearchingMail));
+				Assert.That (panel.SearchCount.IsEffectivelyVisible, Is.True);
+				Assert.That (panel.SearchCount.Text, Is.EqualTo (string.Format (Localization.Shell.ScoutMessagesChecked, 64)));
+				Assert.That (panel.SearchDetails.IsEffectivelyVisible, Is.True);
+				Assert.That (panel.SearchDetailsText.Text, Does.Contain ("is:unread").And.Contain ("Boston flight").And.Contain (Localization.Folders.CurrentFolder));
+				panel.SearchDetails.Focus ();
+				window.KeyPressQwerty (PhysicalKey.Enter, RawInputModifiers.None);
+				window.KeyReleaseQwerty (PhysicalKey.Enter, RawInputModifiers.None);
+				Dispatcher.UIThread.RunJobs ();
+				Assert.That (panel.SearchDetails.Flyout!.IsOpen, Is.True);
+				Assert.That (panel.SearchDetailsText.Bounds.Width, Is.Positive);
+				panel.SearchDetails.Flyout.Hide ();
+
+				pending.SetResult ([new ScoutSource (hit, "Boston flight", query)]);
+				using var timeout = new CancellationTokenSource (TimeSpan.FromSeconds (5));
+
+				while (server.Requests.Count == 0)
+					await Task.Delay (10, timeout.Token);
+
+				progress.Report (update with { Examined = 96 });
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				Assert.That (panel.SearchCount.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.ActivityText.IsEffectivelyVisible, Is.True);
+				Assert.That (panel.ActivityText.Text, Is.EqualTo (Localization.Shell.ScoutThinking));
+				Assert.That (server.Requests.Single ().Select (message => message.Content), Has.None.Contains ("is:unread"));
+				server.Pending.SetResult (new HttpResponseMessage (HttpStatusCode.OK) {
+					Content = new StringContent ("""{"choices":[{"message":{"role":"assistant","content":"An answer"}}]}""")
+				});
+
+				while (panel.Cancel.IsVisible)
+					await Task.Delay (10, timeout.Token);
+
+				Assert.That (panel.Activity.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.False);
+				pending = new TaskCompletionSource<ScoutSource[]> ();
+				panel.Prompt.Text = "When?";
+				Click (panel.Send);
+				Assert.That (progress, Is.Null);
+				Assert.That (panel.SearchDetails.IsEffectivelyVisible, Is.True);
+				Assert.That (panel.ActivityText.Text, Is.EqualTo (Localization.Shell.ScoutCheckingSources));
+				Click (panel.Cancel);
+
+				while (panel.Cancel.IsVisible)
+					await Task.Delay (10, timeout.Token);
+
+				Assert.That (panel.Activity.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.ScopePicker.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.Prompt.Text, Is.EqualTo ("When?"));
+				Click (panel.NewChat);
+				Assert.That (panel.SearchDetails.IsEffectivelyVisible, Is.False);
+				Assert.That (panel.SearchDetailsText.Text, Is.Null.Or.Empty);
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Missing evidence and canceled cache searches never fall through to unrestricted chat.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailAbstainsWithoutEvidence ()
+		{
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var pending = new TaskCompletionSource<ScoutSource[]> ();
+			var panel = new ScoutPanel (http) {
+				ReadSourcesAsync = (_, _, _, _) => Task.FromResult (Array.Empty<ScoutSource> ()),
+				OpenSourceAsync = _ => throw new AssertionException ("Unexpected preview.")
+			};
+
+			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+			panel.MyMail.IsChecked = true;
+			panel.Prompt.Text = "When is the deadline?";
+			Click (panel.Send);
+			Assert.That (panel.Status.Text, Is.EqualTo (Localization.Shell.ScoutNoSources));
+			Assert.That (panel.Prompt.Text, Is.EqualTo ("When is the deadline?"));
+			panel.ReadSourcesAsync = (_, _, _, _) => pending.Task;
+			Click (panel.Send);
+			Click (panel.NewChat);
+			pending.SetResult ([]);
+			await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+			Assert.That (server.Requests, Is.Empty);
+			Assert.That (panel.Transcript.Children, Is.Empty);
+			Assert.That (panel.Status.Text, Is.Null.Or.Empty);
 		}
 
 		/// <summary>
@@ -563,7 +1088,8 @@ namespace DoodleMail.Desktop.Tests {
 				panel.Prompt.Text = "Summarize";
 				Click (panel.Send);
 				Assert.That (panel.Cancel.IsVisible, Is.True);
-				panel.GeneralChat.IsChecked = true;
+				Assert.That (panel.ActivityText.Text, Is.EqualTo (Localization.Shell.ScoutReadingConversation));
+				Click (panel.NewChat);
 				Assert.That (read.IsCancellationRequested, Is.True);
 				panel.Prompt.Text = "New draft";
 				pending.SetResult (new ScoutMail (["Stale email"], true, true));
@@ -663,7 +1189,7 @@ namespace DoodleMail.Desktop.Tests {
 				window.KeyReleaseQwerty (PhysicalKey.Enter, RawInputModifiers.None);
 				Dispatcher.UIThread.RunJobs ();
 				Assert.That (panel.IsVisible, Is.True);
-				Assert.That (panel.GetVisualDescendants ().OfType<Image> ().Single ().Source, Is.Not.Null);
+				Assert.That (panel.Welcome.GetVisualDescendants ().OfType<Image> ().Single ().Source, Is.Not.Null);
 				Assert.That (panel.Dismiss.IsFocused, Is.True);
 
 				window.KeyPressQwerty (PhysicalKey.Escape, RawInputModifiers.None);

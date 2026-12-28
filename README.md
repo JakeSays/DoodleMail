@@ -1048,9 +1048,11 @@ A local server can forward requests to a cloud model, so check its settings
 first. Choose **Save** to keep the selection, or select **None** and save to
 remove it. Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
 Under [Context](docs/scout.md#choose-a-context), choose **This email** or
-**This conversation** to include mail text with your questions. **General
-chat** is the default and doesn't include mail automatically. Mail search
-works independently of chat.
+**This conversation** to ask about your selection. **My mail** searches
+cached mail in the current folder by default and includes up to five matching
+passages. Use its scope menu to include subfolders, the account or all accounts.
+Open the numbered sources to check the answer against the originals.
+**General chat** is the default and doesn't include mail automatically.
 
 ### Comparing compact search models
 
@@ -1237,8 +1239,8 @@ so we did not index them or score retrieval quality.
   open or scroll; neither feature needs a mailbox index or archive schema change.
 - **Provider choice:** Offer GitHub Copilot, Claude, ChatGPT and Gemini as
   explicit alternatives. Never fall back to a cloud service automatically.
-- **Conversational search:** Refine results through follow-ups and answer
-  questions about matching mail with links to the original messages.
+- **Conversational search:** Refine the search itself through follow-ups
+  instead of asking only about the original sources.
 
 ## Future idea: calendars and native mail APIs
 

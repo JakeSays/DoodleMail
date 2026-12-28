@@ -62,9 +62,13 @@ namespace DoodleMail.Desktop {
 			InitializeComponent ();
 
 			Scout.Attach (AskScoutButton);
+			AskScoutButton.IsCheckedChanged += (_, _) => UpdateScoutWidth ();
+			MailAndScout.SizeChanged += (_, _) => UpdateScoutWidth ();
 			Scout.CurrentMessage = CurrentScoutMessage;
 			Scout.CurrentConversation = CurrentScoutConversation;
 			Scout.ReadConversationAsync = ReadScoutConversationAsync;
+			Scout.ReadSourcesAsync = ReadScoutSourcesAsync;
+			Scout.OpenSourceAsync = OpenScoutSourceAsync;
 			Body.VisibleMessageChanged += Scout.RefreshMessage;
 			Scout.ShowConnection (Preferences.User.Scout);
 			Scout.Setup.Click += (_, _) => ShowSettings (this, settings => settings.ShowScoutSettings ());
@@ -358,6 +362,16 @@ namespace DoodleMail.Desktop {
 			MessageSurface.CornerRadius = new CornerRadius (8, below ? 8 : 0, 0, 0);
 			Body.Resources["ReaderCornerRadius"] = new CornerRadius (0, below ? 0 : 8, 0, 0);
 			Body.BorderThickness = below ? new Thickness (1, 0, 1, 1) : new Thickness (0, 1, 1, 1);
+		}
+
+		void UpdateScoutWidth ()
+		{
+			var columns = MailAndScout.ColumnDefinitions;
+			double available = MailAndScout.Bounds.Width - columns[0].MinWidth;
+
+			// Keep the splitter's preferred width when Scout closes or the window narrows.
+			columns[1].MinWidth = Scout.IsVisible ? 288 : 0;
+			columns[1].MaxWidth = Scout.IsVisible ? Math.Max (columns[1].MinWidth, available) : 0;
 		}
 
 		void OnMailPanesSizeChanged (object? sender, SizeChangedEventArgs e)
