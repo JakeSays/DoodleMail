@@ -1,0 +1,48 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<UserControl x:Class="DoodleMail.Desktop.ScoutSummaryBar" x:ClassModifier="internal"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:DoodleMail.Desktop.Localization" IsVisible="False">
+  <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" CornerRadius="8">
+    <StackPanel>
+      <DockPanel>
+        <Button x:Name="Cancel" DockPanel.Dock="Right" Content="{x:Static loc:Common.Cancel}"
+                Margin="0,4,8,4" IsVisible="False" Theme="{StaticResource EditorToolbarButton}"/>
+        <Button x:Name="Summarize" Theme="{StaticResource EditorToolbarButton}" Padding="16,10"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="40">
+          <DockPanel>
+            <Path x:Name="Chevron" DockPanel.Dock="Right" IsVisible="False" VerticalAlignment="Center"
+                  Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.4" Data="M1,6 L6,1 L11,6"/>
+            <Path Width="18" Height="18" Margin="0,0,8,0" Stretch="Uniform" VerticalAlignment="Center"
+                  Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.25" StrokeJoin="Round"
+                  Data="M9,3 H4 Q2,3 2,5 V16 Q2,18 4,18 H14 Q16,18 16,16 V10 M5,8 H10 M5,11 H13 M5,14 H11 M15,0 L16.3,3.7 20,5 16.3,6.3 15,10 13.7,6.3 10,5 13.7,3.7 Z"/>
+            <TextBlock x:Name="Title" Text="{x:Static loc:Shell.ScoutSummarizeEmail}" VerticalAlignment="Center"
+                       FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
+        </Button>
+      </DockPanel>
+      <ProgressBar IsVisible="{Binding #Cancel.IsVisible}" Height="2" MinHeight="2" IsIndeterminate="True"/>
+      <TextBlock x:Name="Error" Margin="16,0,16,12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <StackPanel x:Name="Details" IsVisible="False" Margin="16,0,16,8" Spacing="8">
+        <SelectableTextBlock x:Name="Points" TextWrapping="Wrap" LineSpacing="5" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="Partial" Text="{x:Static loc:Shell.ScoutSummaryPartial}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
+        <DockPanel>
+          <Button x:Name="Ask" AutomationProperties.Name="{x:Static loc:Shell.AskScout}" FontSize="12" Padding="4,2"
+                  Theme="{StaticResource EditorToolbarButton}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Image Source="/Assets/Icons/scout.png" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality">
+                <Image.Clip><EllipseGeometry Rect="0,0,20,20"/></Image.Clip>
+              </Image>
+              <TextBlock Text="{x:Static loc:Shell.AskScout}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <TextBlock Text="{x:Static loc:Shell.ScoutSummaryGenerated}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                     FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </DockPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

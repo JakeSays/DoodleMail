@@ -169,6 +169,24 @@ doesn't download models, send mail during setup or fall back to another server.
    To disconnect later, select **None** and save. This doesn't stop the
    server or delete downloaded models.
 
+## Summarize this email
+
+Once you've saved a Scout provider and model, open an email and choose
+**Summarize this email** below the subject. Scout asks your selected provider
+for up to three bullet points, including requests and deadlines. Check the
+summary against the original before acting on it.
+
+This sends up to 6,000 characters of the displayed email's plain text,
+including any quoted replies, but no headers, attachments, images, other
+messages or chat history. Normal provider usage charges or limits apply.
+Scout flags shortened text and doesn't summarize encrypted mail.
+
+Select **Summary** to collapse or reopen the result without another request.
+Switching emails or changing providers or models clears it. **Cancel** stops
+waiting but can't recall text already sent. **Ask Scout** opens a **This email**
+chat with the summary ready for follow-up questions. Scout asks before
+replacing an existing chat or unsent question.
+
 ## Chat with Scout
 
 Click the dog portrait and type a message. Press **Enter** or choose **Send**.

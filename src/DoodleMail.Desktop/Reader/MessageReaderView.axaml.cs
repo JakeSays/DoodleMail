@@ -458,10 +458,10 @@ namespace DoodleMail.Desktop {
 
 				// Both card strips share one budget, including when the reading pane is below the list.
 				PrecedingScroll.MaxHeight = FollowingScroll.MaxHeight = Math.Min (180, height / (4 * Math.Max (1, strips)));
-				HeaderScroll.MaxHeight = height / 4;
+				HeaderScroll.MaxHeight = Summary.IsVisible ? height / 2 : height / 4;
 			} else {
 				PrecedingScroll.MaxHeight = FollowingScroll.MaxHeight = 180;
-				HeaderScroll.MaxHeight = double.PositiveInfinity;
+				HeaderScroll.MaxHeight = Summary.IsVisible ? availableSize.Height * 0.6 : double.PositiveInfinity;
 			}
 
 			return base.MeasureOverride (availableSize);

@@ -70,6 +70,7 @@ namespace DoodleMail.Desktop {
 			Scout.ReadSourcesAsync = ReadScoutSourcesAsync;
 			Scout.CreateMailTools = CreateScoutMailTools;
 			Scout.OpenSourceAsync = OpenScoutSourceAsync;
+			Scout.AttachSummary (Body.Summary, AskScoutButton);
 			Body.VisibleMessageChanged += Scout.RefreshMessage;
 			ShowScoutConnection ();
 			Scout.Setup.Click += (_, _) => ShowSettings (this, settings => settings.ShowScoutSettings ());

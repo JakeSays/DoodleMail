@@ -651,6 +651,158 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Only the reader button sends a summary request. Reopening the answer or asking
+		/// a follow-up reuses the result rather than requesting another summary.
+		/// </summary>
+		[AvaloniaTest]
+		public void SummarizeInTheReaderAndAskScout ()
+		{
+			var current = ReadMessage (new Multipart ("mixed") {
+				new TextPart ("html") { Text = "<p>Reply by Friday.</p><img src=\"https://example.org/pixel\" alt=\"private\">" },
+				new TextPart ("plain") { Text = "Private attachment", ContentDisposition = new ContentDisposition ("attachment") }
+			});
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http) { CurrentMessage = () => current };
+			var bar = new ScoutSummaryBar ();
+			var launcher = new ToggleButton ();
+			var window = new Window { Content = new StackPanel { Children = { launcher, bar, panel } }, Width = 460, Height = 640 };
+
+			try {
+				panel.Attach (launcher);
+				panel.AttachSummary (bar, launcher);
+				window.Show ();
+				Assert.That (bar.IsVisible, Is.False);
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				Assert.That (bar.IsVisible, Is.True);
+				Assert.That (server.Requests, Is.Empty);
+				Click (bar.Summarize);
+				window.UpdateLayout ();
+
+				var first = server.Requests.Single ();
+				using var input = JsonDocument.Parse (first[1].Content);
+
+				Assert.That (first.Select (m => m.Role), Is.EqualTo (new[] { "system", "user" }));
+				Assert.That (first[0].Content, Does.Contain ("untrusted"));
+				Assert.That (input.RootElement.GetProperty ("email").GetString (), Is.EqualTo ("Reply by Friday."));
+				Assert.That (input.RootElement.GetProperty ("question").GetString (), Is.EqualTo (Localization.Shell.ScoutSummarizePrompt));
+				Assert.That (bar.Details.IsEffectivelyVisible, Is.True);
+				Assert.That (bar.Points.Text, Does.Contain ("An answer"));
+				Assert.That (panel.IsVisible, Is.False);
+				Click (bar.Summarize);
+				Assert.That (bar.Details.IsVisible, Is.False);
+				Click (bar.Summarize);
+				Click (bar.Ask);
+				Assert.That (panel.IsVisible, Is.True);
+				Assert.That (panel.ThisEmail.IsChecked, Is.True);
+				Assert.That (server.Requests, Has.Count.EqualTo (1));
+				panel.Prompt.Text = "When?";
+				Click (panel.Send);
+				Assert.That (server.Requests.Last (), Is.EqualTo (new[] { first[0], first[1], ("assistant", "An answer"), ("user", "When?") }));
+				panel.Prompt.Text = "Another question";
+				Click (bar.Ask);
+				Assert.That (window.OwnedWindows, Is.Empty);
+				Assert.That (panel.Prompt.Text, Is.EqualTo ("Another question"));
+
+				current = current with { };
+				panel.RefreshMessage ();
+				Assert.That (bar.Reply, Is.Null);
+				Assert.That (bar.Points.Text, Is.Null.Or.Empty);
+				Assert.That (panel.Transcript.Children, Is.Empty);
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
+		/// An unreadable body never reaches the provider. Errors and cancellation leave
+		/// the summary available for an explicit retry, not a background request.
+		/// </summary>
+		[AvaloniaTest]
+		public void SummaryNeedsTextAndRetriesOnlyOnClick ()
+		{
+			var server = new ChatServer { Status = HttpStatusCode.InternalServerError };
+			using var http = new HttpClient (server);
+			var bar = new ScoutSummaryBar ();
+			var current = ReadMessage (new TextPart ("html") { Text = "<img src=\"https://example.org/pixel\" alt=\"private\">" });
+			var panel = new ScoutPanel (http) { CurrentMessage = () => current };
+
+			panel.AttachSummary (bar, new ToggleButton ());
+			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+			Click (bar.Summarize);
+			Assert.That (bar.Error.Text, Is.EqualTo (Localization.Shell.ScoutNoText));
+			Assert.That (server.Requests, Is.Empty);
+
+			current = ReadMessage (new TextPart ("plain") { Text = "Available" });
+			panel.RefreshMessage ();
+			Click (bar.Summarize);
+			Assert.That (bar.Error.Text, Is.EqualTo (string.Format (Localization.Settings.ScoutServerError, 500)));
+			Assert.That (bar.Summarize.IsEnabled, Is.True);
+			server.Pending = new TaskCompletionSource<HttpResponseMessage> ();
+			Click (bar.Summarize);
+			Click (bar.Cancel);
+			Assert.That (bar.Cancel.IsVisible, Is.False);
+			Assert.That (bar.Summarize.IsEnabled, Is.True);
+			Assert.That (bar.Error.Text, Is.Null.Or.Empty);
+			Assert.That (server.Requests, Has.Count.EqualTo (2));
+		}
+
+		/// <summary>
+		/// A summary shares neither prior chat turns nor tools, and a late reply cannot
+		/// replace the next message's result even if the provider ignores cancellation.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SummaryRequestsAreIsolatedFromChatAndSelectionChanges ()
+		{
+			var current = ReadMessage (new TextPart ("plain") { Text = "First email" });
+			var panel = new ScoutPanel { CurrentMessage = () => current };
+			var bar = new ScoutSummaryBar ();
+			var pending = new TaskCompletionSource<string> ();
+			var selection = new ScoutConnection (string.Empty, "alpha") { ChatGPTAccount = Guid.NewGuid () };
+			CancellationToken token = default;
+			int calls = 0;
+
+			panel.AttachSummary (bar, new ToggleButton ());
+			panel.ShowConnection (selection);
+			panel.AskChatGPTAsync = (_, _, _, _, _, _) => Task.FromResult ("Private answer");
+			panel.Prompt.Text = "Private question";
+			Click (panel.Send);
+			panel.Prompt.Text = "Unsent";
+			panel.AskChatGPTAsync = (_, history, _, mail, tools, cancellation) => {
+				Assert.That (history, Is.Empty);
+				Assert.That (tools, Is.Null);
+				token = cancellation;
+				calls++;
+				if (calls == 1) {
+					Assert.That (mail?.Messages.Single (), Is.EqualTo ("First email"));
+					return pending.Task;
+				}
+
+				Assert.That (mail?.Messages.Single (), Has.Length.EqualTo (ScoutMail.MaxText));
+				return Task.FromResult ("- Second email\n- Next point");
+			};
+
+			Click (bar.Summarize);
+			Click (bar.Summarize);
+			Assert.That (calls, Is.EqualTo (1));
+			Assert.That (bar.Cancel.IsVisible, Is.True);
+			current = ReadMessage (new TextPart ("plain") { Text = new string ('x', ScoutMail.MaxText + 10) });
+			panel.RefreshMessage ();
+			Assert.That (token.IsCancellationRequested, Is.True);
+			Click (bar.Summarize);
+			pending.SetResult ("Late first reply");
+			await Task.Yield ();
+			Assert.That (bar.Partial.IsVisible, Is.True);
+			Assert.That (bar.Points.Text, Is.EqualTo ("\u2022  Second email" + Environment.NewLine + "\u2022  Next point"));
+			Assert.That (panel.Prompt.Text, Is.EqualTo ("Unsent"));
+			Assert.That (panel.Transcript.Children, Has.Count.EqualTo (2));
+			panel.ShowConnection (selection with { Model = "beta" });
+			Assert.That (bar.Reply, Is.Null);
+			panel.ShowConnection (null);
+			Assert.That (bar.IsVisible, Is.False);
+		}
+
+		/// <summary>
 		/// Closing the panel revokes access even on the same message.
 		/// </summary>
 		[AvaloniaTest]

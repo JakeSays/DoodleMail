@@ -23,6 +23,9 @@ namespace DoodleMail.Desktop {
 		readonly HttpClient? transport;
 		ScoutConnection? connection;
 		CancellationTokenSource? request;
+		ScoutSummaryBar? summary;
+		MessageContent? summaryMessage;
+		CancellationTokenSource? summarizing;
 		MessageContent? chatMessage;
 		IFolderEntry[]? chatConversation;
 		ScoutSource[]? sources;
@@ -65,19 +68,38 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal ClaudeKeys ClaudeStore { get; set; } = ClaudeKeys.Shared;
 
-		Task<string> AskCloudAsync (ScoutConnection selection, string prompt, ScoutMail? context, ScoutMailTools? tools, CancellationToken cancellationToken)
+		Task<string> AskAsync (ScoutConnection selection, IReadOnlyList<(string Prompt, string Reply)> turns, string prompt,
+			ScoutMail? context, ScoutMailTools? tools, CancellationToken cancellationToken)
 		{
+			if (!selection.IsCloud)
+				return new OpenAIChatClient (selection.Endpoint, transport).CompleteAsync (selection.Model, turns, prompt, context, cancellationToken);
+
 			if (selection.ClaudeKeyId is { } key)
-				return new ClaudeClient (ClaudeStore.Read (key), transport).CompleteAsync (selection.Model, history, prompt, context, tools, cancellationToken);
+				return new ClaudeClient (ClaudeStore.Read (key), transport).CompleteAsync (selection.Model, turns, prompt, context, tools, cancellationToken);
 
 			if (selection.ChatGPTAccount != null)
-				return AskChatGPTAsync (selection, history, prompt, context, tools, cancellationToken);
+				return AskChatGPTAsync (selection, turns, prompt, context, tools, cancellationToken);
 
 #if SCOUT_COPILOT_PROVIDER
 			if (selection.CopilotAccount != null)
-				return AskCopilotAsync (selection, history, prompt, context, tools, cancellationToken);
+				return AskCopilotAsync (selection, turns, prompt, context, tools, cancellationToken);
 #endif
 			throw new InvalidOperationException ();
+		}
+
+		static string? RequestError (ScoutConnection selection, Exception error)
+		{
+			return error switch {
+#if SCOUT_COPILOT_PROVIDER
+				ScoutCopilotException => error.Message,
+#endif
+				_ when selection.ClaudeKeyId != null && ClaudeException.Describe (error) is { } message => message,
+				_ when selection.ChatGPTAccount != null && ChatGPTException.IsExpected (error) => ChatGPTException.Describe (error),
+				OperationCanceledException => Localization.Settings.ScoutTimeout,
+				HttpRequestException http => OpenAIChatClient.RequestError (http),
+				JsonException => Localization.Settings.ScoutInvalidResponse,
+				_ => null
+			};
 		}
 
 		/// <summary>
@@ -154,6 +176,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			connection = selection;
+			ResetSummary (null);
 			ChatGPTUsage.IsVisible = selection?.ChatGPTAccount != null;
 			Chat.IsVisible = selection != null;
 			Setup.IsVisible = selection == null;
@@ -336,11 +359,117 @@ namespace DoodleMail.Desktop {
 
 		void UpdateContexts ()
 		{
-			ThisEmail.IsEnabled = connection != null && ShareableMessage () != null;
+			var email = connection != null ? ShareableMessage () : null;
+
+			if (summary != null && !ReferenceEquals (summaryMessage, email))
+				ResetSummary (email);
+
+			ThisEmail.IsEnabled = email != null;
 			ThisConversation.IsEnabled = connection != null && SelectedConversation () != null;
 			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
 			if (connection?.IsCloud == true && CreateMailTools == null)
 				MyMail.IsEnabled = false;
+		}
+
+		/// <summary>
+		/// Connects the reader's summary bar to the selected Scout provider. Summarizing
+		/// neither reads nor replaces the chat; only Ask Scout opens a follow-up chat.
+		/// </summary>
+		internal void AttachSummary (ScoutSummaryBar bar, ToggleButton launcher)
+		{
+			summary = bar;
+			bar.Summarize.Click += async (_, _) => await SummarizeAsync (bar);
+			bar.Cancel.Click += (_, _) => ResetSummary (ShareableMessage ());
+			bar.Ask.Click += async (_, _) => await FollowUpAsync (bar, launcher);
+			bar.Unloaded += (_, _) => ResetSummary (null);
+			bar.Loaded += (_, _) => RefreshMessage ();
+			ResetSummary (connection == null ? null : ShareableMessage ());
+		}
+
+		void ResetSummary (MessageContent? email, string? error = null)
+		{
+			var previous = summarizing;
+
+			summarizing = null;
+			previous?.Cancel ();
+			summaryMessage = email;
+			summary?.Reset (email == null ? null : connection, error);
+		}
+
+		async Task SummarizeAsync (ScoutSummaryBar bar)
+		{
+			if (summarizing != null || connection is not { } selection || summaryMessage is not { } email)
+				return;
+
+			if (!ReferenceEquals (email, ShareableMessage ())) {
+				RefreshMessage ();
+				return;
+			}
+
+			if (bar.Reply != null) {
+				bar.ToggleDetails ();
+				return;
+			}
+
+			if (ScoutMail.FromMessage (email) is not { } context) {
+				ResetSummary (email, Localization.Shell.ScoutNoText);
+				return;
+			}
+
+			using var stop = new CancellationTokenSource ();
+			string? reply = null, error = null;
+
+			summarizing = stop;
+			bar.ShowProgress ();
+
+			try {
+				reply = await AskAsync (selection, [], Localization.Shell.ScoutSummarizePrompt, context, null, stop.Token);
+			} catch (Exception ex) when (RequestError (selection, ex) is { } message) {
+				error = message;
+			}
+
+			if (summarizing != stop)
+				return;
+
+			summarizing = null;
+			if (!ReferenceEquals (email, ShareableMessage ()))
+				RefreshMessage ();
+			else if (reply == null)
+				bar.Reset (selection, error);
+			else
+				bar.ShowReply (reply, context.Partial);
+		}
+
+		async Task FollowUpAsync (ScoutSummaryBar bar, ToggleButton launcher)
+		{
+			if (bar.Reply is not { } reply || summaryMessage is not { } email || !ReferenceEquals (email, ShareableMessage ()))
+				return;
+
+			if (ReferenceEquals (chatMessage, email) && history.Count > 0 && history[0] == (Localization.Shell.ScoutSummarizePrompt, reply)) {
+				launcher.IsChecked = true;
+				Prompt.Focus ();
+				return;
+			}
+
+			if (request != null || history.Count > 0 || !string.IsNullOrEmpty (Prompt.Text)) {
+				if (await MessageBox.ShowAsync (TopLevel.GetTopLevel (bar) as Window, Localization.Shell.ScoutSummaryReplaceChat,
+					Localization.Shell.AskScout, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+					return;
+			}
+
+			if (bar.Reply != reply || !ReferenceEquals (email, ShareableMessage ()))
+				return;
+
+			launcher.IsChecked = true;
+			ClearChat ();
+			ThisEmail.IsChecked = true;
+			if (!ReferenceEquals (chatMessage, email) || mail == null)
+				return;
+
+			history.Add ((Localization.Shell.ScoutSummarizePrompt, reply));
+			AddMessage (Localization.Settings.Scout, reply);
+			UpdateChat ();
+			Prompt.Focus ();
 		}
 
 		bool CheckContext ()
@@ -528,7 +657,7 @@ namespace DoodleMail.Desktop {
 
 					if (cloud && evidence.Length == 0) {
 						if (CreateMailTools?.Invoke (searchProgress) is { } tools) {
-							var answer = await AskCloudAsync (selection, prompt, null, tools, stop.Token);
+							var answer = await AskAsync (selection, history, prompt, null, tools, stop.Token);
 
 							found = tools.Sources (answer);
 							if (found.Length > 0)
@@ -572,25 +701,10 @@ namespace DoodleMail.Desktop {
 					SearchCount.Text = null;
 					ActivityText.Text = Localization.Shell.ScoutThinking;
 
-					if (cloud)
-						reply = await AskCloudAsync (selection, prompt, context, null, stop.Token);
-					else
-						reply = await new OpenAIChatClient (selection.Endpoint, transport).CompleteAsync (selection.Model, history, prompt, context, stop.Token);
+					reply = await AskAsync (selection, history, prompt, context, null, stop.Token);
 				}
-#if SCOUT_COPILOT_PROVIDER
-			} catch (ScoutCopilotException ex) {
-				error = ex.Message;
-#endif
-			} catch (Exception ex) when (selection.ClaudeKeyId != null && ClaudeException.Describe (ex) is { } message) {
+			} catch (Exception ex) when (RequestError (selection, ex) is { } message) {
 				error = message;
-			} catch (Exception ex) when (selection.ChatGPTAccount != null && ChatGPTException.IsExpected (ex)) {
-				error = ChatGPTException.Describe (ex);
-			} catch (OperationCanceledException) {
-				error = Localization.Settings.ScoutTimeout;
-			} catch (HttpRequestException ex) {
-				error = OpenAIChatClient.RequestError (ex);
-			} catch (JsonException) {
-				error = Localization.Settings.ScoutInvalidResponse;
 			} catch (Exception ex) when (evidence != null && (MainWindow.IsConnectionError (ex) || SemanticModel.IsRuntimeError (ex) ||
 				ex is MailKit.FolderNotFoundException or ArgumentException)) {
 				error = Localization.Shell.ScoutSearchError;

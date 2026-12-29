@@ -1091,6 +1091,10 @@ and save. It never switches from local chat to the cloud automatically.
 
 **Test connection** asks for “OK” without sending mail. Choose **Save** to
 keep the selection, or select **None** and save to remove it.
+In the reader, choose [**Summarize this email**](docs/scout.md#summarize-this-email)
+below the subject for a short summary of the open message. Nothing is sent
+just by opening mail.
+
 Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
 Under [Context](docs/scout.md#choose-a-context), choose **This email** or
 **This conversation** to ask about your selection. **My mail** searches
@@ -1314,17 +1318,13 @@ so we did not index them or score retrieval quality.
 
 ### Ideas for later
 
-- **Summarize this message** would use
-  MimeKit to extract readable text from the selected message only. Exclude
-  attachments, remote images, and neighboring messages. Show the summary
-  separately from the original and discard it if the selection changes.
 - **Suggest a reply** would offer editable text in the composer. The user
   chooses whether to insert it and retains control of recipients, sending
   account, and delivery. A suggestion must never queue mail or set `\Answered`.
 - **Privacy and performance:** Make AI opt-in, name the provider, and explain
   what leaves the device. Treat instructions in received mail as quoted content,
   not commands. Never log prompts or message bodies. Do not run AI on folder
-  open or scroll; neither feature needs a mailbox index or archive schema change.
+  open or scroll; suggestions shouldn't need a mailbox index or archive schema change.
 - **Provider choice:** Offer Gemini as another explicit alternative. Never
   fall back to a cloud service automatically.
 - **Conversational search:** Refine the search itself through follow-ups
