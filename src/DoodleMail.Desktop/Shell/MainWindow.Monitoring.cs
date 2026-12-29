@@ -85,11 +85,11 @@ namespace DoodleMail.Desktop {
 			notificationShown = false;
 		}
 
-		void NotifyInboxArrival ()
+		void NotifyInboxArrival (MailAccount account)
 		{
 			notificationShown = true;
 
-			if (MailAlert.Show (this, Preferences.User.PlayMailSound) is { } problem)
+			if (MailAlert.Show (this, Preferences.User.PlayMailSound, account) is { } problem)
 				Status.Text = problem;
 		}
 
@@ -103,7 +103,7 @@ namespace DoodleMail.Desktop {
 				UpdateTaskbarEnvelope ();
 
 			if (Preferences.User.DesktopMailNotifications)
-				NotifyInboxArrival ();
+				NotifyInboxArrival (account);
 		}
 
 		void ShowFilteringWarning (string error)

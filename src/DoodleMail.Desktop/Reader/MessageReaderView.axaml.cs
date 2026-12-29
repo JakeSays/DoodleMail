@@ -26,6 +26,16 @@ using MimeKit.Cryptography;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
+	/// Describes the reading pane while no message is selected.
+	/// </summary>
+	internal enum ReaderPrompt
+	{
+		SelectMessage,
+		Searching,
+		NoMatches
+	}
+
+	/// <summary>
 	/// Pairs a conversation summary with its optional search status and source path.
 	/// </summary>
 	internal sealed record ReaderCard (IFolderEntry Entry, string? Label)
@@ -796,7 +806,22 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Shows the reading pane's prompt to select a message.
+		/// Updates only the empty pane, so a search finishing in the background cannot
+		/// replace a message opened from the first results.
+		/// </summary>
+		internal void SetEmptyPrompt (ReaderPrompt prompt)
+		{
+			SearchingDoodle.IsVisible = prompt == ReaderPrompt.Searching;
+			StumpedDoodle.IsVisible = !SearchingDoodle.IsVisible;
+			EmptyPrompt.Text = prompt switch {
+				ReaderPrompt.Searching => Localization.Shell.SearchingMail,
+				ReaderPrompt.NoMatches => Localization.Shell.NoMatches,
+				_ => Localization.Reader.SelectAMessageToRead
+			};
+		}
+
+		/// <summary>
+		/// Shows the reading pane's current search or selection prompt.
 		/// </summary>
 		/// <remarks>
 		/// Discards the previous message and its actions before displaying the prompt.
