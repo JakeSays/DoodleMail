@@ -2,6 +2,7 @@
 
 <UserControl x:Class="DoodleMail.Desktop.ResponseBar"
     xmlns="https://github.com/avaloniaui"
+    xmlns:loc="using:DoodleMail.Desktop.Localization"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:DoodleMail.Desktop"
     HorizontalAlignment="Right" VerticalAlignment="Top" AutomationProperties.Name="Respond to this message">
@@ -12,13 +13,13 @@
     </Style>
   </UserControl.Styles>
   <local:ResponsiveToolbar Spacing="2">
-    <Button x:Name="Reply" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Reply}" Content="Reply" Click="OnRespond"/>
-    <Button x:Name="ReplyAll" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ReplyAll}" Content="Reply all" Click="OnRespond"/>
-    <Button x:Name="Forward" Classes="MailAction ForwardAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Forward}" Content="Forward" Click="OnForwardMenu">
+    <Button x:Name="Reply" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Reply}" Content="{x:Static loc:Reader.Reply}" Click="OnRespond"/>
+    <Button x:Name="ReplyAll" Classes="MailAction ReplyAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource ReplyAll}" Content="{x:Static loc:Reader.ReplyAll}" Click="OnRespond"/>
+    <Button x:Name="Forward" Classes="MailAction ForwardAction" Theme="{StaticResource EditorToolbarButton}" Tag="{StaticResource Forward}" Content="{x:Static loc:Reader.Forward}" Click="OnForwardMenu">
       <Button.ContextMenu>
         <ContextMenu Placement="BottomEdgeAlignedLeft">
-          <MenuItem x:Name="ForwardInline" Header="_Forward" Click="OnRespond"/>
-          <MenuItem x:Name="ForwardAttachment" Header="Forward as _attachment" Click="OnRespond"/>
+          <MenuItem x:Name="ForwardInline" Header="{x:Static loc:Reader.ForwardAccessKey}" Click="OnRespond"/>
+          <MenuItem x:Name="ForwardAttachment" Header="{x:Static loc:Reader.ForwardAsAttachment}" Click="OnRespond"/>
         </ContextMenu>
       </Button.ContextMenu>
     </Button>

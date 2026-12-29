@@ -1,0 +1,79 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<Window x:Class="DoodleMail.Desktop.MailRuleWindow" x:ClassModifier="internal"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{x:Static loc:Rules.Add}" Width="880" Height="760" MinWidth="580" MinHeight="380"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico" Classes="condition-builder">
+  <Window.Styles>
+    <Style Selector="TextBlock.Heading">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,8,0,0"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="*,Auto,Auto" Margin="18" RowSpacing="10">
+    <ScrollViewer HorizontalScrollBarVisibility="Auto">
+      <StackPanel Spacing="8" Margin="0,0,12,6">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+          <Label Content="{x:Static loc:Rules.Name}" Target="{Binding #RuleName}"/>
+          <TextBox x:Name="RuleName" Grid.Row="1"/>
+          <Label Grid.Column="1" Content="{x:Static loc:Rules.Scope}" Target="{Binding #Scope}"/>
+          <ComboBox x:Name="Scope" Grid.Row="1" Grid.Column="1" PlaceholderText="{x:Static loc:Rules.MissingAccount}"/>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <CheckBox x:Name="EnabledRule" Content="{x:Static loc:Rules.Enabled}"/>
+          <CheckBox x:Name="Delivery" Content="{x:Static loc:Rules.Delivery}"/>
+          <CheckBox x:Name="Manual" Content="{x:Static loc:Rules.Manual}"/>
+        </StackPanel>
+        <Separator/>
+        <TextBlock x:Name="SearchHint" IsVisible="False" Text="{x:Static loc:Rules.SearchHint}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left"/>
+        <DockPanel>
+          <TextBlock Classes="Heading" Text="{x:Static loc:Rules.Conditions}"/>
+          <ComboBox x:Name="MessageConditions" IsVisible="False" HorizontalAlignment="Right" MaxWidth="480"
+                    PlaceholderText="{x:Static loc:Rules.SetFirstCondition}" AutomationProperties.Name="{x:Static loc:Rules.SetFirstCondition}"/>
+        </DockPanel>
+        <ContentControl x:Name="Conditions" HorizontalContentAlignment="Stretch"/>
+        <CheckBox x:Name="HasExceptions" Content="{x:Static loc:Rules.Except}"/>
+        <ContentControl x:Name="Exceptions" HorizontalContentAlignment="Stretch" IsVisible="{Binding #HasExceptions.IsChecked}"/>
+        <Separator/>
+        <TextBlock Classes="Heading" Text="{x:Static loc:Rules.Actions}"/>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <CheckBox x:Name="Move" Content="{x:Static loc:Rules.Move}"/>
+          <ComboBox Grid.Column="1" x:Name="MoveFolder" IsEnabled="{Binding #Move.IsChecked}"
+                    AutomationProperties.Name="{x:Static loc:Rules.Move}" PlaceholderText="{x:Static loc:Folders.ChooseADestinationFolder}"/>
+        </Grid>
+        <StackPanel x:Name="Copies" Spacing="6"/>
+        <Button Content="{x:Static loc:Rules.AddCopy}" Click="OnAddCopy"/>
+        <TextBlock x:Name="Missing" Text="{x:Static loc:Rules.ReplaceMissing}" TextWrapping="Wrap" IsVisible="False"/>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto">
+          <Label Content="{x:Static loc:Rules.ReadState}" Target="{Binding #ReadState}"/>
+          <ComboBox x:Name="ReadState" Grid.Row="1">
+            <ComboBoxItem Content="{x:Static loc:Rules.NoChange}"/>
+            <ComboBoxItem Content="{x:Static loc:Common.MarkAsRead}"/>
+            <ComboBoxItem Content="{x:Static loc:Common.MarkAsUnread}"/>
+          </ComboBox>
+          <Label Grid.Column="1" Content="{x:Static loc:Rules.FollowUp}" Target="{Binding #FlagState}"/>
+          <ComboBox x:Name="FlagState" Grid.Row="1" Grid.Column="1">
+            <ComboBoxItem Content="{x:Static loc:Rules.NoChange}"/>
+            <ComboBoxItem Content="{x:Static loc:Shell.Flag}"/>
+            <ComboBoxItem Content="{x:Static loc:Shell.ClearFlag}"/>
+          </ComboBox>
+        </Grid>
+        <CheckBox x:Name="Suppress" Content="{x:Static loc:Rules.Suppress}"/>
+        <CheckBox x:Name="Stop" Content="{x:Static loc:Rules.Stop}"/>
+      </StackPanel>
+    </ScrollViewer>
+    <TextBlock x:Name="Error" Grid.Row="1" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <DockPanel Grid.Row="2">
+      <Button DockPanel.Dock="Left" Content="{x:Static loc:Rules.Test}" Click="OnTest"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="SaveButton" Content="{x:Static loc:Common.SaveAccessKey}" Theme="{StaticResource AccentActionButton}" Click="OnSave" IsDefault="True"/>
+        <Button Content="{x:Static loc:Common.CancelAccessKey}" IsCancel="True" Click="OnCancel"/>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

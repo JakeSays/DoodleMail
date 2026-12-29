@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.ContactDetailsWindow" x:ClassModifier="internal"
-        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:DoodleMail.Desktop"
-        Title="Contact details" Width="480" SizeToContent="Height" MaxHeight="620" MinWidth="340"
+        Title="{x:Static loc:Contacts.ContactDetails}" Width="480" SizeToContent="Height" MaxHeight="620" MinWidth="340"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Icon="/Assets/Icons/DoodleMail.ico">
   <Grid RowDefinitions="*,Auto" Background="{DynamicResource MailSurfaceBackground}">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20">
@@ -12,19 +12,19 @@
             Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Padding="16,12">
       <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <WrapPanel x:Name="AddActions" Grid.ColumnSpan="2">
-          <SplitButton x:Name="AddWithChoice" Content="Create new contact" Margin="0,0,8,8" IsVisible="False">
+          <SplitButton x:Name="AddWithChoice" Content="{x:Static loc:Contacts.CreateNewContact}" Margin="0,0,8,8" IsVisible="False">
             <SplitButton.Flyout>
               <MenuFlyout>
                 <MenuItem x:Name="AddToAccount"/>
-                <MenuItem x:Name="AddToLocal" Header="Local Contacts"/>
+                <MenuItem x:Name="AddToLocal" Header="{x:Static loc:Common.LocalContacts}"/>
               </MenuFlyout>
             </SplitButton.Flyout>
           </SplitButton>
-          <Button x:Name="AddLocalOnly" Content="Create new contact" Margin="0,0,8,8" ToolTip.Tip="Add to Local Contacts" IsVisible="False"/>
-          <Button x:Name="AddToExisting" Content="Add to existing contact..." Margin="0,0,0,8"/>
+          <Button x:Name="AddLocalOnly" Content="{x:Static loc:Contacts.CreateNewContact}" Margin="0,0,8,8" ToolTip.Tip="{x:Static loc:Contacts.AddToLocalContacts}" IsVisible="False"/>
+          <Button x:Name="AddToExisting" Content="{x:Static loc:Contacts.AddToExistingContact}" Margin="0,0,0,8"/>
         </WrapPanel>
         <TextBlock Grid.Row="1" x:Name="SourceLabel" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-        <Button Grid.Row="1" Grid.Column="1" x:Name="Dismiss" Content="Close" IsCancel="True"/>
+        <Button Grid.Row="1" Grid.Column="1" x:Name="Dismiss" Content="{x:Static loc:Common.Close}" IsCancel="True"/>
       </Grid>
     </Border>
   </Grid>

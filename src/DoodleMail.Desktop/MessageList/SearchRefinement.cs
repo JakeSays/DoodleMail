@@ -251,7 +251,7 @@ namespace DoodleMail.Desktop {
 		/// owns the cache and retains the previous rows if reading the new batch is canceled.
 		/// </remarks>
 		internal static Row[] ReadMemberships (OfflineImapAccount cache, Guid folder, Source source,
-			IReadOnlyList<Guid> keys, Row[]? prefix, CancellationToken token)
+			IReadOnlyList<Guid> keys, Row[]? prefix, CancellationToken cancellationToken)
 		{
 			var rows = new Row[keys.Count];
 			int start = prefix?.Length ?? 0;
@@ -259,7 +259,7 @@ namespace DoodleMail.Desktop {
 			prefix?.CopyTo (rows, 0);
 
 			for (int i = start; i < keys.Count; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (cache.GetCachedMembership (keys[i]) is not { } item || item.FolderKey != folder)
 					throw new InvalidOperationException ("The folder changed. Refresh the search to update the filters.");
@@ -274,12 +274,12 @@ namespace DoodleMail.Desktop {
 		/// Reads only indexed fields for the matching local UIDs. Each membership keeps its own
 		/// receipt day even when the sender and attachment types are shared.
 		/// </summary>
-		internal static Row[] ReadLocal (LocalStore store, long mailbox, Source source, IReadOnlyList<long> uids, CancellationToken token)
+		internal static Row[] ReadLocal (LocalStore store, long mailbox, Source source, IReadOnlyList<long> uids, CancellationToken cancellationToken)
 		{
 			var rows = new Row[uids.Count];
 
 			for (int start = 0; start < rows.Length; start += 2048) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var batch = new long[Math.Min (2048, rows.Length - start)];
 				var parsed = new Dictionary<string, InternetAddressList?> ();
@@ -287,7 +287,7 @@ namespace DoodleMail.Desktop {
 				for (int i = 0; i < batch.Length; i++)
 					batch[i] = uids[start + i];
 
-				foreach (var item in store.ReadRefinementDetails (mailbox, batch, token)) {
+				foreach (var item in store.ReadRefinementDetails (mailbox, batch, cancellationToken)) {
 					var row = new Row (source, item.Sender, AttachmentTypes (item.Names), ReceivedDay (item.Received),
 						(item.Flags & MessageFlags.Seen) != 0, (item.Flags & MessageFlags.Flagged) != 0, (item.Flags & MessageFlags.Answered) != 0,
 						item.Size, item.Importance, ListId (item.ListIds), item.Protection);
@@ -309,7 +309,7 @@ namespace DoodleMail.Desktop {
 		/// <remarks>
 		/// The caller owns the cache. No server connection is needed, even for a completely cold result.
 		/// </remarks>
-		internal static Row[] ReadSnapshot (OfflineImapAccount cache, OfflineImapQuerySnapshot snapshot, Source source, CancellationToken token)
+		internal static Row[] ReadSnapshot (OfflineImapAccount cache, OfflineImapQuerySnapshot snapshot, Source source, CancellationToken cancellationToken)
 		{
 			var rows = new Row[snapshot.Count];
 			var missing = new Row (source, null, Unknown);
@@ -317,9 +317,9 @@ namespace DoodleMail.Desktop {
 			Array.Fill (rows, missing);
 
 			for (int start = 0; start < rows.Length; start += OfflineImapAccount.SummaryFetchBatchSize) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
-				var page = snapshot.GetCachedPage (cache, start, Math.Min (rows.Length - start, OfflineImapAccount.SummaryFetchBatchSize), token);
+				var page = snapshot.GetCachedPage (cache, start, Math.Min (rows.Length - start, OfflineImapAccount.SummaryFetchBatchSize), cancellationToken);
 
 				foreach (var hit in page.Rows) {
 					var summary = hit.Summary;
@@ -560,7 +560,7 @@ namespace DoodleMail.Desktop {
 		/// Applies OR within a checkbox group and AND between groups. Checkbox counts ignore
 		/// that group's selections; date choices subdivide the one active receipt range.
 		/// </summary>
-		internal static Result Apply (Row[] rows, HashSet<Choice> selected, bool count, CancellationToken token)
+		internal static Result Apply (Row[] rows, HashSet<Choice> selected, bool count, CancellationToken cancellationToken)
 		{
 			int fields = 0;
 			var choices = new List<Choice> (24);
@@ -581,7 +581,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			for (int i = 0; i < rows.Length; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var row = rows[i];
 				bool received = date.Field != Field.Dates || (date.Range is { } range ?
@@ -639,7 +639,7 @@ namespace DoodleMail.Desktop {
 				}
 			}
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			// Keep selected choices on the first page, even when their count drops to zero.
 			var groups = counts.GroupBy (pair => pair.Key.Field).ToDictionary (group => group.Key,

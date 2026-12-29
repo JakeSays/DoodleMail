@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Globalization;
 using Avalonia;
 
 namespace DoodleMail.Desktop {
@@ -12,13 +13,22 @@ namespace DoodleMail.Desktop {
 	internal static class Program
 	{
 		/// <summary>
-		/// Starts the application and runs the desktop message loop until the main window closes.
+		/// Applies the display language before loading any views and runs the desktop message loop until the main window closes.
 		/// </summary>
 		/// <param name="args">Command-line arguments, passed to the application lifetime.</param>
 		/// <returns>The process exit code.</returns>
 		[STAThread]
 		static int Main (string[] args)
 		{
+			var language = Preferences.User.DisplayLanguage;
+
+			if (language.Length != 0) {
+				var culture = CultureInfo.GetCultureInfo (language);
+
+				CultureInfo.DefaultThreadCurrentUICulture = culture;
+				CultureInfo.CurrentUICulture = culture;
+			}
+
 			return BuildAvaloniaApp ().StartWithClassicDesktopLifetime (args);
 		}
 

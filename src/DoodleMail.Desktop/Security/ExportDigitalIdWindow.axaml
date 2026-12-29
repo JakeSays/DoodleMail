@@ -1,20 +1,21 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.ExportDigitalIdWindow" x:ClassModifier="internal"
         xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:DoodleMail.Desktop"
-        Title="Export Digital ID" Width="480" SizeToContent="Height" CanResize="False"
+        Title="{x:Static loc:Security.ExportDigitalID}" Width="480" SizeToContent="Height" CanResize="False"
         Icon="/Assets/Icons/DoodleMail.ico"
         WindowStartupLocation="CenterOwner" FontSize="14">
   <StackPanel Margin="20">
-    <TextBlock TextWrapping="Wrap" Text="Back up a personal email certificate and its private key. Protect the file with a strong password and keep it somewhere safe."/>
-    <Label Content="_Digital ID" Target="{Binding #Browse}" Padding="0" Margin="0,14,0,4"/>
+    <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Security.BackUpAPersonalEmailCertificateAndIts}"/>
+    <Label Content="{x:Static loc:Security.DigitalID}" Target="{Binding #Browse}" Padding="0" Margin="0,14,0,4"/>
     <DockPanel>
-      <Button x:Name="Browse" DockPanel.Dock="Right" Content="_Browse..." Click="OnBrowse" Padding="12,3" Margin="8,0,0,0"/>
-      <TextBox x:Name="Identity" IsReadOnly="True" AutomationProperties.Name="Selected digital ID"/>
+      <Button x:Name="Browse" DockPanel.Dock="Right" Content="{x:Static loc:Common.Browse}" Click="OnBrowse" Padding="12,3" Margin="8,0,0,0"/>
+      <TextBox x:Name="Identity" IsReadOnly="True" AutomationProperties.Name="{x:Static loc:Security.SelectedDigitalID}"/>
     </DockPanel>
     <ListBox x:Name="Certificates" IsVisible="False" MaxHeight="180" Margin="0,8,0,0" SelectionMode="Single"
-             SelectionChanged="OnCertificateSelected" AutomationProperties.Name="Personal email certificates">
+             SelectionChanged="OnCertificateSelected" AutomationProperties.Name="{x:Static loc:Security.PersonalEmailCertificates}">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="local:ExportDigitalIdWindow+DigitalIdChoice">
           <StackPanel Margin="0,2">
@@ -25,19 +26,19 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
-    <Label Content="_Password" Target="{Binding #Password}" Padding="0" Margin="0,12,0,4"/>
+    <Label Content="{x:Static loc:Security.Password}" Target="{Binding #Password}" Padding="0" Margin="0,12,0,4"/>
     <local:PasswordReveal x:Name="Password" PasswordChanged="OnPasswordChanged"/>
-    <Label Content="_Confirm password" Target="{Binding #Confirm}" Padding="0" Margin="0,8,0,4"/>
+    <Label Content="{x:Static loc:Security.ConfirmPassword}" Target="{Binding #Confirm}" Padding="0" Margin="0,8,0,4"/>
     <local:PasswordReveal x:Name="Confirm" PasswordChanged="OnPasswordChanged"/>
     <TextBlock x:Name="Feedback" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
     <WrapPanel Margin="0,14,0,0">
-      <Button x:Name="Export" IsDefault="True" IsEnabled="False" AutomationProperties.Name="Export..." Click="OnExport" Padding="16,4">
+      <Button x:Name="Export" IsDefault="True" IsEnabled="False" AutomationProperties.Name="{x:Static loc:Security.Export}" Click="OnExport" Padding="16,4">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Width="16" Height="16" Data="{StaticResource ExportGlyph}"/>
-          <TextBlock Text="Export..."/>
+          <TextBlock Text="{x:Static loc:Security.Export}"/>
         </StackPanel>
       </Button>
-      <Button Content="Discard" IsCancel="True" Click="OnDiscard" Padding="16,4" Margin="8,0,0,0"/>
+      <Button Content="{x:Static loc:Security.Discard}" IsCancel="True" Click="OnDiscard" Padding="16,4" Margin="8,0,0,0"/>
     </WrapPanel>
   </StackPanel>
 </Window>

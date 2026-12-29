@@ -209,9 +209,10 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Initializes the schema and atomically discards incompatible vectors before the first lookup.
+		/// Only the encoder owner may replace an incompatible index. A concurrent
+		/// reader must not invalidate a batch that is still being encoded.
 		/// </summary>
-		void CheckRevision (SqliteConnection db)
+		bool CheckRevision (SqliteConnection db, bool allowReset)
 		{
 			using var cmd = db.CreateCommand ();
 
@@ -221,7 +222,10 @@ namespace DoodleMail.Desktop {
 				SELECT revision FROM model
 				""";
 			if (cmd.ExecuteScalar () as string == revision)
-				return;
+				return true;
+
+			if (!allowReset)
+				return false;
 
 			using var transaction = db.BeginTransaction ();
 
@@ -230,6 +234,7 @@ namespace DoodleMail.Desktop {
 			cmd.Parameters.AddWithValue ("$revision", revision);
 			cmd.ExecuteNonQuery ();
 			transaction.Commit ();
+			return true;
 		}
 
 		/// <summary>
@@ -311,9 +316,17 @@ namespace DoodleMail.Desktop {
 		/// <returns>Normalized vectors keyed by the supplied digests.</returns>
 		internal Dictionary<string, float[]> Resolve (Dictionary<string, string> summaries, Func<string, float[]> encode, CancellationToken cancellationToken)
 		{
-			// A foreground search can take over between short background batches. Never
-			// hold the file-management lock during inference or while waiting for a turn.
-			inference.Wait (cancellationToken);
+			if (!inference.Wait (0, cancellationToken)) {
+				// A warm search needs no encoder. On a miss, reread after waiting
+				// because the current owner may be producing the very same vectors.
+				var cached = ReadBatch (summaries, false, cancellationToken);
+
+				if (cached.Count == summaries.Count)
+					return cached;
+
+				inference.Wait (cancellationToken);
+			}
+
 			try {
 				return ResolveBatch (summaries, encode, cancellationToken);
 			} finally {
@@ -322,10 +335,9 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Reads cached vectors, releases the database during inference and verifies the
-		/// revision again before committing all missing vectors in one transaction.
+		/// Reads committed vectors without waiting for an in-progress model invocation.
 		/// </summary>
-		Dictionary<string, float[]> ResolveBatch (Dictionary<string, string> summaries, Func<string, float[]> encode, CancellationToken cancellationToken)
+		Dictionary<string, float[]> ReadBatch (Dictionary<string, string> summaries, bool allowReset, CancellationToken cancellationToken)
 		{
 			var vectors = new Dictionary<string, float[]> ();
 
@@ -335,7 +347,9 @@ namespace DoodleMail.Desktop {
 				using var read = db.CreateCommand ();
 				var key = read.Parameters.Add ("$key", SqliteType.Blob);
 
-				CheckRevision (db);
+				if (!CheckRevision (db, allowReset))
+					return vectors;
+
 				using var snapshot = db.BeginTransaction (deferred: true);
 
 				read.Transaction = snapshot;
@@ -348,6 +362,17 @@ namespace DoodleMail.Desktop {
 						vectors.Add (digest, Unpack (bytes));
 				}
 			}
+
+			return vectors;
+		}
+
+		/// <summary>
+		/// Releases the database during inference and verifies the revision again
+		/// before committing all missing vectors in one transaction.
+		/// </summary>
+		Dictionary<string, float[]> ResolveBatch (Dictionary<string, string> summaries, Func<string, float[]> encode, CancellationToken cancellationToken)
+		{
+			var vectors = ReadBatch (summaries, true, cancellationToken);
 
 			if (vectors.Count == summaries.Count)
 				return vectors;

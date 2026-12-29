@@ -40,6 +40,28 @@ namespace DoodleMail.Desktop.Tests {
 
 	public class SearchModeButtonTests
 	{
+		/// <summary>
+		/// Reopening explicit ranking keeps the operator editor and does not offer a keyword retry.
+		/// </summary>
+		[AvaloniaTest]
+		public void ExplicitRankingUsesStructuredInputUntilTheOperatorIsRemoved ()
+		{
+			var button = new SearchModeButton ();
+			var editor = new TextBox ();
+			var session = new SearchModeSession (editor, button, null);
+			const string text = "from:amy semantic:travel";
+
+			session.SetText (text, false);
+			session.ShowResults (text, session.Semantic);
+			Assert.That (button.Label.Text, Is.EqualTo ("Semantic"));
+			Assert.That (session.NaturalLanguage, Is.False);
+			Assert.That (session.CanRecover, Is.False);
+			editor.Text = "from:amy";
+			session.Evaluate ();
+			Assert.That (button.IsEnabled, Is.True);
+			Assert.That (session.Semantic, Is.False);
+		}
+
 		[AvaloniaTest]
 		public void AutomaticAndLockedModesInReducedMotion ()
 		{

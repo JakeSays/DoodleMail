@@ -18,4 +18,15 @@ namespace DoodleMail.Storage {
 	internal sealed partial class StorageJson : JsonSerializerContext
 	{
 	}
+
+	/// <summary>
+	/// Serializes ordered rules without reflection. Each nested group adds both an object and a children array.
+	/// </summary>
+	[JsonSourceGenerationOptions (MaxDepth = 160, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
+	[JsonSerializable (typeof (MailRule[]))]
+	[JsonSerializable (typeof (RuleExecutionPlan))]
+	[JsonSerializable (typeof (JunkSettings))]
+	internal sealed partial class RuleJson : JsonSerializerContext
+	{
+	}
 }

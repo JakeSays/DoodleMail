@@ -15,6 +15,7 @@ namespace DoodleMail.Desktop {
 		readonly DispatcherTimer readTimer = new DispatcherTimer ();
 		readonly DispatcherTimer autoReadTimer = new DispatcherTimer ();
 		readonly ReaderConnection queryReader = new ReaderConnection ();
+		readonly ScoutPassageCache scoutPassages = new ScoutPassageCache ();
 		(Location Folder, IFolderEntry Row, ReadReceiptRequest Request)? pendingReceipt;
 		(Location Folder, AutoReadTarget Selection) autoReadTarget;
 		AutoReadMode autoReadMode = Preferences.User.AutomaticRead;
@@ -166,7 +167,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested || !ReferenceEquals (Messages.CollapsedSelection, branch)) {
 			} catch (Exception ex) when (IsConnectionError (ex)) {
 				if (!stop.IsCancellationRequested)
-					Status.Text = $"Cannot update conversation: {ex.Message}";
+					Status.Text = string.Format (Localization.Shell.CannotUpdateConversation, ex.Message);
 			} finally {
 				if (refreshingMembers == stop)
 					refreshingMembers = null;
@@ -182,6 +183,238 @@ namespace DoodleMail.Desktop {
 		IFolderEntry? ReaderEntry => ReaderBranchSelected || SearchContextSelected ? activeCard : Messages.SelectedItem as IFolderEntry;
 
 		Location ReaderFolder => (ReaderEntry as SearchHit)?.Folder ?? location;
+
+		MessageContent? CurrentScoutMessage ()
+		{
+			if (!MailWorkspace.IsVisible || !Body.IsVisible || Body.VisibleMessage is not { } message || Messages.SelectedResult != null ||
+				FolderTree.SelectedLocation != location || ReaderEntry is not { } selected || Body.VisibleCard is not { } card ||
+				ConversationRow.Key (selected) != ConversationRow.Key (card) ||
+				ConversationRow.Key (Membership (selected)).Id != message.Headers.MessageKey)
+				return null;
+
+			return message;
+		}
+
+		IFolderEntry[]? CurrentScoutConversation ()
+		{
+			if (!MailWorkspace.IsVisible || !Body.IsVisible || deliveryStop.IsCancellationRequested ||
+				FolderTree.SelectedLocation != location || Messages.SelectedResult != null)
+				return null;
+
+			if (SearchContextSelected || ReaderBranchSelected)
+				return cards.Length > 1 && activeCard != null ? cards : null;
+
+			return Messages.CollapsedSelection?.Members;
+		}
+
+		Task<ScoutMail?> ReadScoutConversationAsync (IFolderEntry[] members, CancellationToken cancellationToken)
+		{
+			var target = location;
+
+			return QueueScoutReadAsync (token => {
+				if (target != location || !ReferenceEquals (members, CurrentScoutConversation ()))
+					return Task.FromResult<ScoutMail?> (null);
+
+				return Task.Run (() => ScoutMail.FromConversation (members, member => {
+					var folder = (member as SearchHit)?.Folder ?? target;
+
+					return GetFolderSource (folder).OpenContent (Membership (member));
+				}, token), token);
+			}, cancellationToken);
+		}
+
+		(Location Target, string Path)[] ScoutFolders ()
+		{
+			return FolderTree.SelectedLocation == location ? Scout.SearchFolders (FolderTree) : [];
+		}
+
+		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSource[] previous, IProgress<ScoutSearchProgress>? progress, CancellationToken cancellationToken)
+		{
+			return QueueScoutReadAsync (async token => {
+				var folders = ScoutFolders ();
+				var searcher = new ScoutSearch (archive!, target => GetFolderSource (target)) { Progress = progress, Cache = scoutPassages };
+				var sources = await Task.Run (async () => {
+					if (previous.Length == 0) {
+						using var encoder = SemanticModel.SearchEnabled ? await SemanticModel.OpenAsync (SemanticModel.FilePath, token) : null;
+
+						return await searcher.FindAsync (question, folders, encoder, token);
+					}
+
+					foreach (var citation in previous) {
+						if (!folders.Any (folder => folder.Target == citation.Hit.Folder) || await searcher.ReadAsync (citation, token) == null)
+							return Array.Empty<ScoutSource> ();
+					}
+
+					return previous;
+				}, token);
+				var current = ScoutFolders ().Select (folder => folder.Target).ToHashSet ();
+
+				token.ThrowIfCancellationRequested ();
+
+				return sources.All (citation => current.Contains (citation.Hit.Folder)) ? sources : Array.Empty<ScoutSource> ();
+			}, cancellationToken);
+		}
+
+		async Task<bool> OpenScoutSourceAsync (ScoutSource citation)
+		{
+			var target = citation.Hit.Folder;
+			bool superseded = false;
+			Action changed = () => superseded |= Messages.SelectedCount != 0 || Messages.SelectedResult != null;
+			Func<bool> stillWanted = () => !superseded && ReferenceEquals (Scout.OpeningSource, citation);
+
+			Messages.MessageSelected += changed;
+			try {
+				if (search is not { } current)
+					return false;
+
+				var opened = await QueueScoutReadAsync (token => SelectScoutSourceAsync (current, citation, stillWanted, token), deliveryStop.Token);
+
+				if (opened.HasValue)
+					return opened.Value;
+
+				if (!stillWanted () || current != search || !ScoutFolders ().Any (folder => folder.Target == target))
+					return false;
+
+				// Queue the second lookup behind the new folder load, never inside its predecessor.
+				FolderTree.SelectSearchTarget (target);
+				if (target == location) {
+					LeaveSavedSearch ();
+					Messages.ResetFilter ();
+				}
+
+				OpenFolder (target, null);
+
+				return search is { } next && await QueueScoutReadAsync (token =>
+					SelectScoutSourceAsync (next, citation, stillWanted, token), deliveryStop.Token) == true;
+			} finally {
+				Messages.MessageSelected -= changed;
+			}
+		}
+
+		// Null means the verified source is outside the displayed result, not that verification failed.
+		async Task<bool?> SelectScoutSourceAsync (FolderSearch state, ScoutSource citation, Func<bool> stillWanted, CancellationToken cancellationToken)
+		{
+			var hit = citation.Hit;
+
+			if (!stillWanted () || state != search || !ScoutFolders ().Any (folder => folder.Target == hit.Folder))
+				return false;
+
+			var searcher = new ScoutSearch (archive!, target => GetFolderSource (target));
+			var text = await Task.Run (() => searcher.ReadAsync (citation, cancellationToken), cancellationToken);
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			if (text == null || !stillWanted () || state != search)
+				return false;
+
+			if (Messages.SelectableResult is not { } result)
+				return null;
+
+			int index = await FindScoutPositionAsync (state, result, hit, cancellationToken);
+
+			if ((uint) index >= (uint) result.Count)
+				return null;
+
+			var page = result.ReadCachedRangeAsync == null ? null : await result.ReadCachedRangeAsync (index, 1, cancellationToken);
+
+			if (page == null || !page.ContainsKey (index))
+				page = await result.ReadRangeAsync (index, 1, cancellationToken);
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			if (!stillWanted () || state != search || !ReferenceEquals (Messages.SelectableResult, result) ||
+				!ScoutFolders ().Any (folder => folder.Target == hit.Folder) ||
+				page.GetValueOrDefault (index) is not IFolderEntry row)
+				return false;
+
+			var identity = row is SearchHit combined ? combined.Identity : (hit.Folder, ConversationRow.Key (row));
+
+			return identity == hit.Identity && Messages.OpenResultRow (index, row, expand: true);
+		}
+
+		async Task<int> FindScoutPositionAsync (FolderSearch state, FolderResult result, SearchHit hit, CancellationToken cancellationToken)
+		{
+			if (Messages.ItemsSource is SearchHit[] hits)
+				return Array.FindIndex (hits, match => match.Identity == hit.Identity);
+
+			var uid = hit.Entry is InboxRow remote ? remote.Uid :
+				new UniqueId (GetLocalFolder (hit.Folder).UidValidity, checked ((uint) ((ArchiveRow) hit.Entry).Uid));
+
+			if (state.Unified is { } inbox) {
+				int source = Array.FindIndex (inbox.Sources, folder => folder.Target == hit.Folder && folder.Validity == uid.Validity);
+
+				if (source < 0)
+					return -1;
+
+				for (int i = 0; i < inbox.Index.Count; i++) {
+					if (inbox.Index[i] == (source, uid.Id))
+						return i;
+				}
+
+				return -1;
+			}
+
+			if (state.Target != hit.Folder && !(state.Target.Account?.Provider == MailHost.Pop3 && hit.Folder.Kind == Destination.Inbox))
+				return -1;
+
+			if (result.CachedKeys is { } keys && hit.Entry is InboxRow cached) {
+				for (int i = 0; i < keys.Count; i++) {
+					if (keys[i] == cached.Key)
+						return i;
+				}
+
+				return -1;
+			}
+
+			if (hit.Entry is InboxRow && state.Query.Field == MailSortField.Index && result.OrderedUids == null) {
+				// Mailbox order is monotonic but UIDs can have gaps. A sparse cache may
+				// need the live folder to resolve a position, just like a move neighbor.
+				var read = result.ReadCachedRangeAsync ?? result.ReadRangeAsync;
+				int low = 0, high = result.Count;
+
+				while (low < high) {
+					int mid = low + (high - low) / 2;
+					var page = await read (mid, 1, cancellationToken);
+
+					if (page.GetValueOrDefault (mid) is not InboxRow row || row.Uid.Validity != uid.Validity)
+						break;
+
+					if (row.Uid == uid)
+						return mid;
+
+					if (state.Query.Descending ? row.Uid.Id > uid.Id : row.Uid.Id < uid.Id)
+						low = mid + 1;
+					else
+						high = mid;
+				}
+			}
+
+			return await FindMembershipPositionAsync (state, result, uid, cancellationToken);
+		}
+
+		Task<T> QueueScoutReadAsync<T> (Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+		{
+			var completion = new TaskCompletionSource<T> (TaskCreationOptions.RunContinuationsAsynchronously);
+
+			// Drain these cache reads with the other folder work before disposing the archive.
+			QueueFolderWork (async previous => {
+				using var stop = CancellationTokenSource.CreateLinkedTokenSource (deliveryStop.Token, cancellationToken);
+
+				try {
+					await previous;
+
+					stop.Token.ThrowIfCancellationRequested ();
+
+					completion.SetResult (await read (stop.Token));
+				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+					completion.SetCanceled (stop.Token);
+				} catch (Exception ex) {
+					completion.SetException (ex);
+				}
+			});
+
+			return completion.Task;
+		}
 
 		bool UsesReadTimer => autoReadMode is AutoReadMode.AfterDelay or AutoReadMode.Immediately;
 
@@ -408,7 +641,7 @@ namespace DoodleMail.Desktop {
 					ComposeToContact (recipient.Account, [address]);
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex) || ex is NotSupportedException) {
 				if (IsVisible)
-					await MessageBox.ShowAsync (this, "Cannot open contact details: " + ex.Message, "Contact details");
+					await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CannotOpenContactDetails, ex.Message), Localization.Shell.ContactDetails);
 			} finally {
 				showingRecipient = false;
 			}
@@ -599,8 +832,8 @@ namespace DoodleMail.Desktop {
 				if (archive.HasReadReceiptDecision (account, key))
 					return;
 
-				if (confirm && await MessageBox.ShowAsync (this, $"Send a read receipt from {identity.Address} to {request.Destination.Address}?",
-					"Read receipt", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) {
+				if (confirm && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.SendAReadReceiptFromTo, identity.Address, request.Destination.Address),
+					Localization.Shell.ReadReceipt, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) {
 					archive.DecideReadReceipt (account, key, null);
 					return;
 				}
@@ -612,7 +845,7 @@ namespace DoodleMail.Desktop {
 				bytes.Position = 0;
 				archive.DecideReadReceipt (account, key, bytes);
 			} catch (Exception ex) when (IsMailError (ex) || ex is InvalidOperationException) {
-				Status.Text = "Could not process the read receipt: " + ex.Message;
+				Status.Text = string.Format (Localization.Shell.CouldNotProcessTheReadReceipt, ex.Message);
 			}
 		}
 

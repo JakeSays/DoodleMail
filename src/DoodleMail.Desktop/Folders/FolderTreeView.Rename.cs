@@ -68,7 +68,7 @@ namespace DoodleMail.Desktop {
 				MinHeight = 0, MinWidth = 0, Padding = new Thickness (2, 0), VerticalContentAlignment = VerticalAlignment.Center
 			};
 
-			AutomationProperties.SetName (editor, "Folder name");
+			AutomationProperties.SetName (editor, Localization.Folders.FolderNameLabel);
 			renameEditor = editor;
 
 			label.IsVisible = false;

@@ -498,12 +498,12 @@ namespace DoodleMail.Desktop {
 
 				badge.Text = partial ? (count > 0 ? $"{count:N0}+" : "?") : count > 0 ? count.ToString ("N0") : "";
 				badge.IsVisible = count > 0 || partial;
-				AutomationProperties.SetName (button, $"Actions for {name}");
+				AutomationProperties.SetName (button, string.Format (Localization.Folders.ActionsFor, name));
 			}
 
 			var description = count > 0 ? $"{name}, {count:N0} unread" : name;
 
-			AutomationProperties.SetName (node, partial ? $"{description}, incomplete count" : description);
+			AutomationProperties.SetName (node, partial ? string.Format (Localization.Folders.IncompleteCount, description) : description);
 		}
 
 		TreeViewItem AddNode (TreeViewItem parent, string name, Location value, string key, string iconKey,
@@ -574,7 +574,7 @@ namespace DoodleMail.Desktop {
 			localRoot = FolderNode (AccountName (null));
 
 			if (NewLocalFolderRequested != null && localRoot.Header is Control header) {
-				var create = new MenuItem { Header = "New local folder..." };
+				var create = new MenuItem { Header = Localization.Folders.NewLocalFolderLabel };
 				create.Click += (_, _) => NewLocalFolderRequested?.Invoke ();
 				header.ContextMenu = new ContextMenu { Items = { create } };
 			}

@@ -124,7 +124,12 @@ namespace DoodleMail.Storage {
 		/// <summary>
 		/// A parenthesized expression whose text operands are regular expressions.
 		/// </summary>
-		Regex
+		Regex,
+
+		/// <summary>
+		/// A topic used to rank cached matches, not a Boolean message predicate.
+		/// </summary>
+		Semantic
 	}
 
 	/// <summary>
@@ -153,7 +158,7 @@ namespace DoodleMail.Storage {
 	/// </summary>
 	/// <remarks>
 	/// The selected syntax determines which fields to offer, not which provider hosts the mailbox.
-	/// Use <see cref="MailSearchPlan.Parse"/> to validate a complete expression and its values.
+	/// Use <see cref="MailSearchPlan.ParseWithRanking"/> for searches that support semantic ranking.
 	/// </remarks>
 	public sealed class MailSearchOperator
 	{
@@ -180,6 +185,7 @@ namespace DoodleMail.Storage {
 			new MailSearchOperator ("ext", null, SearchValueKind.Extension, "Attachment file extension", "pdf"),
 			new MailSearchOperator ("mimetype", null, SearchValueKind.MimeType, "MIME type of any part, including inline content", "image/*"),
 			new MailSearchOperator ("regex", null, SearchValueKind.Regex, "Match regular expressions", "(subject:\"^Re:\")"),
+			new MailSearchOperator ("semantic", null, SearchValueKind.Semantic, "Rank cached mail by meaning", "\"roof repairs\""),
 			new MailSearchOperator ("fuzzy", null, SearchValueKind.FuzzyText, "Approximate text match", "invoice", SearchRequirement.Fuzzy),
 
 			new MailSearchOperator ("is", SearchSyntax.Gmail, SearchValueKind.State, "Message state", "unread"),

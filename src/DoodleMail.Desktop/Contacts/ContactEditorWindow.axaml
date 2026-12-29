@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.ContactEditorWindow" x:ClassModifier="internal"
-        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:DoodleMail.Desktop"
-        Title="Edit contact" Width="800" Height="630" MinWidth="560" MinHeight="400"
+        xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:DoodleMail.Desktop"
+        Title="{x:Static loc:Contacts.EditContact}" Width="800" Height="630" MinWidth="560" MinHeight="400"
         Background="{DynamicResource ApplicationBackgroundBrush}" WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico">
   <Window.Resources>
@@ -43,7 +43,7 @@
     </StackPanel>
     <TextBlock Grid.Row="1" x:Name="DeleteSummary" IsVisible="False" TextWrapping="Wrap"/>
     <TabControl Grid.Row="1" x:Name="Fields" IsVisible="False" TabStripPlacement="Left" SelectedIndex="0"
-                AutomationProperties.Name="Contact sections" ItemContainerTheme="{StaticResource CategoryTab}">
+                AutomationProperties.Name="{x:Static loc:Contacts.ContactSections}" ItemContainerTheme="{StaticResource CategoryTab}">
       <TabControl.Template>
         <ControlTemplate TargetType="TabControl">
           <Grid ColumnDefinitions="190,*" ColumnSpacing="16">
@@ -60,13 +60,13 @@
       <TabControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
       </TabControl.ItemsPanel>
-      <TabItem x:Name="InformationTab" Header="Contact _information" Tag="{StaticResource Person}">
+      <TabItem x:Name="InformationTab" Header="{x:Static loc:Contacts.ContactInformation}" Tag="{StaticResource Person}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="sectionBody" Spacing="10">
             <StackPanel Spacing="10">
-              <TextBlock Classes="section" Text="Contact picture"/>
+              <TextBlock Classes="section" Text="{x:Static loc:Contacts.ContactPicture}"/>
               <Button Padding="0" BorderThickness="0" CornerRadius="44" HorizontalAlignment="Left" Background="Transparent"
-                      AutomationProperties.Name="Change contact picture" ToolTip.Tip="Change contact picture" Click="OnChangePicture">
+                      AutomationProperties.Name="{x:Static loc:Contacts.ChangeContactPicture}" ToolTip.Tip="{x:Static loc:Contacts.ChangeContactPicture}" Click="OnChangePicture">
                 <Grid Width="88" Height="88">
                   <Border CornerRadius="44" Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}">
                     <PathIcon Width="40" Height="40" Data="{StaticResource Person}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -83,96 +83,96 @@
               </Button>
               <Separator Margin="0,4"/>
             </StackPanel>
-            <TextBlock Classes="section" Text="Name"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Name}"/>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-              <StackPanel Spacing="4"><TextBlock Text="First name"/><TextBox x:Name="Given" AutomationProperties.Name="First name" TextChanged="OnChanged"/></StackPanel>
-              <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="Last name"/><TextBox x:Name="Family" AutomationProperties.Name="Last name" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Spacing="4"><TextBlock Text="{x:Static loc:Contacts.FirstName}"/><TextBox x:Name="Given" AutomationProperties.Name="{x:Static loc:Contacts.FirstName}" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="{x:Static loc:Contacts.LastName}"/><TextBox x:Name="Family" AutomationProperties.Name="{x:Static loc:Contacts.LastName}" TextChanged="OnChanged"/></StackPanel>
             </Grid>
             <Separator Margin="0,6"/>
-            <TextBlock Classes="section" Text="Email"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Email}"/>
             <StackPanel x:Name="Emails" Spacing="8"/>
-            <Button Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource EmailOutline}" Content="Add email" Click="OnAddEmail"/>
+            <Button Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource EmailOutline}" Content="{x:Static loc:Contacts.AddEmail}" Click="OnAddEmail"/>
             <Separator Margin="0,6"/>
-            <TextBlock Classes="section" Text="Phone"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Phone}"/>
             <StackPanel x:Name="Phones" Spacing="8"/>
-            <Button Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource PhoneOutline}" Content="Add phone" Click="OnAddPhone"/>
+            <Button Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource PhoneOutline}" Content="{x:Static loc:Contacts.AddPhone}" Click="OnAddPhone"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="WorkTab" Header="_Work" Tag="{StaticResource BriefcaseOutline}">
+      <TabItem x:Name="WorkTab" Header="{x:Static loc:Contacts.WorkAccessKey}" Tag="{StaticResource BriefcaseOutline}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="sectionBody" Spacing="8">
-            <TextBlock Classes="section" Text="Work"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Work}"/>
             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="14">
-              <StackPanel Spacing="4"><TextBlock Text="Company"/><TextBox x:Name="Company" AutomationProperties.Name="Company" TextChanged="OnChanged"/></StackPanel>
-              <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="Job title"/><TextBox x:Name="JobTitle" AutomationProperties.Name="Job title" TextChanged="OnChanged"/></StackPanel>
-              <StackPanel Grid.Row="1" Spacing="4"><TextBlock Text="Department"/><TextBox x:Name="Department" AutomationProperties.Name="Department" TextChanged="OnChanged"/></StackPanel>
-              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4"><TextBlock Text="Work location"/><TextBox x:Name="WorkLocation" AutomationProperties.Name="Work location" TextChanged="OnChanged"/></StackPanel>
-              <StackPanel Grid.Row="2" Spacing="4"><TextBlock Text="Company name pronunciation" TextWrapping="Wrap"/><TextBox x:Name="CompanyNamePronunciation" AutomationProperties.Name="Company name pronunciation" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Spacing="4"><TextBlock Text="{x:Static loc:Contacts.Company}"/><TextBox x:Name="Company" AutomationProperties.Name="{x:Static loc:Contacts.Company}" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="{x:Static loc:Contacts.JobTitle}"/><TextBox x:Name="JobTitle" AutomationProperties.Name="{x:Static loc:Contacts.JobTitle}" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Grid.Row="1" Spacing="4"><TextBlock Text="{x:Static loc:Contacts.Department}"/><TextBox x:Name="Department" AutomationProperties.Name="{x:Static loc:Contacts.Department}" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4"><TextBlock Text="{x:Static loc:Contacts.WorkLocation}"/><TextBox x:Name="WorkLocation" AutomationProperties.Name="{x:Static loc:Contacts.WorkLocation}" TextChanged="OnChanged"/></StackPanel>
+              <StackPanel Grid.Row="2" Spacing="4"><TextBlock Text="{x:Static loc:Contacts.CompanyNamePronunciation}" TextWrapping="Wrap"/><TextBox x:Name="CompanyNamePronunciation" AutomationProperties.Name="{x:Static loc:Contacts.CompanyNamePronunciation}" TextChanged="OnChanged"/></StackPanel>
             </Grid>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="AddressTab" Header="_Address" Tag="{StaticResource AddressOutline}">
+      <TabItem x:Name="AddressTab" Header="{x:Static loc:Contacts.Address}" Tag="{StaticResource AddressOutline}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="sectionBody" Spacing="10">
-            <TextBlock Classes="section" Text="Address"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.AddressLabel}"/>
             <StackPanel x:Name="PostalAddresses" Spacing="18"/>
-            <Button x:Name="AddAddress" Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource AddressOutline}" Content="Add address" Click="OnAddAddress"/>
+            <Button x:Name="AddAddress" Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource AddressOutline}" Content="{x:Static loc:Contacts.AddAddress}" Click="OnAddAddress"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="OtherTab" Header="_Other" Tag="{StaticResource Info}">
+      <TabItem x:Name="OtherTab" Header="{x:Static loc:Contacts.Other}" Tag="{StaticResource Info}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="sectionBody" Spacing="10">
-            <TextBlock Classes="section" Text="Birthday"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Birthday}"/>
             <local:ContactDateField x:Name="Birthday"/>
             <Separator Margin="0,6"/>
-            <TextBlock Classes="section" Text="Anniversary"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Anniversary}"/>
             <local:ContactDateField x:Name="Anniversary"/>
-            <TextBlock x:Name="AnniversaryUnavailable" Text="Anniversary editing is unavailable for Microsoft 365 contacts."
+            <TextBlock x:Name="AnniversaryUnavailable" Text="{x:Static loc:Contacts.AnniversaryEditingIsUnavailableForMicrosoft365Contacts}"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsVisible="False"/>
             <Separator Margin="0,6"/>
-            <TextBlock Text="Significant other"/>
-            <TextBox x:Name="SignificantOther" AutomationProperties.Name="Significant other" TextChanged="OnChanged"/>
+            <TextBlock Text="{x:Static loc:Contacts.SignificantOther}"/>
+            <TextBox x:Name="SignificantOther" AutomationProperties.Name="{x:Static loc:Contacts.SignificantOther}" TextChanged="OnChanged"/>
             <Separator Margin="0,6"/>
-            <TextBlock x:Name="WebsiteHeading" Text="Website"/>
-            <TextBox x:Name="BusinessWebsite" AutomationProperties.Name="Business website" IsVisible="False" TextChanged="OnChanged"/>
+            <TextBlock x:Name="WebsiteHeading" Text="{x:Static loc:Contacts.Website}"/>
+            <TextBox x:Name="BusinessWebsite" AutomationProperties.Name="{x:Static loc:Contacts.BusinessWebsite}" IsVisible="False" TextChanged="OnChanged"/>
             <StackPanel x:Name="Websites" Spacing="8"/>
-            <Button x:Name="AddWebsite" Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource WebsiteOutline}" Content="Add website" Click="OnAddWebsite"/>
+            <Button x:Name="AddWebsite" Theme="{StaticResource AddContactFieldButton}" Tag="{StaticResource WebsiteOutline}" Content="{x:Static loc:Contacts.AddWebsite}" Click="OnAddWebsite"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="MembershipTab" Header="_Lists and categories" Tag="{StaticResource PeopleOutlineGlyph}" IsVisible="False">
+      <TabItem x:Name="MembershipTab" Header="{x:Static loc:Contacts.ListsAndCategoriesAccessKey}" Tag="{StaticResource PeopleOutlineGlyph}" IsVisible="False">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="sectionBody" Spacing="10">
             <StackPanel Spacing="8" IsVisible="{Binding #ListChoices.IsVisible}">
-              <TextBlock Classes="section" Text="Contact lists"/>
-              <WrapPanel x:Name="ListChoices" AutomationProperties.Name="Contact lists"/>
-              <TextBlock x:Name="ReadOnlyHint" IsVisible="False" Text="Google's built-in lists are read-only." TextWrapping="Wrap"
+              <TextBlock Classes="section" Text="{x:Static loc:Contacts.ContactLists}"/>
+              <WrapPanel x:Name="ListChoices" AutomationProperties.Name="{x:Static loc:Contacts.ContactLists}"/>
+              <TextBlock x:Name="ReadOnlyHint" IsVisible="False" Text="{x:Static loc:Contacts.GooglesBuiltInListsAreReadOnly}" TextWrapping="Wrap"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
             <StackPanel Spacing="8" IsVisible="{Binding #CategoryChoices.IsVisible}">
-              <TextBlock Classes="section" Text="Categories"/>
-              <WrapPanel x:Name="CategoryChoices" AutomationProperties.Name="Categories"/>
+              <TextBlock Classes="section" Text="{x:Static loc:Contacts.Categories}"/>
+              <WrapPanel x:Name="CategoryChoices" AutomationProperties.Name="{x:Static loc:Contacts.Categories}"/>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="NotesTab" Header="_Notes" Tag="{StaticResource Compose}">
+      <TabItem x:Name="NotesTab" Header="{x:Static loc:Contacts.NotesAccessKey}" Tag="{StaticResource Compose}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="sectionBody" Spacing="10">
-            <TextBlock Classes="section" Text="Notes"/>
+            <TextBlock Classes="section" Text="{x:Static loc:Contacts.Notes}"/>
             <TextBox x:Name="Notes" MinHeight="140" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
-                     AutomationProperties.Name="Notes" TextChanged="OnChanged"/>
+                     AutomationProperties.Name="{x:Static loc:Contacts.Notes}" TextChanged="OnChanged"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
     </TabControl>
     <TextBlock x:Name="Status" Grid.Row="2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="CancelEdit" Content="Cancel" MinWidth="96" HorizontalContentAlignment="Center" IsCancel="True" Click="OnCancel"/>
-      <Button x:Name="Save" Content="Save" MinWidth="96" IsEnabled="False" Click="OnSave" Theme="{StaticResource AccentActionButton}"/>
+      <Button x:Name="CancelEdit" Content="{x:Static loc:Common.Cancel}" MinWidth="96" HorizontalContentAlignment="Center" IsCancel="True" Click="OnCancel"/>
+      <Button x:Name="Save" Content="{x:Static loc:Common.Save}" MinWidth="96" IsEnabled="False" Click="OnSave" Theme="{StaticResource AccentActionButton}"/>
     </StackPanel>
   </Grid>
 </Window>

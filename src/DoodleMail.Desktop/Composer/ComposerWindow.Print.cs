@@ -36,7 +36,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			if (!printed)
-				await MessageBox.ShowAsync (this, "Cannot print draft: the message could not be prepared for printing.", "Print draft", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, Localization.Composer.CannotPrintDraftTheMessageCouldNotBe, Localization.Composer.PrintDraft, MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 	}
 }

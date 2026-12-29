@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.UnlockSigningKeyWindow" x:ClassModifier="internal"
-        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:DoodleMail.Desktop" Title="Sign with OpenPGP"
+        xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:DoodleMail.Desktop" Title="{x:Static loc:Security.SignWithOpenPGP}"
         Width="440" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
   <StackPanel Margin="18" Spacing="8">
     <TextBlock x:Name="Identity" TextWrapping="Wrap"/>
-    <Label Target="{Binding #Passphrase}" Content="Key _passphrase"/>
+    <Label Target="{Binding #Passphrase}" Content="{x:Static loc:Security.KeyPassphrase}"/>
     <local:PasswordReveal x:Name="Passphrase"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-      <Button Content="_Cancel" IsCancel="True" Click="OnCancel"/>
-      <Button x:Name="Confirm" Content="_Sign" IsDefault="True" Click="OnSign"/>
+      <Button Content="{x:Static loc:Common.CancelAccessKey}" IsCancel="True" Click="OnCancel"/>
+      <Button x:Name="Confirm" Content="{x:Static loc:Security.Sign}" IsDefault="True" Click="OnSign"/>
     </StackPanel>
   </StackPanel>
 </Window>

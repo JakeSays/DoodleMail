@@ -101,14 +101,14 @@ namespace DoodleMail.Desktop {
 
 		void BuildFilingMenu (ItemsControl menu, bool move, Location source, (Location Target, string Key, string Name, string Path)[] folders, string[] recent)
 		{
-			var filter = new TextBox { PlaceholderText = "Search folders", Height = 30, InnerLeftContent = SearchGlyph () };
+			var filter = new TextBox { PlaceholderText = Localization.Shell.SearchFolders, Height = 30, InnerLeftContent = SearchGlyph () };
 
 			filter.Classes.Add ("FilingSearch");
-			AutomationProperties.SetName (filter, "Search folders");
+			AutomationProperties.SetName (filter, Localization.Shell.SearchFolders);
 
 			var field = new MenuItem { Header = filter, Width = 260, Focusable = false, StaysOpenOnClick = true, Theme = (ControlTheme?) Resources["FilingSearchRow"] };
 			var heading = new MenuItem { IsEnabled = false };
-			var browse = new MenuItem { Header = "Select a different folder..." };
+			var browse = new MenuItem { Header = Localization.Shell.SelectADifferentFolder };
 
 			menu.Items.Add (field);
 			menu.Items.Add (heading);
@@ -160,7 +160,7 @@ namespace DoodleMail.Desktop {
 			while (menu.Items.Count > 4)
 				menu.Items.RemoveAt (2);
 
-			var title = new TextBlock { Text = query.Length == 0 ? "Most Recent" : "Matching Folders", FontWeight = FontWeight.Bold };
+			var title = new TextBlock { Text = query.Length == 0 ? Localization.Shell.MostRecent : Localization.Shell.MatchingFolders, FontWeight = FontWeight.Bold };
 			title.Bind (TextBlock.ForegroundProperty, title.GetResourceObservable ("TextFillColorPrimaryBrush"));
 			heading.Header = title;
 
@@ -326,10 +326,10 @@ namespace DoodleMail.Desktop {
 				return;
 
 			var state = search;
-			var verb = move ? "Move" : "Copy";
+			var verb = move ? Localization.Shell.Move : Localization.Shell.Copy;
 
-			if (whole && (await MessageBox.ShowAsync (this, $"{verb} all {selection.Count:N0} messages to {choice.Path}?",
-				$"{verb} messages", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes ||
+			if (whole && (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.AllMessagesTo, verb, selection.Count, choice.Path),
+				string.Format (Localization.Shell.ActionMessages, verb), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes ||
 				target != location || !ReferenceEquals (view, Messages.SelectableResult) || !CanTransferSelection))
 				return;
 
@@ -358,7 +358,7 @@ namespace DoodleMail.Desktop {
 			movingSelection = true;
 			SetMovePreview (preview, true);
 			UpdateFilingButtons ();
-			Status.Text = move ? "Moving selected messages..." : "Copying selected messages...";
+			Status.Text = move ? Localization.Shell.MovingSelectedMessages : Localization.Shell.CopyingSelectedMessages;
 
 			QueueFolderWork (async previous => {
 				List<UniqueId>? removed = null;
@@ -383,7 +383,7 @@ namespace DoodleMail.Desktop {
 
 					if (move) {
 						Status.Text = string.Empty;
-						ShowActionConfirmation ($"Moved {ids.Count:N0} to {choice.Path}.");
+						ShowActionConfirmation (string.Format (Localization.Shell.MovedTo, ids.Count, choice.Path));
 					} else {
 						ShowTemporaryStatus ($"Copied {ids.Count:N0} to {choice.Path}.");
 					}
@@ -398,7 +398,7 @@ namespace DoodleMail.Desktop {
 					var failure = $"{verb} failed: {ex.Message}{caution}";
 
 					Status.Text = failure;
-					await MessageBox.ShowAsync (this, failure, $"{verb} messages", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, failure, string.Format (Localization.Shell.ActionMessages, verb), MessageBoxButton.OK, MessageBoxImage.Error);
 				} finally {
 					movingSelection = false;
 					UpdateFilingButtons ();
@@ -440,7 +440,7 @@ namespace DoodleMail.Desktop {
 
 				Preferences.User.Set (RecentFilingFolders, recent.Prepend (key).Distinct ().Take (5).ToArray ());
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Could not save recent folders: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CouldNotSaveRecentFolders, ex.Message);
 			}
 		}
 
@@ -451,7 +451,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			if (move && hits.Any (hit => hit.Folder == destination)) {
-				Status.Text = "Some selected messages are already in the destination folder.";
+				Status.Text = Localization.Shell.SomeSelectedMessagesAreAlreadyInTheDestination;
 				return;
 			}
 
@@ -463,7 +463,7 @@ namespace DoodleMail.Desktop {
 			CancelAutoRead ();
 			movingSelection = true;
 			UpdateFilingButtons ();
-			Status.Text = $"{verb}: {hits.Sum (group => group.Count):N0} messages...";
+			Status.Text = string.Format (Localization.Shell.MessageProgress, verb, hits.Sum (group => group.Count));
 
 			QueueFolderWork (async previous => {
 				var changed = new HashSet<Location> ();
@@ -498,11 +498,11 @@ namespace DoodleMail.Desktop {
 					if (recent != null)
 						RememberFilingFolder (recent);
 
-					ShowActionConfirmation ($"{verb} completed for {completed:N0} messages.");
+					ShowActionConfirmation (string.Format (Localization.Shell.CompletedForMessages, verb, completed));
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException or ArgumentException) {
-					await MessageBox.ShowAsync (this, $"{verb} stopped after {completed:N0} confirmed messages. Check the affected folders before retrying. {ex.Message}",
-						$"{verb} messages", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, string.Format (Localization.Shell.StoppedAfterConfirmedMessagesCheckTheAffectedFolders, verb, completed, ex.Message),
+						string.Format (Localization.Shell.ActionMessages, verb), MessageBoxButton.OK, MessageBoxImage.Error);
 				} finally {
 					movingSelection = false;
 					UpdateFilingButtons ();

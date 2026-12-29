@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.ContactGroupWindow" x:ClassModifier="internal"
-        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:DoodleMail.Desktop"
         Width="540" Height="610" MinWidth="380" MinHeight="500" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource ApplicationBackgroundBrush}" ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico">
@@ -10,36 +10,36 @@
       <TextBlock x:Name="Destination" TextWrapping="Wrap"/>
     </StackPanel>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-      <TextBlock x:Name="NameLabel" Text="Contact list name" FontWeight="SemiBold"/>
-      <TextBox x:Name="GroupName" Grid.Row="1" PlaceholderText="Name" AutomationProperties.LabeledBy="{Binding #NameLabel}"/>
-      <ComboBox x:Name="Palette" Grid.Row="1" Grid.Column="1" Margin="8,0,0,0" MinWidth="148" AutomationProperties.Name="Category color"/>
+      <TextBlock x:Name="NameLabel" Text="{x:Static loc:Contacts.ContactListName}" FontWeight="SemiBold"/>
+      <TextBox x:Name="GroupName" Grid.Row="1" PlaceholderText="{x:Static loc:Contacts.Name}" AutomationProperties.LabeledBy="{Binding #NameLabel}"/>
+      <ComboBox x:Name="Palette" Grid.Row="1" Grid.Column="1" Margin="8,0,0,0" MinWidth="148" AutomationProperties.Name="{x:Static loc:Contacts.CategoryColor}"/>
     </Grid>
     <StackPanel Grid.Row="2" x:Name="DescriptionRow" Spacing="4">
-      <TextBlock Text="Description (only on this device)" FontWeight="SemiBold"/>
-      <TextBox x:Name="ListDescription" PlaceholderText="Add a description" AutomationProperties.Name="List description"
+      <TextBlock Text="{x:Static loc:Contacts.DescriptionOnlyOnThisDevice}" FontWeight="SemiBold"/>
+      <TextBox x:Name="ListDescription" PlaceholderText="{x:Static loc:Contacts.AddADescription}" AutomationProperties.Name="{x:Static loc:Contacts.ListDescription}"
                AcceptsReturn="True" TextWrapping="Wrap" Height="64" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
     </StackPanel>
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
-      <TextBlock x:Name="AddressLabel" Text="Add recipients" FontWeight="SemiBold"/>
-      <TextBox Grid.Row="1" x:Name="Address" PlaceholderText="Type a name or email address" AutomationProperties.LabeledBy="{Binding #AddressLabel}"
+      <TextBlock x:Name="AddressLabel" Text="{x:Static loc:Contacts.AddRecipients}" FontWeight="SemiBold"/>
+      <TextBox Grid.Row="1" x:Name="Address" PlaceholderText="{x:Static loc:Contacts.TypeANameOrEmailAddress}" AutomationProperties.LabeledBy="{Binding #AddressLabel}"
                TextChanged="OnRecipientChanged" LostFocus="OnRecipientLostFocus"/>
-      <Button Grid.Row="1" Grid.Column="1" x:Name="AddRecipient" Content="Add" Margin="8,0,0,0" Click="OnAddAddress" Focusable="False" IsEnabled="False"/>
+      <Button Grid.Row="1" Grid.Column="1" x:Name="AddRecipient" Content="{x:Static loc:Contacts.Add}" Margin="8,0,0,0" Click="OnAddAddress" Focusable="False" IsEnabled="False"/>
       <Popup x:Name="RecipientPopup" PlacementTarget="{Binding #Address}" Placement="Bottom" Focusable="False">
         <Border Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
                 BorderThickness="1" Width="{Binding #Address.Bounds.Width}">
-          <ListBox x:Name="Suggestions" Classes="recipient-suggestions" AutomationProperties.Name="Recipient suggestions"
+          <ListBox x:Name="Suggestions" Classes="recipient-suggestions" AutomationProperties.Name="{x:Static loc:Contacts.RecipientSuggestions}"
                    ItemTemplate="{StaticResource RecipientSuggestionRow}"/>
         </Border>
       </Popup>
     </Grid>
     <ScrollViewer Grid.Row="4" x:Name="MemberScroll" MaxHeight="260" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="Recipients" AutomationProperties.Name="List recipients">
+      <ItemsControl x:Name="Recipients" AutomationProperties.Name="{x:Static loc:Contacts.ListRecipients}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="local:ContactListRecipient">
             <Grid ColumnDefinitions="*,Auto" Margin="0,2,10,2">
               <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RecipientRow}" HorizontalContentAlignment="Stretch"/>
-              <Button Grid.Column="1" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnRemoveRecipient" ToolTip.Tip="Remove"
-                      AutomationProperties.Name="{Binding Label, StringFormat='Remove {0}'}">
+              <Button Grid.Column="1" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnRemoveRecipient" ToolTip.Tip="{x:Static loc:Contacts.Remove}"
+                      AutomationProperties.Name="{Binding Label, StringFormat={x:Static loc:Contacts.RemoveLabel}}">
                 <Path Data="{StaticResource CloseGlyph}" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Width="16" Height="16"/>
               </Button>
             </Grid>
@@ -47,14 +47,14 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
-    <ListBox x:Name="CategoryMembers" Grid.Row="4" AutomationProperties.Name="Category members"
+    <ListBox x:Name="CategoryMembers" Grid.Row="4" AutomationProperties.Name="{x:Static loc:Contacts.CategoryMembers}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="local:ContactListRecipient">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RecipientRow}" HorizontalContentAlignment="Stretch"/>
-            <Button Grid.Column="1" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnRemoveRecipient" ToolTip.Tip="Remove from category"
-                    AutomationProperties.Name="{Binding Label, StringFormat='Remove {0} from category'}">
+            <Button Grid.Column="1" Theme="{StaticResource RowGlyphButton}" Focusable="True" Click="OnRemoveRecipient" ToolTip.Tip="{x:Static loc:Contacts.RemoveFromCategory}"
+                    AutomationProperties.Name="{Binding Label, StringFormat={x:Static loc:Contacts.RemoveFromCategoryLabel}}">
               <Path Data="{StaticResource CloseGlyph}" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Width="16" Height="16"/>
             </Button>
           </Grid>
@@ -64,8 +64,8 @@
     <TextBlock Grid.Row="5" x:Name="Notice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
       <TextBlock x:Name="CountLabel" VerticalAlignment="Center"/>
-      <Button Grid.Column="1" Content="Cancel" IsCancel="True" Click="OnCancel"/>
-      <Button Grid.Column="2" x:Name="SaveGroup" Content="Save" Theme="{StaticResource AccentActionButton}" Click="OnSave"/>
+      <Button Grid.Column="1" Content="{x:Static loc:Common.Cancel}" IsCancel="True" Click="OnCancel"/>
+      <Button Grid.Column="2" x:Name="SaveGroup" Content="{x:Static loc:Common.Save}" Theme="{StaticResource AccentActionButton}" Click="OnSave"/>
     </Grid>
   </Grid>
 </Window>

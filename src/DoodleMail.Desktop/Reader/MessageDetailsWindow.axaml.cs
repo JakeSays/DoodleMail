@@ -35,7 +35,7 @@ namespace DoodleMail.Desktop {
 			Signatures.ItemsSource = signatures;
 			Signatures.IsVisible = signatures.Count > 0;
 			NoSignature.IsVisible = signatures.Count == 0;
-			NoSignature.Text = locked ? "Unlock the message to check its signature." : "Not signed.";
+			NoSignature.Text = locked ? Localization.Reader.UnlockTheMessageToCheckItsSignature : Localization.Reader.NotSigned;
 		}
 
 		static Grid FindingRow (SignatureFinding finding)

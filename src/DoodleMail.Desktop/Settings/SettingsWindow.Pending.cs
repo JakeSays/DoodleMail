@@ -62,13 +62,16 @@ namespace DoodleMail.Desktop {
 
 		async Task<bool> SavePreferences ()
 		{
+			if (pending.ContainsKey (nameof (EditScout)) && !ValidateScout (ScoutSelection, requireModel: true))
+				return false;
+
 			try {
 				Preferences.User.Update (p => {
 					foreach (var edit in pending.Values)
 						edit.Write (p);
 				});
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				await MessageBox.ShowAsync (this, "Cannot save settings: " + ex.Message, "Settings", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.CannotSaveSettings, ex.Message), Localization.Common.Settings, MessageBoxButton.OK, MessageBoxImage.Error);
 				return false;
 			}
 
@@ -111,8 +114,8 @@ namespace DoodleMail.Desktop {
 			if (pending.Count == 0)
 				return true;
 
-			switch (await MessageBox.ShowAsync (this, "Save your changes before leaving this page?\nChoose No to discard them, or Cancel to keep editing.",
-				"Settings", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)) {
+			switch (await MessageBox.ShowAsync (this, Localization.Settings.SaveYourChangesBeforeLeavingThisPageChoose,
+				Localization.Common.Settings, MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)) {
 			case MessageBoxResult.Yes: return await SavePreferences ();
 			case MessageBoxResult.No: DiscardPreferences (); return true;
 			default: return false;

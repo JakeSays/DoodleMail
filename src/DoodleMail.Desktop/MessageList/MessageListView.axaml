@@ -2,6 +2,7 @@
 
 <UserControl x:Class="DoodleMail.Desktop.MessageListView"
     xmlns="https://github.com/avaloniaui"
+    xmlns:loc="using:DoodleMail.Desktop.Localization"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:DoodleMail.Desktop"
     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -71,7 +72,7 @@
       <Panel>
         <ContentControl Classes="avatar listParty" ContentTemplate="{StaticResource SenderAvatar}"/>
         <CheckBox Classes="rowCheck" HorizontalAlignment="Center" VerticalAlignment="Center" Focusable="False"
-                  AutomationProperties.Name="{Binding Subject, StringFormat='Select message: {0}'}"/>
+                  AutomationProperties.Name="{Binding Subject, StringFormat={x:Static loc:MessageList.SelectMessage}}"/>
       </Panel>
     </DataTemplate>
 
@@ -125,7 +126,7 @@
           </Viewbox>
         </Button>
         <Path Classes="answered" Data="{DynamicResource Reply}" Fill="{Binding $parent[ListBoxItem].Foreground}" Stretch="Uniform"
-              Width="15" Height="14" Margin="4,0" VerticalAlignment="Center" ToolTip.Tip="Replied" AutomationProperties.Name="Replied"/>
+              Width="15" Height="14" Margin="4,0" VerticalAlignment="Center" ToolTip.Tip="{x:Static loc:MessageList.Replied}" AutomationProperties.Name="{x:Static loc:MessageList.Replied}"/>
       </StackPanel>
     </DataTemplate>
 
@@ -165,7 +166,7 @@
               <ContentControl Classes="listParty" ContentTemplate="{StaticResource PartyName}" VerticalAlignment="Center"/>
             </DockPanel>
             <ContentControl Classes="subjectLine" Content="{Binding}" ContentTemplate="{StaticResource SubjectWithPreview}"/>
-            <TextBlock Grid.Row="2" Classes="deliveryWarning" Text="Delivery on hold"
+            <TextBlock Grid.Row="2" Classes="deliveryWarning" Text="{x:Static loc:MessageList.DeliveryOnHold}"
                        ToolTip.Tip="{Binding Converter={StaticResource DeliveryError}}"
                        IsVisible="{Binding $self.(ToolTip.Tip), Converter={x:Static ObjectConverters.IsNotNull}}"/>
           </Grid>
@@ -192,7 +193,7 @@
     <DataTemplate x:Key="TableSender" x:DataType="storage:IMessageListItem">
       <DockPanel>
         <ContentControl DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource QuickActions}"/>
-        <TextBlock Classes="deliveryWarning" Text="Delivery on hold"
+        <TextBlock Classes="deliveryWarning" Text="{x:Static loc:MessageList.DeliveryOnHold}"
                    ToolTip.Tip="{Binding Converter={StaticResource DeliveryError}}"
                    IsVisible="{Binding $self.(ToolTip.Tip), Converter={x:Static ObjectConverters.IsNotNull}}"/>
         <ContentControl Classes="leading" Width="24" Height="24" Margin="0,1,6,1"
@@ -333,7 +334,7 @@
     <Style Selector="ListBox.allSelected CheckBox.rowCheck">
       <Setter Property="IsChecked" Value="True"/>
       <Setter Property="IsEnabled" Value="False"/>
-      <Setter Property="ToolTip.Tip" Value="Clear Select all to change individual messages"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:MessageList.ClearSelectAllToChangeIndividualMessages}"/>
     </Style>
 
     <!-- Quick actions: hidden until the pointer is over a loaded row; the app preferences and folder capabilities decide which apply. -->
@@ -346,10 +347,10 @@
       <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonBackground}"/>
     </Style>
     <Style Selector="Button.read">
-      <Setter Property="ToolTip.Tip" Value="Mark as unread"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.MarkAsUnread}"/>
     </Style>
     <Style Selector="ListBoxItem.messageUnread Button.read">
-      <Setter Property="ToolTip.Tip" Value="Mark as read"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.MarkAsRead}"/>
     </Style>
     <Style Selector="Button.read Path.envelope, Button.read Path.seam">
       <Setter Property="Stroke" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -368,7 +369,7 @@
       <Setter Property="Stroke" Value="{DynamicResource PrimaryButtonForeground}"/>
     </Style>
     <Style Selector="Button.move">
-      <Setter Property="ToolTip.Tip" Value="Move to folder"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.MoveToFolder}"/>
       <Setter Property="IsEnabled" Value="{DynamicResource CanQuickMove}"/>
     </Style>
     <Style Selector="Button.move:pointerover Path.folderInterior">
@@ -378,7 +379,7 @@
       <Setter Property="Fill" Value="{DynamicResource PrimaryButtonForeground}"/>
     </Style>
     <Style Selector="Button.archive">
-      <Setter Property="ToolTip.Tip" Value="Archive"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.Archive}"/>
       <Setter Property="IsEnabled" Value="{DynamicResource CanQuickArchive}"/>
     </Style>
     <Style Selector="Button.archive :is(Shape)">
@@ -395,7 +396,7 @@
       <Setter Property="Stroke" Value="{DynamicResource PrimaryButtonForeground}"/>
     </Style>
     <Style Selector="Button.delete">
-      <Setter Property="ToolTip.Tip" Value="Delete"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:Common.Delete}"/>
       <Setter Property="IsEnabled" Value="{DynamicResource CanQuickDelete}"/>
     </Style>
     <Style Selector="Button.delete:pointerover Path.body">
@@ -427,7 +428,7 @@
       <Setter Property="IsEnabled" Value="{DynamicResource ShowFlagQuickAction}"/>
       <Setter Property="Opacity" Value="0"/>
       <Setter Property="IsHitTestVisible" Value="False"/>
-      <Setter Property="ToolTip.Tip" Value="Flag for follow-up"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:MessageList.FlagForFollowUp}"/>
       <Setter Property="AutomationProperties.Name" Value="{Binding $self.(ToolTip.Tip)}"/>
     </Style>
     <Style Selector="ListBoxItem.real:pointerover Button.flag:not(:disabled), ListBoxItem.flagged Button.flag">
@@ -435,11 +436,11 @@
       <Setter Property="IsHitTestVisible" Value="True"/>
     </Style>
     <Style Selector="ListBoxItem.messageFlagged Button.flag">
-      <Setter Property="ToolTip.Tip" Value="Clear flag"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:MessageList.ClearFlag}"/>
     </Style>
     <Style Selector="ListBoxItem.flagged Button.flag:disabled">
       <Setter Property="IsHitTestVisible" Value="False"/>
-      <Setter Property="ToolTip.Tip" Value="Flagged for follow-up"/>
+      <Setter Property="ToolTip.Tip" Value="{x:Static loc:MessageList.FlaggedForFollowUp}"/>
     </Style>
     <Style Selector="ListBoxItem.flagged Button.flag Path.glyph, Button.flag:pointerover Path.glyph">
       <Setter Property="Data" Value="{StaticResource FilledFlag}"/>
@@ -505,13 +506,13 @@
       <Button x:Name="FilterButton" Classes="bar" DockPanel.Dock="Right" Click="OnFilterMenu">
         <Button.ContextMenu>
           <ContextMenu Placement="BottomEdgeAlignedLeft">
-            <MenuItem Header="All" ToggleType="CheckBox" CommandParameter="{x:Static storage:FolderFilter.All}" Click="OnChooseFilter">
+            <MenuItem Header="{x:Static loc:MessageList.All}" ToggleType="CheckBox" CommandParameter="{x:Static storage:FolderFilter.All}" Click="OnChooseFilter">
               <MenuItem.Icon><PathIcon Data="{DynamicResource Inbox}" Width="16" Height="16"/></MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Unread" ToggleType="CheckBox" CommandParameter="{x:Static storage:FolderFilter.Unread}" Click="OnChooseFilter">
+            <MenuItem Header="{x:Static loc:MessageList.Unread}" ToggleType="CheckBox" CommandParameter="{x:Static storage:FolderFilter.Unread}" Click="OnChooseFilter">
               <MenuItem.Icon><PathIcon Data="{DynamicResource Mail}" Width="16" Height="16"/></MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Flagged" ToggleType="CheckBox" CommandParameter="{x:Static storage:FolderFilter.Flagged}" Click="OnChooseFilter">
+            <MenuItem Header="{x:Static loc:MessageList.Flagged}" ToggleType="CheckBox" CommandParameter="{x:Static storage:FolderFilter.Flagged}" Click="OnChooseFilter">
               <MenuItem.Icon><PathIcon Data="{DynamicResource Flag}" Width="16" Height="16"/></MenuItem.Icon>
             </MenuItem>
           </ContextMenu>
@@ -522,10 +523,10 @@
         </StackPanel>
       </Button>
       <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
-        <Button x:Name="JumpButton" Classes="bar" AutomationProperties.Name="Jump to date" IsEnabled="False" Click="OnJumpMenu">
+        <Button x:Name="JumpButton" Classes="bar" AutomationProperties.Name="{x:Static loc:MessageList.JumpToDate}" IsEnabled="False" Click="OnJumpMenu">
           <StackPanel Orientation="Horizontal">
             <Path Classes="headerGlyph" Data="M3.5,2 V10.5 H13 M9.5,7 L13,10.5 9.5,14"/>
-            <TextBlock Text="Jump to" Margin="5,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock Text="{x:Static loc:MessageList.JumpTo}" Margin="5,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
         <Popup x:Name="JumpPopup" PlacementTarget="{Binding #JumpButton}" Placement="Bottom" IsLightDismissEnabled="True">
@@ -540,22 +541,22 @@
                   <Setter Property="Padding" Value="8,4"/>
                 </Style>
               </StackPanel.Styles>
-              <Button Classes="preset" Content="Today" Click="OnJumpPreset"/>
-              <Button Classes="preset" Content="Yesterday" Click="OnJumpPreset"/>
-              <Button Classes="preset" Content="Last week" Click="OnJumpPreset"/>
-              <Button Classes="preset" Content="Last month" Click="OnJumpPreset"/>
-              <Button Classes="preset" Content="Last year" Click="OnJumpPreset"/>
+              <Button Classes="preset" Tag="Today" Content="{x:Static loc:Common.Today}" Click="OnJumpPreset"/>
+              <Button Classes="preset" Tag="Yesterday" Content="{x:Static loc:Common.Yesterday}" Click="OnJumpPreset"/>
+              <Button Classes="preset" Tag="LastWeek" Content="{x:Static loc:Common.LastWeek}" Click="OnJumpPreset"/>
+              <Button Classes="preset" Tag="LastMonth" Content="{x:Static loc:Common.LastMonth}" Click="OnJumpPreset"/>
+              <Button Classes="preset" Tag="LastYear" Content="{x:Static loc:Common.LastYear}" Click="OnJumpPreset"/>
               <Separator/>
-              <CalendarDatePicker x:Name="JumpDate" AutomationProperties.Name="Jump date"/>
-              <Button Classes="preset" Content="Go" HorizontalAlignment="Right" Click="OnJumpDate"/>
+              <CalendarDatePicker x:Name="JumpDate" AutomationProperties.Name="{x:Static loc:MessageList.JumpDate}"/>
+              <Button Classes="preset" Content="{x:Static loc:MessageList.Go}" HorizontalAlignment="Right" Click="OnJumpDate"/>
             </StackPanel>
           </Border>
         </Popup>
       </Panel>
       <Button x:Name="NewMessages" Classes="bar" DockPanel.Dock="Right" IsVisible="False"
-              Click="OnJumpToArrivals" ToolTip.Tip="Jump to the newest message"/>
+              Click="OnJumpToArrivals" ToolTip.Tip="{x:Static loc:MessageList.JumpToTheNewestMessage}"/>
       <CheckBox x:Name="SelectAllMessages" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="8,0,0,0"
-                IsEnabled="False" ToolTip.Tip="Select all messages in this list" AutomationProperties.Name="Select all messages in this list"
+                IsEnabled="False" ToolTip.Tip="{x:Static loc:MessageList.SelectAllMessagesInThisList}" AutomationProperties.Name="{x:Static loc:MessageList.SelectAllMessagesInThisList}"
                 Click="OnSelectAllMessages"/>
       <Grid HorizontalAlignment="Left" Margin="8,0,0,0" ColumnDefinitions="*,Auto">
         <TextBlock x:Name="FolderTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -582,15 +583,15 @@
           <HyperlinkButton x:Name="ChangeResultMode" Padding="0" MinHeight="0" HorizontalAlignment="Left" FontSize="12"/>
         </StackPanel>
         <Button x:Name="DismissRecovery" Grid.Column="1" Theme="{StaticResource EditorToolbarButton}" Padding="6"
-                VerticalAlignment="Top" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss search mode suggestion">
+                VerticalAlignment="Top" ToolTip.Tip="{x:Static loc:MessageList.Dismiss}" AutomationProperties.Name="{x:Static loc:MessageList.DismissSearchModeSuggestion}">
           <Path Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" Data="M1,1 L11,11 M11,1 L1,11"/>
         </Button>
       </Grid>
       <DockPanel>
-        <Button x:Name="RefineButton" Classes="bar" DockPanel.Dock="Right" ToolTip.Tip="Show or hide search filters">
+        <Button x:Name="RefineButton" Classes="bar" DockPanel.Dock="Right" ToolTip.Tip="{x:Static loc:MessageList.ShowOrHideSearchFilters}">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <Path Classes="headerGlyph" Data="{StaticResource FilterGlyph}"/>
-            <TextBlock Text="Refine" VerticalAlignment="Center"/>
+            <TextBlock Text="{x:Static loc:MessageList.Refine}" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
         <TextBlock x:Name="RefinedCount" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -600,12 +601,12 @@
         <WrapPanel x:Name="RefinementChips"/>
       </ScrollViewer>
       <TextBox x:Name="FollowUpBox" IsVisible="False" Margin="0,4,0,0" MinHeight="30" VerticalContentAlignment="Center"
-               PlaceholderText="Refine your search..." AutomationProperties.Name="Refine your search"
-               ToolTip.Tip="Try 'only from Pat', 'last year' or 'with attachments'. Press Enter to apply or Esc to discard.">
+               PlaceholderText="{x:Static loc:MessageList.RefineYourSearch}" AutomationProperties.Name="{x:Static loc:MessageList.RefineYourSearchLabel}"
+               ToolTip.Tip="{x:Static loc:MessageList.TryOnlyFromPatLastYearOrWith}">
         <TextBox.InnerRightContent>
           <Button x:Name="ApplyFollowUp" Background="Transparent" BorderThickness="0" Padding="7,0" MinHeight="0"
-                  VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="Apply filter (Enter)"
-                  AutomationProperties.Name="Apply search filter">
+                  VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="{x:Static loc:MessageList.ApplyFilterEnter}"
+                  AutomationProperties.Name="{x:Static loc:MessageList.ApplySearchFilter}">
             <Path Data="M14,2 V9 H2 M6,5 L2,9 6,13" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" StrokeJoin="Round"/>
           </Button>
         </TextBox.InnerRightContent>
@@ -615,7 +616,7 @@
     </StackPanel>
     <StackPanel x:Name="SearchFeedback" Grid.Row="2" IsVisible="False" Margin="6,4">
       <TextBlock x:Name="SearchFeedbackText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-      <Expander x:Name="SearchDetails" Header="Incomplete folders and accounts" IsVisible="False"
+      <Expander x:Name="SearchDetails" Header="{x:Static loc:MessageList.IncompleteFoldersAndAccounts}" IsVisible="False"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,4,0,0">
         <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled">
           <SelectableTextBlock x:Name="SearchDetailsText" TextWrapping="Wrap"/>
@@ -627,20 +628,20 @@
     <!-- Table column headers; the code-behind fills the cells in logical order From, Subject, Received. -->
     <local:MessageTableRow x:Name="TableHeader" Grid.Row="3" IsVisible="False" Background="{DynamicResource MailColumnHeaderBackground}">
       <Panel>
-        <Button x:Name="FromHeader" Theme="{StaticResource ColumnHeaderButton}" Tag="From" Content="From" Click="OnColumnClick"/>
+        <Button x:Name="FromHeader" Theme="{StaticResource ColumnHeaderButton}" Tag="From" Content="{x:Static loc:MessageList.From}" Click="OnColumnClick"/>
         <Border Classes="gripper" Tag="0"><Border Width="1" Height="16" HorizontalAlignment="Right" Background="{DynamicResource MailRowDivider}"/></Border>
       </Panel>
       <Panel>
-        <Button x:Name="SubjectHeader" Theme="{StaticResource ColumnHeaderButton}" Tag="Subject" Content="Subject" Click="OnColumnClick"/>
+        <Button x:Name="SubjectHeader" Theme="{StaticResource ColumnHeaderButton}" Tag="Subject" Content="{x:Static loc:MessageList.Subject}" Click="OnColumnClick"/>
         <Border Classes="gripper" Tag="1"><Border Width="1" Height="16" HorizontalAlignment="Right" Background="{DynamicResource MailRowDivider}"/></Border>
       </Panel>
       <Panel>
-        <Button x:Name="ReceivedHeader" Theme="{StaticResource ColumnHeaderButton}" Tag="Received" Content="Received" Click="OnColumnClick"/>
+        <Button x:Name="ReceivedHeader" Theme="{StaticResource ColumnHeaderButton}" Tag="Received" Content="{x:Static loc:MessageList.Received}" Click="OnColumnClick"/>
         <Border Classes="gripper" Tag="2"><Border Width="1" Height="16" HorizontalAlignment="Right" Background="{DynamicResource MailRowDivider}"/></Border>
       </Panel>
     </local:MessageTableRow>
     <ListBox x:Name="Messages" Grid.Row="4" Background="Transparent" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource MailRowDivider}"
-             FontSize="{DynamicResource ListTextSize}" SelectionMode="Multiple" AutomationProperties.Name="Messages"
+             FontSize="{DynamicResource ListTextSize}" SelectionMode="Multiple" AutomationProperties.Name="{x:Static loc:MessageList.Messages}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnSelect"
              AutoScrollToSelectedItem="False" IsTextSearchEnabled="False">
       <!-- Programmatic selection must not scroll (keyboard focus still brings rows into view), and text search

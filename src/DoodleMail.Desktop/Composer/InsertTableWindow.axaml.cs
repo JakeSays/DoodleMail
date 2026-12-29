@@ -50,7 +50,7 @@ namespace DoodleMail.Desktop {
 			if (int.TryParse (field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= 1 && value <= Maximum (field))
 				return true;
 
-			Feedback.Text = $"Enter a whole number from 1 to {Maximum (field)} for {(field == ColumnCount ? "columns" : "rows")}.";
+			Feedback.Text = string.Format (field == ColumnCount ? Localization.Composer.EnterColumns : Localization.Composer.EnterRows, Maximum (field));
 			field.Focus ();
 			field.SelectAll ();
 			return false;

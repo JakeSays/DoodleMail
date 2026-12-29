@@ -85,7 +85,7 @@ namespace DoodleMail.Desktop {
 			try {
 				await ShowComposerAsync (book.GetSendingIdentities (book.List ()), location.Account ?? lastAccount);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot compose message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotComposeMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -104,7 +104,7 @@ namespace DoodleMail.Desktop {
 
 				await ShowComposerAsync (book.GetSendingIdentities (accounts), preferred, initial);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot share contact", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotShareContact, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -117,7 +117,7 @@ namespace DoodleMail.Desktop {
 
 				await ShowComposerAsync (book.GetSendingIdentities (accounts), preferred, initial, focusSubjectOnOpen: true);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or FormatException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot compose message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotComposeMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -133,7 +133,7 @@ namespace DoodleMail.Desktop {
 					throw new InvalidOperationException ("The system could not open the default web browser.");
 				}
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or FormatException or NotSupportedException or System.ComponentModel.Win32Exception) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot open link", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotOpenLink, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -232,7 +232,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (deliveryStop.IsCancellationRequested) {
 				return;
 			} catch (Exception ex) when (IsConnectionError (ex) || OpenPgpProfile.IsKeyError (ex) || ex is PrivateKeyNotFoundException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot edit draft", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotEditDraft, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				if (preparing) {
 					preparingResponse = false;
@@ -241,13 +241,13 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		async Task<bool> DecryptDraftAsync (MimeMessage draft, MailAccount? account, bool pgp, CancellationToken token)
+		async Task<bool> DecryptDraftAsync (MimeMessage draft, MailAccount? account, bool pgp, CancellationToken cancellationToken)
 		{
 			if (!pgp) {
 				await Task.Run (() => {
 					using var context = MailSecurity.CreateContext ();
-					ComposerMessage.DecryptDraft (draft, context, token);
-				}, token);
+					ComposerMessage.DecryptDraft (draft, context, cancellationToken);
+				}, cancellationToken);
 
 				return true;
 			}
@@ -269,8 +269,8 @@ namespace DoodleMail.Desktop {
 					var ring = keys.ReadPersonalKeyRing (fingerprint, OpenPgpProfile.UnprotectSecret);
 					using var context = new OfflineOpenPgpContext (password: _ => new string (passphrase), personal: ring);
 
-					ComposerMessage.DecryptDraft (draft, context, token);
-				}, token);
+					ComposerMessage.DecryptDraft (draft, context, cancellationToken);
+				}, cancellationToken);
 
 				return true;
 			} finally {
@@ -288,7 +288,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="account">Selected sending account whose email address or login identifies the draft owner.</param>
 		/// <param name="body">Complete unencrypted MIME body of the draft.</param>
 		/// <param name="pgp">True for the account's preferred OpenPGP key; false for its S/MIME certificate.</param>
-		/// <param name="token">Cancels encryption of the draft body.</param>
+		/// <param name="cancellationToken">Cancels encryption of the draft body.</param>
 		/// <returns>A new OpenPGP or S/MIME entity encrypted to the draft owner.</returns>
 		/// <exception cref="InvalidOperationException">
 		/// No sending mailbox can be determined, or the account lacks a usable personal key or certificate for the selected format.
@@ -296,14 +296,14 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Draft encryption was canceled.
 		/// </exception>
-		internal static MimeEntity EncryptDraftBody (MailAccount? account, MimeEntity body, bool pgp, CancellationToken token)
+		internal static MimeEntity EncryptDraftBody (MailAccount? account, MimeEntity body, bool pgp, CancellationToken cancellationToken)
 		{
 			if (account == null || !MailboxAddress.TryParse (account.EmailAddress ?? account.Login, out var mailbox))
 				throw new InvalidOperationException ("Choose a sending account before saving this encrypted draft.");
 
 			if (!pgp) {
 				using var context = new OutgoingSecureMimeContext ();
-				return context.EncryptDraft (mailbox, body, token);
+				return context.EncryptDraft (mailbox, body, cancellationToken);
 			}
 
 			var keys = IncomingAutocrypt.Keys;
@@ -312,7 +312,7 @@ namespace DoodleMail.Desktop {
 			if (fingerprint == null || keys.ResolvePersonalEncryptionKey (account.Id, mailbox, fingerprint, OpenPgpProfile.UnprotectSecret) is not { } key)
 				throw new InvalidOperationException ("A usable personal OpenPGP encryption key is required to save this encrypted draft.");
 
-			return ComposerMessage.EncryptOpenPgp (body, [key.Key], token);
+			return ComposerMessage.EncryptOpenPgp (body, [key.Key], cancellationToken);
 		}
 
 		async Task<Stream> OpenDraftSourceAsync (IFolderSource source, IFolderEntry row)
@@ -392,7 +392,7 @@ namespace DoodleMail.Desktop {
 			} catch (OperationCanceledException) when (deliveryStop.IsCancellationRequested) {
 				return;
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or JsonException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot prepare message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotPrepareMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				if (preparing) {
 					preparingResponse = false;

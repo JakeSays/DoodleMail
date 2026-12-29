@@ -29,8 +29,8 @@ namespace DoodleMail.Desktop {
 				return;
 
 			var files = await top.StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-				Title = "Insert picture",
-				FileTypeFilter = [new FilePickerFileType ("Pictures") {
+				Title = Localization.Composer.InsertPicture,
+				FileTypeFilter = [new FilePickerFileType (Localization.Composer.Pictures) {
 					Patterns = ["*.png", "*.apng", "*.jpg", "*.jpeg", "*.jpe", "*.jfif", "*.pjp", "*.pjpeg", "*.gif", "*.bmp", "*.ico", "*.tif", "*.tiff", "*.webp"]
 				}]
 			});
@@ -42,11 +42,11 @@ namespace DoodleMail.Desktop {
 				using var file = File.OpenRead (path);
 
 				if (!await editor.InsertPictureAsync (ReadPictureFile (file, path)))
-					status.Text = "Cannot insert picture: it could not be decoded. Attach the original file.";
+					status.Text = string.Format (Localization.Composer.CannotInsertPicture, "It could not be decoded. Attach the original file.");
 
 				editor.FocusEditor ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException or ArgumentException) {
-				status.Text = "Cannot insert picture: " + ex.Message;
+				status.Text = string.Format (Localization.Composer.CannotInsertPicture, ex.Message);
 			} catch (OperationCanceledException) {
 				// The window closed in the meantime.
 			}

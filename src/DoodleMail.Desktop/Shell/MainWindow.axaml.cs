@@ -61,6 +61,18 @@ namespace DoodleMail.Desktop {
 
 			InitializeComponent ();
 
+			Scout.Attach (AskScoutButton);
+			AskScoutButton.IsCheckedChanged += (_, _) => UpdateScoutWidth ();
+			MailAndScout.SizeChanged += (_, _) => UpdateScoutWidth ();
+			Scout.CurrentMessage = CurrentScoutMessage;
+			Scout.CurrentConversation = CurrentScoutConversation;
+			Scout.ReadConversationAsync = ReadScoutConversationAsync;
+			Scout.ReadSourcesAsync = ReadScoutSourcesAsync;
+			Scout.OpenSourceAsync = OpenScoutSourceAsync;
+			Body.VisibleMessageChanged += Scout.RefreshMessage;
+			Scout.ShowConnection (Preferences.User.Scout);
+			Scout.Setup.Click += (_, _) => ShowSettings (this, settings => settings.ShowScoutSettings ());
+
 			welcomeFeatures = [
 				(semanticSearch.CreateOffer (), RefreshSemanticSearch),
 				(AgentClient.CreateOffer (), ShowAgentSetup)
@@ -192,7 +204,7 @@ namespace DoodleMail.Desktop {
 				var timing = App.Current.BeginClose ();
 				IsEnabled = false;
 
-				Status.Text = "Closing Doodle Mail...";
+				Status.Text = Localization.Shell.ClosingDoodleMail;
 				deliveryStop.Cancel ();
 				previewIdle.Stop ();
 				autoReadTimer.Stop ();
@@ -298,6 +310,7 @@ namespace DoodleMail.Desktop {
 
 			MailWorkspace.IsVisible = !people;
 			PeopleWorkspace.IsVisible = people;
+			Scout.RefreshMessage ();
 
 			bool previousViewTab = ViewRibbon.IsSelected;
 
@@ -349,6 +362,31 @@ namespace DoodleMail.Desktop {
 			MessageSurface.CornerRadius = new CornerRadius (8, below ? 8 : 0, 0, 0);
 			Body.Resources["ReaderCornerRadius"] = new CornerRadius (0, below ? 0 : 8, 0, 0);
 			Body.BorderThickness = below ? new Thickness (1, 0, 1, 1) : new Thickness (0, 1, 1, 1);
+		}
+
+		void UpdateScoutWidth ()
+		{
+			var columns = MailAndScout.ColumnDefinitions;
+			double available = MailAndScout.Bounds.Width - columns[0].MinWidth;
+
+			// Keep the splitter's preferred width when Scout closes or the window narrows.
+			columns[1].MinWidth = Scout.IsVisible ? 288 : 0;
+			columns[1].MaxWidth = Scout.IsVisible ? Math.Max (columns[1].MinWidth, available) : 0;
+		}
+
+		void OnMailPanesSizeChanged (object? sender, SizeChangedEventArgs e)
+		{
+			if (!e.WidthChanged)
+				return;
+
+			var columns = MailPanes.ColumnDefinitions;
+			double available = e.NewSize.Width - FolderSplitter.Width - columns[2].MinWidth - columns[3].Width.Value;
+			bool compact = available < 250;
+
+			// Constrain rather than overwrite the user's folder width while Scout is open.
+			FolderSidebar.IsVisible = FolderSplitter.IsVisible = !compact;
+			columns[0].MinWidth = compact ? 0 : 250;
+			columns[0].MaxWidth = compact ? 0 : available;
 		}
 
 		void OnReadingAreaSizeChanged (object? sender, SizeChangedEventArgs e)
@@ -416,7 +454,7 @@ namespace DoodleMail.Desktop {
 				Preferences.User.ListGrouping = grouping;
 			} catch (Exception ex) when (IsMailError (ex)) {
 				ShowMessageGrouping (saved);
-				Status.Text = $"Cannot save message grouping: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveMessageGrouping, ex.Message);
 				return;
 			}
 
@@ -444,7 +482,7 @@ namespace DoodleMail.Desktop {
 			try {
 				Preferences.User.Set ("readingPaneBelow", below);
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot save reading pane preference: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveReadingPanePreference, ex.Message);
 			}
 		}
 
@@ -459,7 +497,7 @@ namespace DoodleMail.Desktop {
 				await Task.Run (() => store.RunSearchIndexerAsync (cancellationToken), cancellationToken);
 			} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Local indexing stopped. Searches will scan unindexed messages. {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.LocalIndexingStoppedSearchesWillScanUnindexedMessages, ex.Message);
 			}
 		}
 
@@ -479,7 +517,7 @@ namespace DoodleMail.Desktop {
 				await ImapCacheLease.RunIndexerAsync (ImapInbox.DirectoryFor (account), account.Id.ToString ("N"), cancellationToken);
 			} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"IMAP indexing stopped. Searches will scan cached messages. {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.IMAPIndexingStoppedSearchesWillScanCachedMessages, ex.Message);
 			}
 		}
 
@@ -540,8 +578,11 @@ namespace DoodleMail.Desktop {
 					FolderTree.Select (new Location (Destination.Account, profiles[0]));
 
 				UpdateNotificationStyle ();
+
+				if (arrivalTracker == null && profiles.Any (account => account.AutoDownloadPop))
+					PollFolderCounts (null);
 			} catch (Exception ex) when (IsMailError (ex)) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot open Doodle Mail archive");
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotOpenDoodleMailArchive);
 				Close ();
 				return;
 			}
@@ -557,8 +598,8 @@ namespace DoodleMail.Desktop {
 					if (await feature.ShowAsync (this, Preferences.User, notificationAccounts))
 						refresh ();
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-					await MessageBox.ShowAsync (this, "Cannot save your welcome choice: " + ex.Message,
-						"Welcome to Doodle Mail", MessageBoxButton.OK, MessageBoxImage.Warning);
+					await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CannotSaveYourWelcomeChoice, ex.Message),
+						Localization.Shell.WelcomeToDoodleMail, MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 			}
 
@@ -611,7 +652,11 @@ namespace DoodleMail.Desktop {
 				dialog.EditFolders.IsChecked = true;
 
 			await StopAgentsAsync ();
+
 			var accepted = await dialog.ShowDialog<bool?> (owner);
+
+			await dialog.Reconnect;
+
 			StartAgents ();
 			statusTimer.Start ();
 
@@ -620,6 +665,16 @@ namespace DoodleMail.Desktop {
 					OnFolderSelected (location);
 				else if (IsRemote)
 					QueueFolderWork (previous => previous);
+
+				if (dialog.Download is { Folders.Count: > 0 } partial) {
+					try {
+						RefreshPopFolders (partial.Folders);
+						if (partial.FilteringError != null)
+							ShowFilteringWarning (partial.FilteringError);
+					} catch (Exception ex) when (IsMailError (ex)) {
+						Status.Text = ex.Message;
+					}
+				}
 
 				return null;
 			}
@@ -630,8 +685,8 @@ namespace DoodleMail.Desktop {
 
 					Preferences.User.InitializeSignatures (added.Id, image);
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException) {
-					await MessageBox.ShowAsync (owner, $"The account was added, but its signature could not be saved.\n\n{ex.Message}",
-						"Signatures", MessageBoxButton.OK, MessageBoxImage.Warning);
+					await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasAddedButItsSignatureCould, ex.Message),
+						Localization.Shell.Signatures, MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 			}
 
@@ -648,8 +703,17 @@ namespace DoodleMail.Desktop {
 					AddressSuggestions.RequestRefresh ();
 				}
 
-				ShowTemporaryStatus ($"{dialog.Connected!.Login}: {dialog.MessageCount} messages in remote Inbox." +
-					(dialog.InboxPage == null ? " Showing local archive." : $" Showing {dialog.InboxPage.Length} newest summaries."));
+				if (dialog.Download?.FilteringError is { } error) {
+					ShowFilteringWarning (error);
+				} else {
+					var showing = dialog.InboxPage == null ? Localization.Shell.ShowingLocalArchive :
+						Plural.Format (nameof (Localization.Counts.ShowingNewestSummariesOther), dialog.InboxPage.Length);
+
+					ShowTemporaryStatus (Plural.Format (nameof (Localization.Counts.RemoteInboxOther), dialog.MessageCount, dialog.Connected!.Login, showing));
+				}
+
+				if (account == null && dialog.Connected is { AutoDownloadPop: true })
+					PollFolderCounts (null);
 			} catch (Exception ex) when (IsMailError (ex)) {
 				Status.Text = ex.Message;
 			}
@@ -660,7 +724,7 @@ namespace DoodleMail.Desktop {
 						if (feature.AccountAdded?.Invoke (Preferences.User, created) == true)
 							refresh ();
 					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-						await MessageBox.ShowAsync (owner, $"The account was added, but its feature settings could not be applied.\n\n{ex.Message}",
+						await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasAddedButItsFeatureSettings, ex.Message),
 							feature.Heading, MessageBoxButton.OK, MessageBoxImage.Warning);
 					}
 				}
@@ -708,8 +772,8 @@ namespace DoodleMail.Desktop {
 			singleContextMessage = Messages.SelectedResult == null && Messages.SelectedCount == 1;
 			ContextFindRelated.IsEnabled = search?.Target == location && findingSimilar == null;
 			ContextFindByMeaning.IsEnabled = singleContextMessage && ModePicker.IsVisible;
-			ToolTip.SetTip (ContextFindByMeaning, !ModePicker.IsVisible ? "Enable semantic search in Settings > Mail > Search." :
-				!singleContextMessage ? "Select one message to compare." : "Compare the subject, preview and cached body with other cached mail.");
+			ToolTip.SetTip (ContextFindByMeaning, !ModePicker.IsVisible ? Localization.Shell.EnableSemanticSearchInSettingsMailSearch :
+				!singleContextMessage ? Localization.Shell.SelectOneMessageToCompare : Localization.Shell.CompareTheSubjectPreviewAndCachedBodyWith);
 			contextMessage = row;
 			UpdateMarkContextActions ();
 			UpdateResponseButtons ();
@@ -717,13 +781,143 @@ namespace DoodleMail.Desktop {
 			ContextDelete.IsEnabled = CanMoveSelection (SpecialFolder.Trash);
 			DeleteLocalMessage.IsVisible = singleContextMessage && archive != null && Membership (row) is ArchiveRow;
 			ContextArchive.IsEnabled = CanMoveSelection (SpecialFolder.Archive);
-			ContextJunk.IsEnabled = singleContextMessage && CanFileSelected (junkTarget);
+			ContextJunk.IsEnabled = ContextNotJunk.IsEnabled = CanReportJunk ();
+			ContextRuleLog.IsVisible = ContextCreateRule.IsVisible = archive != null && RuleSource (row, location, singleContextMessage, notificationAccounts) != null;
+			ContextRunRules.IsVisible = SelectedRuleFolder (row) != null;
 			ContextCopy.IsEnabled = ContextMove.IsEnabled = false;
 
 			try {
 				PopulateFilingActions (ContextCopy, ContextMove);
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				Status.Text = $"Cannot list folders: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotListFolders, ex.Message);
+			}
+		}
+
+		/// <summary>
+		/// Gets the single local message eligible to seed a rule without opening its content.
+		/// </summary>
+		/// <remarks>
+		/// Search and Unified Inbox results belong to the source folder, not the displayed view.
+		/// POP3 account nodes display downloaded mail from the local Inbox.
+		/// </remarks>
+		internal static ArchiveRow? RuleSource (IFolderEntry row, Location current, bool single, IReadOnlyList<MailAccount> accounts)
+		{
+			return single && RuleFolder (row, current, accounts) != null ? Membership (row) as ArchiveRow : null;
+		}
+
+		/// <summary>
+		/// Resolves the clicked local membership and rejects selections that span source folders.
+		/// Search results use the underlying location, not the folder that launched the search.
+		/// </summary>
+		internal static Location? RuleFolder (IFolderEntry row, Location current, IReadOnlyList<MailAccount> accounts,
+			IEnumerable<Location>? selectedFolders = null)
+		{
+			var folder = (row as SearchHit)?.Folder ?? current;
+
+			if (Membership (row) is not ArchiveRow || folder.LocalId is LocalMailbox.Drafts or LocalMailbox.Outbox)
+				return null;
+
+			if (folder.Kind is not (Destination.Inbox or Destination.Local) && folder is not { Kind: Destination.Account, Account.Provider: MailHost.Pop3 })
+				return null;
+
+			if (!accounts.Any (account => account.Provider == MailHost.Pop3) || selectedFolders?.Any (source => source != folder) == true)
+				return null;
+
+			return folder;
+		}
+
+		Location? SelectedRuleFolder (IFolderEntry row)
+		{
+			if (!CanTransferSelection || !CanMoveFromView)
+				return null;
+
+			return RuleFolder (row, location, notificationAccounts, SearchHitsReady ? SelectedHitFolders () : [location]);
+		}
+
+		async void OnRunSelectedRules (object? sender, RoutedEventArgs e)
+		{
+			if (archive is not { } store || contextMessage is not { } row || SelectedRuleFolder (row) is not { } source)
+				return;
+
+			var selection = CaptureFilingSelection (null);
+			var stop = deliveryStop.Token;
+
+			if (selection.Count == 0 || selection.Count != (Messages.SelectedResult?.Count ?? Messages.SelectedCount)) {
+				Status.Text = Localization.Shell.TheSelectedMessagesAreNotAvailableRefreshThe;
+				return;
+			}
+
+			CancelAutoRead ();
+			try {
+				var group = selection.Groups?.Single ();
+				var folder = GetLocalFolder (source);
+				var rows = group == null ? selection.Rows : group.Hits.Select (hit => hit.Entry).ToArray ();
+				var ids = group?.Uids?.ToList () ?? await ResolveMoveUidsAsync (folder, selection.Result, selection.Ranges, rows, stop);
+
+				if (stop.IsCancellationRequested || selection.Source != location || !ReferenceEquals (selection.View, Messages.SelectableResult))
+					return;
+
+				var choices = new RuleChoices (book, store);
+				var dialog = new RuleRunWindow (store, book, choices, folder.Id, ids.Select (uid => (long) uid.Id).ToArray ());
+
+				if (await dialog.ShowDialog<IReadOnlySet<long>?> (this) is { } changed && !stop.IsCancellationRequested)
+					RefreshRuleChanges (changed);
+			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+			} catch (Exception ex) when (RuleChoices.IsRuleError (ex)) {
+				if (!stop.IsCancellationRequested)
+					await MessageBox.ShowAsync (this, string.Format (Localization.Rules.RunError, ex.Message), Localization.Rules.Title,
+						MessageBoxButton.OK, MessageBoxImage.Error);
+			}
+		}
+
+		void RefreshRuleChanges (IReadOnlySet<long> changed)
+		{
+			if (changed.Count == 0)
+				return;
+
+			RefreshPopFolders (changed, refreshList: false);
+
+			if (search is { } current && (!IsRemote || current.Combined))
+				StartSortedList (current.Text, preserveViewport: true);
+		}
+
+		async void OnMessageRuleLog (object? sender, RoutedEventArgs e)
+		{
+			if (archive is not { } store || FolderTree.SelectedLocation != location || contextMessage is not { } row ||
+				RuleSource (row, location, singleContextMessage, notificationAccounts) is not { } message)
+				return;
+
+			var dialog = new RuleLogWindow (store, book, null, message.EmailId);
+
+			await dialog.ShowDialog (this);
+		}
+
+		async void OnCreateRule (object? sender, RoutedEventArgs e)
+		{
+			if (archive is not { } store || FolderTree.SelectedLocation != location || contextMessage is not { } row ||
+				RuleSource (row, location, singleContextMessage, notificationAccounts) is not { } message)
+				return;
+
+			await CreateRuleAsync (this, store, stop => MailRuleWindow.FromMessageAsync (store, book, message.EmailId, stop));
+		}
+
+		async Task CreateRuleAsync (Window owner, LocalStore store, Func<CancellationToken, Task<MailRuleWindow>> createEditor)
+		{
+			var stop = deliveryStop.Token;
+
+			try {
+				var editor = await createEditor (stop);
+
+				if (await editor.ShowDialog<MailRule?> (owner) is not { } rule || stop.IsCancellationRequested)
+					return;
+
+				store.SaveRules (store.LoadRules ().Append (rule));
+				ShowTemporaryStatus (Localization.Rules.Created);
+			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+				return;
+			} catch (Exception ex) when (RuleChoices.IsRuleError (ex)) {
+				if (!stop.IsCancellationRequested)
+					await MessageBox.ShowAsync (owner, ex.Message, Localization.Rules.CreateError, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -740,7 +934,7 @@ namespace DoodleMail.Desktop {
 				var modern = new FilePickerFileType ("vCard 4.0") { Patterns = ["*.vcf"], MimeTypes = ["text/vcard"] };
 				var compatible = new FilePickerFileType ("vCard 3.0 (compatibility)") { Patterns = ["*.vcf"], MimeTypes = ["text/vcard"] };
 				var result = await StorageProvider.SaveFilePickerWithResultAsync (new FilePickerSaveOptions {
-					Title = contacts.Length == 1 ? "Export contact" : "Export contacts",
+					Title = contacts.Length == 1 ? Localization.Shell.ExportContact : Localization.Shell.ExportContacts,
 					SuggestedFileName = contacts.Length == 1 ? ReaderAttachment.ContactFileName (contacts[0]) : "contacts.vcf",
 					DefaultExtension = "vcf",
 					ShowOverwritePrompt = true,
@@ -767,7 +961,7 @@ namespace DoodleMail.Desktop {
 				}
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 				if (!stop.IsCancellationRequested)
-					await MessageBox.ShowAsync (this, ex.Message, "Cannot export contacts", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotExportContacts, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -778,7 +972,7 @@ namespace DoodleMail.Desktop {
 			try {
 				await Body.SaveMessageAsync (this);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot save message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotSaveMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -794,7 +988,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			if (error != null)
-				await MessageBox.ShowAsync (this, error, "Cannot print message", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, error, Localization.Shell.CannotPrintMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		void OnSettings (object sender, RoutedEventArgs e)
@@ -813,7 +1007,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				var before = Preferences.User.Typography;
-				var settings = new SettingsWindow (book, BelowLayout.IsChecked, SetLayout, App.Current.ApplySenderPhotos, owner => ShowAccountAsync (null, owner),
+				var settings = new SettingsWindow (book, archive!, BelowLayout.IsChecked, SetLayout, App.Current.ApplySenderPhotos, owner => ShowAccountAsync (null, owner),
 					SaveAccountSettingsAsync, DeleteAccountAsync);
 
 				ConfigureAgents (settings);
@@ -839,8 +1033,10 @@ namespace DoodleMail.Desktop {
 						OnClearSearch (this, new RoutedEventArgs ());
 				};
 				settings.SemanticStorageChanged += StartSemanticIndexing;
+
 				foreach (var (id, status) in semanticProgress)
 					settings.ShowIndexProgress (id, status);
+
 				semanticProgressChanged += settings.ShowIndexProgress;
 				settings.Closed += (_, _) => semanticProgressChanged -= settings.ShowIndexProgress;
 				settings.SearchSyntaxChanged += syntax => {
@@ -860,7 +1056,12 @@ namespace DoodleMail.Desktop {
 				};
 
 				await settings.ShowDialog<bool?> (owner);
+
+				Scout.ShowConnection (Preferences.User.Scout);
+				RefreshRuleChanges (settings.RuleChanges);
+
 				ModePicker.IsVisible = SemanticModel.SearchEnabled;
+
 				if (!ModePicker.IsVisible && (searchMode.Semantic || search?.Query.Description != null))
 					OnClearSearch (this, new RoutedEventArgs ());
 
@@ -881,7 +1082,7 @@ namespace DoodleMail.Desktop {
 				opening?.Mark ("failed");
 				opening?.Dispose ();
 				opening = null;
-				await MessageBox.ShowAsync (owner, ex.Message, "Cannot open settings", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (owner, ex.Message, Localization.Shell.CannotOpenSettings, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				opening?.Dispose ();
 			}
@@ -949,16 +1150,16 @@ namespace DoodleMail.Desktop {
 				try {
 					Preferences.User.SetSignatures (account.Id, null);
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-					await MessageBox.ShowAsync (owner, $"The account was removed, but its signatures could not be deleted.\n\n{ex.Message}",
-						"Signatures", MessageBoxButton.OK, MessageBoxImage.Warning);
+					await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasRemovedButItsSignaturesCould, ex.Message),
+						Localization.Shell.Signatures, MessageBoxButton.OK, MessageBoxImage.Warning);
 				}
 
 				if (staged != null) {
 					try {
 						await Task.Run (() => Directory.Delete (staged, true));
 					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-						await MessageBox.ShowAsync (owner, $"The account was removed, but some cache files remain at {staged}.\n\n{ex.Message}",
-							"Incomplete cache cleanup", MessageBoxButton.OK, MessageBoxImage.Warning);
+						await MessageBox.ShowAsync (owner, string.Format (Localization.Shell.TheAccountWasRemovedButSomeCacheFiles, staged, ex.Message),
+							Localization.Shell.IncompleteCacheCleanup, MessageBoxButton.OK, MessageBoxImage.Warning);
 					}
 				}
 
@@ -1110,14 +1311,14 @@ namespace DoodleMail.Desktop {
 			var account = (e.Source as MenuItem)?.DataContext as MailAccount;
 
 			if (outbox && account == null) {
-				Status.Text = "Select a sending account before queuing mail.";
+				Status.Text = Localization.Shell.SelectASendingAccountBeforeQueuingMail;
 
 				return;
 			}
 
 			var folder = GetLocalFolder (location);
 			var files = await StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-				Title = outbox ? $"Send messages using {account!.Label}" : $"Import messages to {folder.Name}",
+				Title = outbox ? string.Format (Localization.Shell.SendMessagesUsing, account!.Label) : string.Format (Localization.Shell.ImportMessagesTo, folder.Name),
 				AllowMultiple = true,
 				FileTypeFilter = [new FilePickerFileType ("Email messages") { Patterns = ["*.eml"] }]
 			});
@@ -1126,8 +1327,8 @@ namespace DoodleMail.Desktop {
 			if (paths.Length == 0)
 				return;
 
-			if (outbox && await MessageBox.ShowAsync (this, $"Send {paths.Length} message(s) to the recipients in the selected files using {account!.Label}?",
-				"Send messages", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+			if (outbox && await MessageBox.ShowAsync (this, string.Format (Localization.Shell.SendMessageSToTheRecipientsInThe, paths.Length, account!.Label),
+				Localization.Shell.SendMessages, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
 			Import.IsEnabled = false;
@@ -1151,7 +1352,7 @@ namespace DoodleMail.Desktop {
 					count++;
 				}
 			} catch (Exception ex) when (IsMailError (ex)) {
-				await MessageBox.ShowAsync (this, $"Imported {count} before stopping: {ex.Message}", "Doodle Mail");
+				await MessageBox.ShowAsync (this, string.Format (Localization.Shell.ImportedBeforeStopping, count, ex.Message), "Doodle Mail");
 			} finally {
 				try {
 					OnRefreshFolder (this, e);

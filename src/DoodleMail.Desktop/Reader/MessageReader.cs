@@ -125,6 +125,15 @@ namespace DoodleMail.Desktop {
 	internal sealed record MessageContent (MessageHeaders Headers, string Html, EmbeddedPictures Pictures, IReadOnlyList<ReaderAttachment> Attachments)
 	{
 		/// <summary>
+		/// Gets the body without the reader's fallback notice.
+		/// </summary>
+		/// <remarks>
+		/// Authored HTML is not sanitized here, because the reader does not need it. <see cref="ScoutMail.BodyText"/> does it on request.
+		/// </remarks>
+		/// <value>The same text as the displayed body, empty for missing or encrypted bodies, even after unlocking.</value>
+		internal ReadOnlyMemory<char> BodyMarkup { get; private init; }
+
+		/// <summary>
 		/// Gets whether the displayed MIME body is plain text and can use the reader's colors.
 		/// </summary>
 		/// <value>True for a rendered plain-text part or inspected inline OpenPGP text.</value>
@@ -197,7 +206,7 @@ namespace DoodleMail.Desktop {
 
 			progress?.Update ("Preparing message");
 
-			var content = Prepare (message, IncomingAutocrypt.Keys, cancellationToken);
+			var content = Prepare (message, IncomingAutocrypt.Keys, cancellationToken, retainBodyMarkup: true);
 
 			if (delivery is { } incoming) {
 				using var phase = ActionTiming.Measure ("reader.autocrypt");
@@ -218,7 +227,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="message">The original encrypted message, available for exclusive use during preparation.</param>
 		/// <param name="context">Offline context providing the personal key and its passphrase.</param>
 		/// <param name="keys">Local keys used when checking signatures in the decrypted content.</param>
-		/// <param name="token">Cancels decryption, rendering or attachment snapshot creation.</param>
+		/// <param name="cancellationToken">Cancels decryption, rendering or attachment snapshot creation.</param>
 		/// <returns>The unlocked content and a serialized decrypted message, or null for the snapshot when none is needed.</returns>
 		/// <exception cref="FormatException">
 		/// The message does not contain a valid OpenPGP envelope.
@@ -235,19 +244,19 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Decryption or preparation was canceled.
 		/// </exception>
-		internal static (MessageContent Content, byte[]? AttachmentMessage) Unlock (MimeMessage message, OfflineOpenPgpContext context, OpenPgpKeyStore keys, CancellationToken token)
+		internal static (MessageContent Content, byte[]? AttachmentMessage) Unlock (MimeMessage message, OfflineOpenPgpContext context, OpenPgpKeyStore keys, CancellationToken cancellationToken)
 		{
 			if (message.Body is not MultipartEncrypted { Count: 2 } encrypted) {
-				using var inline = InlineOpenPgp.Find (message, token);
+				using var inline = InlineOpenPgp.Find (message, cancellationToken);
 
 				if (inline?.IsEncrypted != true)
 					throw new FormatException ("Invalid OpenPGP envelope.");
 
-				var text = inline.Decrypt (context, token);
-				return (Prepare (message, keys, token, unlocked: text), null);
+				var text = inline.Decrypt (context, cancellationToken);
+				return (Prepare (message, keys, cancellationToken, unlocked: text), null);
 			}
 
-			using var clear = encrypted.Decrypt (context, out var signatures, token);
+			using var clear = encrypted.Decrypt (context, out var signatures, cancellationToken);
 
 			if (clear is MultipartEncrypted)
 				throw new NotSupportedException ("Nested encrypted messages are not supported.");
@@ -255,7 +264,7 @@ namespace DoodleMail.Desktop {
 			try {
 				message.Body = clear;
 
-				var content = Prepare (message, keys, token, signatures is { Count: > 0 });
+				var content = Prepare (message, keys, cancellationToken, hasEmbeddedSignature: signatures is { Count: > 0 });
 
 				if (content.IsLocked)
 					throw new NotSupportedException ("Nested encrypted messages are not supported.");
@@ -265,7 +274,7 @@ namespace DoodleMail.Desktop {
 
 				using var bytes = new MemoryStream ();
 
-				message.WriteTo (bytes, token);
+				message.WriteTo (bytes, cancellationToken);
 
 				return (content, bytes.ToArray ());
 			} finally {
@@ -274,7 +283,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		static MessageContent Prepare (MimeMessage message, OpenPgpKeyStore keys, CancellationToken cancellationToken,
-			bool hasEmbeddedSignature = false, InlinePgpText? unlocked = null)
+			bool retainBodyMarkup = false, bool hasEmbeddedSignature = false, InlinePgpText? unlocked = null)
 		{
 			var headers = new MessageHeaders (message.Subject ?? "(no subject)", new HeaderAddresses (message.From, message.To, message.Cc),
 				message.Date == DateTimeOffset.MinValue ? null : message.Date) {
@@ -315,6 +324,7 @@ namespace DoodleMail.Desktop {
 				attachments = ReaderAttachment.List (message, cancellationToken);
 
 			return new MessageContent (headers, html ?? "(No displayable message body.)", preview.Pictures, attachments) {
+				BodyMarkup = retainBodyMarkup ? html.AsMemory () : default,
 				Receipt = ReadReceiptRequest.FromMessage (message),
 				Signatures = signatures,
 				InlineEncryption = unlocked != null,

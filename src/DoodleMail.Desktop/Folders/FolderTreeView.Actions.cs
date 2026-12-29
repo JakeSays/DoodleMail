@@ -91,7 +91,7 @@ namespace DoodleMail.Desktop {
 			count.Bind (TextBlock.FontSizeProperty, count.GetResourceObservable ("ListSecondarySize"));
 			count.Bind (TextBlock.ForegroundProperty, count.GetResourceObservable (SystemTheme.HighContrast ? "TextFillColorPrimaryBrush" : "UnreadForeground"));
 			button.Classes.Add ("FolderActions");
-			ToolTip.SetTip (button, "Folder actions");
+			ToolTip.SetTip (button, Localization.Folders.FolderActions);
 			actions.Children.Add (count);
 			actions.Children.Add (button);
 
@@ -378,7 +378,7 @@ namespace DoodleMail.Desktop {
 		void OpenMenu (TreeViewItem row, Button button)
 		{
 			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft, FontWeight = FontWeight.Normal };
-			var counts = new MenuItem { Header = "Loading counts…", IsEnabled = false };
+			var counts = new MenuItem { Header = Localization.Folders.LoadingCounts, IsEnabled = false };
 			var target = (Location) row.Tag!;
 			bool favorite = aliases.ContainsKey (target);
 			var node = nodes[target];
@@ -422,10 +422,10 @@ namespace DoodleMail.Desktop {
 			var request = FolderCountsRequested;
 
 			try {
-				header.Header = request == null ? "Counts unavailable" : await request (target);
+				header.Header = request == null ? Localization.Folders.CountsUnavailable : await request (target);
 			} catch (Exception ex) {
 				Trace.TraceWarning ("Folder counts unavailable ({0}).", ex.GetType ().Name);
-				header.Header = "Counts unavailable";
+				header.Header = Localization.Folders.CountsUnavailable;
 			}
 		}
 
@@ -577,7 +577,7 @@ namespace DoodleMail.Desktop {
 				return true;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
 				// The caller rolls back synchronously; the error is reported without waiting for it to be dismissed.
-				_ = MessageBox.ShowAsync (TopLevel.GetTopLevel (this) as Window, ex.Message, "Cannot save folder preferences",
+				_ = MessageBox.ShowAsync (TopLevel.GetTopLevel (this) as Window, ex.Message, Localization.Folders.CannotSaveFolderPreferences,
 					MessageBoxButton.OK, MessageBoxImage.Error);
 				return false;
 			}

@@ -64,7 +64,7 @@ namespace DoodleMail.Desktop {
 				column.Children[0].Height = count == 0 ? 0 : Math.Max (3, Math.Round (64.0 * count / peak));
 				((TextBlock) column.Children[1]).Text = (bars.Length - 1 - i) % stride == 0 ? label : null;
 				column.Classes.Set ("populated", count > 0);
-				ToolTip.SetTip (column, $"{choice.Label} \u00b7 {count:N0} {(count == 1 ? "message" : "messages")}");
+				ToolTip.SetTip (column, Plural.Format (nameof (Localization.Counts.DateMessagesOther), count, choice.Label));
 			}
 		}
 

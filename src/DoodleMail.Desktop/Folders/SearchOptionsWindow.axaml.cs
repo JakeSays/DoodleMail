@@ -19,6 +19,8 @@ namespace DoodleMail.Desktop {
 		readonly IReadOnlyList<SavedSearch> searches;
 		readonly SearchSyntax syntax;
 		readonly bool remoteFolder;
+		Func<Storage.RuleCondition, Task>? createRule;
+		FolderFilter filter;
 		RuleGroup? rules;
 		(string Original, string Remaining, string Rules)? imported;
 
@@ -71,7 +73,7 @@ namespace DoodleMail.Desktop {
 			ScopePicker.SelectionChanged += OnScopeChanged;
 			IncludeJunkAndTrash.IsCheckedChanged += OnScopeChanged;
 
-			QueryLabel.Content = $"{syntax} query";
+			QueryLabel.Content = string.Format (Localization.Folders.Query, syntax);
 			BaseQuery.Text = text;
 			SenderText.Text = seed?.From ?? string.Empty;
 			ListIdText.Text = seed?.ListId ?? string.Empty;
@@ -106,7 +108,7 @@ namespace DoodleMail.Desktop {
 			UpdatePreview ();
 
 			if (seed is { From.Length: 0, ListId.Length: 0 } && text.Length == 0)
-				ErrorText.Text = "No mailing list ID or sender address was found. Enter your own search criteria.";
+				ErrorText.Text = Localization.Folders.NoMailingListIDOrSenderAddressWas;
 
 			Opened += (_, _) => (seed is { ListId.Length: > 0 } ? ListIdText : seed != null && text.Length != 0 ? BaseQuery : SenderText).Focus ();
 		}
@@ -127,6 +129,16 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal event Action<string, SearchArea>? SaveRequested;
 
+		/// <summary>
+		/// Offers rule creation for local scopes without submitting the search or closing this window.
+		/// </summary>
+		internal void EnableRuleCreation (FolderFilter filter, Func<Storage.RuleCondition, Task> createRule)
+		{
+			this.filter = filter;
+			this.createRule = createRule;
+			CreateRuleButton.IsVisible = !AllowsRemote;
+		}
+
 		bool AllowsRemote {
 			get { return Area.CanSearchRemote (remoteFolder); }
 		}
@@ -141,6 +153,7 @@ namespace DoodleMail.Desktop {
 			ValuePopup.Dismiss ();
 			Area = new SearchArea (scope, IncludeJunkAndTrash.IsChecked == true);
 			IncludeJunkAndTrash.IsEnabled = scope != SearchScope.CurrentFolder;
+			CreateRuleButton.IsVisible = createRule != null && !AllowsRemote;
 
 			if (AllowsRemote != previous)
 				rules?.UpdateScope ();
@@ -169,7 +182,7 @@ namespace DoodleMail.Desktop {
 
 		async void OnInvalidDate (object? sender, CalendarDatePickerDateValidationErrorEventArgs e)
 		{
-			await MessageBox.ShowAsync (this, "Enter a valid received date or choose one from the calendar.", Title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Warning);
+			await MessageBox.ShowAsync (this, Localization.Folders.EnterAValidReceivedDateOrChooseOne, Title ?? string.Empty, MessageBoxButton.OK, MessageBoxImage.Warning);
 		}
 
 		void OnCancel (object? sender, RoutedEventArgs e)
@@ -196,7 +209,7 @@ namespace DoodleMail.Desktop {
 
 			AdvancedOptions.IsVisible = !AdvancedOptions.IsVisible;
 			BasicOptions.IsVisible = !AdvancedOptions.IsVisible;
-			SwitchOptions.Content = AdvancedOptions.IsVisible ? "Basic options" : "Advanced options";
+			SwitchOptions.Content = AdvancedOptions.IsVisible ? Localization.Folders.BasicOptions : Localization.Folders.AdvancedOptions;
 			UpdatePreview ();
 		}
 
@@ -252,8 +265,8 @@ namespace DoodleMail.Desktop {
 			string? expression = null;
 			string? missingField = null;
 
-			OptionsHint.Text = AdvancedOptions.IsVisible ? "Only the current query and advanced rules apply." :
-				"Only the current query and basic filters apply.";
+			OptionsHint.Text = AdvancedOptions.IsVisible ? Localization.Folders.OnlyTheCurrentQueryAndAdvancedRulesApply :
+				Localization.Folders.OnlyTheCurrentQueryAndBasicFiltersApply;
 
 			try {
 				if (!Preview.IsReadOnly)
@@ -265,8 +278,8 @@ namespace DoodleMail.Desktop {
 
 				var query = FolderQuery.Parse (expression.Trim (), MailSortField.Date, false, FolderFilter.All, syntax, AllowsRemote, searches);
 
-				ErrorText.Text = missingField != null ? $"Enter a value for {missingField} or remove the condition." :
-					query.Unsupported != null ? "This search requires an online Gmail folder." :
+				ErrorText.Text = missingField != null ? string.Format (Localization.Folders.EnterAValueForOrRemoveTheCondition, missingField) :
+					query.Unsupported != null ? Localization.Folders.ThisSearchRequiresAnOnlineGmailFolder :
 					query.Plan?.RequiresFuzzy == true ? "This search requires an IMAP server with SEARCH=FUZZY." : string.Empty;
 				SearchButton.IsEnabled = missingField == null;
 			} catch (FormatException ex) {
@@ -287,6 +300,22 @@ namespace DoodleMail.Desktop {
 
 			if (SaveSearchButton.IsEnabled && Preview.Text is { } text)
 				SaveRequested?.Invoke (text.Trim (), Area);
+		}
+
+		async void OnCreateRule (object? sender, RoutedEventArgs e)
+		{
+			UpdatePreview ();
+
+			if (createRule == null || AllowsRemote || !SaveSearchButton.IsEnabled || Preview.Text is not { } text)
+				return;
+
+			try {
+				var condition = RuleSearch.Convert (text.Trim (), syntax, filter);
+
+				await createRule (condition);
+			} catch (FormatException ex) {
+				ErrorText.Text = ex.Message;
+			}
 		}
 
 		void OnSearch (object? sender, RoutedEventArgs e)

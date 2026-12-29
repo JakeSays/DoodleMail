@@ -101,6 +101,14 @@ namespace DoodleMail.Storage {
 		public bool ServerSavesSent { get; init; } = Provider is MailHost.Gmail or MailHost.Microsoft365;
 
 		/// <summary>
+		/// Gets whether scheduled checks download new POP3 mail, leaving originals on the server.
+		/// </summary>
+		/// <remarks>
+		/// Turning this off does not disable on-demand retrieval or clear existing UIDL receipts.
+		/// </remarks>
+		public bool AutoDownloadPop { get; init; } = Provider == MailHost.Pop3;
+
+		/// <summary>
 		/// Gets the selected server folder name for drafts, or null if unassigned.
 		/// </summary>
 		/// <remarks>

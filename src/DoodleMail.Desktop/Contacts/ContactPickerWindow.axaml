@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.ContactPickerWindow" x:ClassModifier="internal"
-        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:DoodleMail.Desktop"
-        Title="Add to existing contact" Width="520" Height="500" MinWidth="340" MinHeight="320"
+        Title="{x:Static loc:Contacts.AddToExistingContactLabel}" Width="520" Height="500" MinWidth="340" MinHeight="320"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Icon="/Assets/Icons/DoodleMail.ico"
         Background="{DynamicResource ApplicationBackgroundBrush}">
   <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
     <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap"/>
-    <TextBox Grid.Row="1" x:Name="Search" PlaceholderText="Search by name or email" AutomationProperties.Name="Search contacts"/>
-    <ListBox Grid.Row="2" x:Name="Contacts" AutomationProperties.Name="Contacts" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <TextBox Grid.Row="1" x:Name="Search" PlaceholderText="{x:Static loc:Contacts.SearchByNameOrEmail}" AutomationProperties.Name="{x:Static loc:Contacts.SearchContacts}"/>
+    <ListBox Grid.Row="2" x:Name="Contacts" AutomationProperties.Name="{x:Static loc:Contacts.ContactsLabel}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="local:ContactChoice">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,4">
@@ -25,11 +25,11 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
-    <TextBlock Grid.Row="2" x:Name="Status" Text="Loading contacts..." TextWrapping="Wrap" Margin="12"
+    <TextBlock Grid.Row="2" x:Name="Status" Text="{x:Static loc:Contacts.LoadingContacts}" TextWrapping="Wrap" Margin="12"
                HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="Cancel" Content="Cancel" IsCancel="True"/>
-      <Button x:Name="ContinueButton" Content="Continue" IsEnabled="False" IsDefault="True" Theme="{StaticResource AccentActionButton}"/>
+      <Button x:Name="Cancel" Content="{x:Static loc:Common.Cancel}" IsCancel="True"/>
+      <Button x:Name="ContinueButton" Content="{x:Static loc:Contacts.Continue}" IsEnabled="False" IsDefault="True" Theme="{StaticResource AccentActionButton}"/>
     </StackPanel>
   </Grid>
 </Window>

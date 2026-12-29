@@ -330,12 +330,12 @@ namespace DoodleMail.Desktop {
 			SortButton.ContextMenu = null;
 			UpdateSortLabel ();
 			UpdateLayoutMode ();
-			FolderTitle.Text = current?.Name ?? (ShowingLists ? "Your contact lists" : FavoritesOnly ? "Favorites" : "Your contacts");
-			NameHeader.Text = ShowingLists ? "List name" : "Name";
-			InfoHeader.Text = ShowingLists ? "Description" : "Contact Info";
-			Back.Content = ShowingLists ? "Back to contact lists" : "Back to contacts";
-			DetailHint.Text = ShowingLists ? "Select a list to see its members." : "Select a contact to see their details.";
-			Search.PlaceholderText = ShowingLists ? "Search contact lists" : "Search by name or email";
+			FolderTitle.Text = current?.Name ?? (ShowingLists ? Localization.Contacts.YourContactLists : FavoritesOnly ? Localization.Contacts.Favorites : Localization.Contacts.YourContacts);
+			NameHeader.Text = ShowingLists ? Localization.Contacts.ListName : Localization.Contacts.Name;
+			InfoHeader.Text = ShowingLists ? Localization.Contacts.Description : Localization.Contacts.ContactInfo;
+			Back.Content = ShowingLists ? Localization.Contacts.BackToContactLists : Localization.Contacts.BackToContacts;
+			DetailHint.Text = ShowingLists ? Localization.Contacts.SelectAListToSeeItsMembers : Localization.Contacts.SelectAContactToSeeTheirDetails;
+			Search.PlaceholderText = ShowingLists ? Localization.Contacts.SearchContactLists : Localization.Contacts.SearchByNameOrEmail;
 		}
 
 		/// <summary>
@@ -355,7 +355,7 @@ namespace DoodleMail.Desktop {
 			var lists = (listsDescending ? matches.OrderByDescending (group => group.Name, comparer) :
 				matches.OrderBy (group => group.Name, comparer)).ToArray ();
 
-			FolderTitle.Text = $"Your contact lists ({lists.Length})";
+			FolderTitle.Text = string.Format (Localization.Contacts.YourContactListsFormat, lists.Length);
 			ListOverview.ItemsSource = lists;
 			ListOverview.SelectedItem = lists.FirstOrDefault (list => list.Key == key);
 
@@ -539,7 +539,7 @@ namespace DoodleMail.Desktop {
 			CategoryChoices.ItemsSource = matches;
 			NewCategory.IsVisible = name.Length > 0 && !matches.Any (choice => choice.Group.Name.Equals (name, StringComparison.OrdinalIgnoreCase));
 			NoCategories.IsVisible = matches.Length == 0;
-			CreateCategoryLabel.Text = $"Create '{name}'";
+			CreateCategoryLabel.Text = string.Format (Localization.Contacts.CreateFormat, name);
 			CreateCategory.IsEnabled = !name.Any (char.IsControl);
 		}
 
@@ -640,10 +640,10 @@ namespace DoodleMail.Desktop {
 		{
 			var glyph = (Geometry?) this.FindResource (category ? "CategoryTag" : "PeopleWorkspaceGlyph");
 			var menu = new MenuItem {
-				Header = category ? "Add category" : "Add to list", IsEnabled = ToolbarCategories.IsEnabled,
+				Header = category ? Localization.Contacts.AddCategory : Localization.Contacts.AddToList, IsEnabled = ToolbarCategories.IsEnabled,
 				Icon = new PathIcon { Width = 16, Height = 16, Data = glyph }
 			};
-			var create = new MenuItem { Header = category ? "New category..." : "New contact list..." };
+			var create = new MenuItem { Header = category ? Localization.Contacts.NewCategory : Localization.Contacts.NewContactListLabel };
 			bool canRoute = category || selected.All (contact => contact.HasEmailAddress);
 			var assigned = new List<ContactGroup> ();
 
@@ -654,7 +654,7 @@ namespace DoodleMail.Desktop {
 			menu.Items.Add (create);
 
 			if (category && source?.Account?.Provider == MailHost.Microsoft365) {
-				var sync = new MenuItem { Header = "Sync Outlook categories..." };
+				var sync = new MenuItem { Header = Localization.Contacts.SyncOutlookCategories };
 
 				sync.Click += (_, _) => {
 					if (current ())
@@ -677,7 +677,7 @@ namespace DoodleMail.Desktop {
 					if (selected.Any (contact => ids.Contains (contact.Id)))
 						assigned.Add (group);
 				} else {
-					item.Header = (allAssigned ? "Remove from " : "Add to ") + group.Name;
+					item.Header = string.Format (allAssigned ? Localization.Contacts.RemoveFromGroup : Localization.Contacts.AddToGroup, group.Name);
 					item.IsEnabled = allAssigned || canRoute;
 				}
 
@@ -691,7 +691,7 @@ namespace DoodleMail.Desktop {
 
 			if (category) {
 				var clear = new MenuItem {
-					Header = assigned.Count == 1 ? "Clear category" : "Clear categories",
+					Header = assigned.Count == 1 ? Localization.Contacts.ClearCategory : Localization.Contacts.ClearCategories,
 					Icon = new PathIcon { Width = 16, Height = 16, Data = (Geometry?) Resources["SweepGlyph"] },
 					IsEnabled = assigned.Count > 0
 				};
@@ -816,8 +816,8 @@ namespace DoodleMail.Desktop {
 			var request = version;
 			var warning = group.IsCategory && source.Account?.Provider == MailHost.Microsoft365 ?
 				"This deletes the mailbox-wide Outlook category, also used by mail and calendar." : "Contacts will not be deleted.";
-			var answer = await MessageBox.ShowAsync (owner, $"Delete \"{group.Name}\" from {BookLabel (source)}?\n\n{warning}",
-				group.IsCategory ? "Delete category" : "Delete list", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+			var answer = await MessageBox.ShowAsync (owner, string.Format (Localization.Contacts.DeleteFrom, group.Name, BookLabel (source), warning),
+				group.IsCategory ? Localization.Contacts.DeleteCategory : Localization.Contacts.DeleteList, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
 			if (request == version && answer == MessageBoxResult.Yes)
 				await SaveGroupAsync (group, null, false);
@@ -865,7 +865,7 @@ namespace DoodleMail.Desktop {
 
 			IsEnabled = false;
 			owner.Closed += closed;
-			status.Text = "Saving changes...";
+			status.Text = Localization.Contacts.SavingChanges;
 
 			try {
 				foreach (var change in changes) {
@@ -901,7 +901,7 @@ namespace DoodleMail.Desktop {
 				var warning = remote ? "\n\nSome changes may already be saved. Refreshing from the provider before you retry." :
 					committed > 0 ? $"\n\nCleared {committed} of {changes.Count} categories." : string.Empty;
 
-				await MessageBox.ShowAsync (owner, ex.Message + warning, "Cannot save changes", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (owner, ex.Message + warning, Localization.Contacts.CannotSaveChanges, MessageBoxButton.OK, MessageBoxImage.Error);
 
 				if (request == version && owner.IsVisible)
 					LoadFolder (refresh: remote);

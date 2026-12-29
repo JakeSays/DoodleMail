@@ -98,8 +98,8 @@ namespace DoodleMail.Desktop {
 				UpdateFilingButtons ();
 				marking = request;
 				MarkPanel.IsVisible = true;
-				MarkProgress.Text = writeEarly ? "Saving follow-up flags locally..." : "Waiting to update follow-up flags...";
-				StopMark.Content = "Cancel";
+				MarkProgress.Text = writeEarly ? Localization.Shell.SavingFollowUpFlagsLocally : Localization.Shell.WaitingToUpdateFollowUpFlags;
+				StopMark.Content = Localization.Common.Cancel;
 				StopMark.IsEnabled = true;
 			}
 
@@ -174,7 +174,7 @@ namespace DoodleMail.Desktop {
 						saved += length;
 
 						if (marking == request)
-							MarkProgress.Text = $"{saved:N0} processed.";
+							MarkProgress.Text = string.Format (Localization.Shell.Processed, saved);
 					}
 
 					timing.Mark ("saved", returned: saved);
@@ -391,8 +391,8 @@ namespace DoodleMail.Desktop {
 				UpdateFilingButtons ();
 				marking = request;
 				MarkPanel.IsVisible = true;
-				MarkProgress.Text = $"Waiting to mark {total:N0} selected...";
-				StopMark.Content = "Cancel";
+				MarkProgress.Text = string.Format (Localization.Shell.WaitingToMarkSelected, total);
+				StopMark.Content = Localization.Common.Cancel;
 				StopMark.IsEnabled = true;
 			}
 
@@ -446,7 +446,7 @@ namespace DoodleMail.Desktop {
 						processed += length;
 
 						if (marking == request)
-							MarkProgress.Text = $"{processed:N0} of {total:N0} checked; {changed:N0} changed.";
+							MarkProgress.Text = string.Format (Localization.Shell.OfCheckedChanged, processed, total, changed);
 					}
 
 					outcome = "Done";
@@ -486,8 +486,8 @@ namespace DoodleMail.Desktop {
 				manualMarks.Add (request);
 				marking = request;
 				MarkPanel.IsVisible = StopMark.IsEnabled = true;
-				StopMark.Content = "Cancel";
-				MarkProgress.Text = $"Waiting to update {total:N0} messages...";
+				StopMark.Content = Localization.Common.Cancel;
+				MarkProgress.Text = string.Format (Localization.Shell.WaitingToUpdateMessages, total);
 				UpdateFilingButtons ();
 			}
 
@@ -557,7 +557,7 @@ namespace DoodleMail.Desktop {
 							saved += batch.Length;
 
 							if (marking == request)
-								MarkProgress.Text = $"{saved:N0} of {total:N0} saved.";
+								MarkProgress.Text = string.Format (Localization.Shell.OfSaved, saved, total);
 						}
 
 						if (local != null)
@@ -692,7 +692,7 @@ namespace DoodleMail.Desktop {
 						processed += length;
 
 						if (marking == request)
-							MarkProgress.Text = $"{saved:N0} saved locally; {processed:N0} of {total:N0} checked.";
+							MarkProgress.Text = string.Format (Localization.Shell.SavedLocallyOfChecked, saved, processed, total);
 					}
 				}
 
@@ -881,7 +881,7 @@ namespace DoodleMail.Desktop {
 				} catch (FolderNotFoundException) {
 					acknowledgedFolders.Remove (changed);
 				} catch (Exception ex) when (ex is ImapCommandException or Microsoft.Data.Sqlite.SqliteException) {
-					Status.Text = $"Could not refresh the unread count for {changed.Folder}: {ex.Message}";
+					Status.Text = string.Format (Localization.Shell.CouldNotRefreshTheUnreadCountFor, changed.Folder, ex.Message);
 				}
 			}
 		}
@@ -904,7 +904,7 @@ namespace DoodleMail.Desktop {
 
 			MarkProgress.Text = text;
 			StopMark.IsEnabled = true;
-			StopMark.Content = "Dismiss";
+			StopMark.Content = Localization.Shell.Dismiss;
 		}
 	}
 }

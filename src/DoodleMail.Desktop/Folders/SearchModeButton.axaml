@@ -1,14 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Button x:Class="DoodleMail.Desktop.SearchModeButton" x:ClassModifier="internal"
         xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Theme="{StaticResource EditorToolbarButton}" Padding="0" MinHeight="0" Height="24"
         VerticalAlignment="Center" AutomationProperties.HelpText="{Binding $self.(ToolTip.Tip)}">
   <Button.Flyout>
     <MenuFlyout Placement="BottomEdgeAlignedLeft">
-      <MenuItem x:Name="Automatic" Header="Auto (detect for me)" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
-      <MenuItem x:Name="Semantic" Header="Semantic: search by meaning" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
-      <MenuItem x:Name="Keyword" Header="Keyword: use search syntax" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
+      <MenuItem x:Name="Automatic" Header="{x:Static loc:Folders.AutoDetectForMe}" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
+      <MenuItem x:Name="Semantic" Header="{x:Static loc:Folders.SemanticSearchByMeaning}" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
+      <MenuItem x:Name="Keyword" Header="{x:Static loc:Folders.KeywordUseSearchSyntax}" ToggleType="Radio" GroupName="SearchMode" Click="OnSelectMode"/>
     </MenuFlyout>
   </Button.Flyout>
   <Button.Styles>

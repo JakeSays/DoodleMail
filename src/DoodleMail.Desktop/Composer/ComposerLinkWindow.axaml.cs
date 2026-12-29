@@ -102,7 +102,7 @@ namespace DoodleMail.Desktop {
 		void OnApply (object? sender, RoutedEventArgs e)
 		{
 			if (!Uri.TryCreate ((Address.Text ?? "").Trim (), UriKind.Absolute, out var uri) || !Allowed (uri)) {
-				Error.Text = "Enter an http, https, ftp, or mailto address.";
+				Error.Text = Localization.Composer.EnterAnHttpHttpsFtpOrMailtoAddress;
 				Address.Focus ();
 				return;
 			}

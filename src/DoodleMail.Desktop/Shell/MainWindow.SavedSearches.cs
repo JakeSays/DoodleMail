@@ -27,10 +27,10 @@ namespace DoodleMail.Desktop {
 		async void OnSavedSearches (object? sender, RoutedEventArgs e)
 		{
 			var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-			var save = new MenuItem { Header = "Save current search...", Icon = MenuIcon ("Save"),
-				IsEnabled = !searchMode.Semantic && !string.IsNullOrWhiteSpace (SearchBox.Text) };
-			var pins = new MenuItem { Header = "Pin to Smart Folders", Icon = MenuIcon ("PinGlyph") };
-			var remove = new MenuItem { Header = "Delete saved search", Icon = MenuIcon ("Delete") };
+			var save = new MenuItem { Header = Localization.Shell.SaveCurrentSearch, Icon = MenuIcon ("Save"),
+				IsEnabled = !searchMode.NaturalLanguage && !string.IsNullOrWhiteSpace (SearchBox.Text) };
+			var pins = new MenuItem { Header = Localization.Shell.PinToSmartFolders, Icon = MenuIcon ("PinGlyph") };
+			var remove = new MenuItem { Header = Localization.Shell.DeleteSavedSearch, Icon = MenuIcon ("Delete") };
 			SavedSearch[] searches;
 
 			CloseSearchSuggestions ();
@@ -38,7 +38,7 @@ namespace DoodleMail.Desktop {
 			try {
 				searches = ReadSavedSearches ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot read saved searches", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotReadSavedSearches, MessageBoxButton.OK, MessageBoxImage.Error);
 				return;
 			}
 
@@ -74,14 +74,14 @@ namespace DoodleMail.Desktop {
 		async void SaveSearch (Window owner, Location target, string text, SearchArea area, SearchSyntax syntax)
 		{
 			if (location != target || FolderTree.SelectedLocation != target || !FolderTree.ContainsLocation (target)) {
-				await MessageBox.ShowAsync (owner, "Select a folder before saving the search.", "Save search");
+				await MessageBox.ShowAsync (owner, Localization.Shell.SelectAFolderBeforeSavingTheSearch, Localization.Shell.SaveSearch);
 				return;
 			}
 
 			try {
 				FolderQuery.Parse (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax, area.CanSearchRemote (CanSearchImap), savedSearches);
 			} catch (FormatException ex) {
-				await MessageBox.ShowAsync (owner, ex.Message, "Cannot save search", MessageBoxButton.OK, MessageBoxImage.Warning);
+				await MessageBox.ShowAsync (owner, ex.Message, Localization.Shell.CannotSaveSearch, MessageBoxButton.OK, MessageBoxImage.Warning);
 				return;
 			}
 
@@ -104,8 +104,8 @@ namespace DoodleMail.Desktop {
 
 		async void DeleteSavedSearch (SavedSearch saved)
 		{
-			if (await MessageBox.ShowAsync (this, $"Delete the saved search \"{saved.Name}\"? No messages will be deleted.",
-				"Delete saved search", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+			if (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.DeleteTheSavedSearchNoMessagesWillBe, saved.Name),
+				Localization.Shell.DeleteSavedSearch, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 				return;
 
 			try {
@@ -113,7 +113,7 @@ namespace DoodleMail.Desktop {
 
 				ReloadSmartFolders ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot delete saved search", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotDeleteSavedSearch, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -136,7 +136,7 @@ namespace DoodleMail.Desktop {
 				UpdateEmptyButton ();
 				ScheduleSmartFolderCounts ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				Status.Text = $"Cannot load smart folders: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotLoadSmartFolders, ex.Message);
 			}
 		}
 
@@ -146,7 +146,7 @@ namespace DoodleMail.Desktop {
 				Preferences.User.SetSmartFolder (saved, shortcut.HasValue, shortcut ?? 0);
 				ReloadSmartFolders (reveal: !saved.Pinned);
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot change smart folder", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotChangeSmartFolder, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -172,19 +172,22 @@ namespace DoodleMail.Desktop {
 				if (FolderTree.SelectedSmartFolder == saved)
 					LeaveSmartFolder ();
 
-				await MessageBox.ShowAsync (this, "The original folder or account is unavailable.", "Cannot open saved search");
+				await MessageBox.ShowAsync (this, Localization.Shell.TheOriginalFolderOrAccountIsUnavailable, Localization.Shell.CannotOpenSavedSearch);
 				return;
 			}
 
 			try {
 				bool remote = target.Kind == Destination.UnifiedInbox || target.Account is { Provider: not MailHost.Pop3 };
 
-				FolderQuery.Parse (saved.Text, saved.Field, saved.Descending, saved.Filter, saved.Syntax, saved.Area.CanSearchRemote (remote), savedSearches);
+				var query = FolderQuery.Parse (saved.Text, saved.Field, saved.Descending, saved.Filter, saved.Syntax, saved.Area.CanSearchRemote (remote), savedSearches);
+
+				if (query.Natural != null && !SemanticModel.SearchEnabled)
+					throw new FormatException (Localization.Shell.EnableSemanticSearchInSettingsMailSearch);
 			} catch (FormatException ex) {
 				if (FolderTree.SelectedSmartFolder == saved)
 					LeaveSmartFolder ();
 
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot open saved search", MessageBoxButton.OK, MessageBoxImage.Warning);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotOpenSavedSearch, MessageBoxButton.OK, MessageBoxImage.Warning);
 				return;
 			}
 

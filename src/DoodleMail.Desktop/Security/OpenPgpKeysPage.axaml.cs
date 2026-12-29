@@ -59,7 +59,7 @@ namespace DoodleMail.Desktop {
 			try {
 				RefreshKeys ();
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot read public keys: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotReadPublicKeys, ex.Message);
 			}
 		}
 
@@ -90,10 +90,10 @@ namespace DoodleMail.Desktop {
 					return;
 
 				IsEnabled = false;
-				Status.Text = "Uploading the public certificate to keys.openpgp.org...";
+				Status.Text = Localization.Security.UploadingThePublicCertificateToKeysOpenpgpOrg;
 				Status.Text = await KeyserverLookup.PublishAsync (ring, dialog.SelectedAddresses);
 			} catch (Exception ex) when (IsKeyError (ex) || ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) {
-				Status.Text = "Publication: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.Publication, ex.Message);
 			} finally {
 				IsEnabled = true;
 			}
@@ -112,9 +112,9 @@ namespace DoodleMail.Desktop {
 				var fingerprints = await Task.Run (() => store.Import (certificate));
 
 				RefreshKeys (fingerprints.Single ());
-				Status.Text = "Imported the selected public key. Local verification decisions are unchanged.";
+				Status.Text = Localization.Security.ImportedTheSelectedPublicKeyLocalVerificationDecisions;
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot import the selected key: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotImportTheSelectedKey, ex.Message);
 			} finally {
 				IsEnabled = true;
 			}
@@ -142,7 +142,7 @@ namespace DoodleMail.Desktop {
 				var accounts = book.List ();
 
 				if (accounts.Count == 0) {
-					Status.Text = "Add a mail account before selecting a personal key.";
+					Status.Text = Localization.Security.AddAMailAccountBeforeSelectingAPersonal;
 					return;
 				}
 
@@ -153,10 +153,10 @@ namespace DoodleMail.Desktop {
 
 				RefreshKeys (dialog.Fingerprint);
 
-				Status.Text = action == PersonalKeyAction.Generate ? "Personal key created and selected. Back up the secret key and keep its passphrase safe."
+				Status.Text = action == PersonalKeyAction.Generate ? Localization.Security.PersonalKeyCreatedAndSelectedBackUpThe
 					: "Preferred personal key saved for the selected account.";
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot manage the personal key: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotManageThePersonalKey, ex.Message);
 			}
 		}
 
@@ -170,7 +170,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				using var file = await owner.StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
-					Title = "Back up passphrase-protected secret key", SuggestedFileName = row.Fingerprint + "-secret.asc",
+					Title = Localization.Security.BackUpPassphraseProtectedSecretKey, SuggestedFileName = row.Fingerprint + "-secret.asc",
 					DefaultExtension = "asc", ShowOverwritePrompt = true,
 					FileTypeChoices = [new FilePickerFileType ("Armored secret key backup") { Patterns = ["*.asc"] }]
 				});
@@ -204,9 +204,9 @@ namespace DoodleMail.Desktop {
 					CryptographicOperations.ZeroMemory (data);
 				}
 
-				Status.Text = "Secret-key backup saved. Store it safely; restoring it requires the key's passphrase.";
+				Status.Text = Localization.Security.SecretKeyBackupSavedStoreItSafelyRestoring;
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot back up the secret key: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotBackUpTheSecretKey, ex.Message);
 			}
 		}
 
@@ -216,8 +216,8 @@ namespace DoodleMail.Desktop {
 
 			try {
 				var files = await owner.StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-					Title = "Import OpenPGP keys", AllowMultiple = false,
-					FileTypeFilter = [new FilePickerFileType ("OpenPGP keys") { Patterns = ["*.asc", "*.pgp", "*.gpg"] }, FilePickerFileTypes.All]
+					Title = Localization.Security.ImportOpenPGPKeys, AllowMultiple = false,
+					FileTypeFilter = [new FilePickerFileType (Localization.Security.OpenPGPKeys) { Patterns = ["*.asc", "*.pgp", "*.gpg"] }, FilePickerFileTypes.All]
 				});
 				using var source = files.FirstOrDefault ();
 
@@ -248,9 +248,9 @@ namespace DoodleMail.Desktop {
 
 				RefreshKeys (fingerprints[0]);
 
-				Status.Text = $"Imported or updated {fingerprints.Length} public certificate(s).";
+				Status.Text = string.Format (Localization.Security.ImportedOrUpdatedPublicCertificateS, fingerprints.Length);
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot import keys: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotImportKeys, ex.Message);
 			} finally {
 				if (data != null)
 					CryptographicOperations.ZeroMemory (data);
@@ -268,7 +268,7 @@ namespace DoodleMail.Desktop {
 				var armor = new FilePickerFileType ("Armored public key") { Patterns = ["*.asc"] };
 				var binary = new FilePickerFileType ("Binary public key") { Patterns = ["*.pgp"] };
 				var result = await owner.StorageProvider.SaveFilePickerWithResultAsync (new FilePickerSaveOptions {
-					Title = "Export public certificate", SuggestedFileName = row.Fingerprint, DefaultExtension = "asc",
+					Title = Localization.Security.ExportPublicCertificate, SuggestedFileName = row.Fingerprint, DefaultExtension = "asc",
 					FileTypeChoices = [armor, binary], ShowOverwritePrompt = true
 				});
 				using var file = result.File;
@@ -281,9 +281,9 @@ namespace DoodleMail.Desktop {
 					!string.Equals (Path.GetExtension (path), ".pgp", StringComparison.OrdinalIgnoreCase);
 
 				File.WriteAllBytes (path, store.Export (row.Fingerprint, armored));
-				Status.Text = "Exported the public certificate without local verification decisions.";
+				Status.Text = Localization.Security.ExportedThePublicCertificateWithoutLocalVerificationDecisions;
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot export the public key: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotExportThePublicKey, ex.Message);
 			}
 		}
 
@@ -293,9 +293,9 @@ namespace DoodleMail.Desktop {
 				var clipboard = owner.Clipboard ?? throw new NotSupportedException ("The clipboard is unavailable.");
 
 				await clipboard.SetTextAsync (Fingerprint.Text);
-				Status.Text = "Copied the full primary fingerprint.";
+				Status.Text = Localization.Security.CopiedTheFullPrimaryFingerprint;
 			} catch (Exception ex) when (ex is ExternalException || IsKeyError (ex)) {
-				Status.Text = "Cannot copy the fingerprint: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotCopyTheFingerprint, ex.Message);
 			}
 		}
 
@@ -327,9 +327,9 @@ namespace DoodleMail.Desktop {
 			try {
 				store.SetVerification (row, decision);
 				RefreshKeys (row.Fingerprint, row.Mailbox);
-				Status.Text = "Updated the local verification decision.";
+				Status.Text = Localization.Security.UpdatedTheLocalVerificationDecision;
 			} catch (Exception ex) when (IsKeyError (ex)) {
-				Status.Text = "Cannot update the verification decision: " + ex.Message;
+				Status.Text = string.Format (Localization.Security.CannotUpdateTheVerificationDecision, ex.Message);
 			}
 		}
 	}

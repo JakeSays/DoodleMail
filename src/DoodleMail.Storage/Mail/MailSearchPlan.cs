@@ -828,6 +828,25 @@ namespace DoodleMail.Storage {
 		}
 
 		/// <summary>
+		/// Detects a semantic: field while editing, ignoring quoted text and other fields' values.
+		/// </summary>
+		/// <remarks>
+		/// An unfinished value still selects structured search. Parse the full expression before use.
+		/// </remarks>
+		/// <exception cref="FormatException">
+		/// The input exceeds the parser limits or contains an invalid value before the field.
+		/// </exception>
+		public static bool HasSemanticOperator (string text, SearchSyntax syntax)
+		{
+			ArgumentNullException.ThrowIfNull (text);
+
+			if (!text.Contains ("semantic:", StringComparison.OrdinalIgnoreCase))
+				return false;
+
+			return CreateParser (text, syntax, DateTime.Today).Tokenize (semanticOnly: true);
+		}
+
+		/// <summary>
 		/// Parses an expression with named searches available as query: operands.
 		/// </summary>
 		/// <remarks>
@@ -843,16 +862,45 @@ namespace DoodleMail.Storage {
 		/// </exception>
 		public static MailSearchPlan ParseWithSavedSearches (string text, SearchSyntax syntax, IReadOnlyList<ISavedSearch> searches)
 		{
+			var (plan, topic) = ParseWithRanking (text, syntax, searches);
+
+			if (topic != null)
+				throw new FormatException ("The semantic: operator requires a search that ranks cached mail.");
+
+			return plan;
+		}
+
+		/// <summary>
+		/// Parses mail filters and an optional semantic: topic for local ranking.
+		/// </summary>
+		/// <remarks>
+		/// Apply the predicates first, then rank the matching cached messages by the returned topic.
+		/// Only one top-level topic is allowed. It cannot be negated, used as an alternative or
+		/// expanded from a query: reference. Never submit a ranked expression to a server.
+		/// </remarks>
+		/// <param name="text">The complete search expression.</param>
+		/// <param name="syntax">The dialect of the outer expression.</param>
+		/// <param name="searches">Saved predicates available to query: references.</param>
+		/// <returns>The candidate predicates and the unquoted topic, or null for an ordinary search.</returns>
+		/// <exception cref="FormatException">
+		/// The expression is invalid or the topic cannot be applied to the entire set of matches.
+		/// </exception>
+		public static (MailSearchPlan Plan, string? Topic) ParseWithRanking (string text, SearchSyntax syntax, IReadOnlyList<ISavedSearch> searches)
+		{
 			ArgumentNullException.ThrowIfNull (searches);
 
 			var now = DateTimeOffset.UtcNow;
-			var plan = CreateParser (text, syntax, now.LocalDateTime.Date, searches.Count == 0 ? null : new References (searches)).Parse ();
+			var parser = CreateParser (text, syntax, now.LocalDateTime.Date, searches.Count == 0 ? null : new References (searches));
+			var plan = parser.Parse ();
+
+			if (parser.Topic != null && (plan.RequiresGmail || plan.RequiresFuzzy || plan.ThreadQueries.Count != 0))
+				throw new FormatException ("The semantic: operator cannot be combined with server-only or thread filters.");
 
 			plan.ReferenceTime = now;
 			foreach (var group in plan.ThreadQueries)
 				group.Operand.ReferenceTime = now;
 
-			return plan;
+			return (plan, parser.Topic);
 		}
 
 		/// <summary>
@@ -1161,6 +1209,11 @@ namespace DoodleMail.Storage {
 				get { return tokens[index]; }
 			}
 
+			/// <summary>
+			/// Gets the topic to rank after applying all predicates, or null for ordinary searches.
+			/// </summary>
+			internal string? Topic { get; private set; }
+
 			static bool Delimiter (char c)
 			{
 				return char.IsWhiteSpace (c) || c is '(' or ')' or '{' or '}' or '"';
@@ -1264,7 +1317,9 @@ namespace DoodleMail.Storage {
 			/// Tokenizes this expression once and reports whether it contains anything other
 			/// than ordinary words. Uppercase Boolean keywords in field values remain literal.
 			/// </summary>
-			internal bool Tokenize ()
+			/// <param name="semanticOnly">Stop at the first semantic: field and report only its presence,
+			/// so an unfinished quoted topic does not switch the editor back to keyword mode.</param>
+			internal bool Tokenize (bool semanticOnly = false)
 			{
 				int offset = 0, depth = 0, regexDepth = 0;
 
@@ -1310,6 +1365,9 @@ namespace DoodleMail.Storage {
 					if (IsField (word, colon)) {
 						var key = word[..colon].ToString ().ToLowerInvariant ();
 
+						if (semanticOnly && key == "semantic")
+							return true;
+
 						if (colon == word.Length - 1 && (offset == text.Length || char.IsWhiteSpace (text[offset])) && MailSearchOperator.Find (key) == null) {
 							gmailExtension = true;
 							tokens.Add (new Token (Kind.Word, word.ToString (), start));
@@ -1348,7 +1406,7 @@ namespace DoodleMail.Storage {
 				}
 
 				tokens.Add (new Token (Kind.End, string.Empty, text.Length));
-				return tokens.Any (t => t.Kind != Kind.End && (t.Kind != Kind.Word || WildcardSearchQuery.IsWordPattern (t.Value)));
+				return !semanticOnly && tokens.Any (t => t.Kind != Kind.End && (t.Kind != Kind.Word || WildcardSearchQuery.IsWordPattern (t.Value)));
 			}
 
 			/// <summary>
@@ -1432,6 +1490,7 @@ namespace DoodleMail.Storage {
 			{
 				int start = Current.Start;
 				var result = ParseAnd (depth, scope);
+				bool alternatives = Current.Kind == Kind.Or;
 				List<MailSearchExpression>? operands = null;
 
 				while (Current.Kind == Kind.Or) {
@@ -1441,6 +1500,9 @@ namespace DoodleMail.Storage {
 					index++;
 					result = Combine (result, ParseAnd (depth, scope), false);
 				}
+
+				if (depth == 0 && alternatives && Topic != null)
+					throw new FormatException ("Group the OR filters in parentheses and put semantic: outside the group.");
 
 				FinishGroup (start, operands, true);
 				return result;
@@ -1609,6 +1671,21 @@ namespace DoodleMail.Storage {
 
 					if (Current.Kind is not (Kind.Word or Kind.Quoted))
 						throw new FormatException ($"Expected a value for {token.Value}:.");
+
+					if (field?.ValueKind == SearchValueKind.Semantic) {
+						if (depth != 0 || Topic != null)
+							throw new FormatException ("Use semantic: once, outside groups, negation and saved search references.");
+
+						Topic = tokens[index++].Value.Trim ();
+						if (Topic.Length == 0)
+							throw new FormatException ("Enter a topic for semantic:.");
+
+						gmailExtension = true;
+						if (capture)
+							expression = new MailSearchExpression (Source (token.Start), field, Topic, false, false, []);
+
+						return Both (SearchQuery.All);
+					}
 
 					if (field?.ValueKind == SearchValueKind.SavedSearch) {
 						var name = tokens[index++].Value;

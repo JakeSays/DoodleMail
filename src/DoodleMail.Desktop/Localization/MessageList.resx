@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AZ" xml:space="preserve">
+    <value>A-Z</value>
+  </data>
+  <data name="AddToFavorites" xml:space="preserve">
+    <value>Add {0} to Favorites</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="ApplyFilterEnter" xml:space="preserve">
+    <value>Apply filter (Enter)</value>
+  </data>
+  <data name="ApplySearchFilter" xml:space="preserve">
+    <value>Apply search filter</value>
+  </data>
+  <data name="By" xml:space="preserve">
+    <value>By {0}</value>
+  </data>
+  <data name="ClearFlag" xml:space="preserve">
+    <value>Clear flag</value>
+  </data>
+  <data name="ClearSelectAllToChangeIndividualMessages" xml:space="preserve">
+    <value>Clear Select all to change individual messages</value>
+  </data>
+  <data name="Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="DeliveryOnHold" xml:space="preserve">
+    <value>Delivery on hold</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="DismissSearchModeSuggestion" xml:space="preserve">
+    <value>Dismiss search mode suggestion</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="FilterMessages" xml:space="preserve">
+    <value>Filter messages: {0}</value>
+  </data>
+  <data name="FirstAddedOnTop" xml:space="preserve">
+    <value>First added on top</value>
+  </data>
+  <data name="FlagForFollowUp" xml:space="preserve">
+    <value>Flag for follow-up</value>
+  </data>
+  <data name="Flagged" xml:space="preserve">
+    <value>Flagged</value>
+  </data>
+  <data name="FlaggedForFollowUp" xml:space="preserve">
+    <value>Flagged for follow-up</value>
+  </data>
+  <data name="From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Go" xml:space="preserve">
+    <value>Go</value>
+  </data>
+  <data name="HighestOnTop" xml:space="preserve">
+    <value>Highest on top</value>
+  </data>
+  <data name="Importance" xml:space="preserve">
+    <value>Importance</value>
+  </data>
+  <data name="IncompleteFoldersAndAccounts" xml:space="preserve">
+    <value>Incomplete folders and accounts</value>
+  </data>
+  <data name="Index" xml:space="preserve">
+    <value>Index</value>
+  </data>
+  <data name="JumpDate" xml:space="preserve">
+    <value>Jump date</value>
+  </data>
+  <data name="JumpTo" xml:space="preserve">
+    <value>Jump to</value>
+  </data>
+  <data name="JumpToDate" xml:space="preserve">
+    <value>Jump to date</value>
+  </data>
+  <data name="JumpToTheNewestMessage" xml:space="preserve">
+    <value>Jump to the newest message</value>
+  </data>
+  <data name="LargestOnTop" xml:space="preserve">
+    <value>Largest on top</value>
+  </data>
+  <data name="LastAddedOnTop" xml:space="preserve">
+    <value>Last added on top</value>
+  </data>
+  <data name="LowestOnTop" xml:space="preserve">
+    <value>Lowest on top</value>
+  </data>
+  <data name="Messages" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="NewestOnTop" xml:space="preserve">
+    <value>Newest on top</value>
+  </data>
+  <data name="OldestOnTop" xml:space="preserve">
+    <value>Oldest on top</value>
+  </data>
+  <data name="Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="Refine" xml:space="preserve">
+    <value>Refine</value>
+  </data>
+  <data name="RefineYourSearch" xml:space="preserve">
+    <value>Refine your search...</value>
+  </data>
+  <data name="RefineYourSearchLabel" xml:space="preserve">
+    <value>Refine your search</value>
+  </data>
+  <data name="RemoveFromFavorites" xml:space="preserve">
+    <value>Remove {0} from Favorites</value>
+  </data>
+  <data name="Replied" xml:space="preserve">
+    <value>Replied</value>
+  </data>
+  <data name="ResetColumnWidths" xml:space="preserve">
+    <value>Reset column widths</value>
+  </data>
+  <data name="ScrollToAReceivedDateWithoutChangingSelection" xml:space="preserve">
+    <value>Scroll to a received date without changing selection.</value>
+  </data>
+  <data name="SelectAllMessagesInThisList" xml:space="preserve">
+    <value>Select all messages in this list</value>
+  </data>
+  <data name="SelectMessage" xml:space="preserve">
+    <value>Select message: {0}</value>
+  </data>
+  <data name="ShowOrHideSearchFilters" xml:space="preserve">
+    <value>Show or hide search filters</value>
+  </data>
+  <data name="Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="SmallestOnTop" xml:space="preserve">
+    <value>Smallest on top</value>
+  </data>
+  <data name="SortAscending" xml:space="preserve">
+    <value>Sort messages by {0}, ascending</value>
+  </data>
+  <data name="SortBy" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="SortDescending" xml:space="preserve">
+    <value>Sort messages by {0}, descending</value>
+  </data>
+  <data name="SortOrder" xml:space="preserve">
+    <value>Sort order</value>
+  </data>
+  <data name="Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="TryOnlyFromPatLastYearOrWith" xml:space="preserve">
+    <value>Try 'only from Pat', 'last year' or 'with attachments'. Press Enter to apply or Esc to discard.</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="UseFolderDefault" xml:space="preserve">
+    <value>Use folder default</value>
+  </data>
+  <data name="ZA" xml:space="preserve">
+    <value>Z-A</value>
+  </data>
+</root>

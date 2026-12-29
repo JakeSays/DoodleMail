@@ -70,7 +70,7 @@ namespace DoodleMail.Desktop {
 			var rows = result == null ? Messages.CaptureSelectedMessages () : [];
 
 			if (result == null && (ranges.Length != 0 || rows.Length != Messages.SelectedCount || rows.Length == 0)) {
-				Status.Text = "The selected messages are not available. Refresh the folder and select them again.";
+				Status.Text = Localization.Shell.TheSelectedMessagesAreNotAvailableRefreshThe;
 				return;
 			}
 
@@ -80,7 +80,7 @@ namespace DoodleMail.Desktop {
 			var request = findingSimilar = CancellationTokenSource.CreateLinkedTokenSource (deliveryStop.Token);
 			var stop = request.Token;
 
-			Status.Text = "Reading mailing list and sender headers...";
+			Status.Text = Localization.Shell.ReadingMailingListAndSenderHeaders;
 
 			QueueFolderWork (async previous => {
 				try {
@@ -111,7 +111,7 @@ namespace DoodleMail.Desktop {
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				} catch (Exception ex) when (IsConnectionError (ex)) {
 					if (search == state && !stop.IsCancellationRequested)
-						Status.Text = "Cannot find similar messages: " + ex.Message;
+						Status.Text = string.Format (Localization.Shell.CannotFindSimilarMessages, ex.Message);
 				} finally {
 					findingSimilar = null;
 					request.Dispose ();

@@ -70,7 +70,7 @@ namespace DoodleMail.Desktop {
 			int request = ++generation;
 			ContactPictureCrop? loaded = null;
 
-			Notice.Text = "Loading picture...";
+			Notice.Text = Localization.Contacts.LoadingPicture;
 			Viewport.IsEnabled = ZoomRow.IsEnabled = Apply.IsEnabled = false;
 
 			try {
@@ -98,10 +98,10 @@ namespace DoodleMail.Desktop {
 				changed = replacement;
 				EmptyState.IsVisible = false;
 				Viewport.IsVisible = ZoomRow.IsVisible = Change.IsVisible = true;
-				Notice.Text = "Drag the picture or use the arrow keys to position it inside the circle.";
+				Notice.Text = Localization.Contacts.DragThePictureOrUseTheArrowKeys;
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
 				if (request == generation)
-					Notice.Text = "Cannot load picture: " + ex.Message;
+					Notice.Text = string.Format (Localization.Contacts.CannotLoadPicture, ex.Message);
 			} finally {
 				loaded?.Dispose ();
 
@@ -134,8 +134,8 @@ namespace DoodleMail.Desktop {
 		{
 			try {
 				var files = await StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-					Title = "Choose a contact picture",
-					FileTypeFilter = [new FilePickerFileType ("JPEG or PNG picture") {
+					Title = Localization.Contacts.ChooseAContactPicture,
+					FileTypeFilter = [new FilePickerFileType (Localization.Contacts.JPEGOrPNGPicture) {
 						Patterns = ["*.jpg", "*.jpeg", "*.jfif", "*.png"], MimeTypes = ["image/jpeg", "image/png"]
 					}]
 				});
@@ -144,7 +144,7 @@ namespace DoodleMail.Desktop {
 				if (file != null && IsVisible)
 					await LoadFileAsync (file);
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
-				Notice.Text = "Cannot choose picture: " + ex.Message;
+				Notice.Text = string.Format (Localization.Contacts.CannotChoosePicture, ex.Message);
 			}
 		}
 
@@ -169,7 +169,7 @@ namespace DoodleMail.Desktop {
 			if (e.DataTransfer.TryGetFiles ()?.ToArray () is [IStorageFile file])
 				await LoadFileAsync (file);
 			else
-				Notice.Text = "Drop one JPEG or PNG file.";
+				Notice.Text = Localization.Contacts.DropOneJPEGOrPNGFile;
 		}
 
 		void OnPress (object? sender, PointerPressedEventArgs e)

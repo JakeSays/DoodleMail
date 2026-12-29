@@ -215,7 +215,7 @@ namespace DoodleMail.Desktop {
 			return false;
 		}
 
-		static int DetachedSignatureCount (Stream stream, CancellationToken token)
+		static int DetachedSignatureCount (Stream stream, CancellationToken cancellationToken)
 		{
 			// MultipartSigned.Verify does not bound decompression or the number of detached signatures.
 			using var decoded = new ArmoredInputStream (stream);
@@ -224,7 +224,7 @@ namespace DoodleMail.Desktop {
 			if (obj is PgpCompressedData compressed) {
 				using var uncompressed = compressed.GetDataStream (MaxSignatureBytes);
 
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 				obj = new PgpObjectFactory (uncompressed).NextPgpObject ();
 			}
 
@@ -299,14 +299,14 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="signatures">The signatures extracted from the payload, or <see langword="null"/> if unsigned.</param>
 		/// <param name="context">The caller-owned context that supplied the signing certificates and local decisions.</param>
-		/// <param name="token">A token checked before verification and between signatures.</param>
+		/// <param name="cancellationToken">A token checked before verification and between signatures.</param>
 		/// <returns>Findings in signature order, a collection-level warning, or an empty list for unsigned content.</returns>
 		/// <exception cref="OperationCanceledException">
 		/// Verification was canceled.
 		/// </exception>
-		internal static IReadOnlyList<ReaderSignature> CheckSignatures (DigitalSignatureCollection? signatures, OfflineOpenPgpContext context, CancellationToken token)
+		internal static IReadOnlyList<ReaderSignature> CheckSignatures (DigitalSignatureCollection? signatures, OfflineOpenPgpContext context, CancellationToken cancellationToken)
 		{
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			if (signatures == null)
 				return [];
@@ -317,7 +317,7 @@ namespace DoodleMail.Desktop {
 			var results = new ReaderSignature[signatures.Count];
 
 			for (int i = 0; i < signatures.Count; i++) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				try {
 					results[i] = Describe (signatures[i], context);

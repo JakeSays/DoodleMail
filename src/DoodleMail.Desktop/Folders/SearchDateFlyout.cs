@@ -28,13 +28,13 @@ namespace DoodleMail.Desktop {
 				SelectionMode = range ? CalendarSelectionMode.SingleRange : CalendarSelectionMode.SingleDate
 			};
 			var presets = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-			var apply = new Button { Classes = { "search-date-apply" }, Content = "_Insert date", HorizontalAlignment = HorizontalAlignment.Right };
+			var apply = new Button { Classes = { "search-date-apply" }, Content = Localization.Folders.InsertDate, HorizontalAlignment = HorizontalAlignment.Right };
 			var panel = new StackPanel { Spacing = 8 };
 
-			AutomationProperties.SetName (calendar, range ? "Search date or range" : "Search date");
+			AutomationProperties.SetName (calendar, range ? Localization.Folders.SearchDateOrRange : Localization.Folders.SearchDate);
 
 			if (range)
-				panel.Children.Add (new TextBlock { Text = "Choose a day or drag across a range of dates." });
+				panel.Children.Add (new TextBlock { Text = Localization.Folders.ChooseADayOrDragAcrossARange });
 
 			calendar.DisplayDate = date;
 
@@ -57,7 +57,7 @@ namespace DoodleMail.Desktop {
 
 			calendar.SelectedDatesChanged += (_, _) => {
 				apply.IsEnabled = calendar.SelectedDates.Count > 0;
-				apply.Content = calendar.SelectedDates.Count > 1 ? "_Insert range" : "_Insert date";
+				apply.Content = calendar.SelectedDates.Count > 1 ? Localization.Folders.InsertRange : Localization.Folders.InsertDate;
 			};
 			apply.Click += (_, _) => {
 				var dates = calendar.SelectedDates;

@@ -38,8 +38,8 @@ namespace DoodleMail.Desktop {
 				Width = 32, Padding = new Thickness (4), Flyout = menu
 			};
 
-			ToolTip.SetTip (more, "More");
-			AutomationProperties.SetName (more, "More");
+			ToolTip.SetTip (more, Localization.Common.More);
+			AutomationProperties.SetName (more, Localization.Common.More);
 
 			menu.Opening += (_, _) => PopulateMenu ();
 			menu.Closed += (_, _) => RestoreSubmenus ();

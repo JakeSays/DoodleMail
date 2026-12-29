@@ -60,7 +60,7 @@ namespace DoodleMail.Desktop {
 		/// Searches keys.openpgp.org by exact email address or full primary fingerprint, without falling back to another source.
 		/// </summary>
 		/// <param name="query">A bare email address or a 40- or 64-digit hexadecimal fingerprint, optionally grouped with spaces.</param>
-		/// <param name="token">A token for canceling the directory request and response read.</param>
+		/// <param name="cancellationToken">A token for canceling the directory request and response read.</param>
 		/// <returns>A task yielding one matching certificate, or an empty list if the directory reports no match.</returns>
 		/// <exception cref="ArgumentException">
 		/// <paramref name="query"/> is neither a complete mailbox with a DNS domain nor a full fingerprint.
@@ -74,7 +74,7 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// The directory lookup was canceled or timed out.
 		/// </exception>
-		internal static async Task<List<KeyserverMatch>> SearchDirectoryAsync (string query, CancellationToken token)
+		internal static async Task<List<KeyserverMatch>> SearchDirectoryAsync (string query, CancellationToken cancellationToken)
 		{
 			var compact = query.Replace (" ", "", StringComparison.Ordinal);
 			string? fingerprint = IsFingerprint (compact) ? compact.ToUpperInvariant () : null;
@@ -83,14 +83,14 @@ namespace DoodleMail.Desktop {
 				throw new ArgumentException ("Enter an exact email address or full fingerprint, or choose Ubuntu keyserver to search by name.");
 
 			var path = fingerprint == null ? "by-email/" + Uri.EscapeDataString (query) : "by-fingerprint/" + fingerprint;
-			using var response = await client.GetAsync (DirectoryApi + path, token).ConfigureAwait (false);
+			using var response = await client.GetAsync (DirectoryApi + path, cancellationToken).ConfigureAwait (false);
 
 			if (response.StatusCode == HttpStatusCode.NotFound)
 				return [];
 
 			response.EnsureSuccessStatusCode ();
 
-			var bytes = await response.Content.ReadAsByteArrayAsync (token).ConfigureAwait (false);
+			var bytes = await response.Content.ReadAsByteArrayAsync (cancellationToken).ConfigureAwait (false);
 
 			return [DirectoryMatch (bytes, fingerprint, query)];
 		}
@@ -210,7 +210,7 @@ namespace DoodleMail.Desktop {
 		/// Searches the Ubuntu keyserver's machine-readable index without downloading certificates.
 		/// </summary>
 		/// <param name="query">A name, mailbox or full fingerprint. A bare full fingerprint receives the HKP <c>0x</c> prefix.</param>
-		/// <param name="token">A token for canceling the index request and response read.</param>
+		/// <param name="cancellationToken">A token for canceling the index request and response read.</param>
 		/// <returns>A task yielding matches grouped by primary fingerprint, or an empty list when no match was found.</returns>
 		/// <exception cref="InvalidDataException">
 		/// The index is invalid, incomplete or reports more than 200 entries.
@@ -221,19 +221,19 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// The index lookup was canceled or timed out.
 		/// </exception>
-		internal static async Task<List<KeyserverMatch>> SearchAsync (string query, CancellationToken token)
+		internal static async Task<List<KeyserverMatch>> SearchAsync (string query, CancellationToken cancellationToken)
 		{
 			if (IsFingerprint (query))
 				query = "0x" + query;
 
-			using var response = await client.GetAsync ("lookup?op=index&options=mr&fingerprint=on&search=" + Uri.EscapeDataString (query), token).ConfigureAwait (false);
+			using var response = await client.GetAsync ("lookup?op=index&options=mr&fingerprint=on&search=" + Uri.EscapeDataString (query), cancellationToken).ConfigureAwait (false);
 
 			if (response.StatusCode == HttpStatusCode.NotFound)
 				return [];
 
 			response.EnsureSuccessStatusCode ();
 
-			return ParseIndex (await response.Content.ReadAsStringAsync (token).ConfigureAwait (false));
+			return ParseIndex (await response.Content.ReadAsStringAsync (cancellationToken).ConfigureAwait (false));
 		}
 
 		/// <summary>
@@ -339,7 +339,7 @@ namespace DoodleMail.Desktop {
 		/// An HTTP not-found response ends the search without trying another host or a public keyserver.
 		/// </remarks>
 		/// <param name="query">The exact email address whose Web Key Directory to query.</param>
-		/// <param name="token">A token for canceling either request or the response read.</param>
+		/// <param name="cancellationToken">A token for canceling either request or the response read.</param>
 		/// <returns>A task yielding certificates listing the requested mailbox, or an empty list if none match.</returns>
 		/// <exception cref="ArgumentException">
 		/// The query is not a bare mailbox address with a DNS domain.
@@ -353,14 +353,14 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// The domain lookup was canceled or timed out.
 		/// </exception>
-		internal static async Task<List<KeyserverMatch>> SearchDomainAsync (string query, CancellationToken token)
+		internal static async Task<List<KeyserverMatch>> SearchDomainAsync (string query, CancellationToken cancellationToken)
 		{
 			HttpResponseMessage response;
 
 			try {
-				response = await client.GetAsync (DomainUri (query, true), token).ConfigureAwait (false);
+				response = await client.GetAsync (DomainUri (query, true), cancellationToken).ConfigureAwait (false);
 			} catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.NameResolutionError) {
-				response = await client.GetAsync (DomainUri (query, false), token).ConfigureAwait (false);
+				response = await client.GetAsync (DomainUri (query, false), cancellationToken).ConfigureAwait (false);
 			}
 
 			using (response) {
@@ -369,7 +369,7 @@ namespace DoodleMail.Desktop {
 
 				response.EnsureSuccessStatusCode ();
 
-				var bytes = await response.Content.ReadAsByteArrayAsync (token).ConfigureAwait (false);
+				var bytes = await response.Content.ReadAsByteArrayAsync (cancellationToken).ConfigureAwait (false);
 
 				return DomainMatches (bytes, query);
 			}
@@ -416,7 +416,7 @@ namespace DoodleMail.Desktop {
 		/// Retrieves only the selected public certificate; the keyserver cannot choose which key is imported.
 		/// </summary>
 		/// <param name="match">The Ubuntu keyserver index entry selected by the user.</param>
-		/// <param name="token">A token for canceling the certificate download.</param>
+		/// <param name="cancellationToken">A token for canceling the certificate download.</param>
 		/// <returns>A task yielding the binary certificate after its primary fingerprint has been checked.</returns>
 		/// <exception cref="HttpRequestException">
 		/// The download failed or the keyserver returned an unsuccessful status.
@@ -427,9 +427,9 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// The download was canceled or timed out.
 		/// </exception>
-		internal static async Task<byte[]> DownloadAsync (KeyserverMatch match, CancellationToken token)
+		internal static async Task<byte[]> DownloadAsync (KeyserverMatch match, CancellationToken cancellationToken)
 		{
-			var bytes = await client.GetByteArrayAsync ("lookup?op=get&options=mr&search=0x" + match.Fingerprint, token).ConfigureAwait (false);
+			var bytes = await client.GetByteArrayAsync ("lookup?op=get&options=mr&search=0x" + match.Fingerprint, cancellationToken).ConfigureAwait (false);
 
 			return SelectedCertificate (bytes, match.Fingerprint);
 		}

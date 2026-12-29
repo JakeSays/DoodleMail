@@ -60,7 +60,7 @@ namespace DoodleMail.Desktop {
 			Day.DisplayDateStart = now.Date;
 			Day.SelectedDate = next.Date;
 			Day.DisplayDate = next.Date;
-			ZoneLabel.Text = "Local time zone: " + zone.DisplayName;
+			ZoneLabel.Text = string.Format (Localization.Outbox.LocalTimeZone, zone.DisplayName);
 			Day.SelectedDatesChanged += (_, _) => Feedback.Text = "";
 			Clock.SelectionChanged += (_, _) => Feedback.Text = "";
 			Opened += (_, _) => Clock.Focus ();
@@ -77,7 +77,7 @@ namespace DoodleMail.Desktop {
 				DateTimeOffset time = ComposerSchedule.Resolve (Day.SelectedDate, (Clock.SelectedItem as ComboBoxItem)?.Tag as TimeOnly?, zone, DateTimeOffset.Now);
 				submitting = true;
 				Inputs.IsEnabled = false;
-				Feedback.Text = "Scheduling message…";
+				Feedback.Text = Localization.Outbox.SchedulingMessage;
 				error = await submit (time);
 			} catch (FormatException ex) {
 				error = ex.Message;

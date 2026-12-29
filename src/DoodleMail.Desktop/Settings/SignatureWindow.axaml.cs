@@ -56,7 +56,7 @@ namespace DoodleMail.Desktop {
 			Body.SetAutoFormat (false, false, false, false, false, false, false);
 
 			if (original != null) {
-				Title = "Edit signature";
+				Title = Localization.Settings.EditSignature;
 				SignatureName.Text = original.Name;
 				NewMessageDefault.IsChecked = original.DefaultForNewMessages;
 				ResponseDefault.IsChecked = original.DefaultForResponses;
@@ -64,7 +64,7 @@ namespace DoodleMail.Desktop {
 				try {
 					Body.SetHtml (original.Html, original.Pictures);
 				} catch (Exception ex) when (ex is FormatException or ArgumentException or NotSupportedException) {
-					Error.Text = "Cannot read signature: " + ex.Message;
+					Error.Text = string.Format (Localization.Settings.CannotReadSignature, ex.Message);
 				}
 			}
 
@@ -250,7 +250,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			if (otherNames.Contains (name)) {
-				Error.Text = "A signature already uses that name.";
+				Error.Text = Localization.Settings.ASignatureAlreadyUsesThatName;
 				SignatureName.Focus ();
 				return;
 			}
@@ -259,7 +259,7 @@ namespace DoodleMail.Desktop {
 
 			try {
 				if (await Body.IsBlankAsync ()) {
-					Error.Text = "Enter signature text.";
+					Error.Text = Localization.Settings.EnterSignatureText;
 					Body.FocusEditor ();
 					return;
 				}
@@ -272,7 +272,7 @@ namespace DoodleMail.Desktop {
 					DefaultForResponses = ResponseDefault.IsChecked == true
 				};
 			} catch (Exception ex) when (ex is FormatException or IOException or NotSupportedException or OperationCanceledException or TimeoutException) {
-				Error.Text = "Cannot save signature: " + ex.Message;
+				Error.Text = string.Format (Localization.Settings.CannotSaveSignature, ex.Message);
 				return;
 			} finally {
 				saving = false;

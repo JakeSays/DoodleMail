@@ -11,8 +11,8 @@ using DoodleMail.Storage;
 namespace DoodleMail.Desktop {
 	public partial class MainWindow
 	{
-		AgentServer? agents;
 		Task agentShutdown = Task.CompletedTask;
+		AgentServer? agents;
 
 		Task StopAgentsAsync ()
 		{
@@ -33,7 +33,7 @@ namespace DoodleMail.Desktop {
 				if (Preferences.User.Get<bool> ("agentAccess"))
 					agents = new AgentServer (AgentPipe.Name, HandleAgentAsync);
 			} catch (Exception ex) when (IsMailError (ex) || ex is ArgumentException or System.Net.Sockets.SocketException) {
-				Status.Text = "Cannot start agent access: " + ex.Message;
+				Status.Text = string.Format (Localization.Shell.CannotStartAgentAccess, ex.Message);
 			}
 		}
 
@@ -59,18 +59,20 @@ namespace DoodleMail.Desktop {
 			bool enabled = settings.AgentAccess.IsChecked == true;
 
 			settings.AgentAccess.IsEnabled = settings.DisconnectAgents.IsEnabled = false;
+
 			try {
 				await StopAgentsAsync ();
+
 				if (!revoke)
 					Preferences.User.Set ("agentAccess", enabled);
 
 				if (enabled)
 					StartAgents ();
 
-				settings.AgentStatus.Text = !enabled ? "Agent access is off." : agents == null ? "Cannot start agent access. Check the Doodle Mail status bar." :
-					revoke ? "Disconnected. New connections will need your approval." : "Ready for local requests.";
+				settings.AgentStatus.Text = !enabled ? Localization.Shell.AgentAccessIsOff : agents == null ? Localization.Shell.CannotStartAgentAccessCheckTheDoodleMail :
+					revoke ? Localization.Shell.DisconnectedNewConnectionsWillNeedYourApproval : Localization.Shell.ReadyForLocalRequests;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				settings.AgentStatus.Text = "Access stopped, but the setting could not be saved: " + ex.Message;
+				settings.AgentStatus.Text = string.Format (Localization.Shell.AccessStoppedButTheSettingCouldNotBe, ex.Message);
 				settings.AgentAccess.IsChecked = false;
 			} finally {
 				settings.AgentAccess.IsEnabled = true;
@@ -91,13 +93,14 @@ namespace DoodleMail.Desktop {
 				return Task.FromResult (AgentSession.Error ("Doodle Mail is busy. Close account settings and try again."));
 
 			var accounts = notificationAccounts.Where (account => account.Provider != MailHost.Pop3)
-				.ToDictionary (account => account.Id.ToString ("N"), account => account.Label);
+				.ToDictionary (account => account.Id.ToString ("N"), account => new AgentAccount (account));
 			var folders = FolderTree.FilingDestinations ().Select (item => new AgentFolder (item.Target, item.Key, item.Path)).ToArray ();
-			var mailbox = new AgentMailbox (session, archive!, target => GetFolderSource (target), AgentQuery, OpenAgentMessage) {
+			var mailbox = new AgentMailbox (session, archive!, target => GetFolderSource (target), AgentQuery, OpenCachedMessagePreview) {
 				DownloadMessageAsync = DownloadAgentMessageAsync
 			};
 
-			accounts.Add ("local", "Local Folders (including all POP downloads)");
+			accounts.Add ("local", new AgentAccount ("Local Folders (including all POP downloads)"));
+
 			return session.ExecuteAsync (frame, accounts, folders, AskAgentAsync, mailbox.ExecuteAsync, cancellationToken);
 		}
 
@@ -137,7 +140,7 @@ namespace DoodleMail.Desktop {
 			return FolderTree.QueryForFolder (target, query);
 		}
 
-		void OpenAgentMessage (SearchHit hit, string text)
+		void OpenCachedMessagePreview (SearchHit hit, string text)
 		{
 			// Selecting a row in the main reader would schedule automatic marking and could fetch missing content.
 			var body = new SelectableTextBlock {
@@ -145,7 +148,7 @@ namespace DoodleMail.Desktop {
 				TextWrapping = TextWrapping.Wrap, Margin = new Thickness (24)
 			};
 			var preview = new Window {
-				Title = "Doodle Mail - Cached message (read-only)", Icon = Icon,
+				Title = Localization.Shell.DoodleMailCachedMessageReadOnly, Icon = Icon,
 				Width = 760, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner,
 				Content = new ScrollViewer { Content = body }
 			};

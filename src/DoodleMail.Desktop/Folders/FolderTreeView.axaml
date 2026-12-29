@@ -2,6 +2,7 @@
 
 <UserControl x:Class="DoodleMail.Desktop.FolderTreeView"
     xmlns="https://github.com/avaloniaui"
+    xmlns:loc="using:DoodleMail.Desktop.Localization"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:DoodleMail.Desktop">
   <UserControl.Resources>
@@ -84,10 +85,10 @@
       <RowDefinition Height="Auto" SharedSizeGroup="ListHeader"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
-    <TextBlock x:Name="FolderHeading" Text="Folders" FontWeight="SemiBold" Margin="4,2,4,6" VerticalAlignment="Center"
+    <TextBlock x:Name="FolderHeading" Text="{x:Static loc:Folders.FoldersLabel}" FontWeight="SemiBold" Margin="4,2,4,6" VerticalAlignment="Center"
                TextTrimming="CharacterEllipsis"/>
     <TreeView x:Name="Folders" Grid.Row="1" FontSize="{DynamicResource ListTextSize}" SelectionChanged="OnFolderSelected"
-              AutomationProperties.Name="Mail folders" Background="Transparent" BorderThickness="0"
+              AutomationProperties.Name="{x:Static loc:Folders.MailFolders}" Background="Transparent" BorderThickness="0"
               ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
   </Grid>
 </UserControl>

@@ -93,20 +93,20 @@ namespace DoodleMail.Desktop {
 
 					if (items.Count == 0) {
 						Certificates.IsVisible = false;
-						Feedback.Text = "No personal email certificates with private keys were found.";
+						Feedback.Text = Localization.Security.NoPersonalEmailCertificatesWithPrivateKeysWere;
 						return;
 					}
 
 					Certificates.ItemsSource = items;
 					Certificates.IsVisible = true;
-					Feedback.Text = "Choose the personal email certificate to back up.";
+					Feedback.Text = Localization.Security.ChooseThePersonalEmailCertificateToBackUp;
 					Certificates.Focus ();
 				} finally {
 					foreach (var certificate in personal)
 						certificate.Dispose ();
 				}
 			} catch (Exception ex) when (ex is CryptographicException or UnauthorizedAccessException) {
-				Feedback.Text = "Cannot select a digital ID: " + ex.Message;
+				Feedback.Text = string.Format (Localization.Security.CannotSelectADigitalID, ex.Message);
 			}
 		}
 
@@ -148,13 +148,13 @@ namespace DoodleMail.Desktop {
 
 			var password = Password.Password;
 			if (string.IsNullOrWhiteSpace (password) || password != Confirm.Password) {
-				Feedback.Text = "Enter the same nonblank password in both fields.";
+				Feedback.Text = Localization.Security.EnterTheSameNonblankPasswordInBothFields;
 				Confirm.Focus ();
 				return;
 			}
 
 			var file = await StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
-				Title = "Save digital ID backup",
+				Title = Localization.Security.SaveDigitalIDBackup,
 				DefaultExtension = ".pfx",
 				ShowOverwritePrompt = true,
 				FileTypeChoices = [new FilePickerFileType ("Digital ID backup (*.pfx)") { Patterns = ["*.pfx"] }]
@@ -168,7 +168,7 @@ namespace DoodleMail.Desktop {
 				MailSecurity.ExportDigitalId (selected, path, password);
 				Close (true);
 			} catch (Exception ex) when (ex is IOException or InvalidDataException or CryptographicException or UnauthorizedAccessException) {
-				Feedback.Text = "Cannot export this digital ID. Its private key must permit export. " + ex.Message;
+				Feedback.Text = string.Format (Localization.Security.CannotExportThisDigitalIDItsPrivateKey, ex.Message);
 			}
 		}
 	}

@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Account" xml:space="preserve">
+    <value>_Account</value>
+  </data>
+  <data name="AddAMailAccountBeforeSelectingAPersonal" xml:space="preserve">
+    <value>Add a mail account before selecting a personal key.</value>
+  </data>
+  <data name="AddKey" xml:space="preserve">
+    <value>Add key</value>
+  </data>
+  <data name="AddKeyAccessKey" xml:space="preserve">
+    <value>_Add key</value>
+  </data>
+  <data name="BackUpAPersonalEmailCertificateAndIts" xml:space="preserve">
+    <value>Back up a personal email certificate and its private key. Protect the file with a strong password and keep it somewhere safe.</value>
+  </data>
+  <data name="BackUpPassphraseProtectedSecretKey" xml:space="preserve">
+    <value>Back up passphrase-protected secret key</value>
+  </data>
+  <data name="BackUpSecretKey" xml:space="preserve">
+    <value>_Back up secret key...</value>
+  </data>
+  <data name="CannotBackUpTheSecretKey" xml:space="preserve">
+    <value>Cannot back up the secret key: {0}</value>
+  </data>
+  <data name="CannotCopyTheFingerprint" xml:space="preserve">
+    <value>Cannot copy the fingerprint: {0}</value>
+  </data>
+  <data name="CannotEncryptMessage" xml:space="preserve">
+    <value>Cannot encrypt message</value>
+  </data>
+  <data name="CannotExportThePublicKey" xml:space="preserve">
+    <value>Cannot export the public key: {0}</value>
+  </data>
+  <data name="CannotExportThisDigitalIDItsPrivateKey" xml:space="preserve">
+    <value>Cannot export this digital ID. Its private key must permit export. {0}</value>
+  </data>
+  <data name="CannotImportKeys" xml:space="preserve">
+    <value>Cannot import keys: {0}</value>
+  </data>
+  <data name="CannotImportTheSelectedKey" xml:space="preserve">
+    <value>Cannot import the selected key: {0}</value>
+  </data>
+  <data name="CannotManageThePersonalKey" xml:space="preserve">
+    <value>Cannot manage the personal key: {0}</value>
+  </data>
+  <data name="CannotReadPublicKeys" xml:space="preserve">
+    <value>Cannot read public keys: {0}</value>
+  </data>
+  <data name="CannotReadTheAccountsPreference" xml:space="preserve">
+    <value>Cannot read the account's preference: {0}</value>
+  </data>
+  <data name="CannotSelectADigitalID" xml:space="preserve">
+    <value>Cannot select a digital ID: {0}</value>
+  </data>
+  <data name="CannotUpdateTheVerificationDecision" xml:space="preserve">
+    <value>Cannot update the verification decision: {0}</value>
+  </data>
+  <data name="CheckingTheKeyAndPassphrase" xml:space="preserve">
+    <value>Checking the key and passphrase...</value>
+  </data>
+  <data name="ChooseAddressesYouOwnToRequestAVerification" xml:space="preserve">
+    <value>Choose addresses you own to request a verification email. An address becomes searchable after confirmation. Leaving it unchecked does not unpublish an already searchable address.</value>
+  </data>
+  <data name="ChooseThePersonalEmailCertificateToBackUp" xml:space="preserve">
+    <value>Choose the personal email certificate to back up.</value>
+  </data>
+  <data name="ClearDecision" xml:space="preserve">
+    <value>_Clear decision...</value>
+  </data>
+  <data name="ConfirmPassphrase" xml:space="preserve">
+    <value>Con_firm passphrase</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>_Confirm password</value>
+  </data>
+  <data name="CopiedTheFullPrimaryFingerprint" xml:space="preserve">
+    <value>Copied the full primary fingerprint.</value>
+  </data>
+  <data name="CopyFullFingerprint" xml:space="preserve">
+    <value>Copy full fingerprint</value>
+  </data>
+  <data name="CurrentPreferredKeyChangingItKeepsTheOld" xml:space="preserve">
+    <value>Current preferred key: {0}. Changing it keeps the old key.</value>
+  </data>
+  <data name="DigitalID" xml:space="preserve">
+    <value>_Digital ID</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="DistrustIdentity" xml:space="preserve">
+    <value>_Distrust identity...</value>
+  </data>
+  <data name="DownloadingTheSelectedPublicKey" xml:space="preserve">
+    <value>Downloading the selected public key...</value>
+  </data>
+  <data name="EmailDiscovery" xml:space="preserve">
+    <value>Email discovery</value>
+  </data>
+  <data name="EmailDomainWKD" xml:space="preserve">
+    <value>Email domain (WKD)</value>
+  </data>
+  <data name="EnterTheKeysPassphrase" xml:space="preserve">
+    <value>Enter the key's passphrase.</value>
+  </data>
+  <data name="EnterTheSameNonblankPassphraseInBothFields" xml:space="preserve">
+    <value>Enter the same nonblank passphrase in both fields.</value>
+  </data>
+  <data name="EnterTheSameNonblankPasswordInBothFields" xml:space="preserve">
+    <value>Enter the same nonblank password in both fields.</value>
+  </data>
+  <data name="ExactEmailAddress" xml:space="preserve">
+    <value>Exact _email address</value>
+  </data>
+  <data name="ExactEmailAddressOrFullFingerprint" xml:space="preserve">
+    <value>Exact _email address or full fingerprint</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>_Expires</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export...</value>
+  </data>
+  <data name="ExportDigitalID" xml:space="preserve">
+    <value>Export Digital ID</value>
+  </data>
+  <data name="ExportPublicCertificate" xml:space="preserve">
+    <value>Export public certificate</value>
+  </data>
+  <data name="ExportPublicKey" xml:space="preserve">
+    <value>_Export public key...</value>
+  </data>
+  <data name="ExportedThePublicCertificateWithoutLocalVerificationDecisions" xml:space="preserve">
+    <value>Exported the public certificate without local verification decisions.</value>
+  </data>
+  <data name="FindAPublicKey" xml:space="preserve">
+    <value>Find a public key</value>
+  </data>
+  <data name="FindAPublicKeyAccessKey" xml:space="preserve">
+    <value>_Find a public key...</value>
+  </data>
+  <data name="FoundOnKeysOpenpgpOrgCompareTheFingerprint" xml:space="preserve">
+    <value>Found on keys.openpgp.org. Compare the fingerprint before importing.</value>
+  </data>
+  <data name="FullPrimaryFingerprint" xml:space="preserve">
+    <value>Full primary _fingerprint</value>
+  </data>
+  <data name="GeneratingYourPersonalKey" xml:space="preserve">
+    <value>Generating your personal key...</value>
+  </data>
+  <data name="IdentitiesInTheUpload" xml:space="preserve">
+    <value>Identities in the upload</value>
+  </data>
+  <data name="IdentityVerification" xml:space="preserve">
+    <value>Identity _verification</value>
+  </data>
+  <data name="ImportFromFile" xml:space="preserve">
+    <value>_Import from file...</value>
+  </data>
+  <data name="ImportOpenPGPKeys" xml:space="preserve">
+    <value>Import OpenPGP keys</value>
+  </data>
+  <data name="ImportSelectedKey" xml:space="preserve">
+    <value>_Import selected key</value>
+  </data>
+  <data name="ImportedOrUpdatedPublicCertificateS" xml:space="preserve">
+    <value>Imported or updated {0} public certificate(s).</value>
+  </data>
+  <data name="ImportedTheSelectedPublicKeyLocalVerificationDecisions" xml:space="preserve">
+    <value>Imported the selected public key. Local verification decisions are unchanged.</value>
+  </data>
+  <data name="In1Year" xml:space="preserve">
+    <value>In 1 year</value>
+  </data>
+  <data name="In2Years" xml:space="preserve">
+    <value>In 2 years</value>
+  </data>
+  <data name="In3Years" xml:space="preserve">
+    <value>In 3 years</value>
+  </data>
+  <data name="KeyChangesTakeEffectImmediatelyDiscardingSettingsDoes" xml:space="preserve">
+    <value>Key changes take effect immediately. Discarding settings does not undo them.</value>
+  </data>
+  <data name="KeyPassphrase" xml:space="preserve">
+    <value>Key _passphrase</value>
+  </data>
+  <data name="KeysAreSharedAcrossYourAccountsEachAccount" xml:space="preserve">
+    <value>Keys are shared across your accounts. Each account can have its own preferred personal key. Importing a key does not verify its owner.</value>
+  </data>
+  <data name="KeysOpenpgpOrg" xml:space="preserve">
+    <value>keys.openpgp.org</value>
+  </data>
+  <data name="SearchingProvider" xml:space="preserve">
+    <value>Searching {0}...</value>
+  </data>
+  <data name="KeyserverResults" xml:space="preserve">
+    <value>Keyserver returned {0} keys; {1} have a listed identity.</value>
+  </data>
+  <data name="ListedIdentities" xml:space="preserve">
+    <value>Listed identities</value>
+  </data>
+  <data name="LocalVerificationDecisionForThisMailboxAndFingerprint" xml:space="preserve">
+    <value>Local verification decision for this mailbox and fingerprint.</value>
+  </data>
+  <data name="Mailbox" xml:space="preserve">
+    <value>_Mailbox</value>
+  </data>
+  <data name="MailboxLabel" xml:space="preserve">
+    <value>Mailbox</value>
+  </data>
+  <data name="MatchingPublicKeys" xml:space="preserve">
+    <value>Matching public keys</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="NameAccessKey" xml:space="preserve">
+    <value>_Name</value>
+  </data>
+  <data name="NameEmailAddressOrFingerprint" xml:space="preserve">
+    <value>_Name, email address, or fingerprint</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="NewPersonalKey" xml:space="preserve">
+    <value>_New personal key...</value>
+  </data>
+  <data name="NoMatchOnKeysOpenpgpOrgTryEmail" xml:space="preserve">
+    <value>No match on keys.openpgp.org. Try Email domain (WKD) or the Ubuntu keyserver.</value>
+  </data>
+  <data name="NoMatchOnKeysOpenpgpOrgTryThe" xml:space="preserve">
+    <value>No match on keys.openpgp.org. Try the Ubuntu keyserver.</value>
+  </data>
+  <data name="NoMatchOnTheUbuntuKeyserverTryKeys" xml:space="preserve">
+    <value>No match on the Ubuntu keyserver. Try keys.openpgp.org with an exact email address or fingerprint.</value>
+  </data>
+  <data name="NoPersonalEmailCertificatesWithPrivateKeysWere" xml:space="preserve">
+    <value>No personal email certificates with private keys were found.</value>
+  </data>
+  <data name="NoPreferredKeyForThisAccount" xml:space="preserve">
+    <value>No preferred key for this account.</value>
+  </data>
+  <data name="OpenPGPKeyActions" xml:space="preserve">
+    <value>OpenPGP key actions</value>
+  </data>
+  <data name="OpenPGPKeys" xml:space="preserve">
+    <value>OpenPGP keys</value>
+  </data>
+  <data name="OpenThisMessageWithThePersonalKeyFor" xml:space="preserve">
+    <value>Open this message with the personal key for {0}:
+{1}</value>
+  </data>
+  <data name="Passphrase" xml:space="preserve">
+    <value>_Passphrase</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>_Password</value>
+  </data>
+  <data name="PersonalEmailCertificates" xml:space="preserve">
+    <value>Personal email certificates</value>
+  </data>
+  <data name="PersonalKey" xml:space="preserve">
+    <value>Personal key</value>
+  </data>
+  <data name="PersonalKeyCreatedAndSelectedBackUpThe" xml:space="preserve">
+    <value>Personal key created and selected. Back up the secret key and keep its passphrase safe.</value>
+  </data>
+  <data name="PersonalKeyTheSecretKeyIsStoredIn" xml:space="preserve">
+    <value>Personal key: the secret key is stored in this profile.</value>
+  </data>
+  <data name="PrimaryFingerprint" xml:space="preserve">
+    <value>Primary fingerprint</value>
+  </data>
+  <data name="PublicKeyIdentities" xml:space="preserve">
+    <value>Public key identities</value>
+  </data>
+  <data name="PublicKeyLookupFailed" xml:space="preserve">
+    <value>Public key lookup failed: {0}</value>
+  </data>
+  <data name="Publication" xml:space="preserve">
+    <value>Publication: {0}</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>_Publish</value>
+  </data>
+  <data name="PublishToKeysOpenpgpOrg" xml:space="preserve">
+    <value>Publish to keys.openpgp.org</value>
+  </data>
+  <data name="PublishToKeyserver" xml:space="preserve">
+    <value>_Publish to keyserver...</value>
+  </data>
+  <data name="PublishedByTheEmailDomainCompareTheFingerprint" xml:space="preserve">
+    <value>Published by the email domain: {0}. Compare the fingerprint before importing.</value>
+  </data>
+  <data name="RevocationPresent" xml:space="preserve">
+    <value>Revocation present</value>
+  </data>
+  <data name="SaveDigitalIDBackup" xml:space="preserve">
+    <value>Save digital ID backup</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>_Search</value>
+  </data>
+  <data name="SearchIn" xml:space="preserve">
+    <value>Search _in</value>
+  </data>
+  <data name="SecretKeyBackupSavedStoreItSafelyRestoring" xml:space="preserve">
+    <value>Secret-key backup saved. Store it safely; restoring it requires the key's passphrase.</value>
+  </data>
+  <data name="SelectedDigitalID" xml:space="preserve">
+    <value>Selected digital ID</value>
+  </data>
+  <data name="SelectedKey" xml:space="preserve">
+    <value>Selected key</value>
+  </data>
+  <data name="SelectedKeyAccessKey" xml:space="preserve">
+    <value>_Selected key</value>
+  </data>
+  <data name="SendThisPublicCertificateIncludingTheIdentitiesBelow" xml:space="preserve">
+    <value>Send this public certificate, including the identities below, to keys.openpgp.org? Others can copy the published key. No secret key or local verification decision is sent.</value>
+  </data>
+  <data name="ShortKeyID" xml:space="preserve">
+    <value>Short key ID</value>
+  </data>
+  <data name="ShowKeysWithoutAListedIdentity" xml:space="preserve">
+    <value>Show keys without a listed identity</value>
+  </data>
+  <data name="ShowKeysWithoutAListedIdentityFormat" xml:space="preserve">
+    <value>Show keys without a listed identity ({0})</value>
+  </data>
+  <data name="Sign" xml:space="preserve">
+    <value>_Sign</value>
+  </data>
+  <data name="SignThisMessageAsWithKey" xml:space="preserve">
+    <value>Sign this message as {0} with key:
+{1}</value>
+  </data>
+  <data name="SignWithOpenPGP" xml:space="preserve">
+    <value>Sign with OpenPGP</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="TheCertificateContainsARevocationSignatureItsValidity" xml:space="preserve">
+    <value>The certificate contains a revocation signature. Its validity has not been checked.</value>
+  </data>
+  <data name="TheDomainReturnedNoKeyForThisAddress" xml:space="preserve">
+    <value>The domain returned no key for this address. Try keys.openpgp.org.</value>
+  </data>
+  <data name="TheLookupTimedOutTryAgain" xml:space="preserve">
+    <value>The lookup timed out. Try again.</value>
+  </data>
+  <data name="TryEmailDomainWKDOrSearchForA" xml:space="preserve">
+    <value>Try Email domain (WKD), or search for a known full fingerprint.</value>
+  </data>
+  <data name="TrySearchingForAKnownFullFingerprint" xml:space="preserve">
+    <value>Try searching for a known full fingerprint.</value>
+  </data>
+  <data name="UbuntuKeyserver" xml:space="preserve">
+    <value>Ubuntu keyserver</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>_Unlock</value>
+  </data>
+  <data name="UnlockOpenPGPMessage" xml:space="preserve">
+    <value>Unlock OpenPGP message</value>
+  </data>
+  <data name="UpdatedTheLocalVerificationDecision" xml:space="preserve">
+    <value>Updated the local verification decision.</value>
+  </data>
+  <data name="UploadingThePublicCertificateToKeysOpenpgpOrg" xml:space="preserve">
+    <value>Uploading the public certificate to keys.openpgp.org...</value>
+  </data>
+  <data name="UseForAccount" xml:space="preserve">
+    <value>_Use for account...</value>
+  </data>
+  <data name="ValidFrom" xml:space="preserve">
+    <value>Valid From</value>
+  </data>
+  <data name="ValidUntil" xml:space="preserve">
+    <value>Valid Until</value>
+  </data>
+  <data name="VerifyIdentity" xml:space="preserve">
+    <value>_Verify identity...</value>
+  </data>
+</root>

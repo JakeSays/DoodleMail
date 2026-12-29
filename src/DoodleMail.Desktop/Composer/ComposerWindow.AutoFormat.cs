@@ -63,7 +63,7 @@ namespace DoodleMail.Desktop {
 					suggestEmoji = dialog.EmojiSuggestions.IsChecked == true;
 				}
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				Status.Text = "Cannot save auto format options: " + ex.Message;
+				Status.Text = string.Format (Localization.Composer.CannotSaveAutoFormatOptions, ex.Message);
 			}
 
 			ApplyAutoFormat ();

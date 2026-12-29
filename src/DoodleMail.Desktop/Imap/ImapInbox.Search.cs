@@ -34,17 +34,17 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <returns>False if a UID disappeared before the entire batch could be read.</returns>
 		internal static async Task<bool> TryAppendThreadPageAsync (OfflineImapAccount cache, ImapClient client, Guid folder, uint validity,
-			UniqueId[] batch, List<MessageSummary> summaries, CancellationToken token)
+			UniqueId[] batch, List<MessageSummary> summaries, CancellationToken cancellationToken)
 		{
 			var snapshot = cache.CreateQuerySnapshot (folder, validity, batch);
-			var page = snapshot.GetCachedPage (cache, 0, batch.Length, token);
+			var page = snapshot.GetCachedPage (cache, 0, batch.Length, cancellationToken);
 			var known = page.Rows.Where (row => row.Summary.Envelope != null && row.Summary.References != null)
 				.ToDictionary (row => row.Summary.UniqueId, row => row.Summary);
 			var missing = batch.Where (uid => !known.ContainsKey (uid)).ToArray ();
 
 			if (missing.Length != 0) {
 				var pending = cache.CreateQuerySnapshot (folder, validity, missing);
-				var fetched = await pending.GetPageAsync (cache, client, 0, missing.Length, token).ConfigureAwait (false);
+				var fetched = await pending.GetPageAsync (cache, client, 0, missing.Length, cancellationToken).ConfigureAwait (false);
 
 				foreach (var row in fetched.Rows) {
 					if (row.Summary.Envelope == null || row.Summary.References == null)
@@ -58,7 +58,7 @@ namespace DoodleMail.Desktop {
 				return false;
 
 			foreach (var uid in batch) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 				summaries.Add (ThreadSummary (known[uid], summaries.Count));
 			}
 
@@ -75,13 +75,13 @@ namespace DoodleMail.Desktop {
 		/// <param name="cache">The open offline account for this result.</param>
 		/// <param name="key">The membership key, not the mailbox UID or shared part cache key.</param>
 		/// <param name="highlights">Positive terms for the resolved folder query.</param>
-		/// <param name="token">Cancels parsing and section lookups.</param>
+		/// <param name="cancellationToken">Cancels parsing and section lookups.</param>
 		/// <returns>A short excerpt, or null when no cached text explains the match.</returns>
-		internal static async Task<string?> CachedExcerptAsync (OfflineImapAccount cache, Guid key, MailSearchHighlights highlights, CancellationToken token)
+		internal static async Task<string?> CachedExcerptAsync (OfflineImapAccount cache, Guid key, MailSearchHighlights highlights, CancellationToken cancellationToken)
 		{
 			string? excerpt = null;
 
-			await MatchCachedBodyAsync (cache, key, null, text => (excerpt = highlights.BodyExcerpt (text)) != null, token).ConfigureAwait (false);
+			await MatchCachedBodyAsync (cache, key, null, text => (excerpt = highlights.BodyExcerpt (text)) != null, cancellationToken).ConfigureAwait (false);
 
 			return excerpt;
 		}
@@ -93,14 +93,14 @@ namespace DoodleMail.Desktop {
 		/// A hit in any part is conclusive. A miss is conclusive only if every eligible part was available.
 		/// The caller owns the cache and supplies a membership key, not a UID.
 		/// </remarks>
-		internal static async Task<bool?> MatchCachedBodyAsync (OfflineImapAccount cache, Guid key, BodyPart? root, Func<string, bool> matches, CancellationToken token)
+		internal static async Task<bool?> MatchCachedBodyAsync (OfflineImapAccount cache, Guid key, BodyPart? root, Func<string, bool> matches, CancellationToken cancellationToken)
 		{
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			try {
 				using var stream = cache.OpenContent (key);
 
-				return CachedBody.Match (stream, matches, token);
+				return CachedBody.Match (stream, matches, cancellationToken);
 			} catch (FileNotFoundException) {
 				// The original may be absent even when individual sections are cached.
 			}
@@ -113,7 +113,7 @@ namespace DoodleMail.Desktop {
 			bool complete = true;
 
 			while (sections.MoveNext ()) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (sections.Current is BodyPartMessage or BodyPartMultipart { ContentDisposition.IsAttachment: true }) {
 					sections.SkipChildren ();
@@ -123,7 +123,7 @@ namespace DoodleMail.Desktop {
 				if (sections.Current is not BodyPartText { IsAttachment: false } part)
 					continue;
 
-				using var entity = await cache.GetCachedSearchTextAsync (key, part, token).ConfigureAwait (false);
+				using var entity = await cache.GetCachedSearchTextAsync (key, part, cancellationToken).ConfigureAwait (false);
 
 				if (entity is not TextPart { IsAttachment: false } text)
 					complete = false;
@@ -176,12 +176,12 @@ namespace DoodleMail.Desktop {
 		}
 
 		static IEnumerable<OfflineImapMessageSummary> ResolveCachedMatches (OfflineImapAccount cache, OfflineImapFolder folder,
-			IReadOnlyList<Guid> keys, CancellationToken token)
+			IReadOnlyList<Guid> keys, CancellationToken cancellationToken)
 		{
 			var ids = new Dictionary<UniqueId, Guid> (keys.Count);
 
 			foreach (var key in keys) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (cache.GetCachedMembership (key) is { Uid: > 0 } item && item.FolderKey == folder.Key)
 					ids.TryAdd (new UniqueId (folder.UidValidity, item.Uid), key);
@@ -191,7 +191,7 @@ namespace DoodleMail.Desktop {
 				yield break;
 
 			var snapshot = cache.CreateQuerySnapshot (folder.Key, folder.UidValidity, ids.Keys.ToArray ());
-			var page = snapshot.GetCachedPage (cache, 0, ids.Count, token);
+			var page = snapshot.GetCachedPage (cache, 0, ids.Count, cancellationToken);
 
 			foreach (var hit in page.Rows) {
 				var summary = hit.Summary;
@@ -211,17 +211,17 @@ namespace DoodleMail.Desktop {
 		/// <returns>The last synchronized window and its sorted matches, or null when IMAP must complete the search.</returns>
 		internal static (MailboxPositions Window, OfflineImapQuerySnapshot Snapshot, UniqueId[] Uids)? SearchCachedSnapshot (
 			string directory, OfflineImapAccount cache, OfflineImapFolder folder, ImapSearchCriteria query, MailSortField field,
-			bool descending, Action<CachedSearchProgress, IReadOnlyList<Guid>> progress, Action incomplete, CancellationToken token)
+			bool descending, Action<CachedSearchProgress, IReadOnlyList<Guid>> progress, Action incomplete, CancellationToken cancellationToken)
 		{
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			long revision = cache.Revision;
-			var inventory = cache.GetCachedServerUids (folder.Key, folder.UidValidity, token);
+			var inventory = cache.GetCachedServerUids (folder.Key, folder.UidValidity, cancellationToken);
 			var window = MailboxPositions.FindCompleteInventory (directory, folder.Key, folder.UidValidity, inventory);
 
 			if (window == null) {
 				incomplete ();
-				query.ScanCache (cache, folder.Key, progress, token);
+				query.ScanCache (cache, folder.Key, progress, cancellationToken);
 				return null;
 			}
 
@@ -229,7 +229,7 @@ namespace DoodleMail.Desktop {
 			bool complete = query.SearchCached (cache, folder.Key, inventory.Count, (coverage, keys) => {
 				matches.AddRange (keys);
 				progress (coverage, keys);
-			}, token, incomplete);
+			}, cancellationToken, incomplete);
 
 			if (!complete || cache.Revision != revision)
 				return null;
@@ -237,7 +237,7 @@ namespace DoodleMail.Desktop {
 			var hits = new List<SortHit<UniqueId>> (matches.Count);
 
 			foreach (var batch in matches.Chunk (OfflineImapAccount.SummaryFetchBatchSize)) {
-				foreach (var summary in ResolveCachedMatches (cache, folder, batch, token)) {
+				foreach (var summary in ResolveCachedMatches (cache, folder, batch, cancellationToken)) {
 					if (!ImapSortCache.Known (summary, field) || (field == MailSortField.Importance &&
 						!ImapSortCache.ImportanceHeaders.All (summary.FetchedHeaders.Contains)))
 						return null;
@@ -249,7 +249,7 @@ namespace DoodleMail.Desktop {
 			if (hits.Count != matches.Count)
 				return null;
 
-			var uids = SortedKeys (hits, descending, token);
+			var uids = SortedKeys (hits, descending, cancellationToken);
 			var snapshot = cache.CreateQuerySnapshot (folder.Key, folder.UidValidity, uids);
 
 			return cache.Revision == revision ? (window, snapshot, uids) : null;

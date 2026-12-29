@@ -39,7 +39,7 @@ namespace DoodleMail.Desktop {
 		{
 			if (archive == null || changingFolder || emptyingFolder != null || !FolderTree.ContainsLocation (target)) {
 				if (action == "rename")
-					Status.Text = "Cannot rename this folder right now.";
+					Status.Text = Localization.Shell.CannotRenameThisFolderRightNow;
 
 				return;
 			}
@@ -55,7 +55,7 @@ namespace DoodleMail.Desktop {
 				else
 					await PromptFolderAction (target, action);
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException or ArgumentException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Folder action", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.FolderAction, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -68,8 +68,8 @@ namespace DoodleMail.Desktop {
 			string name = "";
 
 			if (action == "delete") {
-				if (await MessageBox.ShowAsync (this, $"Permanently delete the folder {label} and all messages in it?",
-					"Delete folder", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+				if (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.PermanentlyDeleteTheFolderAndAllMessagesIn, label),
+					Localization.Shell.DeleteFolder, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 			} else if (action == "move") {
 				var dialog = new MoveFolderWindow (FolderTree.MoveTree (target));
@@ -99,7 +99,7 @@ namespace DoodleMail.Desktop {
 		void OnFolderDropped (Location target, Location? parent, Location? neighbor, bool after)
 		{
 			if (archive == null || changingFolder || emptyingFolder != null) {
-				Status.Text = "Cannot move a folder while another folder operation is in progress.";
+				Status.Text = Localization.Shell.CannotMoveAFolderWhileAnotherFolderOperation;
 				return;
 			}
 
@@ -169,7 +169,7 @@ namespace DoodleMail.Desktop {
 						FolderTree.PlaceMovedFolder (next, neighbor, after);
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException or ArgumentException) {
-					await MessageBox.ShowAsync (this, $"{label}: {ex.Message}", "Folder action", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, $"{label}: {ex.Message}", Localization.Shell.FolderAction, MessageBoxButton.OK, MessageBoxImage.Error);
 
 					if (FolderTree.SelectedLocation == target || (action == "move" && FolderTree.SelectedLocation != location))
 						OnFolderSelected (FolderTree.SelectedLocation);

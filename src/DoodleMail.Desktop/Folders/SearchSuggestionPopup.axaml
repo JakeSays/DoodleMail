@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Popup x:Class="DoodleMail.Desktop.SearchSuggestionPopup" x:ClassModifier="internal"
        xmlns="https://github.com/avaloniaui"
+       xmlns:loc="using:DoodleMail.Desktop.Localization"
        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
        xmlns:local="using:DoodleMail.Desktop"
        Placement="BottomEdgeAlignedLeft" Focusable="False">
   <Border Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
           BorderThickness="1" Width="500">
-    <ListBox x:Name="Matches" Classes="search-suggestions" AutomationProperties.Name="Search suggestions">
+    <ListBox x:Name="Matches" Classes="search-suggestions" AutomationProperties.Name="{x:Static loc:Folders.SearchSuggestions}">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="local:SearchSuggestion">
           <Button Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,4"

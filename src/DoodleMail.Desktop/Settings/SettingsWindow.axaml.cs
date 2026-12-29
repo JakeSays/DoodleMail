@@ -12,8 +12,6 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -74,13 +72,13 @@ namespace DoodleMail.Desktop {
 		internal sealed record SearchEntry (string Label, string Keywords, TabItem Page, Control Target);
 
 		/// <summary>
-		/// Pairs a date or time pattern with its formatted example.
+		/// Pairs a language or timestamp format with its display label.
 		/// </summary>
 		/// <remarks>
-		/// Only the pattern is persisted. The example can change without changing the saved choice.
+		/// Only the key is persisted. The label can change without changing the saved choice.
 		/// </remarks>
-		/// <param name="Key">The date or time format string stored in preferences.</param>
-		/// <param name="Value">The sample timestamp displayed by the picker.</param>
+		/// <param name="Key">The culture name or format string stored in preferences.</param>
+		/// <param name="Value">The language name or sample timestamp displayed by the picker.</param>
 		internal sealed record FormatChoice (string Key, string Value);
 
 		SearchEntry[] searchEntries = [];
@@ -91,14 +89,13 @@ namespace DoodleMail.Desktop {
 		readonly Action applySenderPhotos;
 		readonly Action<bool> setLayout;
 		readonly AccountBook book;
+		readonly LocalStore archive;
 
 		readonly Dictionary<Guid, (MailSignature[] Saved, MailSignature[] Current)> accountSignatures = [];
 		string[] savedImageHosts = [];
 		bool showingTypography;
 		bool smtpPrefilled;
 		CancellationTokenSource? senderRefresh;
-
-		static readonly Dictionary<string, Bitmap> providerLogos = [];
 
 		bool closeConfirmed;
 		bool removingAccount;
@@ -122,79 +119,83 @@ namespace DoodleMail.Desktop {
 		/// Account changes run through the host callbacks so the settings list can reflect the resulting profiles.
 		/// </remarks>
 		/// <param name="book">Account book used to populate the initial list.</param>
+		/// <param name="archive">The host-owned local archive for POP3 rules and their destinations.</param>
 		/// <param name="below">Whether the reader starts below the list.</param>
 		/// <param name="setLayout">Applies the chosen reading pane position.</param>
 		/// <param name="applySenderPhotos">Refreshes sender photos after the permissions are saved.</param>
 		/// <param name="addAccount">Runs account setup with the dialog as owner.</param>
 		/// <param name="saveAccount">Saves profile and credential changes and returns the refreshed account list.</param>
 		/// <param name="deleteAccount">Removes a confirmed account and returns the resulting list.</param>
-		internal SettingsWindow (AccountBook book, bool below, Action<bool> setLayout, Action applySenderPhotos, Func<Window, Task<List<MailAccount>?>> addAccount,
+		internal SettingsWindow (AccountBook book, LocalStore archive, bool below, Action<bool> setLayout, Action applySenderPhotos, Func<Window, Task<List<MailAccount>?>> addAccount,
 			Func<MailAccount, byte[]?, byte[]?, bool, Task<List<MailAccount>>> saveAccount, Func<Window, MailAccount, Task<List<MailAccount>>> deleteAccount)
 		{
 			InitializeComponent ();
 
 			searchEntries = [
-				new SearchEntry ("People → View → Display contacts as", "contact list name order first last given family", PeopleTab, ContactFirstName),
-				new SearchEntry ("Accounts → Your accounts", "email add manage mailbox reorder drag sort", AccountsTab, AddAccountButton),
-				new SearchEntry ("General → Display language", "language and time English", GeneralTab, DisplayLanguage),
-				new SearchEntry ("General → Date format", "language and time received message list date", GeneralTab, DateFormat),
-				new SearchEntry ("General → Time format", "language and time received message list 12-hour 24-hour clock AM PM", GeneralTab, TimeFormat),
-				new SearchEntry ("General → Time zone", "language and time local timezone", GeneralTab, WindowsTimeZone),
-				new SearchEntry ("General → Appearance", "choose mode theme light dark use system settings accent color swatches Windows", GeneralTab, AppearanceNav),
-				new SearchEntry ("General → Accessibility", "keyboard shortcuts view supported shortcuts hotkeys", GeneralTab, AccessibilityNav),
-				new SearchEntry ("General → About Doodle Mail", "app version build Avalonia MailKit MimeKit WebView2 WebKit native browser copy all", GeneralTab, AppVersion),
-				new SearchEntry ("General → Notifications", "mail new email notification style desktop none show envelope badge taskbar choose sound test Windows", GeneralTab, NotificationsNav),
-				new SearchEntry ("Mail → Reading Pane → Layout", "position right bottom below", MailTab, RightPane),
-				new SearchEntry ("Mail → Folder Pane → Show favorites", "layout favorite folders shortcuts hide", MailTab, ShowFavorites),
-				new SearchEntry ("Mail → Folder Pane → Sort folders", "alphabetical A to Z custom order move up down", MailTab, AlphabeticalFolders),
-				new SearchEntry ("Mail → Compose → Always show Bcc", "message format blind carbon copy recipients field", MailTab, AlwaysShowBcc),
-				new SearchEntry ("Mail → Compose → Always show From", "message format sending account sender field", MailTab, AlwaysShowFrom),
-				new SearchEntry ("Mail → Reading Pane → After moving or deleting a message", "move delete archive open next previous none", MailTab, OpenNeither),
-				new SearchEntry ("Mail → Message handling → Mark as read", "automatic delay seconds unread", MailTab, ImmediateRead),
-				new SearchEntry ("Mail → Message handling → In the unread filter", "always keep items unread explicitly mark read", MailTab, KeepUnreadInFilter),
-				new SearchEntry ("Mail → Message handling → Read receipts", "ask always never send response", MailTab, AskReceipt),
-				new SearchEntry ("Mail → Message handling → Action confirmations", "move delete archive successful status", MailTab, ActionConfirmations),
-				new SearchEntry ("Mail → S/MIME → Encrypt new messages", "email security outgoing encryption certificate attachments", MailTab, EncryptByDefault),
-				new SearchEntry ("Mail → S/MIME → Digitally sign new messages", "email security signing digital signature private key certificate", MailTab, SignByDefault),
-				new SearchEntry ("Mail → S/MIME → Import Digital ID", "certificate private key pfx p12", MailTab, OpenDigitalIdImport),
-				new SearchEntry ("Mail → S/MIME → Export Digital ID", "certificate backup private key pfx", MailTab, OpenDigitalIdExport),
-				new SearchEntry ("Mail → OpenPGP → Automatic encryption", "email security autocrypt automatic encrypt pgp signing encryption", MailTab, AutoEncryptOpenPgp),
-				new SearchEntry ("Mail → OpenPGP → Keys", "key manager personal public private import export backup fingerprint verification trust publish keyserver", MailTab, KeysHeading),
-				new SearchEntry ("Mail → Message List → Text size and spacing", "density small medium large folder tree", MailTab, MediumDensity),
-				new SearchEntry ("Mail → Message List → Message organization", "message list threaded group messages by conversation do not group", MailTab, GroupConversations),
-				new SearchEntry ("Mail → Message List → Group messages by thread", "classic indented view indentation replies depth conversation", MailTab, GroupThreads),
-				new SearchEntry ("Mail → Reading Pane → Conversation display", "reader show all messages only selected message", MailTab, ReaderShowAll),
-				new SearchEntry ("Mail → Reading Pane → Message order", "conversation reader newest on top bottom", MailTab, ReaderNewestTop),
-				new SearchEntry ("Mail → Message List → Layout", "sender images initials checkboxes name only", MailTab, SenderImages),
-				new SearchEntry ("Mail → Message List → Preview text", "layout snippet off inline one two lines", MailTab, PreviewChoice),
-				new SearchEntry ("Mail → Message List → Display order", "layout sender name first subject first", MailTab, SenderFirstChoice),
-				new SearchEntry ("Mail → Message List → Show date headers", "day headings today yesterday", MailTab, DateHeaders),
-				new SearchEntry ("Mail → Images and privacy → Brand logos", "sender photos BIMI authentication", MailTab, BimiLogos),
-				new SearchEntry ("Mail → Images and privacy → Sender photos", "gravatar initials pictures", MailTab, GravatarPhotos),
-				new SearchEntry ("Mail → Images and privacy → Website icons", "sender domain logos Google favicons", MailTab, SenderFavicons),
-				new SearchEntry ("Mail → Images and privacy → Remote images", "automatic download pictures allowed trusted domains hosts privacy block", MailTab, ImageHostName),
-				new SearchEntry ("Mail → Search → Search syntax", "folder query operators Gmail Outlook", MailTab, GmailSearch),
-				new SearchEntry ("AI → Models → MiniLM", "embedding model semantic search local private CPU download remove Hugging Face", AiTab, SemanticSetup),
-				new SearchEntry ("AI → Agent access", "connect assistant setup register install repair remove local MCP stdio Claude Desktop GitHub Copilot Desktop CLI VS Code ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only", AiTab, AgentAccess),
-				new SearchEntry ("Mail → Search → Semantic search", "AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages", MailTab, SemanticHeading),
-				new SearchEntry ("Mail → Search → Offline search", "download small IMAP messages background cache size limit MiB account bodies", MailTab, DownloadForSearch),
-				new SearchEntry ("Mail → Search → Switch to Refine results when a search starts", "automatically show filters folder pane tab", MailTab, AutoShowRefinements),
-				new SearchEntry ("Mail → Search → Highlight color", "matching text search results magenta background", MailTab, ChooseSearchHighlight),
-				new SearchEntry ("Mail → Reading Pane → Plain-text reading font", "plain text html size typography", MailTab, ReadingFamily),
-				new SearchEntry ("Mail → Compose → Default composition format", "message format html plain text", MailTab, HtmlFormat),
-				new SearchEntry ("Mail → Compose → Default paste in HTML messages", "cut copy clipboard text only merge keep source formatting", MailTab, HtmlPasteChoice),
-				new SearchEntry ("Mail → Compose → Undo send", "delay sending cancellation period seconds outbox", MailTab, UndoSendDelay),
-				new SearchEntry ("Mail → Attachments → Missing attachment reminder", "warn forgotten file before sending", MailTab, WarnMissingAttachment),
-				new SearchEntry ("Mail → Customize actions → Mark as read or unread", "quick action envelope message row", MailTab, ReadQuickAction),
-				new SearchEntry ("Mail → Customize actions → Move to folder", "quick action file message row", MailTab, MoveQuickAction),
-				new SearchEntry ("Mail → Customize actions → Flag for follow-up", "quick action message row hover", MailTab, FlagQuickAction),
-				new SearchEntry ("Mail → Customize actions → Delete", "quick action trash message row hover", MailTab, DeleteQuickAction),
-				new SearchEntry ("Mail → Customize actions → Archive", "quick action file message row hover", MailTab, ArchiveQuickAction),
-				new SearchEntry ("Mail → Compose → Recipient separators", "comma semicolon addresses To Cc Bcc", MailTab, CommaRecipientSeparator),
-				new SearchEntry ("Accounts → Signatures", "email signature", AccountsTab, SignatureList),
-				new SearchEntry ("Accounts → Default for new messages", "signature compose", AccountsTab, NewSignatureDefault),
-				new SearchEntry ("Accounts → Default for replies and forwards", "signature reply forward", AccountsTab, ResponseSignatureDefault),
-				new SearchEntry ("Mail → Compose → Default composition font", "family size points typography preview", MailTab, ComposeFamily)
+				new SearchEntry (Localization.Settings.SearchContactFirstName, Localization.Settings.KeywordsContactFirstName, PeopleTab, ContactFirstName),
+				new SearchEntry (Localization.Settings.SearchAddAccountButton, Localization.Settings.KeywordsAddAccountButton, AccountsTab, AddAccountButton),
+				new SearchEntry (Localization.Settings.SearchDisplayLanguage, Localization.Settings.KeywordsDisplayLanguage, GeneralTab, DisplayLanguage),
+				new SearchEntry (Localization.Settings.SearchDateFormat, Localization.Settings.KeywordsDateFormat, GeneralTab, DateFormat),
+				new SearchEntry (Localization.Settings.SearchTimeFormat, Localization.Settings.KeywordsTimeFormat, GeneralTab, TimeFormat),
+				new SearchEntry (Localization.Settings.SearchWindowsTimeZone, Localization.Settings.KeywordsWindowsTimeZone, GeneralTab, WindowsTimeZone),
+				new SearchEntry (Localization.Settings.SearchAppearanceNav, Localization.Settings.KeywordsAppearanceNav, GeneralTab, AppearanceNav),
+				new SearchEntry (Localization.Settings.SearchAccessibilityNav, Localization.Settings.KeywordsAccessibilityNav, GeneralTab, AccessibilityNav),
+				new SearchEntry (Localization.Settings.SearchAppVersion, Localization.Settings.KeywordsAppVersion, GeneralTab, AppVersion),
+				new SearchEntry (Localization.Settings.SearchNotificationsNav, Localization.Settings.KeywordsNotificationsNav, GeneralTab, NotificationsNav),
+				new SearchEntry (Localization.Settings.SearchRightPane, Localization.Settings.KeywordsRightPane, MailTab, RightPane),
+				new SearchEntry (Localization.Settings.SearchShowFavorites, Localization.Settings.KeywordsShowFavorites, MailTab, ShowFavorites),
+				new SearchEntry (Localization.Settings.SearchAlphabeticalFolders, Localization.Settings.KeywordsAlphabeticalFolders, MailTab, AlphabeticalFolders),
+				new SearchEntry (Localization.Settings.SearchAlwaysShowBcc, Localization.Settings.KeywordsAlwaysShowBcc, MailTab, AlwaysShowBcc),
+				new SearchEntry (Localization.Settings.SearchAlwaysShowFrom, Localization.Settings.KeywordsAlwaysShowFrom, MailTab, AlwaysShowFrom),
+				new SearchEntry (Localization.Settings.SearchOpenNeither, Localization.Settings.KeywordsOpenNeither, MailTab, OpenNeither),
+				new SearchEntry (Localization.Settings.SearchImmediateRead, Localization.Settings.KeywordsImmediateRead, MailTab, ImmediateRead),
+				new SearchEntry (Localization.Settings.SearchKeepUnreadInFilter, Localization.Settings.KeywordsKeepUnreadInFilter, MailTab, KeepUnreadInFilter),
+				new SearchEntry (Localization.Settings.SearchAskReceipt, Localization.Settings.KeywordsAskReceipt, MailTab, AskReceipt),
+				new SearchEntry (Localization.Settings.SearchActionConfirmations, Localization.Settings.KeywordsActionConfirmations, MailTab, ActionConfirmations),
+				new SearchEntry (Localization.Rules.SearchPath, Localization.Rules.Keywords, MailTab, RuleScope),
+				new SearchEntry (Localization.Rules.JunkPath, Localization.Rules.JunkKeywords, MailTab, JunkAccount),
+				new SearchEntry (Localization.Settings.SearchEncryptByDefault, Localization.Settings.KeywordsEncryptByDefault, MailTab, EncryptByDefault),
+				new SearchEntry (Localization.Settings.SearchSignByDefault, Localization.Settings.KeywordsSignByDefault, MailTab, SignByDefault),
+				new SearchEntry (Localization.Settings.SearchOpenDigitalIdImport, Localization.Settings.KeywordsOpenDigitalIdImport, MailTab, OpenDigitalIdImport),
+				new SearchEntry (Localization.Settings.SearchOpenDigitalIdExport, Localization.Settings.KeywordsOpenDigitalIdExport, MailTab, OpenDigitalIdExport),
+				new SearchEntry (Localization.Settings.SearchAutoEncryptOpenPgp, Localization.Settings.KeywordsAutoEncryptOpenPgp, MailTab, AutoEncryptOpenPgp),
+				new SearchEntry (Localization.Settings.SearchKeysHeading, Localization.Settings.KeywordsKeysHeading, MailTab, KeysHeading),
+				new SearchEntry (Localization.Settings.SearchMediumDensity, Localization.Settings.KeywordsMediumDensity, MailTab, MediumDensity),
+				new SearchEntry (Localization.Settings.SearchGroupConversations, Localization.Settings.KeywordsGroupConversations, MailTab, GroupConversations),
+				new SearchEntry (Localization.Settings.SearchGroupThreads, Localization.Settings.KeywordsGroupThreads, MailTab, GroupThreads),
+				new SearchEntry (Localization.Settings.SearchReaderShowAll, Localization.Settings.KeywordsReaderShowAll, MailTab, ReaderShowAll),
+				new SearchEntry (Localization.Settings.SearchReaderNewestTop, Localization.Settings.KeywordsReaderNewestTop, MailTab, ReaderNewestTop),
+				new SearchEntry (Localization.Settings.SearchSenderImages, Localization.Settings.KeywordsSenderImages, MailTab, SenderImages),
+				new SearchEntry (Localization.Settings.SearchPreviewChoice, Localization.Settings.KeywordsPreviewChoice, MailTab, PreviewChoice),
+				new SearchEntry (Localization.Settings.SearchSenderFirstChoice, Localization.Settings.KeywordsSenderFirstChoice, MailTab, SenderFirstChoice),
+				new SearchEntry (Localization.Settings.SearchDateHeaders, Localization.Settings.KeywordsDateHeaders, MailTab, DateHeaders),
+				new SearchEntry (Localization.Settings.SearchBimiLogos, Localization.Settings.KeywordsBimiLogos, MailTab, BimiLogos),
+				new SearchEntry (Localization.Settings.SearchGravatarPhotos, Localization.Settings.KeywordsGravatarPhotos, MailTab, GravatarPhotos),
+				new SearchEntry (Localization.Settings.SearchSenderFavicons, Localization.Settings.KeywordsSenderFavicons, MailTab, SenderFavicons),
+				new SearchEntry (Localization.Settings.SearchImageHostName, Localization.Settings.KeywordsImageHostName, MailTab, ImageHostName),
+				new SearchEntry (Localization.Settings.SearchGmailSearch, Localization.Settings.KeywordsGmailSearch, MailTab, GmailSearch),
+				new SearchEntry (Localization.Settings.SearchSemanticSetup, Localization.Settings.KeywordsSemanticSetup, AiTab, SemanticSetup),
+				new SearchEntry (Localization.Settings.SearchScout, Localization.Settings.KeywordsScout, AiTab, ScoutProvider),
+				new SearchEntry (Localization.Settings.SearchAgentAccess, Localization.Settings.KeywordsAgentAccess, AiTab, AgentAccess),
+				new SearchEntry (Localization.Settings.SearchSemanticHeading, Localization.Settings.KeywordsSemanticHeading, MailTab, SemanticHeading),
+				new SearchEntry (Localization.Settings.SearchDownloadForSearch, Localization.Settings.KeywordsDownloadForSearch, MailTab, DownloadForSearch),
+				new SearchEntry (Localization.Settings.SearchAutoShowRefinements, Localization.Settings.KeywordsAutoShowRefinements, MailTab, AutoShowRefinements),
+				new SearchEntry (Localization.Settings.SearchChooseSearchHighlight, Localization.Settings.KeywordsChooseSearchHighlight, MailTab, ChooseSearchHighlight),
+				new SearchEntry (Localization.Settings.SearchReadingFamily, Localization.Settings.KeywordsReadingFamily, MailTab, ReadingFamily),
+				new SearchEntry (Localization.Settings.SearchHtmlFormat, Localization.Settings.KeywordsHtmlFormat, MailTab, HtmlFormat),
+				new SearchEntry (Localization.Settings.SearchHtmlPasteChoice, Localization.Settings.KeywordsHtmlPasteChoice, MailTab, HtmlPasteChoice),
+				new SearchEntry (Localization.Settings.SearchUndoSendDelay, Localization.Settings.KeywordsUndoSendDelay, MailTab, UndoSendDelay),
+				new SearchEntry (Localization.Settings.SearchWarnMissingAttachment, Localization.Settings.KeywordsWarnMissingAttachment, MailTab, WarnMissingAttachment),
+				new SearchEntry (Localization.Settings.SearchReadQuickAction, Localization.Settings.KeywordsReadQuickAction, MailTab, ReadQuickAction),
+				new SearchEntry (Localization.Settings.SearchMoveQuickAction, Localization.Settings.KeywordsMoveQuickAction, MailTab, MoveQuickAction),
+				new SearchEntry (Localization.Settings.SearchFlagQuickAction, Localization.Settings.KeywordsFlagQuickAction, MailTab, FlagQuickAction),
+				new SearchEntry (Localization.Settings.SearchDeleteQuickAction, Localization.Settings.KeywordsDeleteQuickAction, MailTab, DeleteQuickAction),
+				new SearchEntry (Localization.Settings.SearchArchiveQuickAction, Localization.Settings.KeywordsArchiveQuickAction, MailTab, ArchiveQuickAction),
+				new SearchEntry (Localization.Settings.SearchCommaRecipientSeparator, Localization.Settings.KeywordsCommaRecipientSeparator, MailTab, CommaRecipientSeparator),
+				new SearchEntry (Localization.Settings.SearchSignatureList, Localization.Settings.KeywordsSignatureList, AccountsTab, SignatureList),
+				new SearchEntry (Localization.Settings.SearchNewSignatureDefault, Localization.Settings.KeywordsNewSignatureDefault, AccountsTab, NewSignatureDefault),
+				new SearchEntry (Localization.Settings.SearchResponseSignatureDefault, Localization.Settings.KeywordsResponseSignatureDefault, AccountsTab, ResponseSignatureDefault),
+				new SearchEntry (Localization.Settings.SearchComposeFamily, Localization.Settings.KeywordsComposeFamily, MailTab, ComposeFamily)
 			];
 
 			WindowSizePreference.Attach (this, "settingsWindowSize");
@@ -217,9 +218,9 @@ namespace DoodleMail.Desktop {
 			}
 
 			SecureMailNav.IsCheckedChanged += (_, _) => CheckDigitalIdVisibility ();
-			AgentsNav.IsCheckedChanged += (_, _) => {
-				if (AgentsNav.IsChecked == true)
-					AssistantSetup.Refresh ();
+			AgentsNav.IsCheckedChanged += async (_, _) => {
+				if (AgentsNav.IsChecked == true && IsActive)
+					await AssistantSetup.RefreshAsync ();
 			};
 			ComposeFamily.SelectionChanged += (_, _) => UpdateComposePreview ();
 
@@ -231,9 +232,14 @@ namespace DoodleMail.Desktop {
 			Servers.SmtpHost.TextChanged += OnOutgoingIdentityChanged;
 			Servers.SmtpUser.TextChanged += OnOutgoingIdentityChanged;
 			this.book = book;
+			this.archive = archive;
+			RulesNav.IsCheckedChanged += (_, _) => LoadRulesPage ();
+			JunkNav.IsCheckedChanged += (_, _) => LoadJunkPage ();
+			RuleList.AddHandler (KeyDownEvent, OnRuleKey, RoutingStrategies.Tunnel);
 			Closed += (_, _) => {
 				senderRefresh?.Cancel ();
 				modelDownload?.Cancel ();
+				scoutRequest?.Cancel ();
 				ClearPasswords ();
 			};
 			this.setLayout = setLayout;
@@ -242,6 +248,7 @@ namespace DoodleMail.Desktop {
 			ShowSenderPhotos (Preferences.User.SenderPhotos);
 			ShowSearchSyntax (Preferences.User.SearchSyntax);
 			ShowSemanticSetup ();
+			InitializeScout ();
 			AutoShowRefinements.IsChecked = Preferences.User.AutoShowRefinements;
 			DownloadForSearch.IsChecked = Preferences.User.DownloadForSearch;
 			SearchCacheSize.Minimum = Preferences.MinimumSearchCacheMiB;
@@ -279,7 +286,7 @@ namespace DoodleMail.Desktop {
 			HtmlPasteChoice.SelectedValue = Preferences.User.DefaultHtmlPaste;
 			HtmlPasteChoice.SelectionChanged += OnHtmlPasteChanged;
 			UndoSendDelay.ItemsSource = Preferences.UndoSendPeriods.Select (seconds => new ComboBoxItem {
-				Content = seconds == 0 ? "Off" : $"{seconds} seconds", Tag = seconds
+				Content = seconds == 0 ? Localization.Settings.Off : Plural.Format (nameof (Localization.Counts.SecondsOther), seconds), Tag = seconds
 			}).ToArray ();
 			UndoSendDelay.SelectedValue = Preferences.User.UndoSendSeconds;
 			UndoSendDelay.SelectionChanged += OnUndoSendDelay;
@@ -291,6 +298,12 @@ namespace DoodleMail.Desktop {
 			TaskbarEnvelope.IsChecked = Preferences.User.TaskbarEnvelope;
 			MailSound.SelectedIndex = Preferences.User.PlayMailSound ? 1 : 0;
 			MailSound.SelectionChanged += OnMailSoundChanged;
+
+			DisplayLanguage.ItemsSource = Preferences.DisplayLanguages
+				.Select (name => new FormatChoice (name, CultureInfo.GetCultureInfo (name).NativeName))
+				.Prepend (new FormatChoice ("", Localization.Settings.SystemDefault)).ToArray ();
+			DisplayLanguage.SelectedValue = Preferences.User.DisplayLanguage;
+			DisplayLanguage.SelectionChanged += OnDisplayLanguageChanged;
 
 			var sampleDate = new DateTime (2027, 9, 1);
 			var selectedPattern = Preferences.User.ReceivedDatePattern;
@@ -306,9 +319,12 @@ namespace DoodleMail.Desktop {
 			TimeFormat.SelectedValue = Preferences.User.ReceivedTimePattern;
 			DateFormat.SelectionChanged += OnTimestampFormatChanged;
 			TimeFormat.SelectionChanged += OnTimestampFormatChanged;
-			Activated += (_, _) => {
+			Activated += async (_, _) => {
 				TimeZoneInfo.ClearCachedData ();
 				WindowsTimeZone.Text = TimeZoneInfo.Local.DisplayName;
+
+				if (AiTab.IsSelected && AgentsNav.IsChecked == true)
+					await AssistantSetup.RefreshAsync ();
 			};
 
 			int delay = Preferences.User.AutoReadSeconds;
@@ -347,7 +363,7 @@ namespace DoodleMail.Desktop {
 			return [
 				YourAccounts, SignaturesNav, LanguageNav, AppearanceNav, NotificationsNav, AccessibilityNav, AboutNav,
 				MessageListNav, ReadingPaneNav, FolderPaneNav, ComposeNav, AttachmentsNav, CustomizeActionsNav, MessageHandlingNav,
-				MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, AgentsNav, PeopleViewNav
+				RulesNav, JunkNav, MailSearchNav, ImagesAndPrivacyNav, SecureMailNav, OpenPgpKeysNav, ModelsNav, ScoutNav, AgentsNav, PeopleViewNav
 			];
 		}
 
@@ -356,7 +372,16 @@ namespace DoodleMail.Desktop {
 			if (AboutNav.IsChecked != true)
 				return;
 
-			RuntimeVersion.Text = HtmlView.Runtime is { } info ? $"{info.Type} {info.Version}".TrimEnd () : "Not initialized";
+			RuntimeVersion.Text = HtmlView.Runtime is { } info ? $"{info.Type} {info.Version}".TrimEnd () : Localization.Settings.NotInitialized;
+		}
+
+		async void OnOpenAboutLink (object? sender, RoutedEventArgs e)
+		{
+			e.Handled = true;
+
+			if (sender is HyperlinkButton { Tag: string url } && !DesktopLauncher.Open (url))
+				await MessageBox.ShowAsync (this, Localization.Settings.CannotOpenLinkInBrowser, Localization.Settings.AboutDoodleMail,
+					MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		async void OnCopyVersionDetails (object? sender, RoutedEventArgs e)
@@ -365,21 +390,21 @@ namespace DoodleMail.Desktop {
 				$"{AppVersionLabel.Content} {AppVersion.Text}", $"{AvaloniaVersionLabel.Content} {AvaloniaVersion.Text}",
 				$"{MailKitVersionLabel.Content} {MailKitVersion.Text}",
 				$"{MimeKitVersionLabel.Content} {MimeKitVersion.Text}", $"{RuntimeVersionLabel.Content} {RuntimeVersion.Text}",
-				$"NativeWebView binding version: {DisplayVersion (typeof (NativeWebView).Assembly)}");
+				string.Format (Localization.Settings.WebViewVersion, DisplayVersion (typeof (NativeWebView).Assembly)));
 
 			if (Clipboard is { } clipboard) {
 				await clipboard.SetTextAsync (details);
 				return;
 			}
 
-			await MessageBox.ShowAsync (this, "Cannot copy version details to the clipboard.", "About Doodle Mail",
+			await MessageBox.ShowAsync (this, Localization.Settings.CannotCopyVersionDetailsToTheClipboard, Localization.Settings.AboutDoodleMail,
 				MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		static string DisplayVersion (Assembly assembly)
 		{
 			return assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute> ()?.InformationalVersion
-				?? assembly.GetName ().Version?.ToString () ?? "Unavailable";
+				?? assembly.GetName ().Version?.ToString () ?? Localization.Settings.Unavailable;
 		}
 
 		void OnSearchSettings (object? sender, TextChangedEventArgs e)
@@ -440,7 +465,7 @@ namespace DoodleMail.Desktop {
 			} else if (entry.Page == PeopleTab) {
 				page = PeopleViewNav;
 			} else if (entry.Page == AiTab) {
-				page = entry.Target == AgentAccess ? AgentsNav : ModelsNav;
+				page = entry.Target == AgentAccess ? AgentsNav : entry.Target == ScoutProvider ? ScoutNav : ModelsNav;
 			} else if (entry.Page == GeneralTab) {
 				if (entry.Target == AppearanceNav)
 					page = AppearanceNav;
@@ -470,6 +495,10 @@ namespace DoodleMail.Desktop {
 					page = OpenPgpKeysNav;
 				else if (entry.Target == ImmediateRead || entry.Target == KeepUnreadInFilter || entry.Target == AskReceipt || entry.Target == ActionConfirmations)
 					page = MessageHandlingNav;
+				else if (entry.Target == RuleScope)
+					page = RulesNav;
+				else if (entry.Target == JunkAccount)
+					page = JunkNav;
 				else if (entry.Target == AlwaysShowBcc || entry.Target == AlwaysShowFrom || entry.Target == HtmlFormat ||
 					entry.Target == ComposeFamily || entry.Target == HtmlPasteChoice || entry.Target == CommaRecipientSeparator || entry.Target == UndoSendDelay)
 					page = ComposeNav;
@@ -557,10 +586,10 @@ namespace DoodleMail.Desktop {
 			var comparer = StringComparer.OrdinalIgnoreCase;
 
 			if (host == null) {
-				ImageHostError.Text = "Enter an exact domain such as images.example.com, not a URL or wildcard.";
+				ImageHostError.Text = Localization.Settings.EnterAnExactDomainSuchAsImagesExample;
 				ImageHostName.Focus ();
 			} else if (hosts.Contains (host, comparer)) {
-				ImageHostError.Text = "This domain is already on the list.";
+				ImageHostError.Text = Localization.Settings.ThisDomainIsAlreadyOnTheList;
 				ImageHosts.SelectedIndex = Array.FindIndex (hosts, item => comparer.Equals (item, host));
 			} else {
 				EditImageHosts (hosts.Append (host).Order (comparer).ToArray ());
@@ -638,22 +667,22 @@ namespace DoodleMail.Desktop {
 				return;
 
 			var size = (row.Index.Size + row.Index.Bodies.Size) / 1_000_000.0;
-			var summary = row.Index.Storage == SemanticStorage.Summaries ? "Subjects and previews only. Check to include cached bodies. " : "";
+			var format = row.Index.Storage == SemanticStorage.Summaries ? Localization.Settings.SummaryIndexSize : Localization.Settings.IndexSize;
 
 			row.Details.IsVisible = row.Index.Enabled;
-			row.Details.Text = $"{summary}{size:N2} MB" + (status == null ? "" : $" · {status}");
+			row.Details.Text = string.Format (format, size) + (status == null ? "" : $" · {status}");
 		}
 
 		void ShowSemanticSetup ()
 		{
 			bool installed = File.Exists (SemanticModel.FilePath);
 
-			SemanticSetup.Content = installed ? "Remove MiniLM" : "Download MiniLM";
-			ModelStatus.Text = installed ? "Installed on this computer." : "Not installed.";
+			SemanticSetup.Content = installed ? Localization.Settings.RemoveMiniLM : Localization.Settings.DownloadMiniLM;
+			ModelStatus.Text = installed ? Localization.Settings.InstalledOnThisComputer : Localization.Settings.NotInstalled;
 			ModelProgress.IsVisible = false;
 			EnableSemanticSearch.IsEnabled = installed;
 			EnableSemanticSearch.IsChecked = Preferences.User.CanSearchByMeaning (installed);
-			SearchModelStatus.Text = installed ? "Embedding model: MiniLM" : "Download MiniLM in AI settings to use semantic search.";
+			SearchModelStatus.Text = installed ? Localization.Settings.EmbeddingModelMiniLM : Localization.Settings.DownloadMiniLMInAISettingsToUseSemantic;
 			IndexSettings.IsVisible = installed;
 			IndexNewAccounts.IsChecked = Preferences.User.IndexNewAccounts;
 			IndexAccounts.IsEnabled = !Preferences.User.SuggestSemanticIndexes;
@@ -742,7 +771,7 @@ namespace DoodleMail.Desktop {
 				try {
 					row.Index.Storage = selected ? SemanticStorage.Passages : SemanticStorage.Memory;
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-					IndexStatus.Text = "Cannot change the search index: " + ex.Message;
+					IndexStatus.Text = string.Format (Localization.Settings.CannotChangeTheSearchIndex, ex.Message);
 					row.Choice.IsChecked = IndexChoice (row.Index);
 				}
 
@@ -759,7 +788,7 @@ namespace DoodleMail.Desktop {
 			var details = new TextBlock { Classes = { "IndexDetails" }, TextWrapping = TextWrapping.Wrap };
 			var choice = new CheckBox { Content = labels, IsChecked = IndexChoice (index) };
 
-			Avalonia.Automation.AutomationProperties.SetName (choice, $"Index {label} for semantic search");
+			Avalonia.Automation.AutomationProperties.SetName (choice, string.Format (Localization.Settings.IndexForSemanticSearch, label));
 			labels.Children.Add (new TextBlock { Text = label, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
 			labels.Children.Add (details);
 			choice.Click += (_, _) => EditSemanticSearch ();
@@ -773,7 +802,7 @@ namespace DoodleMail.Desktop {
 		{
 			indexRows.Clear ();
 			IndexAccounts.Children.Clear ();
-			AddIndexAccount (null, "Local Folders (including POP3)");
+			AddIndexAccount (null, Localization.Settings.LocalFoldersIncludingPOP3);
 			foreach (var row in rows) {
 				if (row.Account.Provider != MailHost.Pop3)
 					AddIndexAccount (row.Account.Id, row.Title);
@@ -785,7 +814,7 @@ namespace DoodleMail.Desktop {
 			ClearingSemanticIndex?.Invoke ();
 			try {
 				SemanticIndex.RemoveAll ();
-				IndexStatus.Text = "Search indexes removed.";
+				IndexStatus.Text = Localization.Settings.SearchIndexesRemoved;
 			} finally {
 				ShowIndexAccounts (AccountsList.Items.OfType<AccountRow> ());
 				SemanticStorageChanged?.Invoke ();
@@ -797,7 +826,7 @@ namespace DoodleMail.Desktop {
 			try {
 				RemoveIndexes ();
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				IndexStatus.Text = "Cannot remove all search indexes: " + ex.Message;
+				IndexStatus.Text = string.Format (Localization.Settings.CannotRemoveAllSearchIndexes, ex.Message);
 			}
 		}
 
@@ -819,7 +848,7 @@ namespace DoodleMail.Desktop {
 					ShowSemanticSetup ();
 				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
 					ShowSemanticSetup ();
-					ModelStatus.Text = "Cannot remove the model and search indexes: " + ex.Message;
+					ModelStatus.Text = string.Format (Localization.Settings.CannotRemoveTheModelAndSearchIndexes, ex.Message);
 				}
 
 				return;
@@ -829,27 +858,27 @@ namespace DoodleMail.Desktop {
 			var progress = new Progress<int> (percent => {
 				if (modelDownload == request) {
 					ModelProgress.Value = percent;
-					ModelStatus.Text = percent == 100 ? "Verifying the model..." : $"Downloading the model: {percent}%";
+					ModelStatus.Text = percent == 100 ? Localization.Settings.VerifyingTheModel : string.Format (Localization.Settings.DownloadingTheModel, percent);
 				}
 			});
 			string? error = null;
 
 			modelDownload = request;
-			SemanticSetup.Content = "Cancel download";
+			SemanticSetup.Content = Localization.Settings.CancelDownload;
 			ModelProgress.Value = 0;
 			ModelProgress.IsVisible = true;
-			ModelStatus.Text = "Connecting to Hugging Face...";
-			SearchModelStatus.Text = "Downloading MiniLM...";
+			ModelStatus.Text = Localization.Settings.ConnectingToHuggingFace;
+			SearchModelStatus.Text = Localization.Settings.DownloadingMiniLM;
 
 			try {
 				Preferences.User.PrepareSemanticModelDownload ();
 				await Task.Run (() => SemanticModel.InstallAsync (SemanticModel.FilePath, progress, request.Token), request.Token);
 			} catch (OperationCanceledException) {
-				error = "Download canceled or timed out.";
+				error = Localization.Settings.DownloadCanceledOrTimedOut;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException) {
-				error = "Cannot install MiniLM: " + ex.Message;
+				error = string.Format (Localization.Settings.CannotInstallMiniLM, ex.Message);
 			} catch (Exception ex) when (SemanticModel.IsRuntimeError (ex)) {
-				error = "Cannot run MiniLM on this computer: " + ex.Message;
+				error = string.Format (Localization.Settings.CannotRunMiniLMOnThisComputer, ex.Message);
 			} finally {
 				modelDownload = null;
 				ShowSemanticSetup ();
@@ -1085,8 +1114,8 @@ namespace DoodleMail.Desktop {
 		{
 			// The platform plays the new-mail sound together with a sample new-mail notification.
 			if (MailAlert.Show (App.MainWindow ?? this, true) is { } failure)
-				await MessageBox.ShowAsync (this, failure + " Check your sound settings and audio output.",
-					"Test mail sound", MessageBoxButton.OK, MessageBoxImage.Information);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.SoundError, failure),
+					Localization.Settings.TestMailSound, MessageBoxButton.OK, MessageBoxImage.Information);
 		}
 
 		void OnTaskbarEnvelopeClick (object? sender, RoutedEventArgs e)
@@ -1152,7 +1181,13 @@ namespace DoodleMail.Desktop {
 		{
 			// Only shown on Windows: other desktops have no portable URI for their date and time settings.
 			if (!DesktopLauncher.Open ("ms-settings:dateandtime"))
-				await MessageBox.ShowAsync (this, "Cannot open Windows Date & time settings.", "Settings", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, Localization.Settings.CannotOpenWindowsDateTimeSettings, Localization.Common.Settings, MessageBoxButton.OK, MessageBoxImage.Error);
+		}
+
+		void OnDisplayLanguageChanged (object? sender, SelectionChangedEventArgs e)
+		{
+			if (DisplayLanguage.SelectedValue is string name)
+				Edit (Preferences.User.DisplayLanguage, name, (p, v) => p.DisplayLanguage = v, v => DisplayLanguage.SelectedValue = v);
 		}
 
 		void OnTimestampFormatChanged (object? sender, SelectionChangedEventArgs e)
@@ -1217,7 +1252,7 @@ namespace DoodleMail.Desktop {
 		{
 			var dialog = new ExportDigitalIdWindow ();
 
-			DigitalIdConfirmation.Text = await dialog.ShowDialog<bool?> (this) == true ? "Digital ID exported. The original remains in your personal certificate store." : "";
+			DigitalIdConfirmation.Text = await dialog.ShowDialog<bool?> (this) == true ? Localization.Settings.DigitalIDExportedTheOriginalRemainsInYour : "";
 		}
 
 		void OnKeyPageSelected (object? sender, RoutedEventArgs e)
@@ -1260,8 +1295,8 @@ namespace DoodleMail.Desktop {
 		async void OnBrowseDigitalId (object? sender, RoutedEventArgs e)
 		{
 			var files = await StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
-				Title = "Choose a digital ID",
-				FileTypeFilter = [new FilePickerFileType ("Digital IDs (*.pfx;*.p12)") { Patterns = ["*.pfx", "*.p12"] }]
+				Title = Localization.Settings.ChooseADigitalID,
+				FileTypeFilter = [new FilePickerFileType (Localization.Settings.DigitalIdFiles) { Patterns = ["*.pfx", "*.p12"] }]
 			});
 
 			if (files.Count > 0 && files[0].TryGetLocalPath () is { } path) {
@@ -1280,7 +1315,7 @@ namespace DoodleMail.Desktop {
 
 			DigitalIdPassword.Clear ();
 			DigitalIdPage.IsEnabled = false;
-			DigitalIdStatus.Text = "Importing digital ID...";
+			DigitalIdStatus.Text = Localization.Settings.ImportingDigitalID;
 
 			try {
 				await Task.Run (() => {
@@ -1289,10 +1324,10 @@ namespace DoodleMail.Desktop {
 				});
 
 				CloseDigitalIdImport ();
-				DigitalIdConfirmation.Text = "Digital ID imported into your personal certificate store.";
+				DigitalIdConfirmation.Text = Localization.Settings.DigitalIDImportedIntoYourPersonalCertificateStore;
 				OpenDigitalIdImport.Focus ();
 			} catch (Exception ex) when (ex is IOException or InvalidDataException or CryptographicException or UnauthorizedAccessException) {
-				DigitalIdStatus.Text = "Cannot import the digital ID: " + ex.Message;
+				DigitalIdStatus.Text = string.Format (Localization.Settings.CannotImportTheDigitalID, ex.Message);
 				DigitalIdPassword.Focus ();
 			} finally {
 				DigitalIdPage.IsEnabled = true;
@@ -1496,9 +1531,9 @@ namespace DoodleMail.Desktop {
 				ShowSignatures ([]);
 				SignatureList.ItemsSource = null;
 				if (IsVisible)
-					await MessageBox.ShowAsync (this, ex.Message, "Signatures", MessageBoxButton.OK, MessageBoxImage.Error);
+					await MessageBox.ShowAsync (this, ex.Message, Localization.Settings.Signatures, MessageBoxButton.OK, MessageBoxImage.Error);
 				else
-					Opened += async (_, _) => await MessageBox.ShowAsync (this, ex.Message, "Signatures", MessageBoxButton.OK, MessageBoxImage.Error);
+					Opened += async (_, _) => await MessageBox.ShowAsync (this, ex.Message, Localization.Settings.Signatures, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -1531,21 +1566,21 @@ namespace DoodleMail.Desktop {
 				EditSignatures (others.ToArray ());
 				SignatureList.SelectedItem = signature;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) {
-				await MessageBox.ShowAsync (this, "Cannot edit signature: " + ex.Message, "Signatures", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.CannotEditSignature, ex.Message), Localization.Settings.Signatures, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
 		async void OnDeleteSignature (object? sender, RoutedEventArgs e)
 		{
 			if (sender is not Button { DataContext: MailSignature signature } ||
-				await MessageBox.ShowAsync (this, $"Delete the signature \"{signature.Name}\"?", "Signatures", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.DeleteTheSignature, signature.Name), Localization.Settings.Signatures, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
 				return;
 
 			try {
 				var current = (MailSignature[]) SignatureList.ItemsSource!;
 				EditSignatures (current.Where (s => s.Name != signature.Name).ToArray ());
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-				await MessageBox.ShowAsync (this, "Cannot delete signature: " + ex.Message, "Signatures", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.CannotDeleteSignature, ex.Message), Localization.Settings.Signatures, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 		}
 
@@ -1553,7 +1588,7 @@ namespace DoodleMail.Desktop {
 		{
 			SignatureList.ItemsSource = signatures;
 
-			var names = signatures.Select (s => s.Name).Prepend ("(No signature)").ToArray ();
+			var names = signatures.Select (s => s.Name).Prepend (Localization.Settings.NoSignature).ToArray ();
 
 			foreach (var combo in new[] { NewSignatureDefault, ResponseSignatureDefault }) {
 				combo.SelectionChanged -= OnSignatureDefault;
@@ -1597,7 +1632,7 @@ namespace DoodleMail.Desktop {
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
 				ShowSignatures (current);
 				SignatureList.SelectedIndex = selection;
-				await MessageBox.ShowAsync (this, "Cannot save the default signature: " + ex.Message, "Signatures", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.CannotSaveTheDefaultSignature, ex.Message), Localization.Settings.Signatures, MessageBoxButton.OK, MessageBoxImage.Error);
 				return;
 			}
 
@@ -1624,6 +1659,8 @@ namespace DoodleMail.Desktop {
 			SignatureAccount.IsEnabled = rows.Length > 1;
 			SignatureAccount.SelectionChanged += OnSignatureAccountChanged;
 			LoadSignatures ();
+			LoadRulesPage ();
+			LoadJunkPage ();
 		}
 
 		async void OnAddAccount (object? sender, RoutedEventArgs e)
@@ -1659,19 +1696,7 @@ namespace DoodleMail.Desktop {
 				break;
 			}
 
-			return new AccountRow (account, address, service, ProviderLogo (logo), canReorder);
-		}
-
-		static Bitmap ProviderLogo (string name)
-		{
-			if (!providerLogos.TryGetValue (name, out var logo)) {
-				using var stream = AssetLoader.Open (new Uri ($"avares://DoodleMail.Desktop/Assets/Providers/{name}.png"));
-
-				logo = new Bitmap (stream);
-				providerLogos[name] = logo;
-			}
-
-			return logo;
+			return new AccountRow (account, address, service, ProviderLogos.Get (logo), canReorder);
 		}
 
 		async void OnManage (object? sender, RoutedEventArgs e)
@@ -1691,8 +1716,8 @@ namespace DoodleMail.Desktop {
 			SendingIdentities.IsVisible = account.Provider is MailHost.Gmail or MailHost.Microsoft365;
 			ManageGmailSenders.IsVisible = account.Provider == MailHost.Gmail;
 			SenderHelp.Text = account.Provider == MailHost.Gmail
-				? "Add, edit or remove addresses under Send mail as. Verify new addresses, then refresh here."
-				: "Microsoft lists the aliases on your mailbox. Your organization must allow sending from aliases or Exchange may use your primary address instead.";
+				? Localization.Settings.AddEditOrRemoveAddressesUnderSendMail
+				: Localization.Settings.MicrosoftListsTheAliasesOnYourMailboxYour;
 			SenderName.Text = account.DisplayName;
 			ServerSection.IsExpanded = false;
 			ServerSection.IsVisible = account.Provider != MailHost.Gmail;
@@ -1722,13 +1747,15 @@ namespace DoodleMail.Desktop {
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or
 				CryptographicException or KeyNotFoundException) {
 				ClearPasswords ();
-				await MessageBox.ShowAsync (this, "Cannot load the saved account settings: " + ex.Message, "Manage account", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.CannotLoadTheSavedAccountSettings, ex.Message), Localization.Settings.ManageAccount, MessageBoxButton.OK, MessageBoxImage.Error);
 
 				return;
 			}
 
-			EditError.Text = "";
+			EditError.Text = string.Empty;
 			FilingSection.IsVisible = account.Provider != MailHost.Pop3;
+			AutoDownloadPop.IsVisible = account.Provider == MailHost.Pop3;
+			AutoDownloadPop.IsChecked = account.AutoDownloadPop;
 
 			if (FilingSection.IsVisible)
 				LoadFilingFolders (account);
@@ -1741,7 +1768,7 @@ namespace DoodleMail.Desktop {
 
 		void LoadSenders (MailAccount account, string? preferred)
 		{
-			var label = account.Provider == MailHost.Gmail ? "Use Gmail default" : "Use primary address";
+			var label = account.Provider == MailHost.Gmail ? Localization.Settings.UseGmailDefault : Localization.Settings.UsePrimaryAddress;
 			var senders = book.GetSendingIdentities ([account]);
 			var providerDefault = senders.Single (identity => identity.IsDefault);
 			var choices = new List<ComboBoxItem> {
@@ -1754,7 +1781,7 @@ namespace DoodleMail.Desktop {
 			DefaultSender.ItemsSource = choices;
 			DefaultSender.SelectedItem = choices.FirstOrDefault (item => preferred != null &&
 				preferred.Equals (item.Tag as string, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
-			SenderStatus.Text = providerDefault.IsProviderManaged ? "" : "Choose Refresh to retrieve your sending identities.";
+			SenderStatus.Text = providerDefault.IsProviderManaged ? string.Empty : Localization.Settings.ChooseRefreshToRetrieveYourSendingIdentities;
 		}
 
 		void OnManageSenders (object? sender, RoutedEventArgs e)
@@ -1765,8 +1792,8 @@ namespace DoodleMail.Desktop {
 			var login = Uri.EscapeDataString (row.Account.Login);
 
 			SenderStatus.Text = DesktopLauncher.Open ($"https://mail.google.com/mail/?authuser={login}#settings/accounts")
-				? "Choose Refresh after making changes in Gmail."
-				: "Could not open Gmail settings in your browser.";
+				? Localization.Settings.ChooseRefreshAfterMakingChangesInGmail
+				: Localization.Settings.CouldNotOpenGmailSettingsInYourBrowser;
 		}
 
 		async void OnRefreshSenders (object? sender, RoutedEventArgs e)
@@ -1779,20 +1806,20 @@ namespace DoodleMail.Desktop {
 
 			senderRefresh = stop;
 			RefreshSenders.IsEnabled = DefaultSender.IsEnabled = SaveAccountButton.IsEnabled = DeleteAccountButton.IsEnabled = false;
-			SenderStatus.Text = "Refreshing sending identities... Follow any prompts in your browser.";
+			SenderStatus.Text = Localization.Settings.RefreshingSendingIdentitiesFollowAnyPromptsInYour;
 
 			try {
 				await Task.Run (() => AccountSignIn.RefreshSendingIdentitiesAsync (book, row.Account, interactive: true, stop.Token), stop.Token);
 
 				if (!stop.IsCancellationRequested) {
 					LoadSenders (row.Account, preferred);
-					SenderStatus.Text = "Sending identities refreshed.";
+					SenderStatus.Text = Localization.Settings.SendingIdentitiesRefreshed;
 				}
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				// The account editor closed.
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex) || ex is System.ComponentModel.Win32Exception) {
 				if (!stop.IsCancellationRequested)
-					SenderStatus.Text = "Cannot refresh sending identities: " + ex.Message;
+					SenderStatus.Text = string.Format (Localization.Settings.CannotRefreshSendingIdentities, ex.Message);
 			} finally {
 				senderRefresh = null;
 				RefreshSenders.IsEnabled = DefaultSender.IsEnabled = SaveAccountButton.IsEnabled = DeleteAccountButton.IsEnabled = true;
@@ -1805,11 +1832,11 @@ namespace DoodleMail.Desktop {
 				var choices = MailDiscovery.CachedFolders (account);
 
 				FilingFolders.LoadAccount (account, choices);
-				EditError.Text = choices.Names.Length == 0 ? "No folders have been synced. Reconnect to this account to refresh the folder list." : "";
+				EditError.Text = choices.Names.Length == 0 ? Localization.Settings.NoFoldersHaveBeenSyncedReconnectToThis : string.Empty;
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or
 				InvalidOperationException or JsonException) {
 				FilingSection.IsVisible = false;
-				EditError.Text = "Cannot load the saved folder list: " + ex.Message;
+				EditError.Text = string.Format (Localization.Settings.CannotLoadTheSavedFolderList, ex.Message);
 			}
 		}
 
@@ -1821,8 +1848,8 @@ namespace DoodleMail.Desktop {
 				return;
 
 			ManageActions.IsEnabled = false;
-			EditError.Text = "";
-			DeleteStatus.Text = "Checking for unsynced changes...";
+			EditError.Text = string.Empty;
+			DeleteStatus.Text = Localization.Settings.CheckingForUnsyncedChanges;
 			DeleteStatus.IsVisible = true;
 
 			try {
@@ -1832,26 +1859,26 @@ namespace DoodleMail.Desktop {
 				if (!IsVisible)
 					return;
 
-				string warning = $"Remove {account.EmailAddress ?? account.Login} ({account.Host}) from Doodle Mail and permanently delete its offline cache?";
+				string warning = string.Format (Localization.Settings.RemoveFromDoodleMailAndPermanentlyDeleteIts, account.EmailAddress ?? account.Login, account.Host);
 
 				if (pending)
-					warning += "\n\nThis cache contains unsynced changes. Deleting it will discard those changes permanently.";
+					warning += Localization.Settings.ThisCacheContainsUnsyncedChangesDeletingItWill;
 
-				warning += "\n\nMail on the server, messages in Local Inbox, and queued Outbox messages will not be deleted.";
+				warning += Localization.Settings.MailOnTheServerMessagesInLocalInbox;
 
 				DeleteStatus.IsVisible = false;
 
-				if (await MessageBox.ShowAsync (this, warning, "Delete account", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+				if (await MessageBox.ShowAsync (this, warning, Localization.Settings.DeleteAccount, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
-				DeleteStatus.Text = "Removing account and clearing its offline cache...";
+				DeleteStatus.Text = Localization.Settings.RemovingAccountAndClearingItsOfflineCache;
 				DeleteStatus.IsVisible = true;
 				removingAccount = true;
 				SetAccounts (await deleteAccount (this, account));
 				OnBackToList (sender, e);
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or
 				KeyNotFoundException or InvalidOperationException or NotSupportedException or FormatException or JsonException) {
-				EditError.Text = "Cannot delete account: " + ex.Message;
+				EditError.Text = string.Format (Localization.Settings.CannotDeleteAccount, ex.Message);
 			} finally {
 				removingAccount = false;
 				DeleteStatus.IsVisible = false;
@@ -1866,7 +1893,7 @@ namespace DoodleMail.Desktop {
 			if (!smtpPrefilled || ManagePage.DataContext is not AccountRow { Account.Smtp: { } smtp })
 				return;
 
-			if (StringComparer.OrdinalIgnoreCase.Equals (smtp.Host, (Servers.SmtpHost.Text ?? "").Trim ()) && smtp.Username == (Servers.SmtpUser.Text ?? "").Trim ())
+			if (StringComparer.OrdinalIgnoreCase.Equals (smtp.Host, (Servers.SmtpHost.Text ?? string.Empty).Trim ()) && smtp.Username == (Servers.SmtpUser.Text ?? string.Empty).Trim ())
 				return;
 
 			Servers.SmtpPassword.Clear ();
@@ -1903,14 +1930,18 @@ namespace DoodleMail.Desktop {
 			var account = row.Account;
 			var updated = FilingSection.IsVisible && FilingFolders.HasChanges ? FilingFolders.Apply (account) : account;
 
-			updated = updated with { Description = (AccountDescription.Text ?? "").Trim () };
+			updated = updated with { Description = (AccountDescription.Text ?? string.Empty).Trim () };
+
+			if (account.Provider == MailHost.Pop3)
+				updated = updated with { AutoDownloadPop = AutoDownloadPop.IsChecked == true };
 
 			if (account.Provider is MailHost.Other or MailHost.Pop3)
-				updated = updated with { DisplayName = (SenderName.Text ?? "").Trim () };
+				updated = updated with { DisplayName = (SenderName.Text ?? string.Empty).Trim () };
 			else if (account.Provider is MailHost.Gmail or MailHost.Microsoft365)
 				updated = updated with { PreferredSender = (DefaultSender.SelectedItem as ComboBoxItem)?.Tag as string };
 
-			string password = "", outgoing = "";
+			string password = string.Empty;
+			string outgoing = string.Empty;
 			bool clear = false;
 
 			if (account.Provider != MailHost.Gmail) {
@@ -1926,11 +1957,11 @@ namespace DoodleMail.Desktop {
 
 				if ((security == ConnectionSecurity.None && account.Security != security ||
 					smtp?.Security == ConnectionSecurity.None && account.Smtp?.Security != smtp.Security) &&
-					await MessageBox.ShowAsync (this, "Without TLS, someone on the network may read your mail and password. Save anyway?",
-						"Unencrypted connection", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+					await MessageBox.ShowAsync (this, Localization.Settings.WithoutTLSSomeoneOnTheNetworkMayRead,
+						Localization.Settings.UnencryptedConnection, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
 					return;
 
-				updated = updated with { Port = int.Parse (Servers.IncomingPort.Text ?? ""), Security = security, Smtp = smtp };
+				updated = updated with { Port = int.Parse (Servers.IncomingPort.Text ?? string.Empty), Security = security, Smtp = smtp };
 				password = Servers.IncomingPassword.Password;
 				outgoing = Servers.SmtpPassword.Password;
 				clear = outgoing.Length == 0;
@@ -1946,7 +1977,7 @@ namespace DoodleMail.Desktop {
 				OnBackToList (sender, e);
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or
 				CryptographicException or KeyNotFoundException or InvalidOperationException) {
-				EditError.Text = "Cannot save account settings: " + ex.Message;
+				EditError.Text = string.Format (Localization.Settings.CannotSaveAccountSettings, ex.Message);
 			} finally {
 				IsEnabled = true;
 			}

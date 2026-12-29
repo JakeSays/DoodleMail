@@ -163,7 +163,7 @@ namespace DoodleMail.Desktop {
 			try {
 				book.SetAccountOrder (order);
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException) {
-				await MessageBox.ShowAsync (this, ex.Message, "Cannot save account order", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Settings.CannotSaveAccountOrder, MessageBoxButton.OK, MessageBoxImage.Error);
 				return;
 			}
 

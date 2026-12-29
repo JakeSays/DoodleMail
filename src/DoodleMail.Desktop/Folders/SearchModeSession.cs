@@ -50,6 +50,11 @@ namespace DoodleMail.Desktop {
 		internal bool Semantic => mode.Semantic;
 
 		/// <summary>
+		/// Gets whether the editor expects prose rather than operators and saved expressions.
+		/// </summary>
+		internal bool NaturalLanguage => mode.Semantic && !mode.ExplicitTopic;
+
+		/// <summary>
 		/// Gets whether the displayed query offers an alternate mode, independently of pending edits.
 		/// </summary>
 		internal bool CanRecover { get; private set; }
@@ -109,6 +114,7 @@ namespace DoodleMail.Desktop {
 
 		void Display ()
 		{
+			picker.IsEnabled = !mode.ExplicitTopic;
 			picker.ShowMode (mode);
 			Changed?.Invoke ();
 		}
@@ -119,12 +125,13 @@ namespace DoodleMail.Desktop {
 		internal void Evaluate (bool refresh = false)
 		{
 			var previous = mode.Semantic;
+			var explicitTopic = mode.ExplicitTopic;
 			var preference = mode.Override;
 
 			delay.Stop ();
 			mode.ByMeaning (editor.Text, Syntax, picker.IsVisible);
 
-			if (refresh || mode.Semantic != previous || mode.Override != preference)
+			if (refresh || mode.Semantic != previous || mode.ExplicitTopic != explicitTopic || mode.Override != preference)
 				Display ();
 		}
 
@@ -136,7 +143,7 @@ namespace DoodleMail.Desktop {
 			editor.Text = text;
 			delay.Stop ();
 
-			if (mode.ByMeaning (text, Syntax, picker.IsVisible) != semantic && picker.IsVisible && !string.IsNullOrWhiteSpace (text))
+			if (mode.ByMeaning (text, Syntax, picker.IsVisible) != semantic && !mode.ExplicitTopic && picker.IsVisible && !string.IsNullOrWhiteSpace (text))
 				mode.Override = semantic;
 
 			Display ();
@@ -146,7 +153,10 @@ namespace DoodleMail.Desktop {
 		{
 			delay.Stop ();
 			mode.ByMeaning (editor.Text, Syntax, picker.IsVisible);
-			mode.Override = preference;
+
+			if (!mode.ExplicitTopic)
+				mode.Override = preference;
+
 			Display ();
 
 			// Never submit an unfinished edit while results for an earlier query are visible.
@@ -160,8 +170,10 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal void ShowResults (string text, bool semantic, bool similar = false)
 		{
-			if (submitted != text || submittedSemantic != semantic)
-				CanRecover = text.Length > 0 && !similar && picker.IsVisible && (semantic || text == editor.Text?.Trim () && mode.Ambiguous);
+			if (submitted != text || submittedSemantic != semantic) {
+				CanRecover = text.Length > 0 && !similar && picker.IsVisible && !MailSearchPlan.HasSemanticOperator (text, Syntax) &&
+					(semantic || text == editor.Text?.Trim () && mode.Ambiguous);
+			}
 
 			submitted = text;
 			submittedSemantic = semantic;

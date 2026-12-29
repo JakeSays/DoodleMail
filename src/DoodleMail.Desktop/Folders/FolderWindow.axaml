@@ -1,13 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <Window x:Class="DoodleMail.Desktop.FolderWindow" x:ClassModifier="internal" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:DoodleMail.Desktop" Title="Folder assignments" SizeToContent="Height"
+  xmlns:loc="using:DoodleMail.Desktop.Localization"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:DoodleMail.Desktop" Title="{x:Static loc:Folders.FolderAssignments}" SizeToContent="Height"
   Width="460" WindowStartupLocation="CenterOwner" Icon="/Assets/Icons/DoodleMail.ico">
   <StackPanel Margin="16">
     <local:FilingFoldersForm x:Name="FilingFolders"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0" Spacing="6">
-      <Button Content="_Save" IsDefault="True" Padding="12,4" Click="OnSave" Theme="{StaticResource AccentActionButton}"/>
-      <Button Content="_Cancel" IsCancel="True" Padding="12,4" Click="OnCancel"/>
+      <Button Content="{x:Static loc:Common.SaveAccessKey}" IsDefault="True" Padding="12,4" Click="OnSave" Theme="{StaticResource AccentActionButton}"/>
+      <Button Content="{x:Static loc:Common.CancelAccessKey}" IsCancel="True" Padding="12,4" Click="OnCancel"/>
     </StackPanel>
   </StackPanel>
 </Window>

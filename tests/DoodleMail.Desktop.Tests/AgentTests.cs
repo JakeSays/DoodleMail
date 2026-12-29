@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using DoodleMail.Agents;
 using DoodleMail.Storage;
 using MailKit;
@@ -25,21 +26,68 @@ namespace DoodleMail.Desktop.Tests {
 			return new JsonObject { ["client"] = "Test client", ["tool"] = tool, ["arguments"] = arguments ?? new JsonObject () };
 		}
 
+		/// <summary>
+		/// The default MCP mode and the legacy prose mode both honor explicit Gmail filters.
+		/// </summary>
+		[TestCase (null)]
+		[TestCase ("keyword")]
+		[TestCase ("semantic")]
+		public void SearchRequestsRankExplicitTopicsAfterGmailFilters (string? mode)
+		{
+			var args = new JsonObject { ["query"] = "is:unread semantic:\"from Pat last month\"" };
+
+			if (mode != null)
+				args["mode"] = mode;
+
+			var query = AgentRequest.Parse ("search_messages", args)!.CreateSearchQuery ();
+
+			Assert.That (query.Syntax, Is.EqualTo (SearchSyntax.Gmail));
+			Assert.That (query.Natural!.Topic, Is.EqualTo ("from Pat last month"));
+			Assert.That (query.Criteria (false).Candidates, Is.SameAs (SearchQuery.NotSeen));
+		}
+
 		[Test]
-		public async Task ConnectionGrantsCannotExpandToOtherAccountsOrCapabilities ()
+		public async Task AccountListingIncludesCustomNamesOnlyForApprovedAccounts ()
 		{
 			var session = new AgentSession ();
-			var accounts = new Dictionary<string, string> { ["local"] = "Local Folders", ["other"] = "Other" };
+			var personal = new MailAccount (Guid.NewGuid (), MailHost.Gmail, "me@example.org", "imap.gmail.com", 993) {
+				Description = " Personal Gmail ", DisplayName = "Sender Name"
+			};
+			var accounts = new Dictionary<string, AgentAccount> {
+				["personal"] = new AgentAccount (personal),
+				["other"] = new AgentAccount (personal with { Login = "other@example.org", Description = "  " }),
+				["work"] = new AgentAccount ("work@example.org", "Work Gmail")
+			};
+			var result = await session.ExecuteAsync (Call ("list_accounts"), accounts, [], (_, request, _, choices, _) => {
+				Assert.That (choices["personal"], Does.Contain ("Personal Gmail").And.Contain (personal.Label));
+				return Task.FromResult<AgentGrant?> (new AgentGrant (["personal", "other"], request.Required, true));
+			}, Unexpected, default);
+			var listed = result["accounts"]!.AsArray ().ToDictionary (item => item!["accountId"]!.GetValue<string> (), item => item!.AsObject ());
+
+			Assert.That (listed.Keys, Is.EquivalentTo (new[] { "personal", "other" }));
+			Assert.That (listed["personal"]["name"]!.GetValue<string> (), Is.EqualTo (personal.Label));
+			Assert.That (listed["personal"]["displayName"]!.GetValue<string> (), Is.EqualTo ("Personal Gmail"));
+			Assert.That (listed["other"].ContainsKey ("displayName"), Is.False);
+		}
+
+		[Test]
+		public async Task SearchPermissionIncludesListingButDoesNotExpandToOtherAccounts ()
+		{
+			var session = new AgentSession ();
+			var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Local Folders"), ["other"] = new AgentAccount ("Other") };
 			var request = Call ("list_accounts");
 			var first = await session.ExecuteAsync (request, accounts, [], AllowLocal, Unexpected, default);
 
-			accounts.Add ("new", "New");
+			accounts.Add ("new", new AgentAccount ("New"));
 			var repeated = await session.ExecuteAsync (request, accounts, [], UnexpectedPrompt, Unexpected, default);
 
 			Assert.That (repeated.ToJsonString (), Is.EqualTo (first.ToJsonString ()));
 			Assert.That (repeated["accounts"]!.AsArray (), Has.Count.EqualTo (1));
 			Assert.That (repeated["accounts"]![0]!["accountId"]!.GetValue<string> (), Is.EqualTo ("local"));
-			Assert.That ((await session.ExecuteAsync (Call ("list_folders"), accounts, [], Deny, Unexpected, default))["error"], Is.Not.Null);
+			Assert.That ((await session.ExecuteAsync (Call ("list_folders"), accounts, [], UnexpectedPrompt, Unexpected, default))["folders"], Is.Not.Null);
+			var scoped = Call ("list_folders", new JsonObject { ["accountId"] = "new" });
+
+			Assert.That ((await session.ExecuteAsync (scoped, accounts, [], Deny, Unexpected, default))["error"], Is.Not.Null);
 			Assert.That ((await new AgentSession ().ExecuteAsync (request, accounts, [], Deny, Unexpected, default))["error"], Is.Not.Null);
 
 			request["client"] = "Different client";
@@ -47,27 +95,54 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[Test]
-		public async Task ExcerptsRequireSeparateConsentAndOneTimeGrantsAreNotReused ()
+		public async Task SearchAloneDoesNotGrantExcerptsAndOneTimeGrantsAreNotReused ()
 		{
 			var session = new AgentSession ();
-			var accounts = new Dictionary<string, string> { ["local"] = "Local Folders" };
+			var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Local Folders") };
 			var request = Call ("search_messages", new JsonObject { ["query"] = "roof" });
 
 			await session.ExecuteAsync (request, accounts, [], AllowLocal, (_, _, _, _) => Task.FromResult (new JsonObject ()), default);
 			request["arguments"]!["includeExcerpts"] = true;
 			Assert.That ((await session.ExecuteAsync (request, accounts, [], Deny, Unexpected, default))["error"], Is.Not.Null);
 
-			await session.ExecuteAsync (Call ("list_accounts"), accounts, [], (_, _, _, _, _) =>
-				Task.FromResult<AgentGrant?> (new AgentGrant (["local"], false)), Unexpected, default);
-			Assert.That ((await session.ExecuteAsync (Call ("list_accounts"), accounts, [], Deny, Unexpected, default))["error"], Is.Not.Null);
+			await session.ExecuteAsync (request, accounts, [], (_, action, _, _, _) =>
+				Task.FromResult<AgentGrant?> (new AgentGrant (["local"], action.Required, false)),
+				(_, _, _, _) => Task.FromResult (new JsonObject ()), default);
+			Assert.That ((await session.ExecuteAsync (request, accounts, [], Deny, Unexpected, default))["error"], Is.Not.Null);
 
 			request["arguments"]!["limit"] = 21;
 			Assert.That ((await session.ExecuteAsync (request, accounts, [], UnexpectedPrompt, Unexpected, default))["error"], Is.Not.Null);
 		}
 
+		[Test]
+		public async Task ExcerptsRequireBothPermissionsOnTheSameAccount ()
+		{
+			var session = new AgentSession ();
+			var local = new AgentFolder (new Location (Destination.Inbox), "inbox", "Inbox");
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var remote = new AgentFolder (new Location (Destination.Account, account), "remote", "Inbox");
+			var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Archive"), [remote.AccountId] = new AgentAccount (account) };
+			var folders = new[] { local, remote };
+			var request = Call ("search_messages", new JsonObject { ["query"] = "roof", ["includeExcerpts"] = true });
+
+			await session.ExecuteAsync (Call ("list_accounts"), accounts, folders, (_, _, _, _, _) =>
+				Task.FromResult<AgentGrant?> (new AgentGrant (["local", remote.AccountId], AgentPermissions.Search, true)), Unexpected, default);
+			var denied = await session.ExecuteAsync (request, accounts, folders, (_, _, _, _, _) =>
+				Task.FromResult<AgentGrant?> (new AgentGrant (["local"], AgentPermissions.ReadMessages, true)), Unexpected, default);
+
+			Assert.That (denied["error"], Is.Not.Null);
+			await session.ExecuteAsync (request, accounts, folders, AllowLocal, (_, _, _, _) => Task.FromResult (new JsonObject ()), default);
+			await session.ExecuteAsync (request, accounts, folders, UnexpectedPrompt, (_, scope, _, _) => {
+				Assert.That (scope, Is.EqualTo (new[] { local }));
+				return Task.FromResult (new JsonObject ());
+			}, default);
+			request["arguments"]!["accountId"] = remote.AccountId;
+			Assert.That ((await session.ExecuteAsync (request, accounts, folders, Deny, Unexpected, default))["error"], Is.Not.Null);
+		}
+
 		static Task<AgentGrant?> AllowLocal (string client, AgentRequest request, string? detail, Dictionary<string, string> accounts, CancellationToken cancellationToken)
 		{
-			return Task.FromResult<AgentGrant?> (new AgentGrant (["local"], true));
+			return Task.FromResult<AgentGrant?> (new AgentGrant (["local"], request.Required, true));
 		}
 
 		static Task<AgentGrant?> Deny (string client, AgentRequest request, string? detail, Dictionary<string, string> accounts, CancellationToken cancellationToken)
@@ -86,26 +161,103 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
-		public async Task ConsentRequiresAnExplicitSelectionAndClosesOnCancellation ()
+		public void ConsentActionsStayDistinctWithRedAccent ()
+		{
+			var dialog = new AgentConsentWindow ();
+			var palette = new ThemePalette (AccentColorChoice.Red, false, false);
+
+			try {
+				dialog.Resources[nameof (ThemePalette.PrimaryButtonBackground)] = palette.PrimaryButtonBackground;
+				dialog.Show ();
+
+				var approve = ((ISolidColorBrush) dialog.Allow.Background!).Color;
+				var deny = ((ISolidColorBrush) dialog.Deny.Background!).Color;
+
+				Assert.That (approve.B, Is.GreaterThan (approve.R));
+				Assert.That (deny.R, Is.GreaterThan (deny.B));
+			} finally {
+				dialog.Close ();
+			}
+		}
+
+		[AvaloniaTest]
+		public async Task ConsentTogglesAccountsAndOptionalConnectionPermissions ()
 		{
 			var owner = new Window ();
 			var dialog = new AgentConsentWindow ();
 			var accounts = new Dictionary<string, string> { ["local"] = "Local Folders", ["other"] = "Other" };
-			var request = AgentRequest.Parse ("list_accounts", new JsonObject ())!;
-			using var stop = new CancellationTokenSource ();
+			var request = AgentRequest.Parse ("search_messages", new JsonObject { ["query"] = "roof" })!;
 
 			try {
 				owner.Show ();
 				var decision = dialog.AskAsync (owner, "Test client", request, null, accounts, default);
 
-				Assert.That (dialog.Once.IsEnabled, Is.False);
-				Assert.That (dialog.Connection.IsEnabled, Is.False);
+				Assert.That (dialog.Allow.IsEnabled, Is.False);
+				Assert.That (dialog.Connection.IsChecked, Is.True);
+				Assert.That (dialog.Accounts.IsVisible, Is.False);
+				Assert.That (dialog.Search.IsChecked, Is.True);
+				Assert.That (dialog.AllPermissions.IsEnabled, Is.True);
+				Assert.That (dialog.ReadMessages.IsChecked, Is.False);
+				Assert.That (dialog.ReadConversations.IsChecked, Is.False);
+				Assert.That (dialog.OpenMessages.IsChecked, Is.False);
+				dialog.ShowAccounts.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.Accounts.IsVisible, Is.True);
 				((CheckBox) dialog.Accounts.Children[0]).IsChecked = true;
-				dialog.Connection.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.AllAccounts.IsChecked, Is.Null);
+				Assert.That (dialog.AllAccounts.Content, Is.EqualTo ("1 of 2 accounts"));
+				dialog.AllAccounts.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.AllAccounts.IsChecked, Is.True);
+				dialog.AllAccounts.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.Allow.IsEnabled, Is.False);
+				dialog.AllAccounts.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.Search.IsEnabled, Is.False);
+				Assert.That (dialog.ReadMessages.IsEnabled, Is.True);
+				dialog.AllPermissions.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.ReadMessages.IsChecked, Is.True);
+				Assert.That (dialog.ReadConversations.IsChecked, Is.True);
+				Assert.That (dialog.OpenMessages.IsChecked, Is.True);
+				dialog.AllPermissions.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				Assert.That (dialog.Search.IsChecked, Is.True);
+				dialog.ReadMessages.IsChecked = true;
+				Assert.That (dialog.AllPermissions.IsChecked, Is.Null);
+				dialog.Allow.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
 				var grant = await decision;
 
-				Assert.That (grant!.Accounts, Is.EquivalentTo (new[] { "local" }));
+				Assert.That (grant!.Accounts, Is.EquivalentTo (accounts.Keys));
+				Assert.That (grant.Permissions, Is.EqualTo (AgentPermissions.Search | AgentPermissions.ReadMessages));
 				Assert.That (grant.Remember, Is.True);
+			} finally {
+				owner.Close ();
+			}
+		}
+
+		[AvaloniaTest]
+		public async Task SingleAccountStillRequiresSelectionAndOnceClearsOptionalPermissions ()
+		{
+			var owner = new Window ();
+			var dialog = new AgentConsentWindow ();
+			var accounts = new Dictionary<string, string> { ["local"] = "Archive" };
+			var request = AgentRequest.Parse ("search_messages", new JsonObject { ["query"] = "roof", ["includeExcerpts"] = true })!;
+			using var stop = new CancellationTokenSource ();
+
+			try {
+				owner.Show ();
+				var decision = dialog.AskAsync (owner, "Test client", request, "roof", accounts, default);
+
+				Assert.That (dialog.AccountSummary.IsVisible, Is.False);
+				Assert.That (dialog.Accounts.IsVisible, Is.True);
+				Assert.That (dialog.Allow.IsEnabled, Is.False);
+				((CheckBox) dialog.Accounts.Children[0]).IsChecked = true;
+				Assert.That (dialog.Search.IsEnabled || dialog.ReadMessages.IsEnabled, Is.False);
+				dialog.AllPermissions.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				dialog.Once.IsChecked = true;
+				Assert.That (dialog.AllPermissions.IsEnabled || dialog.OpenMessages.IsEnabled, Is.False);
+				Assert.That (dialog.OpenMessages.IsChecked, Is.False);
+				dialog.Allow.RaiseEvent (new RoutedEventArgs (Button.ClickEvent));
+				var grant = await decision;
+
+				Assert.That (grant!.Remember, Is.False);
+				Assert.That (grant.Permissions, Is.EqualTo (AgentPermissions.Search | AgentPermissions.ReadMessages));
 
 				decision = new AgentConsentWindow ().AskAsync (owner, "Test client", request, null, accounts, stop.Token);
 				stop.Cancel ();
@@ -125,7 +277,7 @@ namespace DoodleMail.Desktop.Tests {
 				using var message = new MimeMessage { Subject = "Roof repair", MessageId = "roof@example.org" };
 				using var reply = new MimeMessage { Subject = "Re: Roof repair", InReplyTo = message.MessageId, Body = new TextPart ("plain") { Text = "Reply text" } };
 				var session = new AgentSession ();
-				var accounts = new Dictionary<string, string> { ["local"] = "Archive" };
+				var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Archive") };
 				var folders = new[] { new AgentFolder (new Location (Destination.Inbox), "inbox", "Inbox") };
 				string? opened = null;
 
@@ -139,7 +291,9 @@ namespace DoodleMail.Desktop.Tests {
 				};
 				var uid = inbox.Append (message, MessageFlags.None)!.Value;
 				var search = Call ("search_messages", new JsonObject { ["query"] = "subject:roof" });
-				var results = await session.ExecuteAsync (search, accounts, folders, AllowLocal, mailbox.ExecuteAsync, default);
+				var results = await session.ExecuteAsync (search, accounts, folders, (_, _, _, _, _) =>
+					Task.FromResult<AgentGrant?> (new AgentGrant (["local"], AgentPermissions.Search | AgentPermissions.ReadMessages, true)),
+					mailbox.ExecuteAsync, default);
 
 				Assert.That (results.ToJsonString (), Does.Not.Contain ("Visible body"));
 				var id = results["messages"]![0]!["messageId"]!.GetValue<string> ();
@@ -148,9 +302,11 @@ namespace DoodleMail.Desktop.Tests {
 				var conversation = Call ("get_conversation", new JsonObject { ["messageId"] = id });
 
 				Assert.That ((await new AgentSession ().ExecuteAsync (read, accounts, folders, UnexpectedPrompt, Unexpected, default))["error"], Is.Not.Null);
-				var body = await session.ExecuteAsync (read, accounts, folders, AllowLocal, mailbox.ExecuteAsync, default);
+				var body = await session.ExecuteAsync (read, accounts, folders, UnexpectedPrompt, mailbox.ExecuteAsync, default);
 
 				Assert.That (body.ToJsonString (), Does.Contain ("Visible body").And.Not.Contain ("Attachment secret"));
+				Assert.That ((await session.ExecuteAsync (open, accounts, folders, Deny, Unexpected, default))["error"], Is.Not.Null);
+				Assert.That ((await session.ExecuteAsync (conversation, accounts, folders, Deny, Unexpected, default))["error"], Is.Not.Null);
 				var response = await session.ExecuteAsync (open, accounts, folders, AllowLocal, mailbox.ExecuteAsync, default);
 
 				Assert.That (response.ToJsonString (), Is.EqualTo ("""{"opened":true}"""));
@@ -175,7 +331,7 @@ namespace DoodleMail.Desktop.Tests {
 			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
 			var target = new Location (Destination.Account, account);
 			var folder = new AgentFolder (target, "inbox", "Inbox");
-			var accounts = new Dictionary<string, string> { [folder.AccountId] = "Test" };
+			var accounts = new Dictionary<string, AgentAccount> { [folder.AccountId] = new AgentAccount ("Test") };
 			var session = new AgentSession ();
 			var root = Directory.CreateTempSubdirectory ();
 			var directory = ImapInbox.DirectoryFor (account);
@@ -217,8 +373,8 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (denied["error"], Is.Not.Null);
 				Assert.That (downloads, Is.Zero);
 
-				var first = await session.ExecuteAsync (request, accounts, [folder], (_, _, _, _, _) =>
-					Task.FromResult<AgentGrant?> (new AgentGrant ([folder.AccountId], true)), mailbox.ExecuteAsync, stop.Token);
+				var first = await session.ExecuteAsync (request, accounts, [folder], (_, action, _, _, _) =>
+					Task.FromResult<AgentGrant?> (new AgentGrant ([folder.AccountId], action.Required, true)), mailbox.ExecuteAsync, stop.Token);
 				var repeated = await session.ExecuteAsync (request, accounts, [folder], UnexpectedPrompt, mailbox.ExecuteAsync, stop.Token);
 
 				Assert.That (first["cachedOnly"]!.GetValue<bool> (), Is.False);
@@ -236,7 +392,10 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
-		static async Task ServeMessageAsync (TcpListener listener, List<string> wire, CancellationToken cancellationToken)
+		/// <summary>
+		/// Serves a single unread offer with a separate attachment, recording all IMAP commands.
+		/// </summary>
+		internal static async Task ServeMessageAsync (TcpListener listener, List<string> wire, CancellationToken cancellationToken)
 		{
 			const string body = "Content-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nBirthday sale\r\n" +
 				"--m\r\nContent-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nprivate attachment\r\n--m--\r\n";
@@ -279,7 +438,7 @@ namespace DoodleMail.Desktop.Tests {
 			var name = "DoodleMail.test." + Guid.NewGuid ().ToString ("N");
 			using var timeout = new CancellationTokenSource (TimeSpan.FromSeconds (10));
 			var token = timeout.Token;
-			var accounts = new Dictionary<string, string> { ["local"] = "Local Folders" };
+			var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Local Folders") };
 			int prompts = 0;
 			var server = new AgentServer (name, (session, request, stop) => session.ExecuteAsync (request, accounts, [],
 				(client, action, detail, choices, cancellation) => {

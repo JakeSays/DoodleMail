@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.InsertTableWindow" x:ClassModifier="internal"
         xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:DoodleMail.Desktop.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Insert table" Width="328" SizeToContent="Height" CanResize="False" WindowDecorations="None"
+        Title="{x:Static loc:Composer.InsertTable}" Width="328" SizeToContent="Height" CanResize="False" WindowDecorations="None"
         Background="{DynamicResource MailSurfaceBackground}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="14">
   <Window.Styles>
@@ -37,34 +38,34 @@
   </Window.Styles>
   <Border BorderThickness="1" BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}">
   <StackPanel Margin="24">
-    <TextBlock Text="Insert table" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
+    <TextBlock Text="{x:Static loc:Composer.InsertTable}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-      <Label Content="Number of _columns:" Target="{Binding #ColumnCount}" VerticalAlignment="Center" Padding="0,0,10,0"/>
-      <TextBox x:Name="ColumnCount" Classes="Dimension" Grid.Column="1" Text="3" AutomationProperties.Name="Number of columns"/>
+      <Label Content="{x:Static loc:Composer.NumberOfColumns}" Target="{Binding #ColumnCount}" VerticalAlignment="Center" Padding="0,0,10,0"/>
+      <TextBox x:Name="ColumnCount" Classes="Dimension" Grid.Column="1" Text="3" AutomationProperties.Name="{x:Static loc:Composer.NumberOfColumnsLabel}"/>
       <UniformGrid Grid.Column="2" Columns="1" Width="22" Margin="2,0,0,0">
-        <RepeatButton Classes="Stepper" Tag="{Binding #ColumnCount}" Click="OnStepUp" AutomationProperties.Name="Increase columns">
+        <RepeatButton Classes="Stepper" Tag="{Binding #ColumnCount}" Click="OnStepUp" AutomationProperties.Name="{x:Static loc:Composer.IncreaseColumns}">
           <Path Data="M0,5 L5,0 L10,5"/>
         </RepeatButton>
-        <RepeatButton Classes="Stepper" Tag="{Binding #ColumnCount}" Click="OnStepDown" AutomationProperties.Name="Decrease columns">
+        <RepeatButton Classes="Stepper" Tag="{Binding #ColumnCount}" Click="OnStepDown" AutomationProperties.Name="{x:Static loc:Composer.DecreaseColumns}">
           <Path Data="M0,0 L5,5 L10,0"/>
         </RepeatButton>
       </UniformGrid>
-      <Label Grid.Row="1" Content="Number of _rows:" Target="{Binding #RowCount}" VerticalAlignment="Center" Padding="0" Margin="0,6,0,0"/>
-      <TextBox x:Name="RowCount" Classes="Dimension" Grid.Row="1" Grid.Column="1" Text="3" Margin="0,6,0,0" AutomationProperties.Name="Number of rows"/>
+      <Label Grid.Row="1" Content="{x:Static loc:Composer.NumberOfRows}" Target="{Binding #RowCount}" VerticalAlignment="Center" Padding="0" Margin="0,6,0,0"/>
+      <TextBox x:Name="RowCount" Classes="Dimension" Grid.Row="1" Grid.Column="1" Text="3" Margin="0,6,0,0" AutomationProperties.Name="{x:Static loc:Composer.NumberOfRowsLabel}"/>
       <UniformGrid Grid.Row="1" Grid.Column="2" Columns="1" Width="22" Margin="2,6,0,0">
-        <RepeatButton Classes="Stepper" Tag="{Binding #RowCount}" Click="OnStepUp" AutomationProperties.Name="Increase rows">
+        <RepeatButton Classes="Stepper" Tag="{Binding #RowCount}" Click="OnStepUp" AutomationProperties.Name="{x:Static loc:Composer.IncreaseRows}">
           <Path Data="M0,5 L5,0 L10,5"/>
         </RepeatButton>
-        <RepeatButton Classes="Stepper" Tag="{Binding #RowCount}" Click="OnStepDown" AutomationProperties.Name="Decrease rows">
+        <RepeatButton Classes="Stepper" Tag="{Binding #RowCount}" Click="OnStepDown" AutomationProperties.Name="{x:Static loc:Composer.DecreaseRows}">
           <Path Data="M0,0 L5,5 L10,0"/>
         </RepeatButton>
       </UniformGrid>
     </Grid>
     <TextBlock x:Name="Feedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-    <Button Content="OK" IsDefault="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="32" Margin="0,14,0,0"
+    <Button Content="{x:Static loc:Common.OK}" IsDefault="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="32" Margin="0,14,0,0"
             Click="OnAccept" Theme="{StaticResource AccentActionButton}"/>
-    <Button Content="Cancel" IsCancel="True" HorizontalAlignment="Stretch" Height="32" Margin="0,8,0,0" Click="OnCancel"
+    <Button Content="{x:Static loc:Common.Cancel}" IsCancel="True" HorizontalAlignment="Stretch" Height="32" Margin="0,8,0,0" Click="OnCancel"
             HorizontalContentAlignment="Center" Background="Transparent" BorderThickness="1" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}"/>
   </StackPanel>
   </Border>

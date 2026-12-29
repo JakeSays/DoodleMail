@@ -28,7 +28,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="message">The caller-owned message containing a PGP/MIME envelope or inline encrypted block.</param>
 		/// <param name="keys">The profile store to search for personal keys.</param>
-		/// <param name="token">A token for canceling packet decoding and the search through personal keys.</param>
+		/// <param name="cancellationToken">A token for canceling packet decoding and the search through personal keys.</param>
 		/// <returns>The first personal identity whose primary key or subkey matches a recipient key ID.</returns>
 		/// <exception cref="FormatException">
 		/// The message has no recognized encrypted envelope or the expected encrypted data packets are absent.
@@ -42,20 +42,20 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Decoding or the key search was canceled.
 		/// </exception>
-		internal static OpenPgpIdentity FindRecipient (MimeMessage message, OpenPgpKeyStore keys, CancellationToken token)
+		internal static OpenPgpIdentity FindRecipient (MimeMessage message, OpenPgpKeyStore keys, CancellationToken cancellationToken)
 		{
 			if (message.Body is not MultipartEncrypted { Count: 2 } envelope || envelope[1] is not MimePart { Content: { } ciphertext }) {
-				using var inline = InlineOpenPgp.Find (message, token);
+				using var inline = InlineOpenPgp.Find (message, cancellationToken);
 
 				if (inline?.IsEncrypted != true)
 					throw new FormatException ("Invalid OpenPGP envelope.");
 
-				return FindRecipient (inline.RecipientKeyIds, keys, token);
+				return FindRecipient (inline.RecipientKeyIds, keys, cancellationToken);
 			}
 
 			using var content = new MimeKit.IO.MemoryBlockStream ();
 
-			ciphertext.DecodeTo (content, token);
+			ciphertext.DecodeTo (content, cancellationToken);
 			content.Position = 0;
 
 			using var decoded = PgpUtilities.GetDecoderStream (content);
@@ -68,15 +68,15 @@ namespace DoodleMail.Desktop {
 			if (packet is not PgpEncryptedDataList encrypted)
 				throw new FormatException ("Invalid OpenPGP encrypted data.");
 
-			return FindRecipient (encrypted.GetEncryptedDataObjects ().OfType<PgpPublicKeyEncryptedData> ().Select (p => p.KeyId), keys, token);
+			return FindRecipient (encrypted.GetEncryptedDataObjects ().OfType<PgpPublicKeyEncryptedData> ().Select (p => p.KeyId), keys, cancellationToken);
 		}
 
-		static OpenPgpIdentity FindRecipient (IEnumerable<long> recipients, OpenPgpKeyStore keys, CancellationToken token)
+		static OpenPgpIdentity FindRecipient (IEnumerable<long> recipients, OpenPgpKeyStore keys, CancellationToken cancellationToken)
 		{
 			var ids = recipients.ToHashSet ();
 
 			foreach (var identity in keys.List ().Where (k => k.HasSecretKey).DistinctBy (k => k.Fingerprint)) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var ring = new PgpPublicKeyRing (keys.Export (identity.Fingerprint, false));
 
@@ -121,7 +121,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="message">The message supplying the From header, not transferred to the context.</param>
 		/// <param name="store">The profile store from which to read public certificates and mailbox decisions.</param>
-		/// <param name="token">A token checked while loading certificates.</param>
+		/// <param name="cancellationToken">A token checked while loading certificates.</param>
 		/// <param name="personal">The recipient's secret key ring for decryption, or <see langword="null"/> for verification alone.</param>
 		/// <param name="password">The callback to unlock a requested secret key, if decryption is needed.</param>
 		/// <returns>A context to dispose when finished reading the message.</returns>
@@ -134,11 +134,11 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Loading the profile certificates was canceled.
 		/// </exception>
-		internal static OfflineOpenPgpContext ForReading (MimeMessage message, OpenPgpKeyStore store, CancellationToken token,
+		internal static OfflineOpenPgpContext ForReading (MimeMessage message, OpenPgpKeyStore store, CancellationToken cancellationToken,
 			PgpSecretKeyRing? personal = null, Func<PgpSecretKey, string>? password = null)
 		{
 			var from = SingleFrom (message);
-			var keys = store.ReadVerificationKeys (from, token);
+			var keys = store.ReadVerificationKeys (from, cancellationToken);
 
 			return new OfflineOpenPgpContext (keys.Keys, password, personal) { From = from, VerificationKeys = keys };
 		}

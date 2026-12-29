@@ -28,8 +28,8 @@ namespace DoodleMail.Desktop {
 			UnsubscribeMessage.IsEnabled = enabled && command?.OneClick != null && CanMoveSelection (SpecialFolder.Trash, singleRow: true);
 			UnsubscribeList.IsEnabled = UnsubscribeMessage.IsEnabled && ready;
 			UnsubscribeList.IsVisible = command?.ListId != null || command?.CleanupUri != null;
-			ToolTip.SetTip (UnsubscribeList, ready ? "Delete all messages from this list in the current folder" :
-				"Available after mailing list headers have synced for the entire folder");
+			ToolTip.SetTip (UnsubscribeList, ready ? Localization.Shell.DeleteAllMessagesFromThisListInThe :
+				Localization.Shell.AvailableAfterMailingListHeadersHaveSyncedFor);
 
 			if (!UnsubscribeOptions.IsEnabled)
 				UnsubscribeOptions.Flyout?.Hide ();
@@ -44,12 +44,12 @@ namespace DoodleMail.Desktop {
 		async Task OfferManualUnsubscribeAsync (ListUnsubscribe command)
 		{
 			bool mail = command.Manual.StartsWith ("mailto:", StringComparison.OrdinalIgnoreCase);
-			string action = mail ? "Open a message to review and send the unsubscribe request?" :
-				$"Open {new Uri (command.Manual).IdnHost} in your browser to finish unsubscribing?";
-			string reason = command.OneClick == null ? "This list requires another step." : "Doodle Mail could not verify one-click unsubscribe.";
+			string action = mail ? Localization.Shell.OpenAMessageToReviewAndSendThe :
+				string.Format (Localization.Shell.OpenInYourBrowserToFinishUnsubscribing, new Uri (command.Manual).IdnHost);
+			string reason = command.OneClick == null ? Localization.Shell.ThisListRequiresAnotherStep : Localization.Shell.DoodleMailCouldNotVerifyOneClickUnsubscribe;
 
-			if (await MessageBox.ShowAsync (this, $"{reason}\n\n{action}\n\nExisting messages will not be deleted.",
-				"Unsubscribe", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+			if (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.ExistingMessagesWillNotBeDeleted, reason, action),
+				Localization.Shell.Unsubscribe, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
 				OnReaderLink (command.Manual);
 		}
 
@@ -79,7 +79,7 @@ namespace DoodleMail.Desktop {
 			var folder = IsRemote ? target.Folder : GetLocalFolder (target).FullName;
 			List<UniqueId> ids;
 
-			Status.Text = "Counting mailing list messages in this folder...";
+			Status.Text = Localization.Shell.CountingMailingListMessagesInThisFolder;
 
 			if (IsRemote) {
 				if (!HasListCache (state) || state.ListCache is not { } cache)
@@ -102,11 +102,11 @@ namespace DoodleMail.Desktop {
 			if (!ids.Any (id => id.Validity == uid.Validity && id.Id == uid.Id))
 				throw new InvalidOperationException ("The folder search could not confirm this message. Refresh the folder and try again.");
 
-			string list = command.ListId ?? $"the list at {command.OneClick!.IdnHost}";
-			string match = command.ListId == null ? "Only messages without a List-Id and with the exact same unsubscribe link are included.\n\n" : "";
-			string question = $"Unsubscribe from {list} and delete {ids.Count:N0} {(ids.Count == 1 ? "message" : "messages")} in \"{folder}\"?\n\n{match}" +
-				"This includes matches hidden by the current search or filter. Other folders will not be searched.";
-			var answer = await MessageBox.ShowAsync (this, question, "Unsubscribe and delete", MessageBoxButton.YesNo,
+			string list = command.ListId ?? string.Format (Localization.Shell.TheListAt, command.OneClick!.IdnHost);
+			string match = command.ListId == null ? Localization.Shell.OnlyMessagesWithoutAListIdAndWith : "";
+			string question = Plural.Format (nameof (Localization.Counts.UnsubscribeOther), ids.Count, list, folder) + "\n\n" + match +
+				Localization.Shell.ThisIncludesMatchesHiddenByTheCurrentSearch;
+			var answer = await MessageBox.ShowAsync (this, question, Localization.Shell.UnsubscribeAndDelete, MessageBoxButton.YesNo,
 				MessageBoxImage.Question, MessageBoxResult.No);
 
 			return answer == MessageBoxResult.Yes ? ids : null;
@@ -125,7 +125,7 @@ namespace DoodleMail.Desktop {
 			var stop = deliveryStop.Token;
 			var target = (row as SearchHit)?.Folder ?? state.Target;
 			List<UniqueId>? ids = null;
-			string problem = "Could not check the mailing list signature";
+			string problem = Localization.Shell.CouldNotCheckTheMailingListSignature;
 			bool posting = false;
 
 			unsubscribing = true;
@@ -139,7 +139,7 @@ namespace DoodleMail.Desktop {
 
 				OneClickUnsubscribe? verified;
 
-				Status.Text = "Checking the mailing list signature...";
+				Status.Text = Localization.Shell.CheckingTheMailingListSignature;
 				using (var stream = await source ())
 					verified = await Task.Run (() => OneClickUnsubscribe.VerifyAsync (command, stream, new DkimDnsResolver (), stop), stop);
 
@@ -152,7 +152,7 @@ namespace DoodleMail.Desktop {
 				}
 
 				if (cleanup) {
-					problem = "Could not prepare the message deletion";
+					problem = Localization.Shell.CouldNotPrepareTheMessageDeletion;
 
 					if (!CanMoveSelection (SpecialFolder.Trash, singleRow: true))
 						throw new InvalidOperationException ("Deletion is not available in this folder.");
@@ -164,7 +164,7 @@ namespace DoodleMail.Desktop {
 						throw new InvalidOperationException ("Refresh the folder before deleting this message.");
 
 					if (sender == UnsubscribeList) {
-						problem = "Could not count mailing list messages in this folder";
+						problem = Localization.Shell.CouldNotCountMailingListMessagesInThis;
 						ids = await ConfirmListCleanupAsync (state, source, row, uid, command, stop);
 						if (ids == null)
 							return;
@@ -178,7 +178,7 @@ namespace DoodleMail.Desktop {
 
 				stop.ThrowIfCancellationRequested ();
 
-				Status.Text = "Sending unsubscribe request...";
+				Status.Text = Localization.Shell.SendingUnsubscribeRequest;
 				posting = true;
 
 				await verified.PostAsync (RemoteImageDownload.Client, stop);
@@ -187,11 +187,11 @@ namespace DoodleMail.Desktop {
 					return;
 
 				if (ids != null && (!IsUnsubscribeTarget (state, source, row) || !CanMoveSelection (SpecialFolder.Trash, singleRow: true))) {
-					await MessageBox.ShowAsync (this, "The list accepted the unsubscribe request. The folder or selection changed, so no messages were deleted.", "Unsubscribe");
+					await MessageBox.ShowAsync (this, Localization.Shell.TheListAcceptedTheUnsubscribeRequestTheFolder, Localization.Shell.Unsubscribe);
 					return;
 				}
 
-				ShowActionConfirmation ("Unsubscribe request accepted.");
+				ShowActionConfirmation (Localization.Shell.UnsubscribeRequestAccepted);
 
 				if (ids != null)
 					MoveSelection (SpecialFolder.Trash, row, ids);
@@ -200,10 +200,10 @@ namespace DoodleMail.Desktop {
 				if (!posting && !IsUnsubscribeTarget (state, source, row))
 					return;
 
-				problem = posting ? "The list did not confirm the unsubscribe request." :
-					$"{problem}: {(ex is IOException ? ex.GetBaseException ().Message : ex.Message)}\n\nNo unsubscribe request was sent.";
+				problem = posting ? Localization.Shell.TheListDidNotConfirmTheUnsubscribeRequest :
+					string.Format (Localization.Shell.UnsubscribeFailed, problem, ex is IOException ? ex.GetBaseException ().Message : ex.Message);
 
-				await MessageBox.ShowAsync (this, $"{problem}\n\nNo messages were deleted.", "Unsubscribe", MessageBoxButton.OK, MessageBoxImage.Error);
+				await MessageBox.ShowAsync (this, string.Format (Localization.Shell.NoMessagesWereDeleted, problem), Localization.Shell.Unsubscribe, MessageBoxButton.OK, MessageBoxImage.Error);
 			} finally {
 				unsubscribing = false;
 				UpdateUnsubscribeButtons ();

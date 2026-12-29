@@ -572,7 +572,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="draft">The message whose encrypted body is to be replaced in memory.</param>
 		/// <param name="context">The OpenPGP or S/MIME context matching the envelope and providing the private key.</param>
-		/// <param name="token">The token checked during decryption and before accepting the clear body.</param>
+		/// <param name="cancellationToken">The token checked during decryption and before accepting the clear body.</param>
 		/// <exception cref="NotSupportedException">
 		/// The envelope and context do not match, or the decrypted body is signed or cannot be preserved by the editor.
 		/// </exception>
@@ -594,20 +594,20 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Decryption or the private key prompt was canceled.
 		/// </exception>
-		internal static void DecryptDraft (MimeMessage draft, CryptographyContext context, CancellationToken token)
+		internal static void DecryptDraft (MimeMessage draft, CryptographyContext context, CancellationToken cancellationToken)
 		{
 			var envelope = draft.Body;
 			MimeEntity body;
 
 			if (envelope is MultipartEncrypted pgp && context is OpenPgpContext pgpContext) {
-				body = pgp.Decrypt (pgpContext, out var signatures, token);
+				body = pgp.Decrypt (pgpContext, out var signatures, cancellationToken);
 
 				if (signatures != null) {
 					body.Dispose ();
 					throw new NotSupportedException ("Cannot edit a signed draft without invalidating its signature.");
 				}
 			} else if (envelope is ApplicationPkcs7Mime cms && context is SecureMimeContext smime) {
-				body = cms.Decrypt (smime, token);
+				body = cms.Decrypt (smime, cancellationToken);
 			} else {
 				throw new NotSupportedException ("Unsupported encrypted draft format.");
 			}
@@ -615,7 +615,7 @@ namespace DoodleMail.Desktop {
 			draft.Body = body;
 
 			try {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				if (!CanEditDraft (draft))
 					throw new NotSupportedException ("The decrypted draft has a MIME body the editor cannot preserve.");
@@ -1247,7 +1247,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="body">The MIME entity to sign, including its attachments.</param>
 		/// <param name="key">The sending account's selected secret signing key.</param>
 		/// <param name="passphrase">The characters used to unlock the key.</param>
-		/// <param name="token">The token checked while preparing and signing the content.</param>
+		/// <param name="cancellationToken">The token checked while preparing and signing the content.</param>
 		/// <returns>A caller-owned multipart containing the prepared body and its detached signature.</returns>
 		/// <exception cref="ArgumentNullException">
 		/// The body or signing key is null.
@@ -1264,13 +1264,13 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Preparing or signing the body was canceled.
 		/// </exception>
-		internal static MultipartSigned SignOpenPgp (MimeEntity body, PgpSecretKey key, char[] passphrase, CancellationToken token)
+		internal static MultipartSigned SignOpenPgp (MimeEntity body, PgpSecretKey key, char[] passphrase, CancellationToken cancellationToken)
 		{
 			var password = new string (passphrase);
 			using var context = new OfflineOpenPgpContext (password: _ => password);
 
 			try {
-				return MultipartSigned.Create (context, key, DigestAlgorithm.Sha256, body, token);
+				return MultipartSigned.Create (context, key, DigestAlgorithm.Sha256, body, cancellationToken);
 			} catch (UnauthorizedAccessException ex) {
 				throw new InvalidOperationException ("The OpenPGP passphrase did not unlock the signing key.", ex);
 			}
@@ -1306,7 +1306,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <param name="body">The complete MIME entity to encrypt, optionally already signed.</param>
 		/// <param name="keys">The approved public encryption keys for this envelope.</param>
-		/// <param name="token">The token checked while serializing and encrypting the body.</param>
+		/// <param name="cancellationToken">The token checked while serializing and encrypting the body.</param>
 		/// <returns>A caller-owned OpenPGP multipart envelope containing the encrypted MIME entity.</returns>
 		/// <exception cref="ArgumentNullException">
 		/// The body or key list is null.
@@ -1317,11 +1317,11 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Preparing or encrypting the body was canceled.
 		/// </exception>
-		internal static MultipartEncrypted EncryptOpenPgp (MimeEntity body, List<PgpPublicKey> keys, CancellationToken token)
+		internal static MultipartEncrypted EncryptOpenPgp (MimeEntity body, List<PgpPublicKey> keys, CancellationToken cancellationToken)
 		{
 			using var context = new OfflineOpenPgpContext ();
 
-			return MultipartEncrypted.Encrypt (context, EncryptionAlgorithm.Aes128, keys, body, token);
+			return MultipartEncrypted.Encrypt (context, EncryptionAlgorithm.Aes128, keys, body, cancellationToken);
 		}
 
 		void WritePreparedMessage (MimeMessage message, Stream stream, bool draft, SecureMimeContext? encryptionContext,

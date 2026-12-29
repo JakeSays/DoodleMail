@@ -6,6 +6,7 @@
     <OutputType>WinExe</OutputType>
     <Product>Doodle Mail</Product>
     <AssemblyTitle>Doodle Mail</AssemblyTitle>
+    <NeutralLanguage>en</NeutralLanguage>
     <RollForward>Major</RollForward>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -23,14 +24,28 @@
 
 
   <ItemGroup>
+    <!-- Only the English files define the strongly typed API. -->
+    <_NeutralStrings Include="Localization\*.resx" Exclude="Localization\*.*.resx" />
+    <EmbeddedResource Update="@(_NeutralStrings)">
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>$(RootNamespace).Localization</StronglyTypedNamespace>
+      <StronglyTypedClassName>%(Filename)</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)%(Filename).Designer.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="DoodleMail.Desktop.Tests" />
     <AvaloniaResource Include="Assets\Icons\DoodleMail.ico" />
     <AvaloniaResource Include="Assets\Icons\doodle-mail-64.png" />
     <AvaloniaResource Include="Assets\Icons\doodle-mail-256.png" />
+    <AvaloniaResource Include="Assets\Icons\scout.png" />
     <AvaloniaResource Include="Assets\Providers\*.png" />
     <None Update="Assets\Emoji\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\Editor\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\Fluent\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Providers\LobeIcons-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\DoodleMail.Storage\DoodleMail.Storage.csproj" />
     <ProjectReference Include="$(MailKitSourceRoot)\MailKit.Net.Imap.Offline\MailKit.Net.Imap.Offline.csproj" />
     <ProjectReference Include="$(MailKitSourceRoot)\submodules\MimeKit\MimeKit.Cryptography\MimeKit.Cryptography.csproj" />

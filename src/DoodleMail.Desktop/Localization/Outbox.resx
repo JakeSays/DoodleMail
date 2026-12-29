@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="ChooseADateAndTime" xml:space="preserve">
+    <value>Choose a date and time</value>
+  </data>
+  <data name="Date" xml:space="preserve">
+    <value>_Date</value>
+  </data>
+  <data name="IfDoodleMailIsClosedAtTheScheduled" xml:space="preserve">
+    <value>If Doodle Mail is closed at the scheduled time, it will send when you reopen the app.</value>
+  </data>
+  <data name="LocalSendTime" xml:space="preserve">
+    <value>Local send time</value>
+  </data>
+  <data name="NoSubject" xml:space="preserve">
+    <value>(No subject)</value>
+  </data>
+  <data name="ScheduleSend" xml:space="preserve">
+    <value>Schedule send</value>
+  </data>
+  <data name="ScheduleSendAccessKey" xml:space="preserve">
+    <value>_Schedule send</value>
+  </data>
+  <data name="SchedulingMessage" xml:space="preserve">
+    <value>Scheduling message…</value>
+  </data>
+  <data name="SendDate" xml:space="preserve">
+    <value>Send date</value>
+  </data>
+  <data name="SendNow" xml:space="preserve">
+    <value>Send now</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>_Time</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="OnHold" xml:space="preserve">
+    <value>On hold: {0}</value>
+  </data>
+  <data name="LocalTimeZone" xml:space="preserve">
+    <value>Local time zone: {0}</value>
+  </data>
+</root>

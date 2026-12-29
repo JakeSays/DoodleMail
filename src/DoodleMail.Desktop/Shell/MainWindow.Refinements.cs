@@ -68,7 +68,7 @@ namespace DoodleMail.Desktop {
 				Preferences.User.ExpandedRefinements = refinementSections.Where (pair => pair.Value.IsExpanded)
 					.Select (pair => pair.Key.ToString ()).ToArray ();
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot save search sections: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotSaveSearchSections, ex.Message);
 			}
 		}
 
@@ -107,7 +107,7 @@ namespace DoodleMail.Desktop {
 			RefinementPane.IsVisible = show;
 			FolderTree.IsVisible = !show;
 			RefinementTabs.IsVisible = Messages.RefinementBar.IsVisible = enabled;
-			Messages.RefinedCount.Text = "Search results";
+			Messages.RefinedCount.Text = Localization.Shell.SearchResults;
 			PartialRefinementCounts.IsVisible = false;
 			NoRefinements.IsVisible = false;
 			allowAccountRefinement = scope == SearchScope.AllAccounts || location.Kind == Destination.UnifiedInbox;
@@ -278,18 +278,18 @@ namespace DoodleMail.Desktop {
 			if (sender is CalendarDatePicker picker)
 				picker.SelectedDate = null;
 
-			DateRangeError.Text = "Enter a valid date or choose one from the calendar.";
+			DateRangeError.Text = Localization.Shell.EnterAValidDateOrChooseOneFrom;
 		}
 
 		void OnApplyDateRange (object? sender, RoutedEventArgs e)
 		{
 			if (RefinementStart.SelectedDate is not DateTime start || RefinementEnd.SelectedDate is not DateTime end) {
-				DateRangeError.Text = "Choose a start and end date.";
+				DateRangeError.Text = Localization.Shell.ChooseAStartAndEndDate;
 				return;
 			}
 
 			if (end.Date < start.Date) {
-				DateRangeError.Text = "The end date must be on or after the start date.";
+				DateRangeError.Text = Localization.Shell.TheEndDateMustBeOnOrAfter;
 				return;
 			}
 
@@ -360,7 +360,7 @@ namespace DoodleMail.Desktop {
 
 					RefinementDateBackLabel.Text = $"\u2039 {name}";
 					RefinementDateBack.Tag = parent;
-					AutomationProperties.SetName (RefinementDateBack, $"Back to {name}");
+					AutomationProperties.SetName (RefinementDateBack, string.Format (Localization.Shell.BackTo, name));
 					RefinementDateBack.IsVisible = true;
 				}
 
@@ -516,7 +516,7 @@ namespace DoodleMail.Desktop {
 				ShowDateHistogram (counts);
 
 			if (page.Length > limit) {
-				var more = new Button { Content = "Show more", Margin = new Thickness (0, 4) };
+				var more = new Button { Content = Localization.Shell.ShowMore, Margin = new Thickness (0, 4) };
 
 				more.Click += (_, _) => {
 					refinementLimits[field] = limit + RefinementPage;
@@ -588,7 +588,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			state.PartialDetails = result.Partial;
-			NoRefinements.Text = shown == 0 ? "No matches." : "No filters can narrow these results.";
+			NoRefinements.Text = shown == 0 ? Localization.Shell.NoMatches : Localization.Shell.NoFiltersCanNarrowTheseResults;
 			UpdateRefinementFeedback (state);
 		}
 
@@ -609,7 +609,7 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		People RefinementPeople (FolderSearch state, MailAccount? account, CancellationToken token)
+		People RefinementPeople (FolderSearch state, MailAccount? account, CancellationToken cancellationToken)
 		{
 			var key = account?.Id ?? Guid.Empty;
 
@@ -617,11 +617,11 @@ namespace DoodleMail.Desktop {
 				return cached;
 
 			var identities = state.RefinementIdentities ??= book.GetSendingIdentities (notificationAccounts);
-			var local = state.RefinementLocalContacts ??= book.ReadContactAddresses (Guid.Empty, token);
+			var local = state.RefinementLocalContacts ??= book.ReadContactAddresses (Guid.Empty, cancellationToken);
 			var addresses = identities.Where (identity => account == null || identity.Account.Id == key)
 				.SelectMany (identity => new[] { identity.Address, identity.Account.EmailAddress ?? identity.Account.Login })
 				.ToHashSet (StringComparer.OrdinalIgnoreCase);
-			var people = new People (addresses, local, account == null ? null : book.ReadContactAddresses (key, token));
+			var people = new People (addresses, local, account == null ? null : book.ReadContactAddresses (key, cancellationToken));
 
 			if (account != null)
 				addresses.Add (account.EmailAddress ?? account.Login);
@@ -631,7 +631,7 @@ namespace DoodleMail.Desktop {
 			return people;
 		}
 
-		Source RefinementSource (FolderSearch state, Location target, string path, CancellationToken token)
+		Source RefinementSource (FolderSearch state, Location target, string path, CancellationToken cancellationToken)
 		{
 			var id = target.Account?.Id;
 			var name = FolderTreeView.AccountName (target.Account);
@@ -641,30 +641,30 @@ namespace DoodleMail.Desktop {
 				path = path[prefix.Length..];
 
 			return new Source (new Choice (Field.Accounts, name, id), new Choice (Field.Folders, path, id, name),
-				RefinementPeople (state, target.Account, token));
+				RefinementPeople (state, target.Account, cancellationToken));
 		}
 
-		Row[] ReadCombinedDetails (LocalStore store, FolderSearch state, SearchHit[] hits, CancellationToken token)
+		Row[] ReadCombinedDetails (LocalStore store, FolderSearch state, SearchHit[] hits, CancellationToken cancellationToken)
 		{
 			// A progressive cache scan reuses existing hit objects. Only read newly arrived
 			// memberships; a server replacement supplies new hits even when the count is unchanged.
 			foreach (var group in hits.Where (hit => hit.Refinement == null).GroupBy (hit => hit.Folder)) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var target = group.Key;
 				var batch = group.ToArray ();
-				var source = RefinementSource (state, target, batch[0].Path, token);
+				var source = RefinementSource (state, target, batch[0].Path, cancellationToken);
 				Row[] rows;
 
 				if (batch[0].Entry is ArchiveRow) {
 					var uids = batch.Select (hit => ((ArchiveRow) hit.Entry).Uid).ToArray ();
 
-					rows = ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, uids, token);
+					rows = ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, uids, cancellationToken);
 				} else {
 					var entries = batch.Select (hit => (InboxRow) hit.Entry).ToArray ();
 
 					rows = ImapInbox.ReadRefinement (target.Account!, target.Folder, source,
-						entries.Select (entry => entry.Uid).ToArray (), entries.Select (entry => entry.Key).ToArray (), token);
+						entries.Select (entry => entry.Uid).ToArray (), entries.Select (entry => entry.Key).ToArray (), cancellationToken);
 				}
 
 				for (int i = 0; i < batch.Length; i++) {
@@ -686,22 +686,22 @@ namespace DoodleMail.Desktop {
 		}
 
 		Row[] ReadDetails (LocalStore store, FolderSearch state, string path, FolderResult? result, Row[]? prefix,
-			SearchHit[]? hits, CancellationToken token)
+			SearchHit[]? hits, CancellationToken cancellationToken)
 		{
 			if (hits != null)
-				return ReadCombinedDetails (store, state, hits, token);
+				return ReadCombinedDetails (store, state, hits, cancellationToken);
 
 			if (result == null || result.Count == 0)
 				return [];
 
 			var target = state.Target;
-			var source = RefinementSource (state, target, path, token);
+			var source = RefinementSource (state, target, path, cancellationToken);
 
 			if (result.LocalUids is { } local)
-				return ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, local, token);
+				return ReadLocal (store, target.Kind == Destination.Outbox ? LocalMailbox.Outbox : target.LocalId, source, local, cancellationToken);
 
 			if (result.ReadDetails != null)
-				return result.ReadDetails (source, prefix, token);
+				return result.ReadDetails (source, prefix, cancellationToken);
 
 			throw new InvalidOperationException ("This search does not have a stable membership list.");
 		}
@@ -741,7 +741,7 @@ namespace DoodleMail.Desktop {
 
 			if (remote != null && state.CachedKeys.Count > (state.FullResult?.Count ?? 0)) {
 				if (!RefinementPane.IsVisible && refinements.Count == 0 && state.Cached == null) {
-					Messages.RefinedCount.Text = $"{state.CachedKeys.Count:N0} matches";
+					Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), state.CachedKeys.Count);
 					return;
 				}
 
@@ -775,7 +775,7 @@ namespace DoodleMail.Desktop {
 
 				int total = remote != null ? state.CachedKeys.Count : state.AllHits?.Length ?? state.FullResult?.Count ?? 0;
 
-				Messages.RefinedCount.Text = $"{total:N0} matches";
+				Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), total);
 
 				if (!RefinementPane.IsVisible)
 					return;
@@ -859,7 +859,7 @@ namespace DoodleMail.Desktop {
 				int shown = result.filtered.Positions?.Count ?? total;
 
 				if (selected.Count > 0)
-					Messages.RefinedCount.Text = $"{shown:N0} of {total:N0} matches";
+					Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.ShownMatchesOther), total, shown);
 
 				if (count && RefinementPane.IsVisible)
 					ShowSections (state, result.filtered, shown);
@@ -884,8 +884,8 @@ namespace DoodleMail.Desktop {
 					refinements.UnionWith (appliedRefinements);
 					ShowRefinementDates (refinements.SingleOrDefault (choice => choice.Field == Field.Dates).Range);
 					ShowRefinementChips ();
-					Messages.RefinedCount.Text = $"{state.Count:N0} matches";
-					Status.Text = $"Cannot update filters: {ex.Message}";
+					Messages.RefinedCount.Text = Plural.Format (nameof (Localization.Counts.MatchesOther), state.Count);
+					Status.Text = string.Format (Localization.Shell.CannotUpdateFilters, ex.Message);
 				}
 			} finally {
 				if (refining == request) {

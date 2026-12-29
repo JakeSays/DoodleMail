@@ -31,6 +31,26 @@ filters by sender and ranks up to 20 results by meaning, giving extra weight
 to matching words and phrases. Hover over a filter to see its query syntax
 or click its **×** to remove it. Filters alone return all cached matches.
 
+Use **`semantic:`** to rank by a specific topic while keeping the rest of
+the query in your selected syntax. For example:
+
+| Syntax | Search |
+| --- | --- |
+| Either | `semantic:vacation` |
+| Gmail | `from:pat is:unread semantic:"repairing a leaky roof"` |
+| Outlook | `from:pat read:no semantic:"repairing a leaky roof"` |
+| Either | `(from:amy OR from:pat) semantic:"travel arrangements"` |
+
+The filters apply **before** ranking. Quote a multiword topic to keep it
+together, not to require an exact phrase. Even words like `from` or `today`
+inside the topic are part of its meaning, not filters. The operator overrides
+the search mode until you remove it. If MiniLM isn't installed and enabled,
+Doodle Mail tells you instead of running a keyword or server search.
+
+Use one `semantic:` outside groups and negation. Put `OR` alternatives
+inside their own group, as above. Server-only operators, `fuzzy:` and
+`thread:` cannot be combined with semantic ranking.
+
 During a semantic search, enter a follow-up in **Refine your search**
 above the list. Try `only from Pat`, `last month`, `unread` or `only ones
 with attachments`. Press **Enter** to apply it or **Esc** to discard the
@@ -599,6 +619,12 @@ and sort order. Each reference uses its own saved syntax and message
 filter, even if the outer query uses the other syntax. Relative dates are
 evaluated again each time. You can save a query that references another
 one. Missing names and circular references produce errors.
+
+You can save and pin a search containing `semantic:`. Open it directly to
+rank the current cached matches. It cannot itself be used as a `query:`
+condition, but `query:GCC semantic:"compiler performance"` works with the
+ordinary bookmark above. Ranked smart folders show `?` for unread counts
+because Doodle Mail does not run the ranker to update badges.
 
 ## Server requirements and offline results
 

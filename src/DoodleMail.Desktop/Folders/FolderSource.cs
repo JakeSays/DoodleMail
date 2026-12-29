@@ -90,6 +90,15 @@ namespace DoodleMail.Desktop {
 		internal IReadOnlyList<long>? LocalUids { get; init; }
 
 		/// <summary>
+		/// Gets the IMAP cache membership keys in result order for an offline key snapshot.
+		/// </summary>
+		/// <remarks>
+		/// These are not server UIDs. Recheck the originating folder and membership
+		/// before using a key to open cached content.
+		/// </remarks>
+		internal IReadOnlyList<Guid>? CachedKeys { get; init; }
+
+		/// <summary>
 		/// Creates a virtual result over a subset of the original positions in display order.
 		/// </summary>
 		/// <remarks>
@@ -224,14 +233,14 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Reads all local memberships and the message-level evidence for a combined conversation search.
 		/// </summary>
-		internal Task<ConversationFolder> ReadConversationAsync (FolderQuery[] conditions, MailSearchHighlights? highlights, CancellationToken token)
+		internal Task<ConversationFolder> ReadConversationAsync (FolderQuery[] conditions, MailSearchHighlights? highlights, CancellationToken cancellationToken)
 		{
 			return Task.Run (() => {
 				var plans = conditions.Select (condition => condition.Plan ?? throw new InvalidOperationException (condition.Unsupported)).ToArray ();
-				var (rows, hits) = folder.QueryConversation (plans, highlights, token);
+				var (rows, hits) = folder.QueryConversation (plans, highlights, cancellationToken);
 
-				return ConversationFolder.Create (null, rows, row => row.Uid, hits, token);
-			}, token);
+				return ConversationFolder.Create (null, rows, row => row.Uid, hits, cancellationToken);
+			}, cancellationToken);
 		}
 
 		/// <summary>
@@ -412,35 +421,43 @@ namespace DoodleMail.Desktop {
 		readonly bool preferHideDeleted = Preferences.User.Get<bool> ("hideDeleted");
 
 		/// <summary>
+		/// Reads cached arrival metadata for body ranking on a worker thread, applying the folder's normal search filters.
+		/// </summary>
+		internal (Guid Key, DateTimeOffset? InternalDate, bool? IsDeleted)[] CachedArrivals (FolderQuery query, CancellationToken cancellationToken)
+		{
+			return ImapInbox.CachedArrivals (account, name, query.Criteria (HideDeleted), cancellationToken);
+		}
+
+		/// <summary>
 		/// Searches locally decidable predicates and reports whether the last synchronized inventory was covered.
 		/// </summary>
 		/// <returns>True when all matches have been reported on the scanning thread and no server query is necessary.</returns>
-		internal Task<bool> SearchCachedAsync (FolderQuery query, Action<CachedSearchProgress, InboxRow[]> progress, CancellationToken token)
+		internal Task<bool> SearchCachedAsync (FolderQuery query, Action<CachedSearchProgress, InboxRow[]> progress, CancellationToken cancellationToken)
 		{
 			var criteria = query.Criteria (HideDeleted);
 
-			return Task.Run (() => ImapInbox.SearchCachedFolder (account, name, criteria, progress, token, ImapAttachmentMatches.Create (query.Plan)), token);
+			return Task.Run (() => ImapInbox.SearchCachedFolder (account, name, criteria, progress, cancellationToken, ImapAttachmentMatches.Create (query.Plan)), cancellationToken);
 		}
 
 		/// <summary>
 		/// Reads a complete conversation inventory without connecting, or returns null for a partial cache.
 		/// </summary>
-		internal Task<ConversationFolder?> CachedConversationAsync (FolderQuery[] conditions, MailSearchPlan? plan, CancellationToken token)
+		internal Task<ConversationFolder?> CachedConversationAsync (FolderQuery[] conditions, MailSearchPlan? plan, CancellationToken cancellationToken)
 		{
-			return Task.Run (() => ImapInbox.CachedConversation (account, name, conditions, HideDeleted, ImapAttachmentMatches.Create (plan), token), token);
+			return Task.Run (() => ImapInbox.CachedConversation (account, name, conditions, HideDeleted, ImapAttachmentMatches.Create (plan), cancellationToken), cancellationToken);
 		}
 
 		/// <summary>
 		/// Captures the online condition matches and threading headers while the caller owns the reader queue.
 		/// </summary>
-		internal Task<ConversationFolder> SearchConversationAsync (FolderQuery[] conditions, MailSearchPlan? plan, CancellationToken token)
+		internal Task<ConversationFolder> SearchConversationAsync (FolderQuery[] conditions, MailSearchPlan? plan, CancellationToken cancellationToken)
 		{
 			return Task.Run (async () => {
-				var client = await getClient (token);
+				var client = await getClient (cancellationToken);
 
 				return await ImapInbox.SearchConversationAsync (account, client, name, conditions, HideDeleted,
-					ImapAttachmentMatches.Create (plan), serviceRead, token);
-			}, token);
+					ImapAttachmentMatches.Create (plan), serviceRead, cancellationToken);
+			}, cancellationToken);
 		}
 
 		bool HideDeleted {
@@ -540,7 +557,8 @@ namespace DoodleMail.Desktop {
 
 				return result;
 			}, operationCancellationToken)) {
-				ReadDetails = (source, prefix, token) => ImapInbox.ReadRefinement (account, name, source, null, keys, token, prefix),
+				CachedKeys = keys,
+				ReadDetails = (source, prefix, cancellationToken) => ImapInbox.ReadRefinement (account, name, source, null, keys, cancellationToken, prefix),
 				SelectPositions = (positions, _) => CachedResult (positions.Select (i => keys[i]).ToArray (), attachments)
 			};
 		}
@@ -600,9 +618,9 @@ namespace DoodleMail.Desktop {
 						new ArraySegment<UniqueId> (uids, start, count), current?.Invoke () == true, cancellationToken), cancellationToken)) {
 				OrderedUids = uids,
 				UnknownCount = unknown,
-				ReadDetails = (source, _, token) => {
-					using var lease = ImapInbox.OpenFlagJournal (account, token);
-					var rows = SearchRefinement.ReadSnapshot (lease.Account, snapshot, source, token);
+				ReadDetails = (source, _, cancellationToken) => {
+					using var lease = ImapInbox.OpenFlagJournal (account, cancellationToken);
+					var rows = SearchRefinement.ReadSnapshot (lease.Account, snapshot, source, cancellationToken);
 
 					if (attachments != null) {
 						for (int i = 0; i < rows.Length; i++) {
@@ -613,9 +631,9 @@ namespace DoodleMail.Desktop {
 
 					return rows;
 				},
-				SelectPositions = (positions, token) => {
+				SelectPositions = (positions, cancellationToken) => {
 					var kept = positions.Select (i => uids[i]).ToArray ();
-					using var lease = ImapInbox.OpenFlagJournal (account, token);
+					using var lease = ImapInbox.OpenFlagJournal (account, cancellationToken);
 					var subset = lease.Account.CreateQuerySnapshot (snapshot.FolderKey, snapshot.UidValidity, kept);
 
 					return SnapshotResult (subset, kept, current, false, attachments, unknown);

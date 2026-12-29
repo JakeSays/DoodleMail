@@ -35,6 +35,18 @@ namespace DoodleMail.Desktop {
 			return ReaderDocument.Build (ReaderDocument.Body (html, content.IsPlainText, Headers (content)), images, content.IsPlainText, dark);
 		}
 
+		/// <summary>
+		/// Removes everything from authored HTML that the reader does not display, such as scripts, style sheets and the data of pictures.
+		/// </summary>
+		/// <param name="html">The authored HTML of a message.</param>
+		/// <returns>The markup of the body, in which pictures may still refer to other files.</returns>
+		internal static string Sanitize (string html)
+		{
+			using var dom = sanitizer.SanitizeDom (html);
+
+			return dom.Body!.InnerHtml;
+		}
+
 		static string Headers (MessageContent content)
 		{
 			var headers = "<h1>" + WebUtility.HtmlEncode (content.Headers.Subject) + "</h1>" +

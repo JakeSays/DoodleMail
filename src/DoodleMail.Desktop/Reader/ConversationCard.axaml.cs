@@ -25,7 +25,6 @@ namespace DoodleMail.Desktop {
 		const double CompactWidth = 600;
 		const double CompactResponsesWidth = 110;
 		const double BodyMargin = 8;
-		const string LoadingText = "Loading message...";
 
 		static readonly SenderBadge badge = new SenderBadge ();
 		static readonly Geometry detailsIcon = Geometry.Parse ("M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 Z M10,9 V14 M10,6 V7");
@@ -168,7 +167,7 @@ namespace DoodleMail.Desktop {
 		internal void ShowLoading ()
 		{
 			RemoveOpenParts ();
-			ShowState (false, false, LoadingText);
+			ShowState (false, false, Localization.Reader.LoadingMessage);
 		}
 
 		/// <summary>
@@ -182,7 +181,7 @@ namespace DoodleMail.Desktop {
 		{
 			RemoveOpenParts ();
 			AddHeader (headers?.Addresses ?? new HeaderAddresses ([], [], []), headers?.AccountId, null);
-			AddBody (CreateText (string.IsNullOrWhiteSpace (text) ? LoadingText : text, font, zoom));
+			AddBody (CreateText (string.IsNullOrWhiteSpace (text) ? Localization.Reader.LoadingMessage : text, font, zoom));
 			ShowState (true, false, null);
 		}
 
@@ -357,8 +356,8 @@ namespace DoodleMail.Desktop {
 
 			icon.Bind (Path.StrokeProperty, button.GetObservable (ForegroundProperty));
 			button.Content = icon;
-			ToolTip.SetTip (button, "Message details");
-			AutomationProperties.SetName (button, "Message details");
+			ToolTip.SetTip (button, Localization.Reader.MessageDetails);
+			AutomationProperties.SetName (button, Localization.Reader.MessageDetails);
 			button.Click += (_, e) => {
 				e.Handled = true;
 				DetailsRequested?.Invoke (message);

@@ -71,19 +71,19 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Tests one cached field on the search worker. Missing content is not evidence for either polarity.
 		/// </summary>
-		internal static bool? MatchesField (OfflineImapAccount cache, OfflineImapMessageSummary row, FieldSearchQuery field, CancellationToken token)
+		internal static bool? MatchesField (OfflineImapAccount cache, OfflineImapMessageSummary row, FieldSearchQuery field, CancellationToken cancellationToken)
 		{
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			if (field.HeaderName == null)
-				return ImapInbox.MatchCachedBodyAsync (cache, row.Key, row.Body, field.IsMatch, token).GetAwaiter ().GetResult ();
+				return ImapInbox.MatchCachedBodyAsync (cache, row.Key, row.Body, field.IsMatch, cancellationToken).GetAwaiter ().GetResult ();
 
 			if (MatchesMetadata (row, field) is { } match)
 				return match;
 
 			try {
 				using var stream = cache.OpenContent (row.Key);
-				var headers = MimeKit.HeaderList.Load (stream, token);
+				var headers = MimeKit.HeaderList.Load (stream, cancellationToken);
 
 				return field.MatchesHeaders (headers);
 			} catch (System.IO.FileNotFoundException) {

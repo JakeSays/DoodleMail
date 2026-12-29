@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AIAssistants" xml:space="preserve">
+    <value>AI assistants</value>
+  </data>
+  <data name="Accounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="AgentAccess" xml:space="preserve">
+    <value>Agent access</value>
+  </data>
+  <data name="AgentAccessToDoodleMail" xml:space="preserve">
+    <value>Agent access to Doodle Mail</value>
+  </data>
+  <data name="AllAccounts" xml:space="preserve">
+    <value>All accounts ({0})</value>
+  </data>
+  <data name="AllowLocalAppsToRequestAccessAndOpen" xml:space="preserve">
+    <value>Allow local apps to request access and open setup</value>
+  </data>
+  <data name="AllowThisLocalAppToAccessMail" xml:space="preserve">
+    <value>Allow this local app to access mail?</value>
+  </data>
+  <data name="AnExistingEntryMayConflictWithDoodleMail" xml:space="preserve">
+    <value>An existing entry may conflict with Doodle Mail. Manage it in the app.</value>
+  </data>
+  <data name="AnyLocalAppCanAskWhileDoodleMail" xml:space="preserve">
+    <value>Any local app can ask while Doodle Mail is running. You choose which accounts and read-only actions to approve. An assistant may send results to its AI provider. No app is connected automatically.
+
+You can change this in Settings &gt; AI &gt; Agent access.</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>_Approve</value>
+  </data>
+  <data name="AskAnAssistantOnThisComputerToFind" xml:space="preserve">
+    <value>Ask an assistant on this computer to find a message or summarize a conversation.</value>
+  </data>
+  <data name="CannotChangeSetupFor" xml:space="preserve">
+    <value>Cannot change setup for {0}: {1}</value>
+  </data>
+  <data name="CannotCheckSetup" xml:space="preserve">
+    <value>Cannot check setup: {0}</value>
+  </data>
+  <data name="CannotCopyTheCommand" xml:space="preserve">
+    <value>Cannot copy the command: {0}</value>
+  </data>
+  <data name="ChangesTakeEffectImmediatelyIn" xml:space="preserve">
+    <value>{0}
+
+{1}
+
+Changes take effect immediately in:
+{2}</value>
+  </data>
+  <data name="CheckForInstalledAssistantsAndConfigurationChanges" xml:space="preserve">
+    <value>Check for installed assistants and configuration changes</value>
+  </data>
+  <data name="CheckingSetup" xml:space="preserve">
+    <value>Checking setup...</value>
+  </data>
+  <data name="CommandCopied" xml:space="preserve">
+    <value>Command copied.</value>
+  </data>
+  <data name="Configured" xml:space="preserve">
+    <value>Configured</value>
+  </data>
+  <data name="ConfiguredForADifferentDoodleMailInstallation" xml:space="preserve">
+    <value>Configured for a different Doodle Mail installation</value>
+  </data>
+  <data name="ConfiguredManageThisCustomEntryInTheApp" xml:space="preserve">
+    <value>Configured. Manage this custom entry in the app.</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="ConnectDoodleMailTo" xml:space="preserve">
+    <value>Connect Doodle Mail to {0}?</value>
+  </data>
+  <data name="ConnectOneOrMoreAssistantsSetupAloneDoesnt" xml:space="preserve">
+    <value>Connect one or more assistants. Setup alone doesn't grant access to mail.</value>
+  </data>
+  <data name="CopyCommand" xml:space="preserve">
+    <value>Copy command</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>_Deny</value>
+  </data>
+  <data name="DesktopCLIAndVSCode" xml:space="preserve">
+    <value>Desktop, CLI and VS Code</value>
+  </data>
+  <data name="DoodleMailMayDownloadIndividualMessagesFromYour" xml:space="preserve">
+    <value>Doodle Mail may download individual messages from your mail server. Attachments aren't shared.</value>
+  </data>
+  <data name="FindEmailWithYourAIAssistant" xml:space="preserve">
+    <value>Find email with your AI assistant</value>
+  </data>
+  <data name="FinishInstallationInClaudeDesktopThenRestartClaude" xml:space="preserve">
+    <value>Finish installation in Claude Desktop, then restart Claude.</value>
+  </data>
+  <data name="ForThisRequestOnly" xml:space="preserve">
+    <value>For this request only</value>
+  </data>
+  <data name="Get" xml:space="preserve">
+    <value>Get {0}</value>
+  </data>
+  <data name="GetApp" xml:space="preserve">
+    <value>Get app</value>
+  </data>
+  <data name="HideAccounts" xml:space="preserve">
+    <value>Hide accounts</value>
+  </data>
+  <data name="InAnAppThatSupportsLocalMCPServers" xml:space="preserve">
+    <value>In an app that supports local MCP servers, add a stdio server named doodlemail. Use this command with no arguments:</value>
+  </data>
+  <data name="ManagedInClaudesExtensionsSettings" xml:space="preserve">
+    <value>Managed in Claude's Extensions settings</value>
+  </data>
+  <data name="NotConfigured" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="NotDetected" xml:space="preserve">
+    <value>Not detected</value>
+  </data>
+  <data name="OfAccounts" xml:space="preserve">
+    <value>{0} of {1} accounts</value>
+  </data>
+  <data name="OnlyApproveRequestsYouStartedTheAppMay" xml:space="preserve">
+    <value>Only approve requests you started. The app may send results to external AI services. Doodle Mail can't take back data already shared.</value>
+  </data>
+  <data name="OpenInClaude" xml:space="preserve">
+    <value>Open in Claude</value>
+  </data>
+  <data name="OpenInYourBrowser" xml:space="preserve">
+    <value>Open {0} in your browser.</value>
+  </data>
+  <data name="OpenMessagesOnMyScreen" xml:space="preserve">
+    <value>Open messages on my screen</value>
+  </data>
+  <data name="OpenThisFileFromClaudesExtensionsSettings" xml:space="preserve">
+    <value>Open this file from Claude's Extensions settings: {0}</value>
+  </data>
+  <data name="OtherAppsAndManualSetup" xml:space="preserve">
+    <value>Other apps and manual setup</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>Permissions</value>
+  </data>
+  <data name="ReadCachedConversationsAcrossFolders" xml:space="preserve">
+    <value>Read cached conversations across folders</value>
+  </data>
+  <data name="ReadIndividualMessagesAndSearchExcerpts" xml:space="preserve">
+    <value>Read individual messages and search excerpts</value>
+  </data>
+  <data name="RefreshAssistants" xml:space="preserve">
+    <value>Refresh assistants</value>
+  </data>
+  <data name="RememberThisDecision" xml:space="preserve">
+    <value>Remember this decision</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="RemoveDoodleMailFrom" xml:space="preserve">
+    <value>Remove Doodle Mail from {0}</value>
+  </data>
+  <data name="RemoveDoodleMailFromPrompt" xml:space="preserve">
+    <value>Remove Doodle Mail from {0}?</value>
+  </data>
+  <data name="Repair" xml:space="preserve">
+    <value>Repair</value>
+  </data>
+  <data name="ReportedNameNotVerified" xml:space="preserve">
+    <value>Reported name (not verified): {0}</value>
+  </data>
+  <data name="RestartToApplyTheChange" xml:space="preserve">
+    <value>Restart {0} to apply the change.</value>
+  </data>
+  <data name="ReturnToSettingsAfterInstallingTheApp" xml:space="preserve">
+    <value>Return to Settings after installing the app.</value>
+  </data>
+  <data name="SearchMailAndViewHeadersAccountNamesAnd" xml:space="preserve">
+    <value>Search mail and view headers, account names and folders</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="SelectAllPermissions" xml:space="preserve">
+    <value>Select all permissions</value>
+  </data>
+  <data name="SelectedPermissionsApplyAcrossAllFoldersInThe" xml:space="preserve">
+    <value>Selected permissions apply across all folders in the chosen accounts, even in other chats on this connection.</value>
+  </data>
+  <data name="SharedWithOpenAICodex" xml:space="preserve">
+    <value>Shared with OpenAI Codex</value>
+  </data>
+  <data name="ShowAccounts" xml:space="preserve">
+    <value>Show accounts</value>
+  </data>
+  <data name="TheAssistantCanRunThisCommandToRequest" xml:space="preserve">
+    <value>The assistant can run this command to request access. You still decide what mail to share.
+{0}</value>
+  </data>
+  <data name="TheBridgeIsMissingReinstallDoodleMailOr" xml:space="preserve">
+    <value>The bridge is missing. Reinstall Doodle Mail or build DoodleMail.Mcp.</value>
+  </data>
+  <data name="TheClaudeExtensionIsMissingUseManualSetup" xml:space="preserve">
+    <value>The Claude extension is missing. Use manual setup or reinstall Doodle Mail.</value>
+  </data>
+  <data name="TheClipboardIsUnavailable" xml:space="preserve">
+    <value>The clipboard is unavailable.</value>
+  </data>
+  <data name="ThisDoesNotEndCurrentSessionsToRevoke" xml:space="preserve">
+    <value>This does not end current sessions. To revoke permissions now, use Disconnect all.</value>
+  </data>
+  <data name="UntilThisAssistantDisconnects" xml:space="preserve">
+    <value>Until this assistant disconnects</value>
+  </data>
+  <data name="UpdateTheDoodleMailCommandFor" xml:space="preserve">
+    <value>Update the Doodle Mail command for {0}?</value>
+  </data>
+</root>

@@ -471,7 +471,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="password">The incoming password for a new password-based account.</param>
 		/// <param name="existing">Whether to load the saved incoming credential.</param>
 		/// <param name="chooseFolders">Optional callback to confirm IMAP filing folders; returning null cancels the operation.</param>
-		/// <param name="downloadTo">Optional local destination for POP3 messages.</param>
+		/// <param name="downloadTo">Optional POP3 retrieval that tracks committed messages even on interruption.</param>
 		/// <param name="cancellationToken">Cancellation token for sign-in and mail operations.</param>
 		/// <param name="interactive">Whether browser-based authorization may prompt the user.</param>
 		/// <param name="folderName">Full IMAP folder name for paging or body download.</param>
@@ -496,7 +496,7 @@ namespace DoodleMail.Desktop {
 		/// The greeting failed on port 993 without implicit TLS.
 		/// </exception>
 		public static async Task<(MailAccount Account, int Messages, InboxRow[]? Page)> ConnectAsync (AccountBook book, MailAccount account,
-			string? password, bool existing, Func<MailAccount, FolderChoices, Task<MailAccount?>>? chooseFolders, LocalStore? downloadTo, CancellationToken cancellationToken,
+			string? password, bool existing, Func<MailAccount, FolderChoices, Task<MailAccount?>>? chooseFolders, PopDownload? downloadTo, CancellationToken cancellationToken,
 			bool interactive = true, string folderName = "INBOX", UniqueId? before = null, Guid? downloadMessage = null,
 			ReaderConnection? connection = null, string[]? statusFolders = null, string? smtpPassword = null, MessageReadProgress? progress = null,
 			Func<MailService, Task>? checkInbox = null)
@@ -554,7 +554,7 @@ namespace DoodleMail.Desktop {
 					count = pop.Count;
 
 					if (downloadTo != null)
-						await DownloadPopAsync (pop, downloadTo, account.Id, cancellationToken);
+						await DownloadPopAsync (pop, downloadTo, book, account, cancellationToken);
 				}
 
 				if (checkInbox != null)
@@ -953,35 +953,21 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		static async Task DownloadPopAsync (Pop3Client pop, LocalStore archive, Guid account, CancellationToken cancellationToken)
+		static async Task DownloadPopAsync (Pop3Client pop, PopDownload download, AccountBook book, MailAccount account, CancellationToken cancellationToken)
 		{
 			var ids = await pop.GetMessageUidsAsync (cancellationToken).ConfigureAwait (false);
 
-			if (ids.Count != pop.Count || ids.Any (string.IsNullOrEmpty) || ids.Distinct (StringComparer.Ordinal).Count () != ids.Count)
-				throw new InvalidOperationException ("Cannot download reliably: the POP3 server did not supply distinct message IDs.");
-
-			var known = archive.GetPopReceipts (account);
-
-			for (int i = 0; i < ids.Count; i++) {
-				cancellationToken.ThrowIfCancellationRequested ();
-
-				if (known.Contains (ids[i]))
-					continue;
-
-				using var stream = await pop.GetStreamAsync (i, cancellationToken: cancellationToken).ConfigureAwait (false);
-				if (archive.ImportPop (account, ids[i], stream) is not { } entry)
-					continue;
-
+			await download.RunAsync (book, account, pop.Count, ids, (index, token) => pop.GetStreamAsync (index, cancellationToken: token), (archive, entry) => {
 				using var source = archive.OpenMessage (entry.EmailId);
 				var headers = HeaderList.Load (source, cancellationToken);
 				var type = headers[HeaderId.ContentType];
 
 				if (type != null && (!ContentType.TryParse (type, out var parsed) || parsed.IsMimeType ("multipart", "report")))
-					continue;
+					return;
 
 				using var message = new MimeMessage (headers);
-				IncomingAutocrypt.Observe (account, message, entry.Received);
-			}
+				IncomingAutocrypt.Observe (account.Id, message, entry.Received);
+			}, cancellationToken).ConfigureAwait (false);
 		}
 	}
 }

@@ -121,6 +121,20 @@ namespace DoodleMail.Desktop {
 		/// Gets the Ctrl+Shift digit assigned to this smart folder, or zero for no shortcut.
 		/// </summary>
 		public int Shortcut { get; init; }
+
+		/// <summary>
+		/// Gets whether this search can supply a Boolean query: operand rather than a ranking.
+		/// </summary>
+		internal bool CanReference {
+			get {
+				try {
+					return !MailSearchPlan.HasSemanticOperator (Text, Syntax);
+				} catch (FormatException) {
+					// Opening a malformed bookmark reports the full parser diagnostic.
+					return false;
+				}
+			}
+		}
 	}
 
 	/// <summary>
@@ -212,6 +226,34 @@ namespace DoodleMail.Desktop {
 		/// Gets the original description to display when refreshing a natural language search.
 		/// </summary>
 		internal string? Description => Natural?.Text;
+
+		/// <summary>
+		/// Resolves the search mode for desktop and agent requests. An explicit semantic:
+		/// topic always uses the structured parser, even in natural-language mode.
+		/// </summary>
+		/// <remarks>
+		/// Follow-ups add predicates to the original expression, never to a ranked shortlist.
+		/// The topic and all candidate messages stay local.
+		/// </remarks>
+		internal static FolderQuery FromInput (string text, MailSortField field, bool descending, FolderFilter filter, SearchSyntax syntax,
+			bool remote, bool byMeaning, IReadOnlyList<SavedSearch>? searches = null, IEnumerable<string>? followUps = null)
+		{
+			if (byMeaning && !MailSearchPlan.HasSemanticOperator (text, syntax))
+				return ByMeaning (text, field, descending, filter, syntax, followUps: followUps);
+
+			var query = Parse (text, field, descending, filter, syntax, remote, searches);
+
+			if (query.Natural is not { } natural || followUps == null)
+				return query;
+
+			natural = natural.WithFollowUps (followUps, syntax);
+			if (natural.FollowUps.Count == 0)
+				return query;
+
+			var extra = natural.Intent.Format (syntax, natural.Today);
+
+			return Parse (text + " " + extra, field, descending, filter, syntax, false, searches) with { Natural = natural };
+		}
 
 		/// <summary>
 		/// Creates a cache-only search. Only generated filter expressions enter the mail parser;
@@ -371,6 +413,9 @@ namespace DoodleMail.Desktop {
 
 		static bool CanEdit (MailSearchExpression operand, bool remote)
 		{
+			if (operand.Field?.ValueKind == SearchValueKind.Semantic)
+				return false;
+
 			if (operand.Operands.Count > 0)
 				return operand.Operands.All (child => CanEdit (child, remote));
 
@@ -561,15 +606,14 @@ namespace DoodleMail.Desktop {
 			text = text.Trim ();
 
 			if (text.Length != 0) {
-				bool structured;
-
 				try {
-					structured = MailSearchPlan.ParseWithSavedSearches (text, syntax, searches ?? []).IsStructured;
-				} catch (UnsupportedSearchOperatorException) {
-					structured = true;
-				}
+					var (plan, topic) = MailSearchPlan.ParseWithRanking (text, syntax, searches ?? []);
 
-				terms.Insert (0, structured ? "(" + text + ")" : Quote (text));
+					// A ranking topic must stay outside groups and already excludes top-level OR.
+					terms.Insert (0, topic != null ? text : plan.IsStructured ? "(" + text + ")" : Quote (text));
+				} catch (UnsupportedSearchOperatorException) {
+					terms.Insert (0, "(" + text + ")");
+				}
 			}
 
 			return string.Join (" ", terms);
@@ -606,8 +650,9 @@ namespace DoodleMail.Desktop {
 			IReadOnlyList<SavedSearch>? searches = null)
 		{
 			try {
-				var plan = MailSearchPlan.ParseWithSavedSearches (text, syntax, searches ?? []);
+				var (plan, topic) = MailSearchPlan.ParseWithRanking (text, syntax, searches ?? []);
 				var unsupported = plan.RequiresGmail ? "This search requires an online Gmail folder." : null;
+				var natural = topic == null ? null : new NaturalSearch (text, topic, [], DateOnly.FromDateTime (DateTime.Today)) { Structured = true };
 
 				if (!remote && unsupported != null)
 					throw new FormatException (unsupported);
@@ -615,7 +660,7 @@ namespace DoodleMail.Desktop {
 				if (!remote && plan.RequiresFuzzy)
 					throw new FormatException ("Fuzzy search requires an online IMAP server advertising SEARCH=FUZZY.");
 
-				return new FolderQuery (text, field, descending, filter, syntax) { Plan = plan, Unsupported = unsupported };
+				return new FolderQuery (text, field, descending, filter, syntax) { Plan = plan, Unsupported = unsupported, Natural = natural };
 			} catch (UnsupportedSearchOperatorException ex) when (remote && syntax == SearchSyntax.Gmail) {
 				return new FolderQuery (text, field, descending, filter, syntax) { Unsupported = ex.Message };
 			}

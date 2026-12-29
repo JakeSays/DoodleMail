@@ -539,6 +539,13 @@ namespace DoodleMail.Desktop {
 	internal sealed record ContactSort (ContactSortField Field, bool Descending);
 
 	/// <summary>
+	/// Identifies the OpenAI-compatible service and chat model selected for Scout.
+	/// </summary>
+	/// <param name="Endpoint">The loopback API base URL, including its version path.</param>
+	/// <param name="Model">The server's model identifier, not a display name.</param>
+	internal sealed record ScoutConnection (string Endpoint, string Model);
+
+	/// <summary>
 	/// Generates the serialization code for every type stored in settings.json, so preferences work without runtime reflection.
 	/// </summary>
 	/// <remarks>
@@ -563,6 +570,7 @@ namespace DoodleMail.Desktop {
 	[JsonSerializable (typeof (WindowDimensions))]
 	[JsonSerializable (typeof (MessageColumnWidths))]
 	[JsonSerializable (typeof (ContactSort))]
+	[JsonSerializable (typeof (ScoutConnection))]
 	[JsonSerializable (typeof (JsonObject))]
 	[JsonSerializable (typeof (JsonArray))]
 	internal sealed partial class PreferencesJson : JsonSerializerContext
@@ -923,6 +931,15 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Gets or sets Scout's server and model independently of semantic search.
+		/// </summary>
+		/// <value>The saved selection, or null when Scout has no chat provider.</value>
+		internal ScoutConnection? Scout {
+			get => Get<ScoutConnection> ("scout");
+			set => Set ("scout", value);
+		}
+
+		/// <summary>
 		/// Gets or sets whether background sync downloads small IMAP messages for offline search.
 		/// </summary>
 		/// <remarks>
@@ -1145,6 +1162,36 @@ namespace DoodleMail.Desktop {
 					throw new ArgumentOutOfRangeException (nameof (value));
 
 				Set ("accentColor", value.ToString ());
+			}
+		}
+
+		/// <summary>
+		/// Gets the cultures offered by the language picker, including the English fallback.
+		/// </summary>
+		internal static IReadOnlyList<string> DisplayLanguages { get; } = ["en"];
+
+		/// <summary>
+		/// Gets or sets the UI culture name to use at startup, or an empty string to follow the system.
+		/// </summary>
+		/// <remarks>
+		/// This does not change regional formatting. A preference from a build with more languages
+		/// is left on disk but ignored if this build does not offer it.
+		/// </remarks>
+		internal string DisplayLanguage {
+			get {
+				var name = Get<string> ("displayLanguage") ?? "";
+
+				if (name.Length == 0 || DisplayLanguages.Contains (name))
+					return name;
+
+				Trace.TraceWarning ("Unavailable display language; using the system language.");
+				return "";
+			}
+			set {
+				if (value.Length != 0 && !DisplayLanguages.Contains (value))
+					throw new ArgumentOutOfRangeException (nameof (value));
+
+				Set ("displayLanguage", value);
 			}
 		}
 

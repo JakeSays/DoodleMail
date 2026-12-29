@@ -33,7 +33,7 @@ namespace DoodleMail.Desktop {
 				try {
 					choices = await Task.Run (() => recipient.ListChoices (book));
 				} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
-					Status.Text = "Cannot load contacts: " + ex.Message;
+					Status.Text = string.Format (Localization.Contacts.CannotLoadContacts, ex.Message);
 					return;
 				}
 
@@ -53,7 +53,7 @@ namespace DoodleMail.Desktop {
 			Contacts.SelectedIndex = -1;
 			Contacts.ItemsSource = matches;
 			Status.IsVisible = matches.Length == 0;
-			Status.Text = choices.Length == 0 ? "No saved contacts in the available address books." : "No matching contacts.";
+			Status.Text = choices.Length == 0 ? Localization.Contacts.NoSavedContactsInTheAvailableAddressBooks : Localization.Contacts.NoMatchingContacts;
 		}
 	}
 }

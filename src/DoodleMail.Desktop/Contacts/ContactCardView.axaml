@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <UserControl x:Class="DoodleMail.Desktop.ContactCardView" x:ClassModifier="internal" x:DataType="storage:CachedContact"
-             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:storage="using:DoodleMail.Storage">
   <UserControl.Resources>
     <DataTemplate x:Key="LabeledDetail" x:DataType="storage:ContactField">
@@ -41,41 +41,41 @@
       <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
         <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <Button x:Name="EditContact" Classes="MailAction" Theme="{StaticResource AccentActionButton}" Tag="{StaticResource Compose}"
-                Content="Edit" AutomationProperties.Name="Edit contact" HorizontalAlignment="Left" Padding="16,4"/>
+                Content="{x:Static loc:Contacts.Edit}" AutomationProperties.Name="{x:Static loc:Contacts.EditContact}" HorizontalAlignment="Left" Padding="16,4"/>
       </StackPanel>
     </Grid>
-    <WrapPanel x:Name="Memberships" IsVisible="False" AutomationProperties.Name="Lists and categories"/>
+    <WrapPanel x:Name="Memberships" IsVisible="False" AutomationProperties.Name="{x:Static loc:Contacts.ListsAndCategories}"/>
     <StackPanel x:Name="WorkSection" Margin="0,16,0,0" Spacing="6">
-      <TextBlock Text="Work" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.Work}" FontWeight="SemiBold"/>
       <Border Classes="detailCard" Padding="14,10">
         <StackPanel Spacing="8">
           <StackPanel IsVisible="{Binding Company, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Classes="fieldLabel" Text="Company"/>
+            <TextBlock Classes="fieldLabel" Text="{x:Static loc:Contacts.Company}"/>
             <TextBlock Text="{Binding Company}" TextWrapping="Wrap"/>
           </StackPanel>
           <StackPanel IsVisible="{Binding JobTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Classes="fieldLabel" Text="Job title"/>
+            <TextBlock Classes="fieldLabel" Text="{x:Static loc:Contacts.JobTitle}"/>
             <TextBlock Text="{Binding JobTitle}" TextWrapping="Wrap"/>
           </StackPanel>
           <StackPanel IsVisible="{Binding Department, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Classes="fieldLabel" Text="Department"/>
+            <TextBlock Classes="fieldLabel" Text="{x:Static loc:Contacts.Department}"/>
             <TextBlock Text="{Binding Department}" TextWrapping="Wrap"/>
           </StackPanel>
           <StackPanel IsVisible="{Binding WorkLocation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Classes="fieldLabel" Text="Work location"/>
+            <TextBlock Classes="fieldLabel" Text="{x:Static loc:Contacts.WorkLocation}"/>
             <TextBlock Text="{Binding WorkLocation}" TextWrapping="Wrap"/>
           </StackPanel>
           <StackPanel IsVisible="{Binding CompanyNamePronunciation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Classes="fieldLabel" Text="Company name pronunciation"/>
+            <TextBlock Classes="fieldLabel" Text="{x:Static loc:Contacts.CompanyNamePronunciation}"/>
             <TextBlock Text="{Binding CompanyNamePronunciation}" TextWrapping="Wrap"/>
           </StackPanel>
         </StackPanel>
       </Border>
     </StackPanel>
     <StackPanel IsVisible="{Binding HasEmailAddress}" Margin="0,16,0,0" Spacing="6">
-      <TextBlock Text="Email addresses" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.EmailAddresses}" FontWeight="SemiBold"/>
       <Border Classes="detailCard">
-        <ItemsControl Classes="detailAddresses" ItemsSource="{Binding EmailFields}" AutomationProperties.Name="Email addresses">
+        <ItemsControl Classes="detailAddresses" ItemsSource="{Binding EmailFields}" AutomationProperties.Name="{x:Static loc:Contacts.EmailAddresses}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="storage:ContactField">
               <Border Classes="addressRow" BorderBrush="{DynamicResource MailRowDivider}">
@@ -97,23 +97,23 @@
       </Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding !!#PhoneRows.ItemCount}">
-      <TextBlock Text="Phone numbers" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.PhoneNumbers}" FontWeight="SemiBold"/>
       <Border Classes="detailCard">
         <ItemsControl x:Name="PhoneRows" Classes="detailAddresses" ItemsSource="{Binding Phones}"
-                      ItemTemplate="{StaticResource LabeledDetail}" AutomationProperties.Name="Phone numbers"/>
+                      ItemTemplate="{StaticResource LabeledDetail}" AutomationProperties.Name="{x:Static loc:Contacts.PhoneNumbers}"/>
       </Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding !!#PostalRows.ItemCount}">
-      <TextBlock Text="Postal addresses" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.PostalAddresses}" FontWeight="SemiBold"/>
       <Border Classes="detailCard">
         <ItemsControl x:Name="PostalRows" Classes="detailAddresses" ItemsSource="{Binding PostalAddresses}"
-                      ItemTemplate="{StaticResource LabeledDetail}" AutomationProperties.Name="Postal addresses"/>
+                      ItemTemplate="{StaticResource LabeledDetail}" AutomationProperties.Name="{x:Static loc:Contacts.PostalAddresses}"/>
       </Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding !!#WebsiteRows.ItemCount}">
-      <TextBlock Text="Websites" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.Websites}" FontWeight="SemiBold"/>
       <Border Classes="detailCard">
-        <ItemsControl x:Name="WebsiteRows" Classes="detailAddresses" ItemsSource="{Binding Websites}" AutomationProperties.Name="Websites">
+        <ItemsControl x:Name="WebsiteRows" Classes="detailAddresses" ItemsSource="{Binding Websites}" AutomationProperties.Name="{x:Static loc:Contacts.Websites}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="storage:ContactField">
               <Border Classes="addressRow" BorderBrush="{DynamicResource MailRowDivider}" Padding="14,10">
@@ -131,21 +131,21 @@
       </Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding Birthday, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock Text="Birthday" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.Birthday}" FontWeight="SemiBold"/>
       <Border Classes="detailCard" Padding="14,10">
         <TextBlock x:Name="BirthdayText" TextWrapping="Wrap"/>
       </Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding Anniversary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock Text="Anniversary" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.Anniversary}" FontWeight="SemiBold"/>
       <Border Classes="detailCard" Padding="14,10"><TextBlock x:Name="AnniversaryText" TextWrapping="Wrap"/></Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding SignificantOther, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock Text="Significant other" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.SignificantOther}" FontWeight="SemiBold"/>
       <Border Classes="detailCard" Padding="14,10"><SelectableTextBlock Text="{Binding SignificantOther}" TextWrapping="Wrap"/></Border>
     </StackPanel>
     <StackPanel Margin="0,12,0,0" Spacing="6" IsVisible="{Binding Notes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock Text="Notes" FontWeight="SemiBold"/>
+      <TextBlock Text="{x:Static loc:Contacts.Notes}" FontWeight="SemiBold"/>
       <Border Classes="detailCard" Padding="14,10">
         <SelectableTextBlock Text="{Binding Notes}" TextWrapping="Wrap"/>
       </Border>

@@ -33,6 +33,65 @@ namespace DoodleMail.Desktop {
 		static readonly string[] CachedHeaders = [.. ImapSortCache.ImportanceHeaders, "List-Id", "List-Unsubscribe", "Sender", "Reply-To"];
 		const int MetadataBatchSize = 256;
 
+		// A null set means the sort index can apply the entire filter itself.
+		static HashSet<Guid>? CachedMatchKeys (MailAccount account, OfflineImapAccount cache, OfflineImapFolder folder,
+			ImapSearchCriteria query, out bool excludeDeleted, CancellationToken cancellationToken)
+		{
+			var candidates = query.Candidates;
+
+			excludeDeleted = !query.NeedsRefinement && candidates == SearchQuery.NotDeleted;
+			if (!query.NeedsRefinement && (candidates == SearchQuery.All || excludeDeleted))
+				return null;
+
+			var matches = new HashSet<Guid> ();
+
+			if (query.ThreadFilters != null) {
+				var inventory = cache.GetCachedServerUids (folder.Key, folder.UidValidity, cancellationToken);
+
+				if (MailboxPositions.HasCompleteInventory (DirectoryFor (account), folder.Key, folder.UidValidity, inventory))
+					query.SearchCached (cache, folder.Key, inventory.Count, (_, keys) => matches.UnionWith (keys), cancellationToken);
+			} else {
+				query.ScanCache (cache, folder.Key, (_, keys) => matches.UnionWith (keys), cancellationToken);
+			}
+
+			return matches;
+		}
+
+		/// <summary>
+		/// Reads matching cached memberships newest first without building display rows.
+		/// </summary>
+		/// <remarks>
+		/// Match by local key, never by server sequence number. Unknown deletion state
+		/// is eligible for an unrestricted search but cannot satisfy NotDeleted.
+		/// </remarks>
+		internal static (Guid Key, DateTimeOffset? InternalDate, bool? IsDeleted)[] CachedArrivals (MailAccount account,
+			string name, ImapSearchCriteria query, CancellationToken cancellationToken)
+		{
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			if (!File.Exists (Path.Combine (DirectoryFor (account), "account.db")))
+				return [];
+
+			using var lease = Open (account, cancellationToken: cancellationToken);
+			var cache = lease.Account;
+			var folder = Find (cache, name);
+
+			if (folder == null)
+				return [];
+
+			var matches = CachedMatchKeys (account, cache, folder, query, out var excludeDeleted, cancellationToken);
+
+			if (matches is { Count: 0 })
+				return [];
+
+			var arrivals = cache.GetCachedArrivals (folder.Key, SortOrder.Descending, cancellationToken);
+
+			if (matches != null)
+				return Array.FindAll (arrivals, row => matches.Contains (row.Key));
+
+			return excludeDeleted ? Array.FindAll (arrivals, row => row.IsDeleted == false) : arrivals;
+		}
+
 		/// <summary>
 		/// Filters and sorts cached summaries without selecting a server mailbox.
 		/// </summary>
@@ -66,32 +125,16 @@ namespace DoodleMail.Desktop {
 			if (folder == null)
 				return (Guid.Empty, 0, []);
 
-			var candidates = query.Candidates;
-			var excludeDeleted = !query.NeedsRefinement && candidates == SearchQuery.NotDeleted;
-			var simple = !query.NeedsRefinement && (candidates == SearchQuery.All || excludeDeleted);
+			var matches = CachedMatchKeys (account, cache, folder, query, out var excludeDeleted, cancellationToken);
 			var order = descending ? SortOrder.Descending : SortOrder.Ascending;
 
-			if (field == MailSortField.Date && simple) {
+			if (matches is { Count: 0 })
+				return (folder.Key, folder.UidValidity, []);
+
+			if (field == MailSortField.Date && matches == null) {
 				using var phase = ActionTiming.Measure ("cache.arrival-keys");
 
 				return (folder.Key, folder.UidValidity, cache.GetCachedArrivalKeys (folder.Key, order, excludeDeleted, cancellationToken));
-			}
-
-			HashSet<Guid>? matches = null;
-
-			if (!simple) {
-				matches = [];
-				if (query.ThreadFilters != null) {
-					var inventory = cache.GetCachedServerUids (folder.Key, folder.UidValidity, cancellationToken);
-
-					if (MailboxPositions.HasCompleteInventory (DirectoryFor (account), folder.Key, folder.UidValidity, inventory))
-						query.SearchCached (cache, folder.Key, inventory.Count, (_, keys) => matches.UnionWith (keys), cancellationToken);
-				} else {
-					query.ScanCache (cache, folder.Key, (_, keys) => matches.UnionWith (keys), cancellationToken);
-				}
-
-				if (matches.Count == 0)
-					return (folder.Key, folder.UidValidity, []);
 			}
 
 			OfflineImapSummaryOrder? summaryOrder = field switch {
@@ -191,14 +234,14 @@ namespace DoodleMail.Desktop {
 		/// and keep their UIDs paired with this folder key and UIDVALIDITY for later page reads.
 		/// </remarks>
 		internal static (Guid Folder, uint Validity, List<(long Uid, long Number, string? Text)> Keys) CachedInboxKeys (
-			MailAccount account, FolderQuery query, bool hideDeleted, CancellationToken token)
+			MailAccount account, FolderQuery query, bool hideDeleted, CancellationToken cancellationToken)
 		{
 			var keys = new List<(long, long, string?)> ();
 
 			if (!File.Exists (Path.Combine (DirectoryFor (account), "account.db")))
 				return (Guid.Empty, 0, keys);
 
-			using var lease = Open (account, cancellationToken: token);
+			using var lease = Open (account, cancellationToken: cancellationToken);
 			var cache = lease.Account;
 			var folder = Find (cache, "INBOX");
 
@@ -207,17 +250,17 @@ namespace DoodleMail.Desktop {
 
 			if (query.Field == MailSortField.Date && !query.IsFiltered && !hideDeleted) {
 				int count = cache.GetCachedEnvelopeCount (folder.Key);
-				var dates = cache.GetIndexedInternalDates (folder.Key, folder.UidValidity, token);
+				var dates = cache.GetIndexedInternalDates (folder.Key, folder.UidValidity, cancellationToken);
 
 				// Mailboxes previously viewed only in index order may not have an arrival index yet.
 				if (count > 0 && dates.Count == 0) {
-					cache.GetCachedArrivalKeys (folder.Key, SortOrder.Ascending, false, token);
-					dates = cache.GetIndexedInternalDates (folder.Key, folder.UidValidity, token);
+					cache.GetCachedArrivalKeys (folder.Key, SortOrder.Ascending, false, cancellationToken);
+					dates = cache.GetIndexedInternalDates (folder.Key, folder.UidValidity, cancellationToken);
 				}
 
 				if (dates.Count == count) {
 					foreach (var (uid, date) in dates) {
-						token.ThrowIfCancellationRequested ();
+						cancellationToken.ThrowIfCancellationRequested ();
 						keys.Add ((uid, date.UtcTicks, null));
 					}
 
@@ -226,12 +269,12 @@ namespace DoodleMail.Desktop {
 			}
 
 			query.Criteria (hideDeleted).SearchCached (cache, folder.Key, null, (_, matches) => {
-				foreach (var summary in ResolveCachedMatches (cache, folder, matches, token)) {
+				foreach (var summary in ResolveCachedMatches (cache, folder, matches, cancellationToken)) {
 					var value = ImapSortCache.Value (summary, query.Field);
 
 					keys.Add ((summary.UniqueId.Id, value.Number, value.Text));
 				}
-			}, token);
+			}, cancellationToken);
 
 			return (folder.Key, folder.UidValidity, keys);
 		}
@@ -674,24 +717,24 @@ namespace DoodleMail.Desktop {
 		}
 
 		static ImapSearchCriteria PrepareSearch (OfflineImapAccount cache, Guid key, uint validity, FolderQuery query,
-			ImapSearchCriteria criteria, bool hideDeleted, ImapClient client, CancellationToken token)
+			ImapSearchCriteria criteria, bool hideDeleted, ImapClient client, CancellationToken cancellationToken)
 		{
 			if (query.PrefersServer (client.Capabilities))
 				return criteria;
 
 			if (!query.CanSearchCache)
-				return criteria.WithCachedPatterns (cache, key, validity, token);
+				return criteria.WithCachedPatterns (cache, key, validity, cancellationToken);
 
 			// Gmail's raw translation can hide ordinary substring terms inside a server-only query.
 			var local = client.Capabilities.Contains (ImapCapability.GMailExt1) ? query.Criteria (hideDeleted) : criteria;
-			var prepared = local.WithCachedText (cache, key, validity, token);
+			var prepared = local.WithCachedText (cache, key, validity, cancellationToken);
 
 			return prepared.HasCachedText ? prepared : criteria;
 		}
 
 		static async Task<UniqueId[]> SearchConditionAsync (MailAccount account, ImapClient client, IMailFolder folder,
 			Guid folderKey, uint validity, UniqueId[] inventory, Func<bool> current, FolderQuery query, ImapSearchCriteria filter,
-			bool hideDeleted, Func<Task> serviceRead, CancellationToken token, ImapAttachmentMatches? attachments, Action<UniqueId>? unknown = null)
+			bool hideDeleted, Func<Task> serviceRead, CancellationToken cancellationToken, ImapAttachmentMatches? attachments, Action<UniqueId>? unknown = null)
 		{
 			ImapSearchCriteria inner;
 
@@ -700,15 +743,15 @@ namespace DoodleMail.Desktop {
 			if (!current ())
 				throw new MailboxPositionsChangedException ();
 
-			using (var lease = Open (account, baseOnly: true, cancellationToken: token))
-				inner = PrepareSearch (lease.Account, folderKey, validity, query, filter, hideDeleted, client, token);
+			using (var lease = Open (account, baseOnly: true, cancellationToken: cancellationToken))
+				inner = PrepareSearch (lease.Account, folderKey, validity, query, filter, hideDeleted, client, cancellationToken);
 
 			var members = await inner.SearchMembersAsync (folder, validity, inventory, batch => {
-				using var lease = Open (account, cancellationToken: token);
+				using var lease = Open (account, cancellationToken: cancellationToken);
 				var page = lease.Account.CreateQuerySnapshot (folderKey, validity, batch);
 
-				return page.GetCachedPage (lease.Account, 0, batch.Length, token);
-			}, serviceRead, token, attachments, unknown).ConfigureAwait (false);
+				return page.GetCachedPage (lease.Account, 0, batch.Length, cancellationToken);
+			}, serviceRead, cancellationToken, attachments, unknown).ConfigureAwait (false);
 
 			if (!current ())
 				throw new MailboxPositionsChangedException ();

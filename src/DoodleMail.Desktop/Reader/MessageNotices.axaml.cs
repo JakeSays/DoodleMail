@@ -154,7 +154,7 @@ namespace DoodleMail.Desktop {
 
 			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
 			var save = new MenuItem {
-				Header = "_Save as...",
+				Header = Localization.Reader.SaveAs,
 				Icon = new PathIcon { Width = 16, Height = 16, Data = (Geometry?) App.Current.Resource ("Save") }
 			};
 

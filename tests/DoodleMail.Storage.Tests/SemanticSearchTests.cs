@@ -652,6 +652,45 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// A search can read a committed batch while the background encoder is still
+		/// working on a different batch in the same index.
+		/// </summary>
+		[Test]
+		public async Task CachedVectorsDoNotWaitForBackgroundInference ()
+		{
+			var directory = Directory.CreateTempSubdirectory ("doodlemail-inference-");
+			var index = new SemanticIndex (directory.FullName, null);
+			var cached = new Dictionary<string, string> { ["01"] = "cached" };
+			var pending = new Dictionary<string, string> { ["02"] = "pending" };
+			var ready = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+			using var resume = new ManualResetEventSlim ();
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (10));
+
+			try {
+				index.Enable ();
+				index.Resolve (cached, _ => UnitVector (0), stop.Token);
+				var background = Task.Run (() => index.Resolve (pending, _ => {
+					ready.SetResult ();
+					resume.Wait (stop.Token);
+					return UnitVector (1);
+				}, stop.Token));
+
+				try {
+					await ready.Task.WaitAsync (stop.Token);
+					var vectors = index.Resolve (cached, _ => throw new AssertionException ("Re-encoded cached text."), stop.Token);
+
+					Assert.That (vectors["01"], Is.EqualTo (UnitVector (0)));
+				} finally {
+					resume.Set ();
+					await background;
+				}
+			} finally {
+				index.Remove ();
+				directory.Delete (true);
+			}
+		}
+
+		/// <summary>
 		/// Canceling during inference leaves committed pages reusable without publishing
 		/// the interrupted page. A different format invalidates those committed vectors.
 		/// </summary>

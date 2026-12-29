@@ -81,6 +81,11 @@ namespace DoodleMail.Desktop {
 			public FolderResult? Cached, Server;
 
 			/// <summary>
+			/// Keeps a delivery warning visible while the refreshed list finishes loading.
+			/// </summary>
+			public string? DeliveryWarning;
+
+			/// <summary>
 			/// Keeps the original single-folder snapshot available when filters replace the displayed result.
 			/// </summary>
 			public FolderResult? FullResult;
@@ -236,7 +241,8 @@ namespace DoodleMail.Desktop {
 			/// </summary>
 			public string CacheStatus {
 				get {
-					var matches = CachedKeys.Count == 0 ? "No confirmed matches" : $"{CachedKeys.Count:N0} cached matches";
+					var matches = CachedKeys.Count == 0 ? Localization.Shell.NoConfirmedMatches :
+						Plural.Format (nameof (Localization.Counts.CachedMatchesOther), CachedKeys.Count);
 
 					if (ServerProgress != null && ServerError == null)
 						return $"{matches} · {ServerProgress}";
@@ -271,11 +277,10 @@ namespace DoodleMail.Desktop {
 			public string FolderCoverage {
 				get {
 					if (ListedFolders == 0)
-						return MissingAccounts ? "Folder lists unavailable" : "No folders in scope";
+						return MissingAccounts ? Localization.Shell.FolderListsUnavailable : Localization.Shell.NoFoldersInScope;
 
-					var folders = ListedFolders == 1 ? "folder" : "folders";
-
-					return $"{CompletedFolders:N0} of {ListedFolders:N0} {(MissingAccounts ? "listed " : string.Empty)}{folders} searched";
+					return Plural.Format (MissingAccounts ? nameof (Localization.Counts.ListedFoldersOther) : nameof (Localization.Counts.FoldersOther),
+						ListedFolders, CompletedFolders);
 				}
 			}
 
@@ -377,7 +382,7 @@ namespace DoodleMail.Desktop {
 
 		void OnSearchKey (object? sender, KeyEventArgs e)
 		{
-			if (searchMode.HandleKey (e) || !searchMode.Semantic && OnSearchSuggestionKey (e))
+			if (searchMode.HandleKey (e) || !searchMode.NaturalLanguage && OnSearchSuggestionKey (e))
 				return;
 
 			if (e.Key == Key.Enter)
@@ -420,6 +425,11 @@ namespace DoodleMail.Desktop {
 				location.Kind == Destination.UnifiedInbox);
 
 			dialog.SaveRequested += (query, area) => SaveSearch (dialog, target, query, area, syntax);
+
+			if (archive is { } store && notificationAccounts.Any (account => account.Provider == MailHost.Pop3)) {
+				dialog.EnableRuleCreation (Messages.Filter, condition =>
+					CreateRuleAsync (dialog, store, _ => Task.FromResult (MailRuleWindow.FromSearch (store, book, condition))));
+			}
 
 			if (await dialog.ShowDialog<bool?> (this) != true || location != target)
 				return;
@@ -522,19 +532,24 @@ namespace DoodleMail.Desktop {
 			}
 
 			try {
-				query = semantic ? FolderQuery.ByMeaning (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax, followUps: followUps) :
-					FolderQuery.Parse (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax, area.CanSearchRemote (CanSearchImap), savedSearches);
+				query = FolderQuery.FromInput (text, Messages.SortField, Messages.Descending, Messages.Filter, syntax,
+					area.CanSearchRemote (CanSearchImap), semantic, savedSearches, followUps);
+				semantic = query.Natural != null;
+
+				if (semantic && !SemanticModel.SearchEnabled)
+					throw new FormatException (Localization.Shell.EnableSemanticSearchInSettingsMailSearch);
+
 				query = WithSearchIdentities (query);
 
 				if (!unified && area.Scope == SearchScope.CurrentFolder)
 					query = FolderTree.QueryForFolder (location, query);
 			} catch (Exception ex) when (IsMailError (ex)) {
 				if (refiningSearch) {
-					Messages.FollowUpError.Text = $"Filter not applied. {ex.Message}";
+					Messages.FollowUpError.Text = string.Format (Localization.Shell.FilterNotApplied, ex.Message);
 					return;
 				}
 
-				Status.Text = $"Search not applied. {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.SearchNotApplied, ex.Message);
 				Messages.SetSearchFeedback (Status.Text);
 				return;
 			}
@@ -566,7 +581,7 @@ namespace DoodleMail.Desktop {
 			Messages.BeginFilterQuery (text);
 			Messages.SetSearchHighlights (location.Account, !semantic && !unified && area.Scope == SearchScope.CurrentFolder && text.Length != 0 &&
 				query.Plan != null ? new MailSearchHighlights (query.Plan) : null);
-			Messages.SetSearchFeedback (query.IsFiltered ? "Searching this folder..." : null, query.IsFiltered);
+			Messages.SetSearchFeedback (query.IsFiltered ? Localization.Shell.SearchingThisFolder : null, query.IsFiltered);
 			CoveragePanel.IsVisible = false;
 			timing ??= ActionTiming.Start (query.IsFiltered ? "folder.search" : "folder.open");
 
@@ -605,7 +620,7 @@ namespace DoodleMail.Desktop {
 				Body.ShowEmpty ();
 				state.Busy = false;
 				UpdateSearchActivity ();
-				Status.Text = state.Combined ? "No matches in this scope." : "No matches in this folder.";
+				Status.Text = state.Combined ? Localization.Shell.NoMatchesInThisScope : Localization.Shell.NoMatchesInThisFolder;
 				Messages.SetSearchFeedback (Status.Text);
 				UpdateFilingButtons ();
 				timing.Mark ("query-complete", returned: 0);
@@ -636,7 +651,7 @@ namespace DoodleMail.Desktop {
 				Messages.ItemsSource = new ObservableCollection<object> (sortPreview!);
 			} else if (flagPreview) {
 				Messages.ItemsSource = new ObservableCollection<InboxRow> (flagged);
-				Messages.SetSearchFeedback (flagged.Length > 0 ? $"Showing {flagged.Length:N0} loaded flagged messages · Checking IMAP..." : "Checking IMAP for flagged messages...", true);
+				Messages.SetSearchFeedback (flagged.Length > 0 ? string.Format (Localization.Shell.ShowingLoadedFlaggedMessagesCheckingIMAP, flagged.Length) : Localization.Shell.CheckingIMAPForFlaggedMessages, true);
 				timing.Mark ("loaded-flag-preview", returned: flagged.Length);
 			} else {
 				Messages.ItemsSource = !query.IsFiltered && preview is { Length: > 0 } ? new ObservableCollection<object> (preview) : null;
@@ -645,8 +660,8 @@ namespace DoodleMail.Desktop {
 			if (!preserveViewport || neighbor.HasValue || !Body.IsDocumentVisible)
 				Body.ShowEmpty ();
 
-			Status.Text = state.ShowingSortPreview && movePreview == null && !neighbor.HasValue ? $"Sorting by {query.Field}; showing messages in their previous order..." :
-				flagPreview ? "Checking flagged messages..." : query.IsFiltered ? "Searching cached mail..." : Messages.ItemsSource != null ? "Refreshing folder..." : "Sorting cached mail...";
+			Status.Text = state.ShowingSortPreview && movePreview == null && !neighbor.HasValue ? string.Format (Localization.Shell.SortingByShowingMessagesInTheirPreviousOrder, query.Field) :
+				flagPreview ? Localization.Shell.CheckingFlaggedMessages : query.IsFiltered ? Localization.Shell.SearchingCachedMail : Messages.ItemsSource != null ? Localization.Shell.RefreshingFolder : Localization.Shell.SortingCachedMail;
 			QueueSearch (state, first: true, movePreview: movePreview, retainDraftRows: retainDraftRows, neighbor: neighbor,
 				refresh: changedFolders?.Contains (state.Target) == true);
 		}
@@ -717,7 +732,7 @@ namespace DoodleMail.Desktop {
 							}
 
 							stop.ThrowIfCancellationRequested ();
-							Messages.SetSearchFeedback ($"Searching IMAP · {state.CacheStatus}", true);
+							Messages.SetSearchFeedback (string.Format (Localization.Shell.SearchingIMAP, state.CacheStatus), true);
 							ReadCachedSearchPage (state);
 						}
 
@@ -745,18 +760,18 @@ namespace DoodleMail.Desktop {
 					timing.Mark ("mailbox-window-invalidated");
 
 					if (!stop.IsCancellationRequested) {
-						state.ServerError = "The mailbox changed during the search";
+						state.ServerError = Localization.Shell.TheMailboxChangedDuringTheSearch;
 						HandleMailboxChange (state, ex);
 					}
 				} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException) {
 					timing.Mark ("failed");
 
 					if (!stop.IsCancellationRequested && search == state) {
-						Status.Text = !state.Query.IsFiltered ? $"Couldn't finish loading the sorted list: {ex.Message}" : $"Couldn't finish searching {state.Folder.Name}: {ex.Message}";
-						state.ServerError = "Server search failed";
+						Status.Text = !state.Query.IsFiltered ? string.Format (Localization.Shell.CouldntFinishLoadingTheSortedList, ex.Message) : string.Format (Localization.Shell.CouldntFinishSearching, state.Folder.Name, ex.Message);
+						state.ServerError = Localization.Shell.ServerSearchFailed;
 
 						if (state.Query.IsFiltered) {
-							Messages.SetSearchFeedback (progressive ? $"Server search failed. Showing available cached matches. {ex.Message}" : Status.Text);
+							Messages.SetSearchFeedback (progressive ? string.Format (Localization.Shell.ServerSearchFailedShowingAvailableCachedMatches, ex.Message) : Status.Text);
 						} else if (first && state.CacheBound && state.Server == null && state.Cached?.ReadKnownUidsAsync != null) {
 							Messages.SetSelectableResult (state.Cached);
 							Status.Text += " Offline selection includes only identified cached rows, not the whole server mailbox.";
@@ -773,7 +788,7 @@ namespace DoodleMail.Desktop {
 						scan?.Cancel ();
 
 						if (first && search == state && !stop.IsCancellationRequested && state.Query.IsFiltered)
-							Messages.SetSearchFeedback (state.Server.CoverageWarning ?? (state.Count == 0 ? "No matches in this folder." : null));
+							Messages.SetSearchFeedback (state.Server.CoverageWarning ?? (state.Count == 0 ? Localization.Shell.NoMatchesInThisFolder : null));
 					}
 
 					state.Busy = false;
@@ -790,7 +805,6 @@ namespace DoodleMail.Desktop {
 			Func<bool> stillWanted, CancellationToken cancellationToken)
 		{
 			var result = state.Result;
-			int index = -1;
 
 			if (!stillWanted () || cancellationToken.IsCancellationRequested || search != state || !ReferenceEquals (Messages.SelectableResult, result))
 				return;
@@ -799,31 +813,13 @@ namespace DoodleMail.Desktop {
 			if (firstPage != null && uid.Validity != 0 && uid.IsValid) {
 				foreach (var pair in firstPage) {
 					if (pair.Value is InboxRow row && row.Uid.Validity == uid.Validity && row.Uid == uid) {
-						Messages.OpenMoveNeighbor (pair.Key, row);
+						Messages.OpenResultRow (pair.Key, row);
 						return;
 					}
 				}
 			}
 
-			if (result.LocalUids is { } local) {
-				for (int i = 0; i < local.Count && index < 0; i++) {
-					if (local[i] == uid.Id)
-						index = i;
-				}
-			} else if (result.OrderedUids != null) {
-				index = result.IndexOfUid (uid);
-			} else if (state.Server != null && connection.For (state.Target.Account!.Id) is { } client) {
-				var folder = await client.GetFolderAsync (state.Target.Folder, cancellationToken);
-
-				if (folder.UidValidity != uid.Validity)
-					return;
-
-				var summaries = await folder.FetchAsync (new[] { uid }, MessageSummaryItems.UniqueId, cancellationToken);
-				var match = summaries.FirstOrDefault (row => row.UniqueId == uid);
-
-				if (match != null)
-					index = state.Query.Descending ? result.Count - 1 - match.Index : match.Index;
-			}
+			int index = await FindMembershipPositionAsync (state, result, uid, cancellationToken);
 
 			if ((uint) index >= (uint) result.Count || !stillWanted ())
 				return;
@@ -847,7 +843,35 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
-			Messages.OpenMoveNeighbor (index, hit);
+			Messages.OpenResultRow (index, hit);
+		}
+
+		async Task<int> FindMembershipPositionAsync (FolderSearch state, FolderResult result, UniqueId uid, CancellationToken cancellationToken)
+		{
+			if (result.LocalUids is { } local) {
+				for (int i = 0; i < local.Count; i++) {
+					if (local[i] == uid.Id)
+						return i;
+				}
+
+				return -1;
+			}
+
+			if (result.OrderedUids != null)
+				return result.IndexOfUid (uid);
+
+			if (state.Server == null || connection.For (state.Target.Account!.Id) is not { } client)
+				return -1;
+
+			var folder = await client.GetFolderAsync (state.Target.Folder, cancellationToken);
+
+			if (!folder.IsOpen || folder.UidValidity != uid.Validity)
+				return -1;
+
+			var summaries = await folder.FetchAsync (new[] { uid }, MessageSummaryItems.UniqueId, cancellationToken);
+			var match = summaries.FirstOrDefault (row => row.UniqueId == uid);
+
+			return match == null ? -1 : state.Query.Descending ? result.Count - 1 - match.Index : match.Index;
 		}
 
 		/// <summary>
@@ -866,10 +890,10 @@ namespace DoodleMail.Desktop {
 					return;
 
 				if (state.ServerError != null && scan != null) {
-					Messages.SetSearchFeedback ($"{state.ServerError}. Partial results · {state.CacheStatus}. Select individual rows only. {state.CacheError}".TrimEnd ());
+					Messages.SetSearchFeedback (string.Format (Localization.Shell.PartialResultsSelectIndividualRowsOnly, state.ServerError, state.CacheStatus, state.CacheError).TrimEnd ());
 					ReadCachedSearchPage (state);
 				} else if (state.Folder is LocalFolderSource && state.ServerError == null) {
-					Messages.SetSearchFeedback (state.Count == 0 ? "No matches in this folder." : null);
+					Messages.SetSearchFeedback (state.Count == 0 ? Localization.Shell.NoMatchesInThisFolder : null);
 				}
 			} finally {
 				if (searchRequest == request)
@@ -929,7 +953,7 @@ namespace DoodleMail.Desktop {
 						if (search != state || cancellationToken.IsCancellationRequested)
 							return;
 
-						var status = decision is { Task.IsCompleted: false } ? "Searching cached mail" : state.ServerError ?? "Searching IMAP";
+						var status = decision is { Task.IsCompleted: false } ? Localization.Shell.SearchingCachedMailLabel : state.ServerError ?? Localization.Shell.SearchingIMAPLabel;
 
 						state.CacheProgress = coverage;
 						state.CachedKeys.AddRange (batch);
@@ -954,15 +978,15 @@ namespace DoodleMail.Desktop {
 					ReadCachedSearchPage (state);
 
 					if (state.ServerError == null)
-						Messages.SetSearchFeedback ($"Searching IMAP · {state.CacheStatus}", true);
+						Messages.SetSearchFeedback (string.Format (Localization.Shell.SearchingIMAP, state.CacheStatus), true);
 				}
 			} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
 				// The server snapshot or another query superseded the partial results.
 			} catch (Exception ex) when (IsConnectionError (ex)) {
-				state.CacheError = $"Cache search failed: {ex.Message}";
+				state.CacheError = string.Format (Localization.Shell.CacheSearchFailed, ex.Message);
 
 				if (search == state && state.Server == null && !cancellationToken.IsCancellationRequested)
-					Messages.SetSearchFeedback ($"{state.CacheError} · {state.ServerError ?? "Searching IMAP"}", true);
+					Messages.SetSearchFeedback ($"{state.CacheError} · {state.ServerError ?? Localization.Shell.SearchingIMAPLabel}", true);
 			} finally {
 				decision?.TrySetResult (null);
 			}
@@ -1080,20 +1104,20 @@ namespace DoodleMail.Desktop {
 
 			state.CacheBound = true;
 			Status.Text = !state.Query.IsFiltered && state.Query.Field == MailSortField.Index ?
-				$"Loading a page from {target.Folder}..." : $"{state.Cached.Count:N0} cached messages. Sorting all of {target.Folder}...";
+				string.Format (Localization.Shell.LoadingAPageFrom, target.Folder) : string.Format (Localization.Shell.CachedMessagesSortingAllOf, state.Cached.Count, target.Folder);
 
 		}
 
-		async Task<bool> TryShowCachedSnapshotAsync (FolderSearch state, MailboxPositions window, FolderResult hits, CancellationToken token)
+		async Task<bool> TryShowCachedSnapshotAsync (FolderSearch state, MailboxPositions window, FolderResult hits, CancellationToken cancellationToken)
 		{
 			var client = connection.For (state.Target.Account!.Id);
 
 			if (state.Query.PrefersServer (client?.Capabilities))
 				return false;
 
-			var folder = client == null ? null : await client.GetFolderAsync (state.Target.Folder, token);
+			var folder = client == null ? null : await client.GetFolderAsync (state.Target.Folder, cancellationToken);
 
-			token.ThrowIfCancellationRequested ();
+			cancellationToken.ThrowIfCancellationRequested ();
 
 			// The last synchronized inventory is usable offline, but must not override newer live evidence.
 			if (folder != null) {
@@ -1105,11 +1129,11 @@ namespace DoodleMail.Desktop {
 			}
 
 			try {
-				await ShowSnapshotAsync (state, hits, folder, false, token);
+				await ShowSnapshotAsync (state, hits, folder, false, cancellationToken);
 				state.Timing.Mark ("cache-complete", returned: hits.Count);
 				return true;
-			} catch (Exception ex) when (state.Server == null && !token.IsCancellationRequested && IsConnectionError (ex)) {
-				state.CacheError = $"Cache search failed: {ex.Message}";
+			} catch (Exception ex) when (state.Server == null && !cancellationToken.IsCancellationRequested && IsConnectionError (ex)) {
+				state.CacheError = string.Format (Localization.Shell.CacheSearchFailed, ex.Message);
 				state.Timing.Mark ("cache-search-failed");
 				return false;
 			}
@@ -1148,7 +1172,7 @@ namespace DoodleMail.Desktop {
 				cancellationToken.ThrowIfCancellationRequested ();
 
 				SetRemotePage (hideDeleted ? preview.Where (row => !row.Deleted).ToArray () : preview);
-				Status.Text = $"Showing recent messages while sorting {target.Folder}...";
+				Status.Text = string.Format (Localization.Shell.ShowingRecentMessagesWhileSorting, target.Folder);
 			}
 
 			var hits = await remote.QueryServerAsync (state.Query, cancellationToken, refreshFirstPage, removed, (completed, total) => {
@@ -1158,15 +1182,15 @@ namespace DoodleMail.Desktop {
 
 					if (completed == 0) {
 						state.Timing.Mark ("imap.text-check", requested: total);
-						state.ServerProgress = $"Waiting for the server to check {total:N0} {(total == 1 ? "message" : "messages")}...";
+						state.ServerProgress = Plural.Format (nameof (Localization.Counts.ServerCheckOther), total);
 					} else if (completed == total) {
 						state.Timing.Mark ("imap.text-checked", returned: completed);
-						state.ServerProgress = "Preparing results...";
+						state.ServerProgress = Localization.Shell.PreparingResults;
 					} else {
-						state.ServerProgress = $"{completed:N0} of {total:N0} checked by server";
+						state.ServerProgress = string.Format (Localization.Shell.OfCheckedByServer, completed, total);
 					}
 
-					Messages.SetSearchFeedback ($"Searching IMAP · {state.CacheStatus}", true);
+					Messages.SetSearchFeedback (string.Format (Localization.Shell.SearchingIMAP, state.CacheStatus), true);
 				});
 			});
 			state.Timing.Mark ("server-results", returned: hits.Count);
@@ -1273,7 +1297,7 @@ namespace DoodleMail.Desktop {
 
 		void ReportRangeError (Exception error)
 		{
-			Status.Text = $"Cannot load message rows: {error.Message}";
+			Status.Text = string.Format (Localization.Shell.CannotLoadMessageRows, error.Message);
 		}
 
 		void HandleMailboxChange (FolderSearch state, MailboxPositionsChangedException error)
@@ -1503,7 +1527,7 @@ namespace DoodleMail.Desktop {
 					// Foreground work takes precedence over optional previews.
 				} catch (Exception ex) when (IsConnectionError (ex)) {
 					if (search == state && !stop.IsCancellationRequested)
-						Status.Text = $"Cannot load additional message details: {ex.Message}";
+						Status.Text = string.Format (Localization.Shell.CannotLoadAdditionalMessageDetails, ex.Message);
 				} finally {
 					if (loadingExtras == request)
 						loadingExtras = null;
@@ -1610,28 +1634,33 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		static string FolderListStatus (FolderSearch state)
 		{
+			if (state.DeliveryWarning != null)
+				return state.DeliveryWarning;
+
 			if (state.Combined) {
 				bool partial = state.CompletedFolders < state.ListedFolders || state.MissingAccounts;
 
 				if (state.Unified != null)
-					return $"{state.Count:N0} messages in Unified Inbox{(partial ? " (partial)" : string.Empty)}.";
+					return Plural.Format (partial ? nameof (Localization.Counts.PartialInboxOther) : nameof (Localization.Counts.InboxOther), state.Count);
 
-				var matches = partial && state.Count == 0 ? "No confirmed matches" : $"{state.Count:N0} matches";
+				var matches = partial && state.Count == 0 ? Localization.Shell.NoConfirmedMatches :
+					Plural.Format (nameof (Localization.Counts.MatchesOther), state.Count);
 
-				return $"{matches} · {state.FolderCoverage}{(partial ? " (partial)" : string.Empty)}.";
+				return string.Format (partial ? Localization.Shell.PartialCoverage : Localization.Shell.FullCoverage, matches, state.FolderCoverage);
 			}
 
 			if (state.Server == null && state.Folder is ImapFolderSource)
-				return $"{state.Count:N0} cached {(state.Query.IsFiltered ? "matches" : "messages")} (partial) in {state.Folder.Name}.";
+				return Plural.Format (state.Query.IsFiltered ? nameof (Localization.Counts.PartialMatchesOther) : nameof (Localization.Counts.PartialMessagesOther),
+					state.Count, state.Folder.Name);
 
 			if (state.Server?.CoverageWarning is { } warning)
 				return warning;
 
 			if (state.Query.IsFiltered)
-				return $"{state.Count:N0} matches in {state.Folder.Name}.";
+				return Plural.Format (nameof (Localization.Counts.FolderMatchesOther), state.Count, state.Folder.Name);
 
 			if (state.Target.Kind == Destination.Outbox)
-				return $"Outbox | {state.Count:N0} pending. Select a message to see its delivery status.";
+				return string.Format (Localization.Shell.OutboxPendingSelectAMessageToSeeIts, state.Count);
 
 			return string.Empty;
 		}

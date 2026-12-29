@@ -208,6 +208,50 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
+		public async Task OnlyTheOpenActiveMessageIsAvailableToOtherPanels ()
+		{
+			var rows = Enumerable.Range (1, 2).Select (i => Row (i, "Message " + i)).ToArray ();
+			string? visible = null;
+
+			reader.VisibleMessageChanged += () => visible = reader.VisibleMessage?.Headers.Subject;
+			await ShowConversationAsync (rows, 0, Html ("Message 1", "First"));
+			Assert.That (visible, Is.EqualTo ("Message 1"));
+
+			Click (Cards[0].Face);
+			Assert.That (visible, Is.Null);
+			Click (Cards[0].Face);
+			Assert.That (visible, Is.EqualTo ("Message 1"));
+
+			reader.SetConversation ("Topic", rows[..1], null, rows[1]);
+			reader.BeginMessageLoad (null);
+			Assert.That (visible, Is.Null);
+			await ShowAsync (Html ("Message 2", "Second"));
+			Assert.That (visible, Is.EqualTo ("Message 2"));
+
+			// The first message is still open, but it is not the active one.
+			Click (Cards[0].Face);
+			Assert.That (visible, Is.EqualTo ("Message 2"));
+			reader.ShowNotice ("Offline");
+			Assert.That (visible, Is.Null);
+		}
+
+		[AvaloniaTest]
+		public void StylesAndPicturesDoNotShortenTheTextForScout ()
+		{
+			var filler = new string ('a', 300 * 1024);
+			var content = Read (Html ("Invoice", $"<title>Title</title><style>p::before{{content:'{filler}'}}</style><script>{filler}</script>" +
+				$"<img src='data:image/png;base64,{filler}'><p>Pay by <a href='https://example.test/'>Friday</a>.</p>"));
+			var mail = ScoutMail.FromMessage (content)!;
+
+			Assert.That (mail.Messages, Is.EqualTo (new[] { "Pay by Friday." }));
+			Assert.That (mail.Partial, Is.False);
+
+			mail = ScoutMail.FromMessage (Read (Html ("Long", $"<p>{filler}</p>")))!;
+			Assert.That (mail.Messages.Single (), Has.Length.EqualTo (ScoutMail.MaxText));
+			Assert.That (mail.Partial, Is.True);
+		}
+
+		[AvaloniaTest]
 		public async Task PreviousMessageStaysOnTheScreenUntilTheNextOneIsReady ()
 		{
 			var first = Row (1, "First");

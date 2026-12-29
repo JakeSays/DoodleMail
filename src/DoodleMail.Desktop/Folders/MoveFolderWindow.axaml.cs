@@ -56,8 +56,8 @@ namespace DoodleMail.Desktop {
 		/// <param name="moveMessages">True to offer a move, false to offer a copy.</param>
 		internal MoveFolderWindow (TreeViewItem root, bool moveMessages) : this (root)
 		{
-			Title = moveMessages ? "Move messages" : "Copy messages";
-			Move.Content = moveMessages ? "_Move" : "_Copy";
+			Title = moveMessages ? Localization.Folders.MoveMessages : Localization.Folders.CopyMessages;
+			Move.Content = moveMessages ? Localization.Folders.Move : Localization.Common.Copy;
 			NewFolder.IsVisible = false;
 		}
 
@@ -135,7 +135,7 @@ namespace DoodleMail.Desktop {
 			var name = dialog.FolderName;
 
 			if (parent.Items.Cast<TreeViewItem> ().Any (child => TextSearch.GetText (child) == name)) {
-				await MessageBox.ShowAsync (this, "A folder with that name is already listed here.", "New folder",
+				await MessageBox.ShowAsync (this, Localization.Folders.AFolderWithThatNameIsAlreadyListed, Localization.Folders.NewFolderLabel,
 					MessageBoxButton.OK, MessageBoxImage.Information);
 				return;
 			}

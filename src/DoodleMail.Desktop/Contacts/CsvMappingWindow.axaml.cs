@@ -54,7 +54,7 @@ namespace DoodleMail.Desktop {
 				label.Children.Add (new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
 				label.Children.Add (new TextBlock { Text = sample[..Math.Min (120, sample.Length)].ReplaceLineEndings (" "), Opacity = 0.7,
 					TextTrimming = TextTrimming.CharacterEllipsis });
-				AutomationProperties.SetName (choice, $"Contact field for {name}");
+				AutomationProperties.SetName (choice, string.Format (Localization.Contacts.ContactFieldFor, name));
 				Grid.SetColumn (choice, 1);
 				row.Children.Add (label);
 				row.Children.Add (choice);
@@ -77,8 +77,8 @@ namespace DoodleMail.Desktop {
 			var selected = Mapping.OfType<string> ().ToArray ();
 			var duplicate = selected.GroupBy (name => name).FirstOrDefault (group => group.Count () > 1);
 
-			Hint.Text = duplicate != null ? $"More than one column maps to {duplicate.Key}. Choose a different field or skip a column." :
-				selected.Length == 0 ? "Choose at least one contact field." : $"{selected.Length} of {choices.Count} columns will be imported.";
+			Hint.Text = duplicate != null ? string.Format (Localization.Contacts.MoreThanOneColumnMapsToChooseA, duplicate.Key) :
+				selected.Length == 0 ? Localization.Contacts.ChooseAtLeastOneContactField : string.Format (Localization.Contacts.OfColumnsWillBeImported, selected.Length, choices.Count);
 			ContinueButton.IsEnabled = selected.Length > 0 && duplicate == null;
 		}
 

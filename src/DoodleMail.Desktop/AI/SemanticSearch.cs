@@ -223,7 +223,7 @@ namespace DoodleMail.Desktop {
 		/// Finds the first case-insensitive occurrence not adjacent to a letter or digit,
 		/// or returns -1 when no such occurrence exists.
 		/// </summary>
-		static int IndexOfTerm (string text, string term)
+		internal static int IndexOfTerm (string text, string term)
 		{
 			int index;
 

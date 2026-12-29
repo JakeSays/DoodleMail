@@ -2,6 +2,7 @@
 
 <UserControl x:Class="DoodleMail.Desktop.MessageNotices"
     xmlns="https://github.com/avaloniaui"
+    xmlns:loc="using:DoodleMail.Desktop.Localization"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:DoodleMail.Desktop"
     AutomationProperties.Name="Doodle Mail message controls">
@@ -24,7 +25,7 @@
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
             <Path Width="16" Height="16" VerticalAlignment="Center" Data="{StaticResource ShieldGlyph}" Fill="{StaticResource EncryptionBlueBrush}"/>
             <TextBlock Grid.Column="1" x:Name="EncryptionStatus" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <Button Grid.Column="2" x:Name="UnlockButton" Content="Unlock message" Click="OnUnlock"/>
+            <Button Grid.Column="2" x:Name="UnlockButton" Content="{x:Static loc:Reader.UnlockMessage}" Click="OnUnlock"/>
           </Grid>
         </Border>
       </Grid>
@@ -38,7 +39,7 @@
         </Border>
       </Grid>
       <ScrollViewer x:Name="AttachmentScroll" MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl x:Name="Attachments" AutomationProperties.Name="Attachments">
+        <ItemsControl x:Name="Attachments" AutomationProperties.Name="{x:Static loc:Reader.Attachments}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:ReaderAttachment">

@@ -5,6 +5,28 @@ using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
+	/// Identifies a result for ranking before its display summary is needed.
+	/// </summary>
+	/// <remarks>
+	/// Id is an IMAP membership key or an archive email ID. Only archive copies
+	/// need a separate folder-local UID to identify the membership.
+	/// </remarks>
+	internal sealed record SearchMembership (Location Folder, string Path, Guid Id, DateTimeOffset? Received, long? LocalUid = null)
+	{
+		/// <summary>
+		/// Reads the current cached summary, or null if this copy left the original mailbox.
+		/// </summary>
+		internal SearchHit? Resolve (LocalStore archive, CancellationToken cancellationToken)
+		{
+			IFolderEntry? entry = LocalUid is { } uid ?
+				archive.GetFolder (Folder.LocalId).ReadRows ([uid]).SingleOrDefault (row => row.EmailId == Id) :
+				ImapInbox.CachedHits (Folder.Account!, Folder.Folder, [Id], cancellationToken, null).SingleOrDefault ();
+
+			return entry == null ? null : new SearchHit (Folder, Path, entry, null);
+		}
+	}
+
+	/// <summary>
 	/// Keeps a cross-folder result bound to the mailbox that supplied its membership.
 	/// </summary>
 	/// <remarks>
@@ -60,6 +82,22 @@ namespace DoodleMail.Desktop {
 		/// Gets the archive or IMAP membership, including local flag changes.
 		/// </summary>
 		internal IFolderEntry Entry { get; private set; }
+
+		/// <summary>
+		/// Gets the information needed to resolve this copy independently of its display position.
+		/// </summary>
+		internal SearchMembership Membership => Entry is ArchiveRow local ?
+			new SearchMembership (Folder, Path, local.EmailId, local.Received, local.Uid) :
+			new SearchMembership (Folder, Path, ((InboxRow) Entry).Key, Received);
+
+		/// <summary>
+		/// Rechecks the original folder membership against the local cache without fetching mail.
+		/// </summary>
+		/// <returns>A fresh hit without search highlights, or null if this copy is gone.</returns>
+		internal SearchHit? Refresh (LocalStore archive, CancellationToken cancellationToken)
+		{
+			return Membership.Resolve (archive, cancellationToken);
+		}
 
 		/// <summary>
 		/// Gets the subject of the matching message.

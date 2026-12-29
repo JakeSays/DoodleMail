@@ -64,7 +64,7 @@ namespace DoodleMail.Storage {
 
 			if (version == 0) {
 				CreateArchive (cmd);
-			} else if (version is < 1 or > 10) {
+			} else if (version is < 1 or > 11) {
 				throw new NotSupportedException ($"Unsupported Doodle Mail archive version {version}. Preserve the archive and use a new directory.");
 			} else {
 				cmd.CommandText = "PRAGMA application_id";
@@ -144,7 +144,29 @@ namespace DoodleMail.Storage {
 				cmd.ExecuteNonQuery ();
 			}
 
-			cmd.CommandText = "CREATE TABLE IF NOT EXISTS read_receipts (account TEXT NOT NULL, original TEXT NOT NULL, PRIMARY KEY(account,original)) WITHOUT ROWID";
+			if (version < 11) {
+				// Older receipts still prevent duplicates, but cannot identify an archived message.
+				cmd.CommandText = """
+					ALTER TABLE pop_receipts ADD COLUMN email TEXT REFERENCES emails(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+					CREATE UNIQUE INDEX pop_email ON pop_receipts(email) WHERE email IS NOT NULL;
+					CREATE TABLE mail_rules (id INTEGER PRIMARY KEY CHECK(id=1), definitions TEXT NOT NULL);
+					PRAGMA user_version=11;
+					""";
+				cmd.ExecuteNonQuery ();
+			}
+
+			cmd.CommandText = """
+				CREATE TABLE IF NOT EXISTS read_receipts (account TEXT NOT NULL, original TEXT NOT NULL, PRIMARY KEY(account,original)) WITHOUT ROWID;
+				CREATE TABLE IF NOT EXISTS rule_activity (
+					id INTEGER PRIMARY KEY, email TEXT NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+					recorded INTEGER NOT NULL, trigger_kind INTEGER NOT NULL, source INTEGER NOT NULL,
+					original_flags INTEGER NOT NULL, plan TEXT NOT NULL, failed INTEGER NOT NULL);
+				CREATE INDEX IF NOT EXISTS rule_activity_email ON rule_activity(email);
+				CREATE TABLE IF NOT EXISTS junk_settings (account TEXT PRIMARY KEY, settings TEXT NOT NULL) WITHOUT ROWID;
+				CREATE TABLE IF NOT EXISTS junk_training (email TEXT PRIMARY KEY, junk INTEGER NOT NULL) WITHOUT ROWID;
+				CREATE TABLE IF NOT EXISTS junk_tokens (token INTEGER PRIMARY KEY, junk INTEGER NOT NULL CHECK(junk>=0),
+					good INTEGER NOT NULL CHECK(good>=0));
+				""";
 			cmd.ExecuteNonQuery ();
 			transaction.Commit ();
 
@@ -575,15 +597,24 @@ namespace DoodleMail.Storage {
 		/// </exception>
 		internal long FileMessage (long source, long uid, long destination, bool move)
 		{
+			using var db = OpenDatabase ();
+			using var transaction = db.BeginTransaction ();
+			var assigned = FileMessage (transaction, source, uid, destination, move);
+
+			transaction.Commit ();
+
+			return assigned;
+		}
+
+		static long FileMessage (SqliteTransaction transaction, long source, long uid, long destination, bool move)
+		{
 			if (destination == LocalMailbox.Outbox || move && source == LocalMailbox.Outbox)
 				throw new InvalidOperationException ("Use the submission queue for Outbox operations.");
 
 			if (move && destination == source)
 				throw new InvalidOperationException ("The message already belongs to that folder.");
 
-			using var db = OpenDatabase ();
-			using var transaction = db.BeginTransaction ();
-			using var cmd = db.CreateCommand ();
+			using var cmd = transaction.Connection!.CreateCommand ();
 
 			cmd.Transaction = transaction;
 			cmd.Parameters.AddWithValue ("$dest", destination);
@@ -608,8 +639,6 @@ namespace DoodleMail.Storage {
 				cmd.CommandText = "DELETE FROM memberships WHERE mailbox=$src AND uid=$uid";
 				cmd.ExecuteNonQuery ();
 			}
-
-			transaction.Commit ();
 
 			return assigned;
 		}
@@ -956,6 +985,7 @@ namespace DoodleMail.Storage {
 		/// <param name="deleted">True to mark the new membership for expunge.</param>
 		/// <param name="flagged">True to flag this membership for follow-up.</param>
 		/// <param name="answered">True to mark this membership as answered.</param>
+		/// <param name="filter">Optional delivery planner borrowing the staged message, byte count and receipt time before filing.</param>
 		/// <param name="date">The internal date, or null to use the archive ID creation time.</param>
 		/// <param name="cancellationToken">Checks for cancellation before the operation commits.</param>
 		/// <returns>The staged entry, or null if the account already has this POP receipt.</returns>
@@ -969,7 +999,8 @@ namespace DoodleMail.Storage {
 		/// Cancellation was requested.
 		/// </exception>
 		internal ArchiveRow? Append (SqliteTransaction transaction, List<string> paths, Action<Stream> write,
-			long mailbox, Guid? account, string? uidl, bool unread, bool deleted, DateTimeOffset? date, CancellationToken cancellationToken, bool flagged = false, bool answered = false)
+			long mailbox, Guid? account, string? uidl, bool unread, bool deleted, DateTimeOffset? date, CancellationToken cancellationToken,
+			bool flagged = false, bool answered = false, Func<MimeMessage?, long, DateTimeOffset, RuleExecutionPlan>? filter = null)
 		{
 			var id = Guid.CreateVersion7 ();
 			var path = MessagePath (id);
@@ -994,6 +1025,8 @@ namespace DoodleMail.Storage {
 			}
 
 			try {
+				var received = date ?? DateTimeOffset.FromUnixTimeMilliseconds (Convert.ToInt64 (id.ToString ("N")[..12], 16));
+				RuleExecutionPlan? plan = null;
 				(string? MessageId, string[] References) thread;
 				string subject, sender, recipients;
 				SearchMetadata metadata;
@@ -1011,31 +1044,29 @@ namespace DoodleMail.Storage {
 					size = file.Length;
 					importance = MailImportance.Parse (headers);
 					thread = ReadThreadHeaders (headers);
+
+					if (filter != null) {
+						plan = filter (message, size, received);
+						mailbox = plan.FolderId;
+						unread = !plan.Flags.HasFlag (MessageFlags.Seen);
+						flagged = plan.Flags.HasFlag (MessageFlags.Flagged);
+					}
 				}
 
 				using var cmd = transaction.Connection!.CreateCommand ();
 				cmd.Transaction = transaction;
+				cmd.Parameters.AddWithValue ("$id", id.ToString ("N"));
 
 				if (account.HasValue)
 					cmd.Parameters.AddWithValue ("$account", account.Value);
 
 				if (uidl != null) {
-					cmd.CommandText = "INSERT INTO pop_receipts VALUES ($account,$uidl) ON CONFLICT DO NOTHING";
+					cmd.CommandText = "INSERT INTO pop_receipts(account,uidl,email) VALUES ($account,$uidl,$id) ON CONFLICT(account,uidl) DO NOTHING";
 					cmd.Parameters.AddWithValue ("$uidl", uidl);
 
 					if (cmd.ExecuteNonQuery () == 0)
 						return null;
 				}
-
-				cmd.CommandText = "UPDATE mailboxes SET next_uid=next_uid+1 WHERE id=$mailbox RETURNING next_uid-1";
-				cmd.Parameters.AddWithValue ("$mailbox", mailbox);
-
-				var uid = (long) (cmd.ExecuteScalar () ?? throw new FolderNotFoundException (mailbox.ToString ()));
-
-				if (uid is <= 0 or > uint.MaxValue)
-					throw new InvalidOperationException ("The local folder has exhausted its UID space.");
-
-				var received = date ?? DateTimeOffset.FromUnixTimeMilliseconds (Convert.ToInt64 (id.ToString ("N")[..12], 16));
 
 				cmd.CommandText = """
 					INSERT INTO emails (id,subject,sender,message_id,thread_refs,size,importance,internal_ticks,list_id_headers,
@@ -1043,9 +1074,7 @@ namespace DoodleMail.Storage {
 						sender_headers,reply_to_headers,in_reply_to_headers,mime_protection)
 					VALUES ($id,$subject,$sender,$mid,$refs,$size,$importance,$ticks,$lists,$to,$cc,$bcc,$sent,$attached,$names,$types,
 						$senderHeaders,$replyTo,$inReplyTo,$protection);
-					INSERT INTO memberships(mailbox,uid,email,unread,deleted,flagged,answered,recipients) VALUES ($mailbox,$uid,$id,$unread,$deleted,$flagged,$answered,$recipients);
 					""";
-				cmd.Parameters.AddWithValue ("$id", id.ToString ("N"));
 				cmd.Parameters.AddWithValue ("$subject", subject);
 				cmd.Parameters.AddWithValue ("$sender", sender);
 				cmd.Parameters.AddWithValue ("$recipients", recipients);
@@ -1055,13 +1084,23 @@ namespace DoodleMail.Storage {
 				cmd.Parameters.AddWithValue ("$ticks", received.UtcTicks);
 				cmd.Parameters.AddWithValue ("$mid", (object?) thread.MessageId ?? DBNull.Value);
 				cmd.Parameters.AddWithValue ("$refs", EncodeReferences (thread.References));
-				cmd.Parameters.AddWithValue ("$uid", uid);
+				cmd.ExecuteNonQuery ();
+
+				cmd.Parameters.Add ("$mailbox", SqliteType.Integer);
+				cmd.Parameters.Add ("$uid", SqliteType.Integer);
 				cmd.Parameters.AddWithValue ("$unread", unread);
 				cmd.Parameters.AddWithValue ("$deleted", deleted);
 				cmd.Parameters.AddWithValue ("$flagged", flagged);
 				cmd.Parameters.AddWithValue ("$answered", answered);
 
-				cmd.ExecuteNonQuery ();
+				var uid = InsertMembership (cmd, mailbox);
+
+				if (plan != null) {
+					foreach (var copy in plan.CopyTo) {
+						cancellationToken.ThrowIfCancellationRequested ();
+						InsertMembership (cmd, copy);
+					}
+				}
 
 				cancellationToken.ThrowIfCancellationRequested ();
 
@@ -1084,6 +1123,26 @@ namespace DoodleMail.Storage {
 			} finally {
 				File.Delete (temp);
 			}
+		}
+
+		static long InsertMembership (SqliteCommand cmd, long mailbox)
+		{
+			cmd.CommandText = "UPDATE mailboxes SET next_uid=next_uid+1 WHERE id=$mailbox RETURNING next_uid-1";
+			cmd.Parameters["$mailbox"].Value = mailbox;
+
+			var uid = (long) (cmd.ExecuteScalar () ?? throw new FolderNotFoundException (mailbox.ToString ()));
+
+			if (uid is <= 0 or > uint.MaxValue)
+				throw new InvalidOperationException ("The local folder has exhausted its UID space.");
+
+			cmd.CommandText = """
+				INSERT INTO memberships(mailbox,uid,email,unread,deleted,flagged,answered,recipients)
+				VALUES ($mailbox,$uid,$id,$unread,$deleted,$flagged,$answered,$recipients)
+				""";
+			cmd.Parameters["$uid"].Value = uid;
+			cmd.ExecuteNonQuery ();
+
+			return uid;
 		}
 
 		static readonly string SelectRows = RowQuery (false);
@@ -1576,7 +1635,11 @@ namespace DoodleMail.Storage {
 			return false;
 		}
 
-		static IEnumerable<TextPart> SearchableBodyParts (MimeMessage message, CancellationToken cancellationToken)
+		/// <summary>
+		/// Enumerates text parts for local search and rule matching, skipping attachments and nested messages.
+		/// The caller keeps the message and its backing stream open during enumeration.
+		/// </summary>
+		internal static IEnumerable<TextPart> SearchableBodyParts (MimeMessage message, CancellationToken cancellationToken)
 		{
 			using var iter = new MimeIterator (message);
 

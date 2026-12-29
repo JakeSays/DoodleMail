@@ -49,7 +49,7 @@ namespace DoodleMail.Desktop {
 			Pictures = pictures;
 			viewer = new HtmlViewer { ResourceProvider = pictures };
 
-			AutomationProperties.SetName (viewer, "Message content");
+			AutomationProperties.SetName (viewer, Localization.Reader.MessageContent);
 			viewer.LinkActivated += (_, e) => {
 				ShowLinkTip (null);
 

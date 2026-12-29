@@ -15,14 +15,14 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <returns>Null if any membership, threading header or condition needs server confirmation.</returns>
 		internal static ConversationFolder? CachedConversation (MailAccount account, string name, FolderQuery[] conditions,
-			bool hideDeleted, ImapAttachmentMatches? attachments, CancellationToken token)
+			bool hideDeleted, ImapAttachmentMatches? attachments, CancellationToken cancellationToken)
 		{
 			var directory = DirectoryFor (account);
 
 			if (!File.Exists (Path.Combine (directory, "account.db")) || conditions.Any (query => !query.CanSearchCache))
 				return null;
 
-			using var lease = Open (account, cancellationToken: token);
+			using var lease = Open (account, cancellationToken: cancellationToken);
 			var cache = lease.Account;
 			var folder = Find (cache, name);
 			long revision = cache.Revision;
@@ -30,13 +30,13 @@ namespace DoodleMail.Desktop {
 			if (folder == null || folder.UidValidity == 0)
 				return null;
 
-			var inventory = cache.GetCachedServerUids (folder.Key, folder.UidValidity, token);
+			var inventory = cache.GetCachedServerUids (folder.Key, folder.UidValidity, cancellationToken);
 
 			if (!MailboxPositions.HasCompleteInventory (directory, folder.Key, folder.UidValidity, inventory))
 				return null;
 
 			var criteria = conditions.Select (query => query.Criteria (hideDeleted));
-			var hits = ImapSearchCriteria.CachedConditions (cache, folder.Key, inventory.Count, criteria, token);
+			var hits = ImapSearchCriteria.CachedConditions (cache, folder.Key, inventory.Count, criteria, cancellationToken);
 
 			if (hits == null)
 				return null;
@@ -45,7 +45,7 @@ namespace DoodleMail.Desktop {
 			int examined = 0;
 
 			while (examined < inventory.Count) {
-				token.ThrowIfCancellationRequested ();
+				cancellationToken.ThrowIfCancellationRequested ();
 
 				var page = cache.GetSummaries (folder.Key, examined, MetadataBatchSize, SortOrder.Ascending);
 
@@ -66,7 +66,7 @@ namespace DoodleMail.Desktop {
 			if (examined != inventory.Count || cache.Revision != revision)
 				return null;
 
-			return ConversationFolder.Create (account.Id, rows, row => row.Key, hits, token);
+			return ConversationFolder.Create (account.Id, rows, row => row.Key, hits, cancellationToken);
 		}
 
 		/// <summary>
@@ -77,25 +77,25 @@ namespace DoodleMail.Desktop {
 		/// must belong to the same mailbox generation; no sequence positions escape this method.
 		/// </remarks>
 		internal static async Task<ConversationFolder> SearchConversationAsync (MailAccount account, ImapClient client, string name,
-			FolderQuery[] conditions, bool hideDeleted, ImapAttachmentMatches? attachments, Func<Task> serviceRead, CancellationToken token)
+			FolderQuery[] conditions, bool hideDeleted, ImapAttachmentMatches? attachments, Func<Task> serviceRead, CancellationToken cancellationToken)
 		{
 			var hits = new List<HashSet<uint>> ();
 			var unknown = new List<HashSet<uint>> ();
 			IMailFolder folder;
 			Guid key;
 
-			using (var lease = Open (account, baseOnly: true, cancellationToken: token)) {
+			using (var lease = Open (account, baseOnly: true, cancellationToken: cancellationToken)) {
 				var cache = lease.Account;
 				var cached = Find (cache, name) ?? throw new InvalidOperationException ($"Unknown cached folder: {name}");
 
 				key = cached.Key;
-				folder = await cache.OpenReadOnlyFolderAsync (client, key, token).ConfigureAwait (false);
+				folder = await cache.OpenReadOnlyFolderAsync (client, key, cancellationToken).ConfigureAwait (false);
 			}
 
 			var current = ObserveSnapshot (client, folder);
 			uint validity = folder.UidValidity;
 			var visible = hideDeleted ? SearchQuery.NotDeleted : SearchQuery.All;
-			var ids = await folder.SearchAsync (visible, token).ConfigureAwait (false);
+			var ids = await folder.SearchAsync (visible, cancellationToken).ConfigureAwait (false);
 			var inventory = ids.Select (uid => new UniqueId (validity, uid.Id)).OrderBy (uid => uid.Id).ToArray ();
 			var rows = new List<InboxRow> (inventory.Length);
 
@@ -108,7 +108,7 @@ namespace DoodleMail.Desktop {
 				var filter = query.Criteria (hideDeleted, client.Capabilities);
 				var pending = new HashSet<uint> ();
 				var members = await SearchConditionAsync (account, client, folder, key, validity, inventory, current,
-					query, filter, hideDeleted, serviceRead, token, attachments, uid => pending.Add (uid.Id)).ConfigureAwait (false);
+					query, filter, hideDeleted, serviceRead, cancellationToken, attachments, uid => pending.Add (uid.Id)).ConfigureAwait (false);
 
 				hits.Add (members.Select (uid => uid.Id).ToHashSet ());
 				unknown.Add (pending);
@@ -120,9 +120,9 @@ namespace DoodleMail.Desktop {
 				if (!current ())
 					throw new MailboxPositionsChangedException ();
 
-				using var lease = Open (account, baseOnly: true, cancellationToken: token);
+				using var lease = Open (account, baseOnly: true, cancellationToken: cancellationToken);
 				var snapshot = lease.Account.CreateQuerySnapshot (key, validity, batch);
-				var page = await snapshot.GetPageAsync (lease.Account, client, 0, batch.Length, token).ConfigureAwait (false);
+				var page = await snapshot.GetPageAsync (lease.Account, client, 0, batch.Length, cancellationToken).ConfigureAwait (false);
 
 				if (!current () || page.Rows.Count != batch.Length)
 					throw new MailboxPositionsChangedException ();
@@ -135,7 +135,7 @@ namespace DoodleMail.Desktop {
 				}
 			}
 
-			return ConversationFolder.Create (account.Id, rows, row => row.Uid.Id, hits, token, unknown);
+			return ConversationFolder.Create (account.Id, rows, row => row.Uid.Id, hits, cancellationToken, unknown);
 		}
 	}
 }

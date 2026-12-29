@@ -15,7 +15,7 @@ namespace DoodleMail.Desktop {
 	/// </remarks>
 	internal static class MailAlert
 	{
-		const string Title = "Doodle Mail", Text = "New mail has arrived in your Inbox.";
+		const string Title = "Doodle Mail";
 
 		/// <summary>
 		/// Shows (or refreshes) the new-mail notification.
@@ -32,7 +32,7 @@ namespace DoodleMail.Desktop {
 				return FreeDesktop.Show (sound);
 			} catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) {
 				Trace.TraceWarning ("Desktop notifications are unavailable ({0}).", ex.GetType ().Name);
-				return "This desktop has no notification service for new mail alerts.";
+				return Localization.Shell.NoNotificationService;
 			}
 		}
 
@@ -100,12 +100,12 @@ namespace DoodleMail.Desktop {
 			internal static string? Show (bool sound)
 			{
 				if (!initialized && !(initialized = notify_init (Title)))
-					return "The desktop notification service is not available.";
+					return Localization.Shell.NotificationServiceUnavailable;
 
 				if (notification != IntPtr.Zero)
 					g_object_unref (notification);
 
-				notification = notify_notification_new (Title, Text, "mail-unread");
+				notification = notify_notification_new (Title, Localization.Shell.InboxAlert, "mail-unread");
 				notify_notification_set_category (notification, "email.arrived");
 				notify_notification_set_hint_string (notification, "desktop-entry", "doodlemail");
 				if (sound)
@@ -117,7 +117,7 @@ namespace DoodleMail.Desktop {
 				if (error != IntPtr.Zero)
 					g_error_free (error);
 
-				return "The desktop could not show the new mail notification.";
+				return Localization.Shell.NotificationFailed;
 			}
 
 			/// <summary>
@@ -234,7 +234,7 @@ namespace DoodleMail.Desktop {
 			{
 				var data = new NotifyIconData {
 					Size = (uint) Marshal.SizeOf<NotifyIconData> (), Window = Handle (window), Id = 1, Flags = Info,
-					Title = Title, Info = Text, InfoFlags = NoSound, Timeout = 5000
+					Title = Title, Info = Localization.Shell.InboxAlert, InfoFlags = NoSound, Timeout = 5000
 				};
 
 				if (!Notify (Modify, ref data)) {
@@ -244,11 +244,11 @@ namespace DoodleMail.Desktop {
 					data.Tip = Title;
 
 					if (!Notify (Add, ref data))
-						return "Windows could not show the new mail notification.";
+						return Localization.Shell.WindowsNotificationFailed;
 				}
 
 				if (sound && !PlaySound ("MailBeep", IntPtr.Zero, SoundAlias | SoundAsync | NoDefault | SystemNotification))
-					return "Windows could not play the new mail sound.";
+					return Localization.Shell.WindowsSoundFailed;
 
 				return null;
 			}

@@ -103,7 +103,7 @@ namespace DoodleMail.Desktop {
 				if (failures.Count == 0 || pending > 0)
 					return string.Empty;
 
-				return $"{failures.Count} remote {(failures.Count == 1 ? "image" : "images")} could not be loaded: {string.Join ("; ", failures.Values.Distinct ().Order ())}.";
+				return Plural.Format (nameof (Localization.Counts.ImageErrorsOther), failures.Count, string.Join ("; ", failures.Values.Distinct ().Order ()));
 			}
 		}
 

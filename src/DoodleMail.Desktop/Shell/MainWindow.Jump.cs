@@ -30,7 +30,7 @@ namespace DoodleMail.Desktop {
 			var store = archive;
 			var timing = ActionTiming.Start ("folder.jump");
 
-			Status.Text = $"Finding the latest message on or before {day:d}...";
+			Status.Text = string.Format (Localization.Shell.FindingTheLatestMessageOnOrBefore, day);
 
 			QueueFolderWork (async previous => {
 				using var context = timing.Activate ();
@@ -101,12 +101,12 @@ namespace DoodleMail.Desktop {
 						Messages.JumpToPosition (index);
 					}
 
-					Status.Text = index < 0 ? $"No message in this view on or before {day:d}." : FolderListStatus (state);
+					Status.Text = index < 0 ? string.Format (Localization.Shell.NoMessageInThisViewOnOrBefore, day) : FolderListStatus (state);
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 					timing.Mark ("canceled");
 				} catch (Exception ex) when (IsConnectionError (ex)) {
 					if (!stop.IsCancellationRequested && search == state)
-						Status.Text = $"Couldn't jump to {day:d}: {ex.Message}";
+						Status.Text = string.Format (Localization.Shell.CouldntJumpTo, day, ex.Message);
 				} finally {
 					if (jumping == request) {
 						jumping = null;

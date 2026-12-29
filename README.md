@@ -34,6 +34,36 @@ About Doodle Mail**. Don't include private messages or credentials.
 MailKit and MimeKit sources. GitHub's automatic **Source code** downloads
 omit submodules.
 
+## Contributing a translation
+
+English strings live in [Localization](src/DoodleMail.Desktop/Localization),
+grouped by feature. Both Avalonia views and C# use the same resources.
+Partial translations are welcome. To start a new language:
+
+1. Copy a file such as `Common.resx` to `Common.fr.resx` for French, or use
+   a regional code such as `pt-BR`. Keep the English file unchanged. Use the
+   general language code when the translation applies across regions.
+2. Translate the `<value>` text inside `<data>` entries. Keep their names,
+   formatting placeholders such as `{0:N0}`, and any significant spaces.
+   Placeholders can change order. Move `_` to a suitable keyboard mnemonic.
+   Omit untranslated entries instead of leaving empty values or copying
+   English text. Do not translate the `<resheader>` metadata.
+3. Add the culture code once to `DisplayLanguages` in
+   [Preferences.cs](src/DoodleMail.Desktop/Settings/Preferences.cs).
+   The picker shows each language by its native name. Build normally; the
+   SDK generates the C# properties from the English files only.
+4. Run `dotnet test tests/DoodleMail.Desktop.Tests --filter FullyQualifiedName~LocalizationTests`.
+   Select the language in **Settings → General → Language and time**, save,
+   restart, and check for clipped labels and duplicate keyboard shortcuts.
+
+`Counts.resx` holds complete sentences. `{0}` is the count. Supply `Other`
+and the [CLDR cardinal forms](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
+your language uses for integers, such as `NewMessagesFew`. Check
+[`Plural.cs`](src/DoodleMail.Desktop/Localization/Plural.cs) when adding a
+language with rules other than singular for 1 and plural for everything else.
+Missing forms use the translation's `Other` form before falling back to the
+parent language and then English.
+
 ## Building installers
 
 CI builds the Release solution and runs the NUnit suite on Windows and Linux
@@ -144,6 +174,92 @@ cached mail first and indicates when an account could not be refreshed.
 Each row shows its source. Read and flag changes, Archive and Delete apply
 to the original mailbox, even when you select messages from several accounts.
 **Current folder** searches just these Inboxes.
+
+## POP3 rules and junk filtering
+
+Scheduled downloads and **Download new messages now** use the same filters.
+They file mail locally and leave the originals on the server. Unless a rule
+or the junk filter changes delivery, mail arrives unread in the local Inbox.
+
+### Set up and test a rule
+
+In **Settings → Mail → Rules**, choose one receiving account or **All POP3
+accounts**, then **Add rule**. Choose **Receiving new mail**, **Run manually**,
+or both. For example, match the sender's domain and a subject containing
+`invoice`, move the message to a local Receipts folder, and flag it. Use
+**Test rule** to see what this rule alone would do before saving it.
+
+You can also start with **Create rule…** on a local message or **Create rule
+from search…** in local search options. The editor opens a draft. If a search
+uses criteria that rules can't express, Doodle Mail identifies them instead
+of silently dropping them.
+
+Enabled rules run from top to bottom. Each checks the original message and
+flags. Unless you select **Stop processing more rules**, the last matching
+move and the last change to each flag win. Copies go to distinct additional
+folders. Moving or copying a message does not run delivery rules again.
+
+Saving or reordering rules never changes existing mail. To process downloaded
+mail, choose **Run now**, preview a local folder, select the matches you want
+to change, then choose **Apply selected**.
+
+For just a few messages, select them in the message list, right-click and
+choose **Run rules…**. This also works in search results and Unified Inbox
+when the selection comes from one local folder, excluding Drafts and Outbox.
+Only matching messages from your selection appear in the preview. Deselect
+any you want to leave alone, then confirm with **Apply**.
+
+Doodle Mail uses the recorded receiving account even after a move or copy.
+Imports and older messages
+without that record are skipped, not assigned to an account based on their
+To or Cc headers.
+
+### Train the junk filter
+
+The Bayesian filter starts empty. All POP3 accounts share its training on
+this device, but filtering is **off by default** for each account.
+
+1. Select known spam in a local folder, right-click and choose **Report junk**.
+   This moves it to Junk Mail. You can also report messages already there.
+2. Select legitimate local mail and choose **Not junk**. This returns messages
+   in Junk Mail to Inbox and leaves other messages in their current folders.
+3. Open **Settings → Mail → Junk email** to check the training counts. Select
+   the POP3 account, enable **Filter new mail for this POP3 account** and
+   choose **Save**. Repeat for each account you want to filter.
+
+You can select several examples at once, including imports and historical
+mail. Start with at least three distinct messages of each kind. The filter
+also needs at least three informative words in a new message to estimate a
+probability. With too little evidence it returns **Unknown**. Labeling the
+same message or a copy twice counts only once. Choosing the opposite label
+corrects the previous one. Ordinary moves, previews and automatic filing
+never train the filter.
+
+**Trusted senders** and **Blocked senders** work immediately when filtering
+is enabled. Enter one email address per line and save before switching
+accounts. These lists match the From address, which can be forged. They
+override the model without assigning a probability. The filter does not
+trust spam verdicts in message headers.
+
+Mail from blocked senders and messages scoring at least 99% go to Junk Mail
+without alerts or ordinary delivery rules. Enable **Run rules on junk** to
+let rules change that destination. Alerts stay suppressed. For other mail,
+including mail from trusted senders, ordinary rules still run.
+
+To flag borderline messages for review, use **Junk probability (%)** with a
+minimum of `80` and leave the maximum blank. With the default junk policy,
+scores of 99% or higher bypass that rule. **Junk classification** can also
+match **Junk**, **Not junk** or **Unknown**. Turning filtering off supplies
+neither a classification nor a score.
+
+### Find out why mail moved
+
+Choose **Why was this message moved?** on a local message, or **View log**
+in **Settings → Mail → Rules**. The local log keeps the latest 500 decisions
+across all accounts, including automatic junk filing and filtering failures.
+If a destination is missing, Doodle Mail reports the problem and tries to
+keep the message unread in Inbox. If it cannot save the message, the next
+download can retry it.
 
 ## Folder search
 
@@ -594,8 +710,8 @@ rather than designing an extension framework for a single client.
 Agent access is **off by default**. If Doodle Mail detects an assistant, it
 offers setup once. You can also open **Settings → AI → Agent access** at any time.
 
-1. Select **Allow local apps to request access**.
-2. Under **Connect your AI assistant**, choose an app and select **Connect**.
+1. Select **Allow local apps to request read-only access to your mail**.
+2. Under **AI assistants**, select **Connect** beside each app you want to use.
    Review the command and the profile that will change. On Windows, choose
    **Open in Claude** for Claude Desktop and approve the extension in Claude.
 3. Close Settings, leave Doodle Mail running and restart your assistant.
@@ -609,6 +725,8 @@ using the same local Copilot profile. This is **not** the Microsoft Copilot app.
 a local Codex profile. [Google Antigravity](https://antigravity.google/docs/mcp/)
 uses its global profile. Web and cloud sessions cannot launch the local bridge.
 
+The list checks for installed assistants and configuration changes when
+you return to Settings. Use the refresh icon to check again.
 **Configured** means the entry is present, not that a session is connected
 or has permission to read mail. Use **Repair** after moving Doodle Mail or
 **Remove** to stop future launches. These changes affect all apps sharing
@@ -640,17 +758,32 @@ listener, passwords or API keys are required. For example, in a client using
 ### Using your assistant
 
 Try **“Find the email from Pat about fixing the leak, then open it in Doodle Mail.”**
-Doodle Mail asks which accounts to share for each action. **Allow once** applies
-only to that call. **Allow for connection** permits the same action in those
-accounts across future calls, potentially across chats. Client names are
-self-reported. Deny any request you didn't initiate. Use **Disconnect all agents
-and revoke permissions** to end current grants, or turn access off to stop
-listening. Local Folders includes all POP downloads.
+Doodle Mail starts with no accounts selected. Choose **All accounts** or
+**Show accounts** to pick individual accounts. A request for a single account
+shows just that account. Local Folders includes all POP downloads.
+
+**Until this assistant disconnects** is selected by default. Only the required
+permissions start checked. When approving a search, also select **Read individual
+messages and search excerpts** to let the assistant read results without another
+prompt. **Select all** toggles the optional permissions. Choose **For this
+request only** to approve just the displayed call.
+
+Search permission includes listing account and folder names. For approved
+accounts, `list_accounts` includes the custom name shown in the folder tree
+as `displayName` when set, alongside the existing `name` and `accountId`. Reading cached
+conversations and opening messages on screen are separate permissions. Connection
+permissions apply across searchable folders and potentially across chats, but
+never include accounts added later. Client names are self-reported. Deny any
+request you didn't initiate. Use **Disconnect all** under **Active connections**
+to end current grants, or turn access off to stop listening.
 
 The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
-`get_message`, `get_conversation` and `open_message`. Search uses the
-[Gmail-style keyword syntax](docs/search.md) or local semantic ranking. It
-returns up to 20 summaries; excerpts need separate approval. Server-only
+`get_message`, `get_conversation` and `open_message`. Agents always use
+[Gmail-style filters](docs/search.md), regardless of the desktop preference.
+In the default mode, `from:pat is:unread semantic:"roof repairs"` filters
+cached mail before ranking it by meaning. `mode: "semantic"` also accepts
+natural-language descriptions. Search returns up to 20 summaries; excerpts
+also require permission to read messages. Server-only
 operators and thread filters aren't supported. Searches, conversation reads
 and read-only previews use cached mail only. An approved `get_message` call
 uses a result handle from the same connection. If the text isn't cached,
@@ -693,6 +826,11 @@ quoted phrases like `"leaky roof"` and operators like `subject:roof` default
 to keyword search. Click the magnifying glass or sparkle to choose **Auto**,
 **Semantic** or **Keyword**, or press **Ctrl+Shift+S** in the search box.
 A lock marks your choice until you clear the box or return to **Auto**.
+
+Use `semantic:vacation` to rank even a single word, or combine a topic
+with exact filters: `from:pat semantic:"travel arrangements"`. This works
+in both syntaxes, overrides the mode picker and can be saved as a bookmark.
+See the [search guide](docs/search.md) for examples and restrictions.
 
 The message list shows up to 20 closest matches in the selected scope.
 Matching words and phrases get a boost, but a message about replacing
@@ -892,6 +1030,31 @@ ones. Without that body, `Update` and `Please see below.` alone could not
 distinguish the topics. These are controlled stress cases, not estimates of
 how often these conditions occur in a mailbox.
 
+### Setting up Scout
+
+See the [Scout setup guide](docs/scout.md) for Windows and Linux installation
+instructions, a small example chat model and troubleshooting tips for Ollama
+and LM Studio.
+
+Click the dog portrait on the mail toolbar and choose **Set up Scout**, or
+open **Settings → AI → Scout**. Start the OpenAI-compatible server in Ollama
+or LM Studio and choose its preset. For another server on this computer,
+choose **Custom** and enter its API base URL, such as `http://localhost:8080/v1`.
+Only loopback connections without API keys are supported.
+
+Choose **List models** or enter a chat model ID. **Test connection** sends a
+short request asking the model to reply with “OK”, not any of your mail.
+A local server can forward requests to a cloud model, so check its settings
+first. Choose **Save** to keep the selection, or select **None** and save to
+remove it. Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
+Under [Context](docs/scout.md#choose-a-context), choose **This email** or
+**This conversation** to ask about your selection. **My mail** searches
+cached mail in the current folder by default and includes up to five matching
+passages with their subjects and available sent and received dates.
+Use its scope menu to include subfolders, the account or all accounts.
+Open the numbered sources to check the answer against the originals.
+**General chat** is the default and doesn't include mail automatically.
+
 ### Comparing compact search models
 
 MiniLM remains the opt-in encoder. Changing a conversational model does not
@@ -926,7 +1089,7 @@ and [Microsoft.ML.Tokenizers 3.0.0](https://www.nuget.org/packages/Microsoft.ML.
 (both MIT). The optional [MiniLM conversion](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9)
 declares Apache-2.0. `SemanticModel` pins the revision and verifies the graph
 and vocabulary individually. The English parser interprets filters without
-a generative model. The app does not contact a model server.
+a generative model. Mail search does not contact a model server.
 
 The **developer-only** search intent benchmark compares that parser with an
 instruction model using 24 synthetic requests in English, French, Spanish
@@ -1077,8 +1240,8 @@ so we did not index them or score retrieval quality.
   open or scroll; neither feature needs a mailbox index or archive schema change.
 - **Provider choice:** Offer GitHub Copilot, Claude, ChatGPT and Gemini as
   explicit alternatives. Never fall back to a cloud service automatically.
-- **Conversational search:** Refine results through follow-ups and answer
-  questions about matching mail with links to the original messages.
+- **Conversational search:** Refine the search itself through follow-ups
+  instead of asking only about the original sources.
 
 ## Future idea: calendars and native mail APIs
 
@@ -1108,6 +1271,11 @@ actions and reply targets. Only one mail backend per account should replay
 queued writes or submit outgoing messages.
 
 ## Desktop preferences
+
+**Settings → General → Language and time** follows the system UI language
+by default. Choose a display language, save and restart Doodle Mail to
+override it. This does not change regional number, date or time formats.
+English is the fallback for missing translations.
 
 In **Settings → Mail**, choose separate fonts and point sizes for reading plain
 text and composing messages. HTML mail keeps its own typography unless you
@@ -1401,6 +1569,16 @@ For `message.open`, compare `dequeued`, `cache-hit` or `downloaded`,
 Empty result views also report a page. Command `end` means the handler returned,
 not necessarily that a dialog was accepted.
 
+For `scout.search`, `folder.query` includes the IMAP arrival index scan.
+`summaries`, `bodies`, and `passages` total the time spent across all
+pages. `summaries` compares the number of memberships in scope with the
+number ranked after skipping deleted IMAP mail and missing originals.
+`passage-cache` reports how many of those messages reused in-memory text
+in `returned`. On `passages`, `requested` counts passages scanned
+and `returned` counts new passage encodings. With semantic search enabled,
+zero new encodings means the scan reused existing vectors. `verify` measures
+the separate check against reader-visible originals.
+
 Logs contain operation names and timings, not search strings, message contents,
 account or mailbox names, credentials, or keystrokes. The writer runs off the UI
 thread, rolls files at about 1 MiB, and keeps the newest eight. If its bounded
@@ -1693,11 +1871,16 @@ unassigned for reading, but sending requires a Sent mapping and saving an IMAP
 draft requires a Drafts mapping. To change them later, choose **Manage** for the
 account in Settings, edit **Filing folders**, and select **Save**. If either mapping is missing, the composer
 also offers **Choose filing folders** without discarding the message.
-POP3 has no server-side folders. In
-**Account settings** for a saved POP3 account, select
-**Download new messages to Local Inbox** to keep an offline copy. Doodle Mail
-leaves originals on the server and remembers each account's UIDLs across
-restarts. Reliable incremental downloads require distinct UIDLs.
+
+POP3 has no server-side folders. By default, Doodle Mail downloads new messages
+at startup and every five minutes. The first download includes all messages
+still on the server. Turn off **Automatically download new messages** during
+setup or under **Settings → Accounts → Manage** to download only on demand.
+When reconnecting, select **Download new messages now**. Both paths leave
+originals on the server and remember each account's UIDLs across restarts.
+Reliable incremental downloads require distinct UIDLs. See
+[POP3 rules and junk filtering](#pop3-rules-and-junk-filtering) to organize
+new mail and train the local filter.
 
 Outbox marks affected messages **Delivery on hold**. Hover over the label or
 select the message to read the saved error, including after restarting.

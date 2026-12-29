@@ -31,7 +31,7 @@ namespace DoodleMail.Desktop {
 			} else if (sender == FolderPaneMenu) {
 				bool alphabetical = Preferences.User.SortFoldersAlphabetically;
 
-				menu.Items.Add (new MenuItem { Header = "Sort folders", FontWeight = FontWeight.SemiBold, IsEnabled = false });
+				menu.Items.Add (new MenuItem { Header = Localization.Shell.SortFolders, FontWeight = FontWeight.SemiBold, IsEnabled = false });
 				AddViewChoice (menu, "Order folders A to Z", alphabetical, () => SetFolderOrder (true));
 				AddViewChoice (menu, "Custom folder order", !alphabetical, () => SetFolderOrder (false));
 			} else if (sender == DensityMenu || sender == PeopleWorkspace.PeopleDensityMenu) {
@@ -75,7 +75,7 @@ namespace DoodleMail.Desktop {
 				Preferences.User.ListPreviewLayout = layout;
 				App.Current.ApplyPreviewLayout (layout);
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot change view: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotChangeView, ex.Message);
 			}
 		}
 
@@ -89,7 +89,7 @@ namespace DoodleMail.Desktop {
 
 				ApplyReaderConversation ();
 			} catch (Exception ex) when (IsMailError (ex)) {
-				Status.Text = $"Cannot change conversation reader: {ex.Message}";
+				Status.Text = string.Format (Localization.Shell.CannotChangeConversationReader, ex.Message);
 			}
 		}
 
@@ -105,9 +105,9 @@ namespace DoodleMail.Desktop {
 					apply ();
 				} catch (Exception ex) when (IsMailError (ex)) {
 					if (PeopleWorkspace.IsVisible)
-						await MessageBox.ShowAsync (this, $"Cannot change view: {ex.Message}", "People", MessageBoxButton.OK, MessageBoxImage.Error);
+						await MessageBox.ShowAsync (this, string.Format (Localization.Shell.CannotChangeView, ex.Message), Localization.Shell.People, MessageBoxButton.OK, MessageBoxImage.Error);
 					else
-						Status.Text = $"Cannot change view: {ex.Message}";
+						Status.Text = string.Format (Localization.Shell.CannotChangeView, ex.Message);
 				}
 			};
 
@@ -125,7 +125,7 @@ namespace DoodleMail.Desktop {
 			var root = Messages.SelectedConversationRoot;
 
 			CollapseConversation.IsEnabled = root != null;
-			CollapseConversation.Content = root is { Expanded: false } ? "Expand conversation" : "Collapse conversation";
+			CollapseConversation.Content = root is { Expanded: false } ? Localization.Shell.ExpandConversation : Localization.Shell.CollapseConversation;
 		}
 
 		void OnCollapseConversation (object sender, RoutedEventArgs e)

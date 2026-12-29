@@ -26,13 +26,10 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal WelcomeFeature CreateOffer ()
 		{
-			return new WelcomeFeature ("semanticSearch", "Find messages by meaning",
-				"Try a search like \"the email about getting the roof repaired\" even if you don't remember the exact words.",
-				$"Enable semantic search ({SemanticModel.PackageSize / 1_000_000:N0} MB download)",
-				"Doodle Mail downloads MiniLM from Hugging Face. Searches run on this computer without sending your mail to an AI service.\n\n" +
-				"Doodle Mail will index Local Folders, your current accounts and any accounts you add later. " +
-				"Indexing runs in the background. Saved indexes can reveal private topics.\n\n" +
-				"You can change these choices in Settings > Mail > Search.",
+			return new WelcomeFeature ("semanticSearch", Localization.Shell.FindMessagesByMeaning,
+				Localization.Shell.TryASearchLikeTheEmailAboutGetting,
+				string.Format (Localization.Shell.EnableSemanticSearchMBDownload, SemanticModel.PackageSize / 1_000_000),
+				Localization.Shell.DoodleMailDownloadsMiniLMFromHuggingFaceSearches,
 				"searchByMeaning", () => File.Exists (modelPath), InstallAsync, Enable, AccountAdded);
 		}
 
@@ -44,7 +41,7 @@ namespace DoodleMail.Desktop {
 			try {
 				await Task.Run (() => SemanticModel.InstallAsync (modelPath, progress, cancellationToken), cancellationToken);
 			} catch (Exception ex) when (SemanticModel.IsRuntimeError (ex)) {
-				throw new IOException ("Cannot run MiniLM on this computer. " + ex.Message, ex);
+				throw new IOException (string.Format (Localization.Shell.CannotRunMiniLMOnThisComputer, ex.Message), ex);
 			}
 		}
 

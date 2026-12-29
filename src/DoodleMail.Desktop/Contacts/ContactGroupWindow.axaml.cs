@@ -57,7 +57,7 @@ namespace DoodleMail.Desktop {
 
 			InitializeComponent ();
 
-			Heading.Text = Title = (creating ? "New " : "Edit ") + (group.IsCategory ? "category" : "contact list");
+			Heading.Text = Title = (creating ? "New " : "Edit ") + (group.IsCategory ? "category" : Localization.Contacts.ContactListLabel);
 			Destination.Text = destination + (provider == MailHost.Gmail ? group.IsCategory ? " - On this device only" : " - Google Contacts label" :
 				provider == MailHost.Microsoft365 && group.IsCategory ? " - Outlook mailbox category" : string.Empty);
 			GroupName.Text = group.Name;
@@ -89,9 +89,9 @@ namespace DoodleMail.Desktop {
 		{
 			var ids = group.Members.Select (member => member.ContactId).Concat (initial.Select (contact => contact.Id)).ToHashSet ();
 
-			NameLabel.Text = "Category name";
-			AddressLabel.Text = "Add contacts";
-			AutomationProperties.SetName (Suggestions, "Contact suggestions");
+			NameLabel.Text = Localization.Contacts.CategoryName;
+			AddressLabel.Text = Localization.Contacts.AddContacts;
+			AutomationProperties.SetName (Suggestions, Localization.Contacts.ContactSuggestions);
 			Address.GotFocus += (_, _) => RefreshSuggestions ();
 			Palette.Items.Add (ColorItem ("none", "No color"));
 
@@ -120,17 +120,17 @@ namespace DoodleMail.Desktop {
 			var byId = people.ToDictionary (contact => contact.Id);
 			bool graphList = provider == MailHost.Microsoft365;
 
-			SaveGroup.Content = creating ? "Create" : "Save";
+			SaveGroup.Content = creating ? Localization.Contacts.Create : Localization.Common.Save;
 			ListDescription.Text = group.Description;
 			if (provider == MailHost.Gmail)
-				Address.PlaceholderText = "Find a saved Google contact";
+				Address.PlaceholderText = Localization.Contacts.FindASavedGoogleContact;
 
 			foreach (var member in group.Members)
 				recipients.Add (ContactListRecipient.FromMember (member, byId.GetValueOrDefault (member.ContactId)));
 
 			foreach (var person in initial) {
 				if (!person.HasEmailAddress) {
-					Notice.Text = "Contacts without an email address were skipped.";
+					Notice.Text = Localization.Contacts.ContactsWithoutAnEmailAddressWereSkipped;
 					continue;
 				}
 
@@ -228,7 +228,7 @@ namespace DoodleMail.Desktop {
 		{
 			int count = recipients.Count;
 
-			CountLabel.Text = count == 1 ? "1 member" : $"{count} members";
+			CountLabel.Text = Plural.Format (nameof (Localization.Counts.MembersOther), count);
 		}
 
 		/// <summary>
@@ -366,8 +366,8 @@ namespace DoodleMail.Desktop {
 				recipient = ContactListRecipient.Parse (people, provider, text);
 
 			if (recipient == null) {
-				Notice.Text = group.IsCategory ? "Choose a saved contact from the suggestions." :
-					provider == MailHost.Gmail ? "Choose a saved Google contact. Labels can't contain standalone addresses." :
+				Notice.Text = group.IsCategory ? Localization.Contacts.ChooseASavedContactFromTheSuggestions :
+					provider == MailHost.Gmail ? Localization.Contacts.ChooseASavedGoogleContactLabelsCantContain :
 					"Choose a contact or enter a single email address.";
 				Address.Focus ();
 				return false;
@@ -375,7 +375,7 @@ namespace DoodleMail.Desktop {
 
 			if (recipients.Any (existing => (recipient.Member.ContactId.Length > 0 && existing.Member.ContactId == recipient.Member.ContactId) ||
 				(!group.IsCategory && recipient.Address.Length > 0 && existing.Address.Equals (recipient.Address, StringComparison.OrdinalIgnoreCase)))) {
-				Notice.Text = group.IsCategory ? "This contact is already in the category." : "This recipient is already on the list.";
+				Notice.Text = group.IsCategory ? Localization.Contacts.ThisContactIsAlreadyInTheCategory : Localization.Contacts.ThisRecipientIsAlreadyOnTheList;
 				Address.Focus ();
 				return false;
 			}
@@ -424,7 +424,7 @@ namespace DoodleMail.Desktop {
 			var name = GroupName.Text?.Trim () ?? string.Empty;
 
 			if (name.Length == 0 || name.Any (char.IsControl)) {
-				Notice.Text = "Enter a name without control characters.";
+				Notice.Text = Localization.Contacts.EnterANameWithoutControlCharacters;
 				GroupName.Focus ();
 				return;
 			}

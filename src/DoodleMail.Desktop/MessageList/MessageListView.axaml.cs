@@ -647,12 +647,12 @@ namespace DoodleMail.Desktop {
 		{
 			var today = DateTime.Today;
 			var first = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
-			var day = ((Button) sender!).Content switch {
+			var day = ((Button) sender!).Tag switch {
 				"Today" => today,
 				"Yesterday" => today.AddDays (-1),
-				"Last week" => today.AddDays (-1 - ((7 + (int) today.DayOfWeek - (int) first) % 7)),
-				"Last month" => today.AddDays (-today.Day),
-				"Last year" => new DateTime (today.Year, 1, 1).AddDays (-1),
+				"LastWeek" => today.AddDays (-1 - ((7 + (int) today.DayOfWeek - (int) first) % 7)),
+				"LastMonth" => today.AddDays (-today.Day),
+				"LastYear" => new DateTime (today.Year, 1, 1).AddDays (-1),
 				_ => throw new InvalidOperationException ("Unknown jump destination.")
 			};
 
@@ -767,10 +767,18 @@ namespace DoodleMail.Desktop {
 
 		void ApplyFilter (FolderFilter filter)
 		{
+			var label = filter switch {
+				FolderFilter.All => Localization.MessageList.All,
+				FolderFilter.Unread => Localization.MessageList.Unread,
+				FolderFilter.Flagged => Localization.MessageList.Flagged,
+				_ => throw new ArgumentOutOfRangeException (nameof (filter))
+			};
+			var description = string.Format (Localization.MessageList.FilterMessages, label);
+
 			Filter = filter;
-			FilterLabel.Text = filter == FolderFilter.All ? "Filter" : filter.ToString ();
-			ToolTip.SetTip (FilterButton, $"Filter messages: {filter}");
-			AutomationProperties.SetName (FilterButton, $"Filter messages: {filter}");
+			FilterLabel.Text = filter == FolderFilter.All ? Localization.MessageList.Filter : label;
+			ToolTip.SetTip (FilterButton, description);
+			AutomationProperties.SetName (FilterButton, description);
 
 			foreach (var item in FilterButton.ContextMenu!.Items.OfType<MenuItem> ())
 				item.IsChecked = Equals (item.CommandParameter, filter);
@@ -1352,7 +1360,7 @@ namespace DoodleMail.Desktop {
 		{
 			JumpButton.IsEnabled = result is { Count: > 0 } && (result.LocalUids != null || result.OrderedUids != null ||
 				result.MailboxOrder != null || result.ArrivalIds != null);
-			ToolTip.SetTip (JumpButton, "Scroll to a received date without changing selection.");
+			ToolTip.SetTip (JumpButton, Localization.MessageList.ScrollToAReceivedDateWithoutChangingSelection);
 
 			// A completed binding can finish its queued scroll, but later refreshes must not replay it.
 			if (result != null && Filter == FolderFilter.All)
@@ -1428,7 +1436,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="favorite">True for a favorite, false for an eligible non-favorite, or null if unavailable.</param>
 		internal void SetFolderHeader (string? name, bool? favorite)
 		{
-			string action = favorite == true ? $"Remove {name} from Favorites" : $"Add {name} to Favorites";
+			string action = favorite == true ? string.Format (Localization.MessageList.RemoveFromFavorites, name) : string.Format (Localization.MessageList.AddToFavorites, name);
 
 			FolderTitle.Text = name;
 			ToolTip.SetTip (FolderTitle, name);
@@ -1520,26 +1528,33 @@ namespace DoodleMail.Desktop {
 			return field is MailSortField.Index or MailSortField.Date or MailSortField.Size or MailSortField.Importance;
 		}
 
+		static string SortFieldLabel (MailSortField field)
+		{
+			return field switch {
+				MailSortField.Date => Localization.MessageList.Date,
+				MailSortField.From => Localization.MessageList.From,
+				MailSortField.To => Localization.MessageList.To,
+				MailSortField.Subject => Localization.MessageList.Subject,
+				MailSortField.Index => Localization.MessageList.Index,
+				MailSortField.Size => Localization.MessageList.Size,
+				MailSortField.Importance => Localization.MessageList.Importance,
+				_ => throw new ArgumentOutOfRangeException (nameof (field))
+			};
+		}
+
+		MailSortField ColumnField (Button column)
+		{
+			return column.Tag switch {
+				"Received" => MailSortField.Date,
+				"Subject" => MailSortField.Subject,
+				"From" => ShowRecipients ? MailSortField.To : MailSortField.From,
+				_ => throw new InvalidOperationException ("Unknown message column.")
+			};
+		}
+
 		void OnColumnClick (object? sender, RoutedEventArgs e)
 		{
-			if (sender is not Button { Tag: string header })
-				return;
-
-			MailSortField field;
-
-			switch (header) {
-			case "Received":
-				field = MailSortField.Date;
-				break;
-			case "From":
-				field = ShowRecipients ? MailSortField.To : MailSortField.From;
-				break;
-			case "Subject":
-				field = MailSortField.Subject;
-				break;
-			default:
-				return;
-			}
+			var field = ColumnField ((Button) sender!);
 
 			SetSort (field, field == SortField ? !Descending : DefaultDescending (field));
 		}
@@ -1548,7 +1563,7 @@ namespace DoodleMail.Desktop {
 		{
 			using var action = ActionTiming.Begin ("MessageListView.SortMenu");
 			var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
-			menu.Items.Add (new MenuItem { Header = "Sort by", IsEnabled = false });
+			menu.Items.Add (new MenuItem { Header = Localization.MessageList.SortBy, IsEnabled = false });
 
 			foreach (var field in Enum.GetValues<MailSortField> ()) {
 				if (field == MailSortField.Index && sortFolder == FolderSortPreference.UnifiedInbox)
@@ -1557,7 +1572,7 @@ namespace DoodleMail.Desktop {
 				if (field == (ShowRecipients ? MailSortField.From : MailSortField.To))
 					continue;
 
-				var item = new MenuItem { Header = field.ToString (), ToggleType = MenuItemToggleType.CheckBox, IsChecked = field == SortField };
+				var item = new MenuItem { Header = SortFieldLabel (field), ToggleType = MenuItemToggleType.CheckBox, IsChecked = field == SortField };
 
 				item.Click += (_, _) => {
 					if (field != SortField)
@@ -1568,25 +1583,25 @@ namespace DoodleMail.Desktop {
 			}
 
 			menu.Items.Add (new Separator ());
-			menu.Items.Add (new MenuItem { Header = "Sort order", IsEnabled = false });
+			menu.Items.Add (new MenuItem { Header = Localization.MessageList.SortOrder, IsEnabled = false });
 
 			string asc, desc;
 
 			switch (SortField) {
 			case MailSortField.Index:
-				(asc, desc) = ("First added on top", "Last added on top");
+				(asc, desc) = (Localization.MessageList.FirstAddedOnTop, Localization.MessageList.LastAddedOnTop);
 				break;
 			case MailSortField.Date:
-				(asc, desc) = ("Oldest on top", "Newest on top");
+				(asc, desc) = (Localization.MessageList.OldestOnTop, Localization.MessageList.NewestOnTop);
 				break;
 			case MailSortField.Size:
-				(asc, desc) = ("Smallest on top", "Largest on top");
+				(asc, desc) = (Localization.MessageList.SmallestOnTop, Localization.MessageList.LargestOnTop);
 				break;
 			case MailSortField.Importance:
-				(asc, desc) = ("Lowest on top", "Highest on top");
+				(asc, desc) = (Localization.MessageList.LowestOnTop, Localization.MessageList.HighestOnTop);
 				break;
 			default:
-				(asc, desc) = ("A-Z", "Z-A");
+				(asc, desc) = (Localization.MessageList.AZ, Localization.MessageList.ZA);
 				break;
 			}
 
@@ -1602,14 +1617,14 @@ namespace DoodleMail.Desktop {
 
 			menu.Items.Add (new Separator ());
 
-			var useDefault = new MenuItem { Header = "Use folder default", IsEnabled = hasExplicitSort };
+			var useDefault = new MenuItem { Header = Localization.MessageList.UseFolderDefault, IsEnabled = hasExplicitSort };
 			useDefault.Click += (_, _) => SetSort (null, true);
 			menu.Items.Add (useDefault);
 
 			if (belowLayout && proportions.HasValue) {
 				menu.Items.Add (new Separator ());
 
-				var reset = new MenuItem { Header = "Reset column widths" };
+				var reset = new MenuItem { Header = Localization.MessageList.ResetColumnWidths };
 
 				reset.Click += (_, _) => {
 					using var action = ActionTiming.Begin ("list.reset-column-widths");
@@ -1707,10 +1722,10 @@ namespace DoodleMail.Desktop {
 			QueueDateHeaders ();
 			Descending = descending;
 			UpdateSortIndicator ();
-			SortLabel.Text = $"By {field}";
+			SortLabel.Text = string.Format (Localization.MessageList.By, SortFieldLabel (field));
 			SortGlyph.RenderTransform = new ScaleTransform (1, descending ? 1 : -1);
 
-			var description = $"Sort messages by {field}, {(descending ? "descending" : "ascending")}";
+			var description = string.Format (descending ? Localization.MessageList.SortDescending : Localization.MessageList.SortAscending, SortFieldLabel (field));
 
 			ToolTip.SetTip (SortButton, description);
 			AutomationProperties.SetName (SortButton, description);
@@ -1718,12 +1733,11 @@ namespace DoodleMail.Desktop {
 
 		void UpdateSortIndicator ()
 		{
-			string sorted = SortField == MailSortField.Date ? "Received" : SortField.ToString ();
-
 			foreach (var column in new[] { FromHeader, SubjectHeader, ReceivedHeader }) {
-				var header = column == FromHeader && ShowRecipients ? "To" : (string) column.Tag!;
+				var field = ColumnField (column);
+				var header = field == MailSortField.Date ? Localization.MessageList.Received : SortFieldLabel (field);
 
-				column.Content = header != sorted ? header : Descending ? header + " ▾" : header + " ▴";
+				column.Content = field != SortField ? header : Descending ? header + " ▾" : header + " ▴";
 			}
 		}
 
@@ -1916,23 +1930,34 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Selects a verified membership after a move without jumping to the top of the refreshed viewport.
+		/// Selects and scrolls to a verified membership in the current result.
 		/// </summary>
 		/// <remarks>
-		/// A conversation projection may need to unfold ancestors before selecting the neighbor.
-		/// Its new display index need not match its position in either folder snapshot.
+		/// A conversation projection may need to unfold ancestors before selecting the message.
+		/// Its display index need not match its position in the folder snapshot.
 		/// </remarks>
-		/// <param name="index">Zero-based backing position in the refreshed result, not the pre-move display index.</param>
-		/// <param name="hit">Unwrapped summary verified against the captured neighbor UID.</param>
-		internal void OpenMoveNeighbor (int index, object hit)
+		/// <param name="index">Zero-based backing position before grouping.</param>
+		/// <param name="hit">Verified summary or folder-qualified hit at that position.</param>
+		/// <param name="expand">Expand the target itself so the reader opens that message rather than the newest reply.</param>
+		/// <returns>True if the row became the sole selection.</returns>
+		internal bool OpenResultRow (int index, object hit, bool expand = false)
 		{
 			object? item;
+
+			if (expand)
+				TakeViewportControl ();
+
+			SelectAllMessages.IsChecked = false;
+			ranges = [];
+
+			if (Messages.Selection.Count > 1)
+				Messages.UnselectAll ();
 
 			if (conversation is { } view) {
 				int visible = RevealConversationPosition (view, index);
 
 				if (visible < 0)
-					return;
+					return false;
 
 				item = view.Wrap (visible, hit);
 				view.List.Replace (visible, item);
@@ -1940,8 +1965,19 @@ namespace DoodleMail.Desktop {
 			} else if (source is VirtualMessageList list) {
 				list.Replace (index, hit);
 				item = hit;
-			} else {
+			} else if (threaded && source is not SearchHit[]) {
 				item = RevealConversation (ConversationRow.Key (hit));
+			} else {
+				item = (uint) index < (uint) Messages.ItemCount ? Messages.Items[index] : null;
+
+				if (item == null || ConversationRow.Key (item) != ConversationRow.Key (hit))
+					return false;
+			}
+
+			if (expand && item is ConversationRow { Expanded: false, HasReplies: true } branch) {
+				ToggleReplies (branch);
+				item = conversation is { } projection ? projection.List.ResidentPositions.GetValueOrDefault (projection.Index (index)) :
+					FindConversationRow (ConversationRow.Key (hit));
 			}
 
 			if (item != null) {
@@ -1952,13 +1988,15 @@ namespace DoodleMail.Desktop {
 				if (conversation is not { RevealMoveNeighbor: true, UnresolvedTop: not null })
 					QueueViewportRestore (restorePending ? pendingAnchor : null, Messages.SelectedIndex);
 			}
+
+			return item != null && ReferenceEquals (Messages.SelectedItem, item);
 		}
 
 		void ShowArrivalCount (int count)
 		{
 			unseenArrivals = count;
 			NewMessages.IsVisible = count != 0;
-			NewMessages.Content = count == 1 ? "1 new message" : $"{count:N0} new messages";
+			NewMessages.Content = Plural.Format (nameof (Localization.Counts.NewMessagesOther), count);
 		}
 
 		void OnJumpToArrivals (object? sender, RoutedEventArgs e)

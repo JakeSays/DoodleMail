@@ -89,8 +89,8 @@ namespace DoodleMail.Desktop {
 			Details.Text = feature.Details;
 			AutomationProperties.SetName (OptIn, feature.Offer);
 			OptIn.IsCheckedChanged += (_, _) => {
-				ContinueButton.Content = OptIn.IsChecked != true ? "_Continue" :
-					feature.InstallAsync != null ? "_Download and enable" : "_Enable";
+				ContinueButton.Content = OptIn.IsChecked != true ? Localization.Common.Continue :
+					feature.InstallAsync != null ? Localization.Shell.DownloadAndEnable : Localization.Shell.Enable;
 				Feedback.Text = null;
 			};
 			ContinueButton.Click += async (_, _) => {
@@ -107,7 +107,7 @@ namespace DoodleMail.Desktop {
 			var progress = new Progress<int> (percent => {
 				if (download == request) {
 					Download.Value = percent;
-					Feedback.Text = percent == 100 ? "Verifying download..." : $"Downloading: {percent}%";
+					Feedback.Text = percent == 100 ? Localization.Shell.VerifyingDownload : string.Format (Localization.Shell.Downloading, percent);
 				}
 			});
 
@@ -115,7 +115,7 @@ namespace DoodleMail.Desktop {
 			OptIn.IsEnabled = ContinueButton.IsEnabled = false;
 			Download.Value = 0;
 			Download.IsVisible = CancelDownload.IsVisible = feature.InstallAsync != null;
-			Feedback.Text = "Preparing...";
+			Feedback.Text = Localization.Shell.Preparing;
 
 			try {
 				if (feature.InstallAsync != null)
@@ -127,12 +127,12 @@ namespace DoodleMail.Desktop {
 					edit.RecordFeatureChoice (feature.Id, true);
 				});
 			} catch (OperationCanceledException) {
-				ContinueButton.Content = "_Retry";
-				Feedback.Text = "Setup canceled or timed out. Retry or uncheck the option to continue.";
+				ContinueButton.Content = Localization.Common.Retry;
+				Feedback.Text = Localization.Shell.SetupCanceledOrTimedOutRetryOrUncheck;
 				return;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException) {
-				ContinueButton.Content = "_Retry";
-				Feedback.Text = $"Could not enable this feature: {ex.Message}\nRetry or uncheck the option to continue.";
+				ContinueButton.Content = Localization.Common.Retry;
+				Feedback.Text = string.Format (Localization.Shell.CouldNotEnableThisFeatureRetryOrUncheck, ex.Message);
 				return;
 			} finally {
 				download = null;

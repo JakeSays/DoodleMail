@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <Window x:Class="DoodleMail.Desktop.ContactPictureWindow" x:ClassModifier="internal"
-        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Contact picture" Width="560" Height="620" MinWidth="360" MinHeight="410"
+        xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{x:Static loc:Contacts.ContactPicture}" Width="560" Height="620" MinWidth="360" MinHeight="410"
         Background="{DynamicResource ApplicationBackgroundBrush}" WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False" Icon="/Assets/Icons/DoodleMail.ico">
   <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" Margin="24" RowSpacing="12">
-    <TextBlock Text="Contact picture" FontSize="22" FontWeight="SemiBold"/>
+    <TextBlock Text="{x:Static loc:Contacts.ContactPicture}" FontSize="22" FontWeight="SemiBold"/>
     <Viewbox Grid.Row="1" Stretch="Uniform">
       <Grid x:Name="Stage" Width="400" Height="400" Background="Transparent">
         <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource MailRowDivider}"
@@ -17,12 +17,12 @@
             </Border>
             <ContentControl x:Name="Avatar" ContentTemplate="{StaticResource SenderAvatar}"/>
           </Grid>
-          <TextBlock HorizontalAlignment="Center" Text="Drag and drop a JPEG or PNG"/>
-          <TextBlock HorizontalAlignment="Center" Text="or"/>
-          <Button HorizontalAlignment="Center" Content="Upload picture" Click="OnChoose"/>
+          <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:Contacts.DragAndDropAJPEGOrPNG}"/>
+          <TextBlock HorizontalAlignment="Center" Text="{x:Static loc:Contacts.Or}"/>
+          <Button HorizontalAlignment="Center" Content="{x:Static loc:Contacts.UploadPicture}" Click="OnChoose"/>
         </StackPanel>
         <Panel x:Name="Viewport" IsVisible="False" Background="White" Focusable="True" Cursor="SizeAll"
-               AutomationProperties.Name="Picture crop. Drag or use arrow keys to reposition."
+               AutomationProperties.Name="{x:Static loc:Contacts.PictureCropDragOrUseArrowKeysTo}"
                PointerPressed="OnPress" PointerMoved="OnMove" PointerReleased="OnRelease" KeyDown="OnPanKey">
           <Canvas ClipToBounds="True">
             <Image x:Name="Preview" Stretch="Fill"/>
@@ -33,15 +33,15 @@
       </Grid>
     </Viewbox>
     <Grid Grid.Row="2" x:Name="ZoomRow" IsVisible="False" ColumnDefinitions="Auto,*" ColumnSpacing="12">
-      <TextBlock Text="Zoom" VerticalAlignment="Center"/>
+      <TextBlock Text="{x:Static loc:Contacts.Zoom}" VerticalAlignment="Center"/>
       <Slider x:Name="Zoom" Grid.Column="1" Minimum="1" Maximum="4" Value="1" SmallChange="0.1" LargeChange="0.5"
-              AutomationProperties.Name="Picture zoom"/>
+              AutomationProperties.Name="{x:Static loc:Contacts.PictureZoom}"/>
     </Grid>
     <TextBlock x:Name="Notice" Grid.Row="3" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-      <Button x:Name="Change" Content="Change picture" HorizontalAlignment="Left" Click="OnChoose" IsVisible="False"/>
-      <Button Grid.Column="1" Content="Cancel" MinWidth="76" IsCancel="True" Click="OnCancel"/>
-      <Button x:Name="Apply" Grid.Column="2" Content="Apply" MinWidth="76" IsEnabled="False"
+      <Button x:Name="Change" Content="{x:Static loc:Contacts.ChangePicture}" HorizontalAlignment="Left" Click="OnChoose" IsVisible="False"/>
+      <Button Grid.Column="1" Content="{x:Static loc:Common.Cancel}" MinWidth="76" IsCancel="True" Click="OnCancel"/>
+      <Button x:Name="Apply" Grid.Column="2" Content="{x:Static loc:Contacts.Apply}" MinWidth="76" IsEnabled="False"
               Theme="{StaticResource AccentActionButton}" Click="OnApply"/>
     </Grid>
   </Grid>

@@ -12,8 +12,14 @@ esac
 output="artifacts/local/$runtime"
 dotnet publish src/DoodleMail.Desktop -c Release -r "$runtime" \
     -p:PublishProfile=NativeAot -o "$output"
+
+# Assistants can keep the bridge running after Doodle Mail exits. Publish
+# beside it and rename into place instead of overwriting a running executable.
+staging="$output/.mcp"
 dotnet publish src/DoodleMail.Mcp -c Release -r "$runtime" \
-    -p:PublishAot=true --self-contained true -o "$output"
+    -p:PublishAot=true --self-contained true -o "$staging"
+mv -f "$staging"/* "$output/"
+rmdir "$staging"
 
 # Match the dotnet run launch profile unless explicitly overridden.
 export DOODLEMAIL_DEVELOPER="${DOODLEMAIL_DEVELOPER:-1}"

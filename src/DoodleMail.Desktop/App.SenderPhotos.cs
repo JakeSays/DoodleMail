@@ -238,17 +238,17 @@ namespace DoodleMail.Desktop
 
 			if (image.Address is DomainBadge domain) {
 				image.Source = photoOptions.Bimi ? bimi.FindImage (key => key.Domain == domain.Host) : null;
-				ToolTip.SetTip (image, "Domain artwork does not verify individual messages.");
+				ToolTip.SetTip (image, Localization.Shell.DomainArtworkDoesNotVerifyIndividualMessages);
 				return;
 			}
 
 			image.Source = null;
-			ToolTip.SetTip (image, "No sender address to look up.");
+			ToolTip.SetTip (image, Localization.Shell.NoSenderAddressToLookUp);
 
 			if (image.Key is not { } address || address.ContactId == null && address.Address.IndexOf ('@') <= 0)
 				return;
 
-			ToolTip.SetTip (image, "Looking up sender photo...");
+			ToolTip.SetTip (image, Localization.Shell.LookingUpSenderPhoto);
 
 			var result = await ReadBadgeAsync (address, () => request == image.LookupVersion && image.CanLoad (address));
 
