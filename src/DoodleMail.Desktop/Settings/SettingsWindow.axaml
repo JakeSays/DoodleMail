@@ -1381,6 +1381,7 @@
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Settings.AgentAccess}" IsVisible="{Binding #AgentsNav.IsChecked}">
             <StackPanel Spacing="8">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.AgentAccessDescription}"/>
               <CheckBox x:Name="AgentAccess">
                 <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.AllowLocalAppsToRequestReadOnlyAccess}"/>
               </CheckBox>

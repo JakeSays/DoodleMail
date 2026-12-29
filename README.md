@@ -723,8 +723,9 @@ rather than designing an extension framework for a single client.
 
 ## Connecting Claude Desktop and other MCP clients
 
-Agent access is **off by default**. If Doodle Mail detects an assistant, it
-offers setup once. You can also open **Settings → AI → Agent access** at any time.
+Access for external agents is **off by default** and independent of Scout,
+Doodle Mail's built-in assistant. If Doodle Mail detects an external assistant,
+it offers setup once. You can also open **Settings → AI → External agents** at any time.
 
 1. Select **Allow local apps to request read-only access to your mail**.
 2. Under **AI assistants**, select **Connect** beside each app you want to use.
@@ -833,7 +834,7 @@ choice. Check **Enable semantic search** and choose **Download and enable**
 to install MiniLM and index Local Folders, your current accounts and accounts
 you add later. Choose **Continue** without checking the box to skip the download.
 
-To set it up later, go to **Settings → AI → Models** and choose
+To set it up later, go to **Settings → AI → Search model** and choose
 **Download MiniLM**. This downloads the
 [MiniLM sentence encoder and vocabulary](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
 (23 MB, Apache-2.0) from Hugging Face. Doodle Mail verifies both files and
@@ -844,7 +845,7 @@ Follow the **Mail > Search** link or go to **Settings → Mail → Search**.
 Check **Enable semantic search**, review which accounts to index and save.
 Turning it off pauses background indexing but keeps the model and saved
 indexes. **Remove MiniLM** under
-**AI → Models** also deletes the indexes. If you previously chose **Download
+**AI → Search model** also deletes the indexes. If you previously chose **Download
 and enable**, semantic search stays on until you turn it off.
 
 Once enabled, type `repairing a leaky roof`. The magnifying glass changes

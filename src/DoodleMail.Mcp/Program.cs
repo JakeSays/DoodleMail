@@ -114,7 +114,7 @@ namespace DoodleMail.Mcp {
 
 				cancellationToken.ThrowIfCancellationRequested ();
 
-				return Result ("Connection unavailable. Open Doodle Mail and enable Settings > AI > Agent access. Reconnect and search again.", true);
+				return Result ("Connection unavailable. Open Doodle Mail and enable read-only access in Settings > AI > External agents. Reconnect and search again.", true);
 			} finally {
 				gate.Release ();
 			}

@@ -63,7 +63,10 @@
     <value>After moving or deleting the message you're reading</value>
   </data>
   <data name="AgentAccess" xml:space="preserve">
-    <value>Agent access</value>
+    <value>External agents</value>
+  </data>
+  <data name="AgentAccessDescription" xml:space="preserve">
+    <value>External AI assistants such as GitHub Copilot, Claude and ChatGPT can request read-only access to your mail through the Model Context Protocol (MCP). These settings don't affect Scout.</value>
   </data>
   <data name="AllowLocalAppsToRequestReadOnlyAccess" xml:space="preserve">
     <value>Allow local apps to request read-only access to your mail</value>
@@ -426,7 +429,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>Download MiniLM</value>
   </data>
   <data name="DownloadMiniLMInAISettingsToUseSemantic" xml:space="preserve">
-    <value>Download MiniLM in AI settings to use semantic search.</value>
+    <value>Download MiniLM in Settings → AI → Search model to use semantic search.</value>
   </data>
   <data name="DownloadSmallIMAPMessagesInTheBackground" xml:space="preserve">
     <value>Download small IMAP messages in the background</value>
@@ -645,7 +648,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>email add manage mailbox reorder drag sort</value>
   </data>
   <data name="KeywordsAgentAccess" xml:space="preserve">
-    <value>connect assistant setup register install repair remove local MCP stdio Claude GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
+    <value>agent access external AI assistants clients connect setup register install repair remove local Model Context Protocol MCP stdio Claude GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
   </data>
   <data name="KeywordsAlphabeticalFolders" xml:space="preserve">
     <value>alphabetical A to Z custom order move up down</value>
@@ -783,13 +786,13 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>position right bottom below</value>
   </data>
   <data name="KeywordsScout" xml:space="preserve">
-    <value>chat assistant provider model llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
+    <value>built-in chat assistant provider model llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
   </data>
   <data name="KeywordsSemanticHeading" xml:space="preserve">
     <value>AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages</value>
   </data>
   <data name="KeywordsSemanticSetup" xml:space="preserve">
-    <value>embedding model semantic search local private CPU download remove Hugging Face</value>
+    <value>embedding models semantic search local private CPU download remove Hugging Face</value>
   </data>
   <data name="KeywordsSenderFavicons" xml:space="preserve">
     <value>sender domain logos Google favicons</value>
@@ -881,7 +884,7 @@ Mail on the server, messages in Local Inbox, and queued Outbox messages will not
     <value>Manage</value>
   </data>
   <data name="ManageAIModels" xml:space="preserve">
-    <value>Manage AI models</value>
+    <value>Manage search model</value>
   </data>
   <data name="ManageAccount" xml:space="preserve">
     <value>Manage account</value>
@@ -957,7 +960,7 @@ Enter on a draft: Open it for editing.</value>
     <value>Minimum 10 MiB. Reducing the size removes older automatic copies on the next background sync.</value>
   </data>
   <data name="Models" xml:space="preserve">
-    <value>Models</value>
+    <value>Search model</value>
   </data>
   <data name="MoreFormattingOptions" xml:space="preserve">
     <value>More formatting options</value>
@@ -1291,7 +1294,7 @@ Choose No to discard them, or Cancel to keep editing.</value>
     <value>Custom (OpenAI-compatible)</value>
   </data>
   <data name="ScoutDescription" xml:space="preserve">
-    <value>Choose a chat provider and model. Scout doesn't install models or change your mail search settings.</value>
+    <value>Scout is Doodle Mail's built-in AI assistant. Choose a chat provider and model to get started.</value>
   </data>
   <data name="ScoutDisconnect" xml:space="preserve">
     <value>Disconnect</value>
@@ -1363,7 +1366,7 @@ Choose No to discard them, or Cancel to keep editing.</value>
     <value>Accounts → Your accounts</value>
   </data>
   <data name="SearchAgentAccess" xml:space="preserve">
-    <value>AI → Agent access</value>
+    <value>AI → External agents</value>
   </data>
   <data name="SearchAlphabeticalFolders" xml:space="preserve">
     <value>Mail → Folder Pane → Sort folders</value>
@@ -1513,7 +1516,7 @@ Choose No to discard them, or Cancel to keep editing.</value>
     <value>AI → Scout</value>
   </data>
   <data name="SearchSemanticSetup" xml:space="preserve">
-    <value>AI → Models → MiniLM</value>
+    <value>AI → Search model → MiniLM</value>
   </data>
   <data name="SearchSenderFavicons" xml:space="preserve">
     <value>Mail → Images and privacy → Website icons</value>
