@@ -942,6 +942,195 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// The same words can describe different routes or refer to different places.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailPrefersIntactPhrases ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-phrases-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+				const string place = "Our North Beach office opens Monday.";
+				const string route = "Paris London train tickets are attached.";
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				foreach (var text in new[] { place, "The office north of the beach opens Friday.", route, "London Paris train tickets are sold out." }) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				Assert.That ((await search.FindAsync ("North Beach office", folders, null, default)).Single ().Passage, Is.EqualTo (place));
+				Assert.That ((await search.FindAsync ("Paris London", folders, null, default)).Single ().Passage, Is.EqualTo (route));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A near-identical notification for another package or version must not supply the release date.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailDistinguishesPackageReleases ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-releases-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var encoder = new OfferEncoder ();
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+				var updates = new List<ScoutSearchProgress> ();
+				const string question = "When was MailKit 5.2.0 released on NuGet?";
+				const string notice = "The package MailKit 5.2.0 was recently published on NuGet Gallery.";
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) {
+					Progress = new Progress<ScoutSearchProgress> (updates.Add),
+					IndexFor = (_, profile) => new SemanticIndex (root.FullName, null, profile: profile)
+				};
+
+				foreach (var text in new[] { notice, notice.Replace ("MailKit", "MimeKit"), "MimeKit v5.2.0 released on NuGet.",
+					"Plan for NPOI 1.2.5 release", "MailKit 5.2.0.1 released on NuGet", "MailKit 5.2.0-beta released on NuGet",
+					"MailKit 15.2.0 released on NuGet", "MailKit 5.2.0+build.1 released on NuGet" }) {
+					using var message = new MimeMessage { Subject = "Update", Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				// The encoder gives every notification the same vector.
+				foreach (var model in new ISemanticEncoder?[] { null, encoder }) {
+					var results = await search.FindAsync (question, folders, model, default);
+
+					Assert.That (results.Select (item => item.Passage), Is.EqualTo (new[] { notice }));
+				}
+
+				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				Assert.That (updates.Last ().Keywords, Is.EqualTo (new[] { "MailKit", "5.2.0", "released", "NuGet" }));
+				Assert.That ((await search.FindAsync ("MailKit v5.2.0", folders, null, default)).Single ().Passage, Is.EqualTo (notice));
+				Assert.That (await search.FindAsync ("MailKit 5.2.9 on NuGet", folders, encoder, default), Is.Empty);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A number in the question must not stop retrieval of a differently worded answer.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailRetrievesAlternativeWordingAlongsideLiteralCodes ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-hybrid-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var encoder = new OfferEncoder ();
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+				const string answer = "Your pottery workshop lasts two days and meets in room B7.";
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) {
+					IndexFor = (_, profile) => new SemanticIndex (root.FullName, null, profile: profile)
+				};
+
+				foreach (var text in new[] { answer, "Our 2-day clearance ends today." }) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				var results = await search.FindAsync ("Where is the 2-day pottery workshop?", folders, encoder, default);
+
+				Assert.That (results.Select (item => item.Passage), Is.EqualTo (new[] { answer }));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Match complete codes, including punctuation, without counting a prefix or a rearrangement.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailMatchesWholeIdentifiers ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-codes-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				foreach (var text in new[] { "Invoice INV-2048-A paid.", "Invoice INV-2048-A-1 overdue.", "Invoice A-2048-INV paid.",
+					"Tracking 1234567890.", "Tracking 12345678901.", "Product AB12_X9.", "Product AB12_X90.",
+					"Invoice #42 paid.", "Invoice #42-1 overdue." }) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				Assert.That ((await search.FindAsync ("invoice #inv-2048-a", folders, null, default)).Single ().Passage, Is.EqualTo ("Invoice INV-2048-A paid."));
+				Assert.That ((await search.FindAsync ("invoice #42", folders, null, default)).Single ().Passage, Is.EqualTo ("Invoice #42 paid."));
+				Assert.That ((await search.FindAsync ("tracking 1234567890", folders, null, default)).Single ().Passage, Is.EqualTo ("Tracking 1234567890."));
+				Assert.That ((await search.FindAsync ("product AB12_X9", folders, null, default)).Single ().Passage, Is.EqualTo ("Product AB12_X9."));
+				var comparison = await search.FindAsync ("Compare INV-2048-A and AB12_X9", folders, null, default);
+
+				Assert.That (comparison.Select (item => item.Passage), Is.EquivalentTo (new[] { "Invoice INV-2048-A paid.", "Product AB12_X9." }));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A common word alone cannot turn weak semantic matches into consensus
+		/// hits and fill the shortlist before a stronger paraphrase is verified.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailDoesNotDoubleCountIncidentalWords ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-fusion-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var encoder = new OfferEncoder ();
+				using var offer = new MimeMessage { Body = new TextPart ("plain") { Text = "discount" } };
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) {
+					IndexFor = (_, profile) => new SemanticIndex (root.FullName, null, profile: profile)
+				};
+
+				inbox.Append (offer, MessageFlags.None);
+				for (int i = 0; i < 25; i++) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = $"Birthday invitation {i}" } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				var results = await search.FindAsync ("Birthday sale", folders, encoder, default);
+
+				Assert.That (results.Select (item => item.Passage), Is.EqualTo (new[] { "discount" }));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
 		/// A strong semantic paraphrase can accompany a literal hit, even with no shared words.
 		/// </summary>
 		[AvaloniaTest]
@@ -977,6 +1166,10 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (repeated.Select (source => source.Passage), Is.EqualTo (results.Select (source => source.Passage)));
 				Assert.That (encoder.PassageEncodings, Is.EqualTo (3));
 				Assert.That (encoder.PartsSplit, Is.EqualTo (3));
+
+				var phrase = await next.FindAsync ("Birthday sale", folders, encoder, default);
+
+				Assert.That (phrase.Select (source => source.Passage), Is.EqualTo (new[] { "Birthday sale", "discount" }));
 
 				using var newer = new MimeMessage { Body = new TextPart ("plain") { Text = "Today's update" } };
 
@@ -1019,6 +1212,9 @@ namespace DoodleMail.Desktop.Tests {
 			public float[] Encode (string text)
 			{
 				PassageEncodings++;
+				if (text.StartsWith ("Birthday invitation ", StringComparison.Ordinal))
+					return [0.6f, 0.8f];
+
 				return EncodeQuery (text);
 			}
 
