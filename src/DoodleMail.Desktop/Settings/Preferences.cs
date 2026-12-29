@@ -539,11 +539,52 @@ namespace DoodleMail.Desktop {
 	internal sealed record ContactSort (ContactSortField Field, bool Descending);
 
 	/// <summary>
-	/// Identifies the OpenAI-compatible service and chat model selected for Scout.
+	/// Identifies the provider and chat model selected for Scout, never its credentials.
 	/// </summary>
-	/// <param name="Endpoint">The loopback API base URL, including its version path.</param>
+	/// <param name="Endpoint">The loopback API base URL, or an empty string for GitHub Copilot.</param>
 	/// <param name="Model">The server's model identifier, not a display name.</param>
-	internal sealed record ScoutConnection (string Endpoint, string Model);
+	internal sealed record ScoutConnection (string Endpoint, string Model)
+	{
+		/// <summary>
+		/// Gets the GitHub identity confirmed in Settings. Null retains the local provider used by older settings.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string? CopilotAccount { get; init; }
+
+		/// <summary>
+		/// Validates a base URL before saving or connecting, without looking up any host names.
+		/// </summary>
+		/// <returns>The base URL with a trailing slash, or null for a nonlocal or malformed address.</returns>
+		internal static Uri? LocalAddress (string? endpoint)
+		{
+			if (!Uri.TryCreate (endpoint, UriKind.Absolute, out var uri) || !uri.IsWellFormedOriginalString () ||
+				uri.Scheme is not ("http" or "https") || uri.Host is not ("localhost" or "127.0.0.1" or "[::1]") ||
+				uri.Port == 0 || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+				return null;
+
+			return new Uri (uri.AbsoluteUri.TrimEnd ('/') + "/");
+		}
+
+		/// <summary>
+		/// Gets whether the selection identifies one provider included in this build and a model, without contacting it.
+		/// </summary>
+		[JsonIgnore]
+		internal bool IsConfigured {
+			get {
+				if (string.IsNullOrWhiteSpace (Model))
+					return false;
+
+				if (CopilotAccount == null)
+					return LocalAddress (Endpoint) != null;
+
+#if SCOUT_COPILOT_PROVIDER
+				return Endpoint == string.Empty && !string.IsNullOrWhiteSpace (CopilotAccount);
+#else
+				return false;
+#endif
+			}
+		}
+	}
 
 	/// <summary>
 	/// Generates the serialization code for every type stored in settings.json, so preferences work without runtime reflection.

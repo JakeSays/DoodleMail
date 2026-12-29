@@ -32,7 +32,10 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal Source[]? Sources { get; private init; }
 
-		static string Clip (string text, int limit)
+		/// <summary>
+		/// Bounds shared mail text without splitting a UTF-16 surrogate pair.
+		/// </summary>
+		internal static string Clip (string text, int limit)
 		{
 			if (text.Length <= limit)
 				return text;

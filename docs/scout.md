@@ -1,4 +1,38 @@
-# Set up Scout with a local chat model
+# Set up Scout
+
+Choose [GitHub Copilot](#github-copilot) or a local server. Scout starts
+off and never switches providers automatically. You can chat with the
+selected model or [ask about an email, a conversation or your cached mail](#choose-a-context).
+Ordinary [mail search](search.md) doesn't contact the chat provider.
+
+## GitHub Copilot
+
+If GitHub Copilot isn't listed, your build may [omit the provider](../README.md#optional-scout-providers).
+
+1. Use a GitHub account with Copilot access. Scout uses an existing sign-in
+   available to the bundled Copilot runtime. If needed, sign in outside
+   Doodle Mail with `copilot login` or `gh auth login`.
+2. Open **Settings → AI → Scout**, select **GitHub Copilot** and read the
+   privacy notice. **Connect** checks the account and lists models without
+   sending a chat prompt or any mail.
+3. Check the displayed account and choose a model. If `auto` is listed,
+   selecting it lets Copilot choose the model. **Test connection** is
+   optional; it asks for “OK” without sending any mail.
+4. Choose **Save** and [start a chat](#chat-with-scout). Scout saves the
+   account name, host and model, not your GitHub credentials. If the account
+   changes or the model becomes unavailable, reconnect or choose **List
+   models** instead of resending. **Disconnect** and **Save** turn Scout
+   off without signing you out of GitHub.
+
+**Privacy and usage:** Tests and chats use your Copilot subscription.
+Copilot receives your questions, chat history and any mail context you
+choose. **My mail** sends the question before searching, even if nothing
+matches. Copilot can request up to two searches of the selected scope,
+see up to ten subjects and read up to five verified excerpts with dates.
+Only use it for information you can share with the service. Scout doesn't
+give Copilot access to your files, shell or configured MCP servers.
+
+## Local servers
 
 Choose **one** server to run on the same computer as Doodle Mail. If you
 already have a server and a chat model, skip to [Connect Scout](#connect-scout).
@@ -8,11 +42,7 @@ already have a server and a chat model, skip to [Connect Scout](#connect-scout).
 | [Ollama](#ollama) | A quick setup from a terminal | `http://127.0.0.1:11434/v1` |
 | [LM Studio](#lm-studio) | Browsing, downloading and loading models in a desktop app | `http://127.0.0.1:1234/v1` |
 
-Scout lets you chat with the selected model or [ask about an email,
-a conversation or your cached mail](#choose-a-context).
-Ordinary [mail search](search.md) doesn't contact the chat server.
-
-**Privacy:** Scout uses the OpenAI-compatible API, not an OpenAI account.
+**Privacy:** For local servers, Scout uses the OpenAI-compatible API, not an OpenAI account.
 It connects only to this computer, but a local server can forward requests
 to a cloud model. Choose a downloaded model for on-device processing. Scout
 doesn't download models, send mail during setup or fall back to another server.
@@ -88,13 +118,13 @@ lines for a picnic invitation,” then “Make the second one shorter.”
 Drag the panel's left edge to make the chat wider or narrower.
 
 By default, Scout sends only what you type and the previous messages and
-replies in this chat to your selected server. Anything you paste into the
+replies in this chat to your selected provider. Anything you paste into the
 box is part of your message.
 
 **Cancel** stops waiting for a reply and restores your draft. Closing the
 panel also cancels a pending reply but keeps an ordinary chat in memory.
 Choose **New chat** to start over. Doodle Mail clears the chat when you
-change the server or model or quit the app. Your server may have its own
+change the provider, account or model or quit the app. Your provider may have its own
 retention policy. To change providers, open **Settings → AI → Scout**.
 
 ## Choose a context
@@ -150,8 +180,11 @@ using cached membership keys, arrival dates and deletion flags, then loads
 the shortlisted messages' summaries to verify sources. It reuses recently
 extracted passages in memory across chats in the same window. This cache
 doesn't write message text to disk or replace verification of the original.
-If Scout can't verify any matching passages, it doesn't send your question
-to the chat server.
+With a local provider, Scout searches first and doesn't send your question
+if it can't verify any matching passages. With Copilot, the model can
+choose hybrid, keyword, exact or semantic search and look up a reference
+it found in another email. Semantic search requires MiniLM. Only the
+first question in **My mail** gives Copilot search and read tools.
 
 Use the numbered **Sources** below a reply to check the model's answer.
 Each button selects the message in the message list and shows it in the

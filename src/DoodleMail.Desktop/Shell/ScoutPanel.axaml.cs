@@ -55,6 +55,19 @@ namespace DoodleMail.Desktop {
 		/// <value>A callback reporting query details and counts on the first search. Follow-ups return the same numbered sources or none if any are unavailable.</value>
 		internal Func<string, ScoutSource[], IProgress<ScoutSearchProgress>?, CancellationToken, Task<ScoutSource[]>>? ReadSourcesAsync { get; set; }
 
+#if SCOUT_COPILOT_PROVIDER
+		/// <summary>
+		/// Captures the approved search scope for the first Copilot question in a My mail chat.
+		/// </summary>
+		internal Func<IProgress<ScoutSearchProgress>?, ScoutMailTools>? CreateMailTools { get; set; }
+
+		/// <summary>
+		/// Sends an explicitly configured Copilot turn, with tools only for a new mailbox question.
+		/// </summary>
+		internal Func<ScoutConnection, IReadOnlyList<(string Prompt, string Reply)>, string, ScoutMail?, ScoutMailTools?, CancellationToken, Task<string>>
+			AskCopilotAsync { get; set; } = ScoutCopilotClient.CompleteAsync;
+#endif
+
 		/// <summary>
 		/// Gets or sets the message-list navigation callback for a verified source, never a model-provided link.
 		/// </summary>
@@ -96,7 +109,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Enables chat for a valid local selection, or invites the user to set up Scout.
+		/// Enables chat for a configured provider, or invites the user to set up Scout.
 		/// </summary>
 		/// <remarks>
 		/// Changing the server or model clears the draft and history before either can reach another provider.
@@ -104,7 +117,7 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		internal void ShowConnection (ScoutConnection? selection)
 		{
-			if (selection != null && (OpenAIChatClient.LocalAddress (selection.Endpoint) == null || string.IsNullOrWhiteSpace (selection.Model)))
+			if (selection is { IsConfigured: false })
 				selection = null;
 
 			if (connection == selection)
@@ -261,7 +274,8 @@ namespace DoodleMail.Desktop {
 
 			if (sources != null) {
 				ChatNotice.Text = outbox ? Localization.Shell.ScoutOutboxNotice :
-					sources.Length == 0 ? Localization.Shell.ScoutMyMailNotice : Localization.Shell.ScoutMyMailFollowUp;
+					sources.Length > 0 ? Localization.Shell.ScoutMyMailFollowUp :
+					connection?.CopilotAccount != null ? Localization.Shell.ScoutCopilotSearch : Localization.Shell.ScoutMyMailNotice;
 			} else if (chatConversation != null) {
 				ChatNotice.Text = mail is { Partial: true } ? string.Format (Localization.Shell.ScoutConversationPartial, mail.Messages.Length, chatConversation.Length) :
 					Localization.Shell.ScoutConversationNotice;
@@ -292,6 +306,10 @@ namespace DoodleMail.Desktop {
 			ThisEmail.IsEnabled = connection != null && ShareableMessage () != null;
 			ThisConversation.IsEnabled = connection != null && SelectedConversation () != null;
 			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
+#if SCOUT_COPILOT_PROVIDER
+			if (connection?.CopilotAccount != null && CreateMailTools == null)
+				MyMail.IsEnabled = false;
+#endif
 		}
 
 		bool CheckContext ()
@@ -440,7 +458,7 @@ namespace DoodleMail.Desktop {
 			var thread = chatConversation;
 			var evidence = sources;
 			var context = mail;
-			var client = new OpenAIChatClient (selection.Endpoint, transport);
+			bool copilot = selection.CopilotAccount != null;
 			using var stop = new CancellationTokenSource ();
 			string? reply = null, error = null;
 
@@ -467,7 +485,7 @@ namespace DoodleMail.Desktop {
 							if (sender != searchProgress || stop.IsCancellationRequested)
 								return;
 
-							if (!SearchDetails.IsVisible)
+							if (copilot || !SearchDetails.IsVisible)
 								ShowSearchDetails (progress);
 
 							if (request == stop && evidence is { Length: 0 } && progress.Examined > 0)
@@ -475,8 +493,23 @@ namespace DoodleMail.Desktop {
 						};
 					}
 
-					var progress = evidence.Length == 0 ? searchProgress : null;
-					var found = ReadSourcesAsync == null ? Array.Empty<ScoutSource> () : await ReadSourcesAsync (prompt, evidence, progress, stop.Token);
+					ScoutSource[] found;
+
+#if SCOUT_COPILOT_PROVIDER
+					if (copilot && evidence.Length == 0) {
+						var tools = CreateMailTools?.Invoke (searchProgress) ?? throw new ScoutCopilotException (Localization.Shell.ScoutSearchError);
+						var answer = await AskCopilotAsync (selection, history, prompt, null, tools, stop.Token);
+
+						found = tools.Sources (answer);
+						if (found.Length > 0)
+							reply = answer;
+					} else
+#endif
+					{
+						var progress = evidence.Length == 0 ? searchProgress : null;
+
+						found = ReadSourcesAsync == null ? [] : await ReadSourcesAsync (prompt, evidence, progress, stop.Token);
+					}
 
 					if (request != stop)
 						return;
@@ -503,11 +536,20 @@ namespace DoodleMail.Desktop {
 
 				if (thread != null && mail == null) {
 					error = Localization.Shell.ScoutNoThreadText;
-				} else if (error == null) {
+				} else if (error == null && reply == null) {
 					SearchCount.Text = null;
 					ActivityText.Text = Localization.Shell.ScoutThinking;
-					reply = await client.CompleteAsync (selection.Model, history, prompt, context, stop.Token);
+#if SCOUT_COPILOT_PROVIDER
+					if (copilot)
+						reply = await AskCopilotAsync (selection, history, prompt, context, null, stop.Token);
+					else
+#endif
+						reply = await new OpenAIChatClient (selection.Endpoint, transport).CompleteAsync (selection.Model, history, prompt, context, stop.Token);
 				}
+#if SCOUT_COPILOT_PROVIDER
+			} catch (ScoutCopilotException ex) {
+				error = ex.Message;
+#endif
 			} catch (OperationCanceledException) {
 				error = Localization.Settings.ScoutTimeout;
 			} catch (HttpRequestException ex) {

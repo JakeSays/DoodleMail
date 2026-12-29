@@ -18,6 +18,9 @@ using MailKit.Net.Imap;
 using MailKit.Search;
 using MailKit.Security;
 using Microsoft.Data.Sqlite;
+#if SCOUT_COPILOT_PROVIDER
+using Microsoft.Extensions.AI;
+#endif
 using MimeKit;
 using NUnit.Framework;
 
@@ -125,7 +128,343 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
-		/// Only an explicit local selection replaces the setup invitation.
+		/// The selected provider retains its label and icon when the list is closed.
+		/// </summary>
+		[AvaloniaTest]
+		public void ScoutProviderLabelsAndIcons ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-");
+
+			try {
+				using var archive = new LocalStore (root.FullName);
+				var settings = new SettingsWindow (new AccountBook (root.FullName), archive, false, _ => { }, () => { },
+					_ => throw new NotSupportedException (), (_, _, _, _) => throw new NotSupportedException (), (_, _) => throw new NotSupportedException ());
+				var picker = settings.ScoutProvider;
+
+				try {
+					settings.Show ();
+					settings.ShowScoutSettings ();
+					foreach (var option in picker.Items.Cast<SettingsWindow.ScoutProviderRow> ()) {
+						picker.SelectedItem = option;
+						settings.UpdateLayout ();
+						var children = picker.GetVisualDescendants ().ToArray ();
+
+						Assert.That (children.OfType<TextBlock> ().Any (text => text.Text == option.Name && text.IsEffectivelyVisible), Is.True, option.Name);
+						if (option == settings.ScoutOff || option == settings.ScoutCustom)
+							Assert.That (children.OfType<PathIcon> ().Any (icon => icon.Data != null && icon.IsEffectivelyVisible), Is.True, option.Name);
+						else
+							Assert.That (children.OfType<Image> ().Any (image => image.Source != null && image.IsEffectivelyVisible), Is.True, option.Name);
+					}
+				} finally {
+					if (settings.PreferenceFooter.IsVisible)
+						Click (settings.FooterButtons.Children.OfType<Button> ().Last ());
+					settings.Close ();
+				}
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+#if SCOUT_COPILOT_PROVIDER
+		/// <summary>
+		/// Copilot never connects implicitly, requires a listed model, and does not reuse a local endpoint.
+		/// </summary>
+		[AvaloniaTest]
+		public void CopilotSetupIsExplicit ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-");
+
+			try {
+				using var archive = new LocalStore (root.FullName);
+				var book = new AccountBook (root.FullName);
+				var settings = new SettingsWindow (book, archive, false, _ => { }, () => { }, _ => throw new NotSupportedException (),
+					(_, _, _, _) => throw new NotSupportedException (), (_, _) => throw new NotSupportedException ());
+				int connections = 0;
+
+				settings.ConnectCopilotAsync = _ => {
+					connections++;
+					return Task.FromResult (new ScoutCopilotProfile ("test@github.com", ["alpha", "beta"]));
+				};
+				settings.ShowScoutSettings ();
+				Assert.That (settings.ScoutProvider.Items[0], Is.SameAs (settings.ScoutCopilot));
+				settings.ScoutProvider.SelectedItem = settings.ScoutOllama;
+				settings.ScoutModel.Text = "local";
+				Assert.That (settings.ScoutCopilotOptions.IsVisible, Is.False);
+				settings.ScoutProvider.SelectedItem = settings.ScoutCopilot;
+				Assert.That (settings.ScoutLocalOptions.IsVisible, Is.False);
+				Assert.That (settings.ScoutCopilotOptions.IsVisible, Is.True);
+				Assert.That (settings.ScoutEndpoint.Text, Is.Null.Or.Empty);
+				Click (settings.ScoutTest);
+				Assert.That (settings.ScoutStatus.Text, Is.EqualTo (Localization.Settings.ScoutCopilotConnect));
+				Assert.That (connections, Is.Zero);
+				Click (settings.ScoutConnect);
+				Assert.That (connections, Is.EqualTo (1));
+				Assert.That (settings.ScoutAccount.Text, Is.EqualTo (string.Format (Localization.Settings.ScoutCopilotAccount, "test@github.com")));
+				Assert.That (settings.ScoutCopilotModel.Items, Is.EqualTo (new[] { "alpha", "beta" }));
+				Click (settings.ScoutTest);
+				Assert.That (settings.ScoutStatus.Text, Is.EqualTo (Localization.Settings.ScoutCopilotChoose));
+				settings.ScoutCopilotModel.SelectedIndex = 1;
+				Click (settings.ScoutDisconnect);
+				Assert.That (settings.ScoutProvider.SelectedItem, Is.SameAs (settings.ScoutOff));
+				Assert.That (settings.ScoutCopilotModel.SelectedItem, Is.Null);
+				Assert.That (settings.ScoutCopilotOptions.IsVisible, Is.False);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Older saved local models never opt into Copilot. A changed identity or missing model prevents any send.
+		/// </summary>
+		[Test]
+		public void CopilotRequiresTheSavedAccountAndModel ()
+		{
+			var local = JsonSerializer.Deserialize ("""{"endpoint":"http://localhost:1234/v1","model":"alpha"}""", PreferencesJson.Default.ScoutConnection)!;
+			var profile = new ScoutCopilotProfile ("test@github.com", ["alpha"]);
+			var selection = new ScoutConnection (string.Empty, "alpha") { CopilotAccount = profile.Account };
+			var saved = JsonSerializer.Serialize (selection, PreferencesJson.Default.ScoutConnection);
+
+			Assert.That (local.IsConfigured, Is.True);
+			Assert.That (local.CopilotAccount, Is.Null);
+			Assert.That (JsonSerializer.Deserialize (saved, PreferencesJson.Default.ScoutConnection), Is.EqualTo (selection));
+			Assert.That ((selection with { Endpoint = local.Endpoint }).IsConfigured, Is.False);
+			ScoutCopilotClient.Validate (selection, profile);
+			Assert.Throws<ScoutCopilotException> (() => ScoutCopilotClient.Validate (selection, profile with { Account = "other@github.com" }));
+			Assert.Throws<ScoutCopilotException> (() => ScoutCopilotClient.Validate (selection, profile with { Models = ["beta"] }));
+		}
+
+		/// <summary>
+		/// Checks the bundled runtime and signed-in account without creating a conversation or submitting any prompts.
+		/// </summary>
+		[Test, Explicit ("Contacts GitHub to list models using the current Copilot identity.")]
+		public async Task CopilotListsModels ()
+		{
+			var profile = await ScoutCopilotClient.ConnectAsync (default);
+
+			Assert.That (profile.Account, Is.Not.Empty);
+			Assert.That (profile.Models, Is.Not.Empty);
+			TestContext.WriteLine ($"Available chat models: {profile.Models.Length}; auto listed: {profile.Models.Contains ("auto")}");
+		}
+
+		/// <summary>
+		/// Exercises a two-message lookup and a tool-free follow-up against a disposable synthetic Inbox.
+		/// </summary>
+		[Test, Explicit ("Uses GitHub Copilot subscription usage for two synthetic prompts.")]
+		public async Task CopilotAnswersSyntheticMail ()
+		{
+			const string question = "What is the reference code for the Juniper retreat and which room was assigned to it? Cite both emails.";
+			var profile = await ScoutCopilotClient.ConnectAsync (default);
+			var selection = new ScoutConnection (string.Empty, "gpt-6-luna") { CopilotAccount = profile.Account };
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-test-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				foreach (var (subject, text) in new[] {
+					("Juniper retreat", "The Juniper retreat booking reference is JNR-8294. The venue will confirm separately."),
+					("Venue confirmation JNR-8294", "JNR-8294 is confirmed in the Marigold suite on November 14.")
+				}) {
+					using var message = new MimeMessage { Subject = subject, Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				var tools = new ScoutMailTools (async (query, mode, previous, token) => {
+					if (previous.Length == 0)
+						return await search.FindAsync (query, folders, null, mode, token);
+
+					return await search.ReadAsync (previous.Single (), token) != null ? previous : [];
+				});
+				var answer = await ScoutCopilotClient.CompleteAsync (selection, [], question, null, tools, default);
+				var sources = tools.Sources (answer);
+
+				Assert.That (sources, Has.Length.EqualTo (2));
+				Assert.That (answer, Does.Contain ("JNR-8294").And.Contain ("Marigold").And.Contain ("[1]").And.Contain ("[2]"));
+
+				var followUp = await ScoutCopilotClient.CompleteAsync (selection, [(question, answer)],
+					"Which day in November is it? Cite the source.", ScoutMail.FromSources (sources), null, default);
+				int venue = Array.FindIndex (sources, source => source.Passage.Contains ("Marigold")) + 1;
+
+				Assert.That (followUp, Does.Contain ("14").And.Contain ($"[{venue}]"));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		static ScoutSource CopilotSource (int day)
+		{
+			var row = Member (day) with { Subject = $"Flight {day}" };
+			var hit = new SearchHit (new Location (Destination.Inbox), "Private folder", row, null);
+			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
+
+			return new ScoutSource (hit, $"Boston gate {day}.", query);
+		}
+
+		/// <summary>
+		/// Only read passages get citations, in read order. Neither an extra query nor a sixth read reaches the cache.
+		/// </summary>
+		[Test]
+		public async Task CopilotLimitsSearchAndReadTools ()
+		{
+			var modes = new List<ScoutSearchMode> ();
+			int reads = 0;
+			var tools = new ScoutMailTools ((_, mode, previous, _) => {
+				if (previous.Length != 0) {
+					reads++;
+					return Task.FromResult (previous);
+				}
+
+				modes.Add (mode);
+				return Task.FromResult (Enumerable.Range (modes.Count == 1 ? 1 : 6, 6).Select (CopilotSource).ToArray ());
+			});
+			var functions = tools.Options (default).Definitions!.Cast<AIFunction> ();
+			var search = functions.Single (f => f.Name == "search_mail");
+			var read = functions.Single (f => f.Name == "read_mail");
+			var summaries = (string) (await search.InvokeAsync (new AIFunctionArguments { ["query"] = JsonElement.Parse ("\"Boston\"") }))!;
+
+			Assert.That (JsonElement.Parse (summaries).GetArrayLength (), Is.EqualTo (5));
+			Assert.That (summaries, Does.Contain ("Flight 1").And.Not.Contain ("Private").And.Not.Contain ("gate"));
+			Assert.That (tools.Sources ("Flight [1]"), Is.Empty);
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "gate", ["mode"] = "exact" });
+			var first = (string) (await read.InvokeAsync (new AIFunctionArguments { ["id"] = JsonElement.Parse ("6") }))!;
+
+			Assert.That (first, Does.Contain ("Boston gate 6").And.Not.Contain ("Private"));
+			Assert.That (tools.Sources ("Flight [6]"), Is.Empty);
+			Assert.That (tools.Sources ("Flight [1] [2]"), Is.Empty);
+			Assert.That (tools.Sources ("NO_ANSWER"), Is.Empty);
+			foreach (int id in new[] { 1, 2, 3, 4, 5 })
+				await read.InvokeAsync (new AIFunctionArguments { ["id"] = id });
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "again" });
+
+			Assert.That (modes, Is.EqualTo (new[] { ScoutSearchMode.Hybrid, ScoutSearchMode.Exact }));
+			Assert.That (reads, Is.EqualTo (5));
+			Assert.That (tools.Sources ("Flight [1] [5]").Select (source => source.Hit.Subject),
+				Is.EqualTo (new[] { "Flight 6", "Flight 1", "Flight 2", "Flight 3", "Flight 4" }));
+		}
+
+		/// <summary>
+		/// Rejects scope overrides, unknown modes, unreadable sources and canceled cache accesses.
+		/// </summary>
+		[Test]
+		public async Task CopilotRejectsUnavailableMail ()
+		{
+			using var stop = new CancellationTokenSource ();
+			int calls = 0;
+			var tools = new ScoutMailTools ((_, _, previous, _) => {
+				calls++;
+				return Task.FromResult (previous.Length == 0 ? new[] { CopilotSource (1) } : Array.Empty<ScoutSource> ());
+			});
+			var functions = tools.Options (stop.Token).Definitions!.Cast<AIFunction> ();
+			var search = functions.Single (f => f.Name == "search_mail");
+			var read = functions.Single (f => f.Name == "read_mail");
+
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston", ["scope"] = "all" });
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston", ["mode"] = "all" });
+			await read.InvokeAsync (new AIFunctionArguments { ["id"] = 1 });
+			Assert.That (calls, Is.Zero);
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston" });
+			Assert.That (await read.InvokeAsync (new AIFunctionArguments { ["id"] = 1 }), Does.Not.Contain ("Boston"));
+			Assert.That (tools.Sources ("Flight [1]"), Is.Empty);
+			stop.Cancel ();
+			Assert.CatchAsync<OperationCanceledException> (async () => await read.InvokeAsync (new AIFunctionArguments { ["id"] = 1 }));
+			Assert.That (calls, Is.EqualTo (2));
+		}
+
+		/// <summary>
+		/// Only the first My mail turn gets tools. Follow-ups recheck the same excerpts and changing providers clears history.
+		/// </summary>
+		[AvaloniaTest]
+		public void CopilotKeepsToolsScopedToTheInitialMailQuestion ()
+		{
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var source = CopilotSource (1);
+			int requests = 0, checks = 0;
+			var panel = new ScoutPanel (http) {
+				OpenSourceAsync = _ => Task.FromResult (true),
+				CreateMailTools = _ => new ScoutMailTools ((_, _, _, _) => Task.FromResult (new[] { source })),
+				ReadSourcesAsync = (_, previous, _, _) => {
+					Assert.That (previous.Single (), Is.EqualTo (source));
+					return Task.FromResult (++checks == 1 ? previous : []);
+				},
+				AskCopilotAsync = async (_, history, _, mail, tools, token) => {
+					requests++;
+					if (tools == null) {
+						Assert.That (history, Has.Count.EqualTo (1));
+						Assert.That (mail!.Sources!.Single ().Text, Is.EqualTo (source.Passage));
+						return "Boston [1]";
+					}
+
+					Assert.That (history, Is.Empty);
+					Assert.That (mail, Is.Null);
+					var functions = tools.Options (token).Definitions!.Cast<AIFunction> ();
+
+					await functions.Single (f => f.Name == "search_mail").InvokeAsync (new AIFunctionArguments { ["query"] = "Boston" }, token);
+					await functions.Single (f => f.Name == "read_mail").InvokeAsync (new AIFunctionArguments { ["id"] = 1 }, token);
+					return "Gate 1 [1]";
+				}
+			};
+
+			panel.ShowConnection (new ScoutConnection (string.Empty, "alpha") { CopilotAccount = "test@github.com" });
+			panel.MyMail.IsChecked = true;
+			panel.Prompt.Text = "Which gate?";
+			Click (panel.Send);
+			Assert.That (panel.ChatNotice.Text, Is.EqualTo (Localization.Shell.ScoutMyMailFollowUp));
+			panel.Prompt.Text = "Where?";
+			Click (panel.Send);
+			panel.Prompt.Text = "Check again";
+			Click (panel.Send);
+			Assert.That (panel.Status.Text, Is.EqualTo (Localization.Shell.ScoutSourceUnavailable));
+			Assert.That (requests, Is.EqualTo (2));
+			Assert.That (server.Requests, Is.Empty);
+
+			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "alpha"));
+			Assert.That (panel.Prompt.Text, Is.Null.Or.Empty);
+			Assert.That (panel.Transcript.Children, Is.Empty);
+			panel.Prompt.Text = "Hello";
+			Click (panel.Send);
+			Assert.That (server.Requests.Single (), Is.EqualTo (new[] { ("user", "Hello") }));
+		}
+#else
+		/// <summary>
+		/// A build without Copilot neither offers it nor sends its saved selection to a local server.
+		/// </summary>
+		[AvaloniaTest]
+		public void OmittedCopilotLeavesSavedSelectionInactive ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-");
+
+			try {
+				using var archive = new LocalStore (root.FullName);
+				var settings = new SettingsWindow (new AccountBook (root.FullName), archive, false, _ => { }, () => { },
+					_ => throw new NotSupportedException (), (_, _, _, _) => throw new NotSupportedException (), (_, _) => throw new NotSupportedException ());
+				var preferences = new Preferences (Path.Combine (root.FullName, "settings.json"));
+				var saved = new ScoutConnection (string.Empty, "alpha") { CopilotAccount = "test@github.com" };
+				var panel = new ScoutPanel ();
+
+				Assert.That (settings.ScoutProvider.Items, Does.Not.Contain (settings.ScoutCopilot));
+				preferences.Scout = saved;
+				panel.ShowConnection (preferences.Scout);
+				Assert.That (panel.Setup.IsVisible, Is.True);
+				Assert.That (panel.Chat.IsVisible, Is.False);
+				Assert.That (preferences.Scout, Is.EqualTo (saved));
+
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "alpha"));
+				Assert.That (panel.Chat.IsVisible, Is.True);
+			} finally {
+				root.Delete (true);
+			}
+		}
+#endif
+
+		/// <summary>
+		/// Only an explicit provider selection replaces the setup invitation.
 		/// </summary>
 		[AvaloniaTest]
 		public void WelcomePanelReflectsTheSavedModelWithoutConnecting ()

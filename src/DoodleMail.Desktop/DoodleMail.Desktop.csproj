@@ -22,6 +22,9 @@
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(ScoutCopilot)' == 'false'">
+    <Compile Remove="AI\ScoutCopilotClient.cs;AI\ScoutMailTools.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Only the English files define the strongly typed API. -->
@@ -56,6 +59,7 @@
     <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <PackageReference Include="DnsClient" Version="1.7.0" />
     <PackageReference Include="HtmlSanitizer" Version="11.0.26" />
+    <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.16" Condition="'$(ScoutCopilot)' != 'false'" />
     <PackageReference Include="Microsoft.Identity.Client" Version="4.92.0" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
     <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
@@ -63,4 +67,14 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <PackageReference Include="Tomlyn" Version="2.11.6" />
   </ItemGroup>
+
+  <!-- The SDK excludes the CLI's redistribution license from its runtime assets. -->
+  <Target Name="IncludeCopilotRuntimeLicense" AfterTargets="_RegisterCopilotCliForCopyCore"
+          Condition="'$(ScoutCopilot)' != 'false' And '$(CopilotCliBinaryPath)' == '' And '$(_CopilotCacheDir)' != ''">
+    <ItemGroup>
+      <ContentWithTargetPath Include="$(_CopilotCacheDir)\LICENSE.md"
+                             TargetPath="runtimes\$(_CopilotRid)\native\LICENSE.md"
+                             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

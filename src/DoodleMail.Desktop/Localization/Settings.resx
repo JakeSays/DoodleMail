@@ -783,7 +783,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>position right bottom below</value>
   </data>
   <data name="KeywordsScout" xml:space="preserve">
-    <value>chat assistant provider model Ollama LM Studio llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
+    <value>chat assistant provider model llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
   </data>
   <data name="KeywordsSemanticHeading" xml:space="preserve">
     <value>AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages</value>
@@ -1182,11 +1182,44 @@ Choose No to discard them, or Cancel to keep editing.</value>
   <data name="ScoutChooseModel" xml:space="preserve">
     <value>Choose a chat model from the list or enter its ID.</value>
   </data>
+  <data name="ScoutConnect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="ScoutCopilotAccount" xml:space="preserve">
+    <value>GitHub account: {0}</value>
+  </data>
+  <data name="ScoutCopilotAccountChanged" xml:space="preserve">
+    <value>The signed-in GitHub account has changed. Reconnect in Settings → AI → Scout.</value>
+  </data>
+  <data name="ScoutCopilotChoose" xml:space="preserve">
+    <value>Choose a Copilot model and save to use it with Scout.</value>
+  </data>
+  <data name="ScoutCopilotConnect" xml:space="preserve">
+    <value>Connect to list models for your signed-in GitHub account. No mail is sent.</value>
+  </data>
+  <data name="ScoutCopilotModelChanged" xml:space="preserve">
+    <value>The selected model is unavailable. List models in Settings → AI → Scout and choose another.</value>
+  </data>
+  <data name="ScoutCopilotNoModels" xml:space="preserve">
+    <value>No Copilot chat models are available. Check your GitHub subscription and organization policies.</value>
+  </data>
+  <data name="ScoutCopilotPrivacy" xml:space="preserve">
+    <value>GitHub Copilot is a cloud service. Tests and chats use your subscription. Scout sends your questions and chat history to Copilot. When you choose an email or conversation, it also sends text from that selection. With My mail, Copilot can search the selected folders twice and receive up to ten subjects and five verified excerpts with dates. Only use this provider if you can share that information. Disconnecting Scout won't sign you out of GitHub.</value>
+  </data>
+  <data name="ScoutCopilotSignIn" xml:space="preserve">
+    <value>Sign in to GitHub with copilot login or gh auth login, then connect again.</value>
+  </data>
+  <data name="ScoutCopilotUnavailable" xml:space="preserve">
+    <value>Couldn't complete the GitHub Copilot request. Check your connection, GitHub sign-in and Copilot access.</value>
+  </data>
   <data name="ScoutCustom" xml:space="preserve">
     <value>Custom (OpenAI-compatible)</value>
   </data>
   <data name="ScoutDescription" xml:space="preserve">
-    <value>Choose a chat server running on this computer. Scout doesn't install models or change your mail search settings.</value>
+    <value>Choose a chat provider and model. Scout doesn't install models or change your mail search settings.</value>
+  </data>
+  <data name="ScoutDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
   </data>
   <data name="ScoutEndpoint" xml:space="preserve">
     <value>API base URL</value>

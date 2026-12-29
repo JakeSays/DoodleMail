@@ -840,6 +840,9 @@ No messages were deleted.</value>
   <data name="ScoutContext" xml:space="preserve">
     <value>Context</value>
   </data>
+  <data name="ScoutCopilotSearch" xml:space="preserve">
+    <value>Copilot can search the selected folders twice and read up to five matching excerpts.</value>
+  </data>
   <data name="ScoutConversationError" xml:space="preserve">
     <value>Couldn't read the cached conversation. Refresh the folder and try again.</value>
   </data>
@@ -946,7 +949,7 @@ No messages were deleted.</value>
     <value>Each question includes only the beginning of this long email.</value>
   </data>
   <data name="ScoutWelcome" xml:space="preserve">
-    <value>Let's connect to a chat model on this computer. You can keep searching your mail without setting me up.</value>
+    <value>Let's connect to a chat model. You can keep searching your mail without setting me up.</value>
   </data>
   <data name="ScoutYou" xml:space="preserve">
     <value>You</value>

@@ -10,6 +10,9 @@ case "$(uname -s)" in
 esac
 
 output="artifacts/local/$runtime"
+if [[ ${ScoutCopilot:-} == [Ff][Aa][Ll][Ss][Ee] ]]; then
+    output="artifacts/local/NoCopilot/$runtime"
+fi
 dotnet publish src/DoodleMail.Desktop -c Release -r "$runtime" \
     -p:PublishProfile=NativeAot -o "$output"
 

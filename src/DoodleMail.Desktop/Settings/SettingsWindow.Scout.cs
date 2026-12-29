@@ -4,15 +4,47 @@ using System.Net.Http;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace DoodleMail.Desktop {
 	internal partial class SettingsWindow
 	{
+		/// <summary>
+		/// Displays a Scout provider with its bundled logo or a theme-colored symbol.
+		/// </summary>
+		internal sealed record ScoutProviderRow (string Name, string? LogoName = null, Geometry? Glyph = null)
+		{
+			/// <summary>
+			/// Gets the shared logo when this provider is displayed, or null for a themed symbol.
+			/// </summary>
+			public IImage? Logo => LogoName != null ? ProviderLogos.Get (LogoName) : null;
+
+			/// <summary>
+			/// Returns the provider label for keyboard search and accessibility.
+			/// </summary>
+			public override string ToString () => Name;
+		}
+
+		internal readonly ScoutProviderRow ScoutCopilot = new ScoutProviderRow ("GitHub Copilot", "githubcopilot");
+		internal readonly ScoutProviderRow ScoutOllama = new ScoutProviderRow ("Ollama", "ollama");
+		internal readonly ScoutProviderRow ScoutLMStudio = new ScoutProviderRow ("LM Studio", "lmstudio");
+		internal readonly ScoutProviderRow ScoutCustom = new ScoutProviderRow (Localization.Settings.ScoutCustom, Glyph: (Geometry?) App.Current.Resource ("PlugConnected"));
+		internal readonly ScoutProviderRow ScoutOff = new ScoutProviderRow (Localization.Settings.None, Glyph: Geometry.Parse (
+			"M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M4,3 A6.4,6.4 0 0 1 13,12 Z M12,13 A6.4,6.4 0 0 1 3,4 Z"));
+
 		const string OllamaEndpoint = "http://127.0.0.1:11434/v1";
 		const string LMStudioEndpoint = "http://127.0.0.1:1234/v1";
 		ScoutConnection? savedScout;
 		CancellationTokenSource? scoutRequest;
+		string? copilotAccount;
 		bool showingScout;
+
+#if SCOUT_COPILOT_PROVIDER
+		/// <summary>
+		/// Checks the signed-in identity only on an explicit connect or refresh request.
+		/// </summary>
+		internal Func<CancellationToken, Task<ScoutCopilotProfile>> ConnectCopilotAsync { get; set; } = ScoutCopilotClient.ConnectAsync;
+#endif
 
 		/// <summary>
 		/// Opens the Scout provider page without querying the selected service.
@@ -26,16 +58,34 @@ namespace DoodleMail.Desktop {
 		void InitializeScout ()
 		{
 			savedScout = Preferences.User.Scout;
+
+#if SCOUT_COPILOT_PROVIDER
+			ScoutProvider.Items.Add (ScoutCopilot);
+#else
+			if (savedScout?.CopilotAccount != null)
+				savedScout = null;
+#endif
+			ScoutProvider.Items.Add (ScoutOllama);
+			ScoutProvider.Items.Add (ScoutLMStudio);
+			ScoutProvider.Items.Add (ScoutCustom);
+			ScoutProvider.Items.Add (ScoutOff);
 			ShowScout (savedScout);
 			ScoutProvider.SelectionChanged += (_, _) => {
 				if (showingScout)
 					return;
 
-				var provider = ScoutProvider.SelectedItem;
-				var endpoint = provider == ScoutOllama ? OllamaEndpoint : provider == ScoutLMStudio ? LMStudioEndpoint : "";
+				var provider = ScoutProvider.SelectedItem as ScoutProviderRow;
+				var endpoint = provider == ScoutOllama ? OllamaEndpoint : provider == ScoutLMStudio ? LMStudioEndpoint : string.Empty;
 
-				ShowScout (provider == ScoutOff ? null : new ScoutConnection (endpoint, ""));
+				ShowScout (provider == ScoutOff ? null : new ScoutConnection (endpoint, string.Empty) {
+					CopilotAccount = provider == ScoutCopilot ? string.Empty : null
+				});
 				EditScout ();
+			};
+			ScoutDisconnect.Click += (_, _) => ScoutProvider.SelectedItem = ScoutOff;
+			ScoutCopilotModel.SelectionChanged += (_, _) => {
+				if (!showingScout)
+					EditScout ();
 			};
 			ScoutEndpoint.PropertyChanged += (_, e) => {
 				if (e.Property == TextBox.TextProperty && !showingScout) {
@@ -55,28 +105,48 @@ namespace DoodleMail.Desktop {
 			showingScout = true;
 
 			try {
-				ScoutProvider.SelectedItem = connection == null ? ScoutOff : connection.Endpoint switch {
+				bool copilot = connection?.CopilotAccount != null;
+
+				ScoutProvider.SelectedItem = connection == null ? ScoutOff : copilot ? ScoutCopilot : connection.Endpoint switch {
 					OllamaEndpoint => ScoutOllama,
 					LMStudioEndpoint => ScoutLMStudio,
 					_ => ScoutCustom
 				};
 				ScoutOptions.IsVisible = connection != null;
-				ScoutEndpoint.IsReadOnly = ScoutProvider.SelectedItem != ScoutCustom;
-				ScoutEndpoint.Text = connection?.Endpoint;
+				ScoutLocalOptions.IsVisible = !copilot;
+				ScoutCopilotOptions.IsVisible = copilot;
+				ShowCopilot (connection?.CopilotAccount, connection is { CopilotAccount: not null, IsConfigured: true } ? [connection.Model] : [], connection?.Model);
+				ScoutEndpoint.IsReadOnly = !ReferenceEquals (ScoutProvider.SelectedItem, ScoutCustom);
+				ScoutEndpoint.Text = copilot ? null : connection?.Endpoint;
 				ScoutModel.ItemsSource = null;
-				ScoutModel.Text = connection?.Model;
+				ScoutModel.Text = copilot ? null : connection?.Model;
 				ScoutStatus.Text = null;
 			} finally {
 				showingScout = false;
 			}
 		}
 
-		ScoutConnection? ScoutSelection => ScoutProvider.SelectedItem == ScoutOff ? null :
+		void ShowCopilot (string? account, string[] models, string? model)
+		{
+			copilotAccount = account;
+			ScoutAccount.Text = string.IsNullOrEmpty (account) ? Localization.Settings.ScoutCopilotConnect :
+				string.Format (Localization.Settings.ScoutCopilotAccount, account);
+			ScoutDisconnect.IsVisible = !string.IsNullOrEmpty (account);
+			ScoutConnect.Content = ScoutDisconnect.IsVisible ? Localization.Settings.ScoutListModels : Localization.Settings.ScoutConnect;
+			ScoutCopilotModel.ItemsSource = models;
+			ScoutCopilotModel.IsEnabled = models.Length > 0;
+			ScoutCopilotModel.SelectedItem = model != null && models.Contains (model) ? model : null;
+		}
+
+		ScoutConnection? ScoutSelection => ReferenceEquals (ScoutProvider.SelectedItem, ScoutOff) ? null : ReferenceEquals (ScoutProvider.SelectedItem, ScoutCopilot) ?
+			new ScoutConnection (string.Empty, ScoutCopilotModel.SelectedItem as string ?? string.Empty) { CopilotAccount = copilotAccount ?? string.Empty } :
 			new ScoutConnection (ScoutEndpoint.Text?.Trim () ?? "", ScoutModel.Text?.Trim () ?? "");
 
-		void EditScout ()
+		void EditScout (bool cancelRequest = true)
 		{
-			scoutRequest?.Cancel ();
+			if (cancelRequest)
+				scoutRequest?.Cancel ();
+
 			ScoutStatus.Text = null;
 			Edit (savedScout, ScoutSelection, (p, value) => p.Scout = value, ShowScout, value => savedScout = value);
 		}
@@ -86,7 +156,17 @@ namespace DoodleMail.Desktop {
 			if (selection == null)
 				return true;
 
-			if (OpenAIChatClient.LocalAddress (selection.Endpoint) == null) {
+			if (selection.CopilotAccount != null) {
+				if (!requireModel || selection.IsConfigured)
+					return true;
+
+				ScoutStatus.Text = string.IsNullOrEmpty (selection.CopilotAccount) ?
+					Localization.Settings.ScoutCopilotConnect : Localization.Settings.ScoutCopilotChoose;
+				(ScoutCopilotModel.IsEnabled ? (Control) ScoutCopilotModel : ScoutConnect).Focus ();
+				return false;
+			}
+
+			if (ScoutConnection.LocalAddress (selection.Endpoint) == null) {
 				ScoutStatus.Text = Localization.Settings.ScoutInvalidEndpoint;
 				ScoutEndpoint.Focus ();
 				return false;
@@ -114,23 +194,48 @@ namespace DoodleMail.Desktop {
 			if (scoutRequest != null || ScoutSelection is not { } selection || !ValidateScout (selection, test))
 				return;
 
-			var client = new OpenAIChatClient (selection.Endpoint);
 			using var stop = new CancellationTokenSource ();
 
 			scoutRequest = stop;
-			ScoutListModels.IsEnabled = ScoutTest.IsEnabled = false;
+			ScoutConnect.IsEnabled = ScoutListModels.IsEnabled = ScoutTest.IsEnabled = false;
 			ScoutCancel.IsVisible = true;
 			ScoutStatus.Text = test ? Localization.Settings.ScoutTesting : Localization.Settings.ScoutListing;
 
 			try {
+#if SCOUT_COPILOT_PROVIDER
+				if (!test && selection.CopilotAccount != null) {
+					var profile = await ConnectCopilotAsync (stop.Token);
+
+					stop.Token.ThrowIfCancellationRequested ();
+					showingScout = true;
+					try {
+						ShowCopilot (profile.Account, profile.Models, profile.Account == selection.CopilotAccount ? selection.Model : null);
+					} finally {
+						showingScout = false;
+					}
+
+					EditScout (cancelRequest: false);
+					ScoutStatus.Text = Localization.Settings.ScoutCopilotChoose;
+					if (ScoutCopilotModel.IsEffectivelyVisible)
+						ScoutCopilotModel.IsDropDownOpen = true;
+					return;
+				}
+#endif
 				if (test) {
-					await client.CompleteAsync (selection.Model, "Reply with just the word OK.", stop.Token);
+					const string prompt = "Reply with just the word OK.";
+
+#if SCOUT_COPILOT_PROVIDER
+					if (selection.CopilotAccount != null)
+						await ScoutCopilotClient.CompleteAsync (selection, [], prompt, null, null, stop.Token);
+					else
+#endif
+						await new OpenAIChatClient (selection.Endpoint).CompleteAsync (selection.Model, prompt, stop.Token);
 
 					stop.Token.ThrowIfCancellationRequested ();
 
 					ScoutStatus.Text = Localization.Settings.ScoutTestSucceeded;
 				} else {
-					var models = await client.ListModelsAsync (stop.Token);
+					var models = await new OpenAIChatClient (selection.Endpoint).ListModelsAsync (stop.Token);
 
 					stop.Token.ThrowIfCancellationRequested ();
 
@@ -142,6 +247,11 @@ namespace DoodleMail.Desktop {
 						ScoutModel.IsDropDownOpen = true;
 					}
 				}
+#if SCOUT_COPILOT_PROVIDER
+			} catch (ScoutCopilotException ex) {
+				if (!stop.IsCancellationRequested)
+					ScoutStatus.Text = ex.Message;
+#endif
 			} catch (OperationCanceledException) {
 				if (!stop.IsCancellationRequested)
 					ScoutStatus.Text = Localization.Settings.ScoutTimeout;
@@ -154,7 +264,7 @@ namespace DoodleMail.Desktop {
 			} finally {
 				scoutRequest = null;
 				ScoutCancel.IsVisible = false;
-				ScoutListModels.IsEnabled = ScoutTest.IsEnabled = true;
+				ScoutConnect.IsEnabled = ScoutListModels.IsEnabled = ScoutTest.IsEnabled = true;
 			}
 		}
 	}

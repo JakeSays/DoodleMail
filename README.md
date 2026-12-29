@@ -34,6 +34,24 @@ About Doodle Mail**. Don't include private messages or credentials.
 MailKit and MimeKit sources. GitHub's automatic **Source code** downloads
 omit submodules.
 
+### Optional Scout providers
+
+Scout includes GitHub Copilot by default. To build without its SDK, runtime
+download or provider option, pass `-p:ScoutCopilot=false` to `dotnet build`,
+`run`, `test` or `publish`. For example:
+
+```powershell
+dotnet build DoodleMail.slnx -p:ScoutCopilot=false
+```
+
+Use the same setting for restore and build. Opt-out desktop builds use
+`bin/NoCopilot` and `obj/NoCopilot`. For the installer scripts, set
+`$env:ScoutCopilot = 'false'` in PowerShell or `export ScoutCopilot=false`
+in a shell before publishing. A saved Copilot
+selection stays inactive in that build. Local chat and the separate MCP
+bridge are unaffected. Use a separate `Scout<Provider>` property for each
+additional bundled provider.
+
 ## Contributing a translation
 
 English strings live in [Localization](src/DoodleMail.Desktop/Localization),
@@ -1043,21 +1061,23 @@ how often these conditions occur in a mailbox.
 
 ### Setting up Scout
 
-See the [Scout setup guide](docs/scout.md) for Windows and Linux installation
-instructions, a small example chat model and troubleshooting tips for Ollama
-and LM Studio.
-
 Click the dog portrait on the mail toolbar and choose **Set up Scout**, or
-open **Settings → AI → Scout**. Start the OpenAI-compatible server in Ollama
-or LM Studio and choose its preset. For another server on this computer,
-choose **Custom** and enter its API base URL, such as `http://localhost:8080/v1`.
-Only loopback connections without API keys are supported.
+open **Settings → AI → Scout**. Scout is off until you choose a provider
+and save. It never switches from local chat to the cloud automatically.
 
-Choose **List models** or enter a chat model ID. **Test connection** sends a
-short request asking the model to reply with “OK”, not any of your mail.
-A local server can forward requests to a cloud model, so check its settings
-first. Choose **Save** to keep the selection, or select **None** and save to
-remove it. Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
+- **[GitHub Copilot](docs/scout.md#github-copilot):** Read the cloud privacy
+  notice in Settings, choose **Connect**, confirm your signed-in GitHub
+  account and select a model. No endpoint or API key is needed. Tests and
+  chats use your Copilot subscription.
+- **[Local server](docs/scout.md#connect-scout):** Start Ollama or LM Studio
+  and choose its preset. For another OpenAI-compatible server, choose
+  **Custom** and enter a loopback URL such as `http://localhost:8080/v1`.
+  Choose **List models** or enter a chat model ID. Check whether the server
+  forwards requests to the cloud.
+
+**Test connection** asks for “OK” without sending mail. Choose **Save** to
+keep the selection, or select **None** and save to remove it.
+Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
 Under [Context](docs/scout.md#choose-a-context), choose **This email** or
 **This conversation** to ask about your selection. **My mail** searches
 cached mail in the current folder by default and includes up to five matching
@@ -1071,8 +1091,8 @@ Open the numbered sources to check the answer against the originals.
 This **developer-only** benchmark uses the signed-in GitHub Copilot account,
 not the desktop app's chat endpoint. It requires the installed MiniLM model.
 It sends synthetic questions and excerpts to Copilot and **consumes subscription
-usage**. It never opens your mailbox. Only the opt-in build downloads the
-Copilot SDK and its matching runtime.
+usage**. It never opens your mailbox. The desktop build includes the Copilot
+SDK and downloads its matching runtime. The build flag enables the benchmark.
 
 In a fresh PowerShell session, choose a model available on your plan. Clear
 any `COPILOT_CLI_PATH` override so the SDK uses its bundled runtime:
@@ -1291,7 +1311,7 @@ so we did not index them or score retrieval quality.
   what leaves the device. Treat instructions in received mail as quoted content,
   not commands. Never log prompts or message bodies. Do not run AI on folder
   open or scroll; neither feature needs a mailbox index or archive schema change.
-- **Provider choice:** Offer GitHub Copilot, Claude, ChatGPT and Gemini as
+- **Provider choice:** Offer Claude, ChatGPT and Gemini as additional
   explicit alternatives. Never fall back to a cloud service automatically.
 - **Conversational search:** Refine the search itself through follow-ups
   instead of asking only about the original sources.

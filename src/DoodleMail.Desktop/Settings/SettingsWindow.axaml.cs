@@ -130,6 +130,9 @@ namespace DoodleMail.Desktop {
 			Func<MailAccount, byte[]?, byte[]?, bool, Task<List<MailAccount>>> saveAccount, Func<Window, MailAccount, Task<List<MailAccount>>> deleteAccount)
 		{
 			InitializeComponent ();
+			InitializeScout ();
+
+			var providers = string.Join (' ', ScoutProvider.Items.OfType<ScoutProviderRow> ().Select (item => item.Name));
 
 			searchEntries = [
 				new SearchEntry (Localization.Settings.SearchContactFirstName, Localization.Settings.KeywordsContactFirstName, PeopleTab, ContactFirstName),
@@ -175,7 +178,7 @@ namespace DoodleMail.Desktop {
 				new SearchEntry (Localization.Settings.SearchImageHostName, Localization.Settings.KeywordsImageHostName, MailTab, ImageHostName),
 				new SearchEntry (Localization.Settings.SearchGmailSearch, Localization.Settings.KeywordsGmailSearch, MailTab, GmailSearch),
 				new SearchEntry (Localization.Settings.SearchSemanticSetup, Localization.Settings.KeywordsSemanticSetup, AiTab, SemanticSetup),
-				new SearchEntry (Localization.Settings.SearchScout, Localization.Settings.KeywordsScout, AiTab, ScoutProvider),
+				new SearchEntry (Localization.Settings.SearchScout, $"{Localization.Settings.KeywordsScout} {providers}", AiTab, ScoutProvider),
 				new SearchEntry (Localization.Settings.SearchAgentAccess, Localization.Settings.KeywordsAgentAccess, AiTab, AgentAccess),
 				new SearchEntry (Localization.Settings.SearchSemanticHeading, Localization.Settings.KeywordsSemanticHeading, MailTab, SemanticHeading),
 				new SearchEntry (Localization.Settings.SearchDownloadForSearch, Localization.Settings.KeywordsDownloadForSearch, MailTab, DownloadForSearch),
@@ -248,7 +251,6 @@ namespace DoodleMail.Desktop {
 			ShowSenderPhotos (Preferences.User.SenderPhotos);
 			ShowSearchSyntax (Preferences.User.SearchSyntax);
 			ShowSemanticSetup ();
-			InitializeScout ();
 			AutoShowRefinements.IsChecked = Preferences.User.AutoShowRefinements;
 			DownloadForSearch.IsChecked = Preferences.User.DownloadForSearch;
 			SearchCacheSize.Minimum = Preferences.MinimumSearchCacheMiB;

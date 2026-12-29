@@ -68,6 +68,9 @@ namespace DoodleMail.Desktop {
 			Scout.CurrentConversation = CurrentScoutConversation;
 			Scout.ReadConversationAsync = ReadScoutConversationAsync;
 			Scout.ReadSourcesAsync = ReadScoutSourcesAsync;
+#if SCOUT_COPILOT_PROVIDER
+			Scout.CreateMailTools = CreateScoutMailTools;
+#endif
 			Scout.OpenSourceAsync = OpenScoutSourceAsync;
 			Body.VisibleMessageChanged += Scout.RefreshMessage;
 			Scout.ShowConnection (Preferences.User.Scout);
