@@ -1,0 +1,50 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+<UserControl x:Class="DoodleMail.Desktop.EmojiPicker" x:ClassModifier="internal"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:loc="using:DoodleMail.Desktop.Localization"
+             xmlns:local="using:DoodleMail.Desktop"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Styles>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    </Style>
+    <Style Selector="ListBoxItem" x:DataType="local:EmojiEntry">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ListBox#Categories ListBoxItem" x:DataType="local:EmojiEntry">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="31"/>
+      <Setter Property="ToolTip.Tip" Value="{Binding Group}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Group}"/>
+    </Style>
+    <Style Selector="ListBox#Results ListBoxItem" x:DataType="local:EmojiEntry">
+      <Setter Property="ToolTip.Tip" Value="{Binding Name}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="7">
+    <TextBox x:Name="Search" PlaceholderText="{x:Static loc:Composer.SearchAllEmoji}" AutomationProperties.Name="{x:Static loc:Composer.SearchAllEmoji}"
+             TextChanged="OnSearchChanged"/>
+    <ListBox Grid.Row="1" x:Name="Categories" AutomationProperties.Name="{x:Static loc:Composer.EmojiCategories}" SelectionChanged="OnCategoryChanged">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:EmojiEntry"><local:EmojiImage Glyph="{Binding Glyph}" Width="22" Height="22"/></DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Grid.Row="2" x:Name="Heading" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+    <ListBox Grid.Row="3" x:Name="Results" AutomationProperties.LabeledBy="{Binding #Heading}">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><local:EmojiGridPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:EmojiEntry"><local:EmojiImage Glyph="{Binding Glyph}" Width="30" Height="30"/></DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </Grid>
+</UserControl>

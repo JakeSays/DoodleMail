@@ -147,7 +147,6 @@ namespace DoodleMail.Desktop {
 
 			Resources["ComposeSurface"] = surface ?? Brushes.Transparent;
 			Resources["ComposeToolbarStrip"] = dark ? new SolidColorBrush (Color.FromRgb (0x14, 0x14, 0x14)) : Brushes.Transparent;
-			UpdateEmojiTheme ();
 		}
 
 		/// <summary>
@@ -340,7 +339,6 @@ namespace DoodleMail.Desktop {
 
 				lookupVersion++;
 				autosave.Stop ();
-				DisposeEmojiBrowser ();
 				HtmlField.Close ();
 			};
 

@@ -388,7 +388,7 @@
               </Button>
               <TextBlock Text="{x:Static loc:Composer.Graphics}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </DockPanel>
-            <Panel x:Name="EmojiBrowserHost" Margin="0,8,0,0"/>
+            <local:EmojiPicker x:Name="EmojiList" Margin="0,8,0,0"/>
           </DockPanel>
         </Border>
         <Border Classes="surface" Background="{DynamicResource ComposeSurface}" CornerRadius="8"

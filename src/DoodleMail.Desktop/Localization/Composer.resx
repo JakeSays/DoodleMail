@@ -113,9 +113,6 @@
   <data name="CannotOpenEmojiPicker" xml:space="preserve">
     <value>Cannot open emoji picker: {0}</value>
   </data>
-  <data name="CannotOpenEmojiPickerTheNativeWebView" xml:space="preserve">
-    <value>Cannot open emoji picker: the native web view could not load.</value>
-  </data>
   <data name="CannotPrintDraftTheMessageCouldNotBe" xml:space="preserve">
     <value>Cannot print draft: the message could not be prepared for printing.</value>
   </data>
@@ -184,6 +181,12 @@
   </data>
   <data name="EditingSavedDraft" xml:space="preserve">
     <value>Editing saved draft.</value>
+  </data>
+  <data name="EmojiCategories" xml:space="preserve">
+    <value>Emoji categories</value>
+  </data>
+  <data name="EmojiSearchResults" xml:space="preserve">
+    <value>Search results ({0})</value>
   </data>
   <data name="EncryptWithOpenPGP" xml:space="preserve">
     <value>Encrypt with OpenPGP.</value>
@@ -350,6 +353,9 @@
   <data name="NoColor" xml:space="preserve">
     <value>No color</value>
   </data>
+  <data name="NoEmojiFound" xml:space="preserve">
+    <value>No emoji found</value>
+  </data>
   <data name="NoEncryptionOrDigitalSignature" xml:space="preserve">
     <value>No encryption or digital signature.</value>
   </data>
@@ -496,6 +502,9 @@
   </data>
   <data name="SchedulingMessage" xml:space="preserve">
     <value>Scheduling message…</value>
+  </data>
+  <data name="SearchAllEmoji" xml:space="preserve">
+    <value>Search all emoji</value>
   </data>
   <data name="Security" xml:space="preserve">
     <value>Security</value>

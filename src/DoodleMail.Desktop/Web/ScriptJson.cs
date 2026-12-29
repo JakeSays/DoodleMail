@@ -19,7 +19,6 @@ namespace DoodleMail.Desktop.Web {
 	[JsonSerializable (typeof (int))]
 	[JsonSerializable (typeof (double))]
 	[JsonSerializable (typeof (JsonNode))]
-	[JsonSerializable (typeof (ComposerWindow.EmojiEntry[]))]
 	internal sealed partial class ScriptJson : JsonSerializerContext
 	{
 		/// <summary>
