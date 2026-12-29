@@ -69,10 +69,11 @@ namespace DoodleMail.Desktop {
 			var add = new ChatGPTAccount (Guid.Empty, Localization.Settings.AddAccount, false, false);
 			var selected = id == Guid.Empty ? accounts.FirstOrDefault () ?? add :
 				accounts.FirstOrDefault (account => account.Id == id) ?? add;
+			var lowEffort = savedScout?.ChatGPTAccount == selected.Id && savedScout.Model == model && savedScout.SupportsLowEffort;
 
 			ChatGPTPicker.ItemsSource = accounts.Append (add).ToArray ();
 			ChatGPTPicker.SelectedItem = selected;
-			SetChatGPTModels (selected.CanUsePlan && model.Length > 0 ? [new ChatGPTModel (model, model)] : [], model);
+			SetChatGPTModels (selected.CanUsePlan && model.Length > 0 ? [new ChatGPTModel (model, model) { SupportsLowEffort = lowEffort }] : [], model);
 
 			if (id != Guid.Empty && !selected.CanUsePlan)
 				ScoutStatus.Text = ChatGPTPrompt ();

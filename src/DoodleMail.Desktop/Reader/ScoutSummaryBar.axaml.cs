@@ -59,28 +59,38 @@ namespace DoodleMail.Desktop {
 		internal void ShowProgress ()
 		{
 			Error.Text = null;
+			Partial.IsVisible = Footer.IsVisible = false;
 			Cancel.IsVisible = true;
 			Summarize.IsEnabled = false;
 			SetTitle (Localization.Shell.ScoutSummarizing);
 		}
 
 		/// <summary>
-		/// Shows the reply as selectable plain text, never as markup or executable links.
+		/// Shows provisional plain text without enabling follow-ups or marking it complete.
 		/// </summary>
-		internal void ShowReply (string reply, bool partial)
+		internal void ShowPreview (string reply)
 		{
 			var lines = reply.ReplaceLineEndings ("\n").Split ('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-			Reply = reply;
 			Points.Text = string.Join (Environment.NewLine, lines.Select (line =>
 				"\u2022  " + (line.StartsWith ("- ") || line.StartsWith ("* ") || line.StartsWith ("\u2022 ") ? line[2..] : line)));
+			Details.IsVisible = true;
+		}
+
+		/// <summary>
+		/// Replaces any provisional output with the provider's completed reply.
+		/// </summary>
+		internal void ShowReply (string reply, bool partial)
+		{
+			Reply = reply;
+			ShowPreview (reply);
 			Partial.IsVisible = partial;
 			Cancel.IsVisible = false;
-			Summarize.IsEnabled = Chevron.IsVisible = true;
+			Summarize.IsEnabled = Chevron.IsVisible = Footer.IsVisible = true;
+			Chevron.RenderTransform = null;
 			SetTitle (Localization.Shell.ScoutSummary);
 			ToolTip.SetTip (Summarize, null);
 			AutomationProperties.SetHelpText (Summarize, null);
-			ToggleDetails ();
 		}
 
 		/// <summary>

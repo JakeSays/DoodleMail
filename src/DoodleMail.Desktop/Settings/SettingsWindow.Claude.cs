@@ -7,6 +7,7 @@ using Avalonia.Controls;
 namespace DoodleMail.Desktop {
 	internal partial class SettingsWindow
 	{
+		IReadOnlySet<string>? claudeLowEffortModels;
 		Guid claudeKeyId;
 
 		/// <summary>
@@ -45,9 +46,10 @@ namespace DoodleMail.Desktop {
 			};
 		}
 
-		void SetClaudeModels (Guid id, string[] models, string? model)
+		void SetClaudeModels (Guid id, string[] models, string? model, IReadOnlySet<string>? lowEffortModels = null)
 		{
 			claudeKeyId = id;
+			claudeLowEffortModels = lowEffortModels;
 			ClaudeModels.ItemsSource = models;
 			ClaudeModels.IsEnabled = models.Length > 0;
 			ClaudeModels.SelectedItem = models.Contains (model) ? model : null;
@@ -59,7 +61,8 @@ namespace DoodleMail.Desktop {
 
 			if (selection?.ClaudeKeyId is { } id && id != Guid.Empty && ClaudeStore.Exists (id)) {
 				ClaudeKey.Field.PlaceholderText = Localization.Settings.ScoutClaudeSaved;
-				SetClaudeModels (id, selection.IsConfigured ? [selection.Model] : [], selection.Model);
+				SetClaudeModels (id, selection.IsConfigured ? [selection.Model] : [], selection.Model,
+					selection.SupportsLowEffort ? new HashSet<string> { selection.Model } : null);
 			} else {
 				ClaudeKey.Field.PlaceholderText = null;
 				SetClaudeModels (Guid.Empty, [], null);
@@ -125,7 +128,7 @@ namespace DoodleMail.Desktop {
 			showingScout = true;
 
 			try {
-				SetClaudeModels (id, models, model);
+				SetClaudeModels (id, models, model, client.LowEffortModels);
 			} finally {
 				showingScout = false;
 			}

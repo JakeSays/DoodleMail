@@ -84,6 +84,11 @@ namespace DoodleMail.Desktop {
 	internal sealed record ChatGPTModel (string Slug, string Name)
 	{
 		/// <summary>
+		/// Gets whether the catalog includes low among this model's reasoning levels.
+		/// </summary>
+		internal bool SupportsLowEffort { get; init; }
+
+		/// <summary>
 		/// Returns the account-specific display name.
 		/// </summary>
 		public override string ToString () => Name;
@@ -152,7 +157,10 @@ namespace DoodleMail.Desktop {
 				throw new JsonException ();
 
 			return models.EnumerateArray ().Where (item => Text (item, "visibility") == "list")
-				.Select (item => new ChatGPTModel (Required (item, "slug"), Required (item, "display_name"))).ToArray ();
+				.Select (item => new ChatGPTModel (Required (item, "slug"), Required (item, "display_name")) {
+					SupportsLowEffort = item.TryGetProperty ("supported_reasoning_levels", out var levels) &&
+						levels.ValueKind == JsonValueKind.Array && levels.EnumerateArray ().Any (level => Text (level, "effort") == "low")
+				}).ToArray ();
 		}
 
 		static JsonArray MailNamespace ()
@@ -171,7 +179,7 @@ namespace DoodleMail.Desktop {
 			});
 		}
 
-		static async Task<JsonElement> ReadCompletedAsync (HttpResponseMessage response, CancellationToken cancellationToken)
+		static async Task<JsonElement> ReadCompletedAsync (HttpResponseMessage response, ScoutSummaryProgress? progress, CancellationToken cancellationToken)
 		{
 			using var stream = await response.Content.ReadAsStreamAsync (cancellationToken);
 			var parser = SseParser.Create (stream);
@@ -181,6 +189,9 @@ namespace DoodleMail.Desktop {
 				var result = data.ValueKind == JsonValueKind.Object && data.TryGetProperty ("response", out var nested) ? nested : data;
 
 				switch (Required (data, "type")) {
+				case "response.output_text.delta":
+					progress?.Report (Text (data, "delta") ?? throw new JsonException ());
+					break;
 				case "response.completed":
 					if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty ("output", out var output) || output.ValueKind != JsonValueKind.Array)
 						throw new JsonException ();
@@ -236,14 +247,15 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Sends a snapshot of completed turns and approved context, waiting for a terminal success before using any output.
+		/// Sends a snapshot of completed turns and approved context. Only a terminal success
+		/// returns an answer; streamed summary text is provisional.
 		/// </summary>
 		/// <remarks>
 		/// Only an initial My mail question receives tools. Each continuation includes the complete local transcript
 		/// and rechecks the selected grant. Partial answers and failed calls never enter Scout's history.
 		/// </remarks>
 		internal async Task<string> CompleteAsync (ScoutConnection selection, IReadOnlyList<(string Prompt, string Reply)> history,
-			string prompt, ScoutMail? mail, ScoutMailTools? tools, CancellationToken cancellationToken)
+			string prompt, ScoutMail? mail, ScoutMailTools? tools, CancellationToken cancellationToken, ScoutSummaryProgress? progress = null)
 		{
 			if (!selection.IsConfigured || selection.ChatGPTAccount is not { } id || (tools != null && (mail != null || history.Count != 0)))
 				throw new ChatGPTException (Localization.Settings.ScoutChatGPTSignIn);
@@ -255,6 +267,9 @@ namespace DoodleMail.Desktop {
 
 			stop.CancelAfter (TimeSpan.FromMinutes (2));
 
+			if (progress?.LowEffort == true)
+				body["reasoning"] = new JsonObject { ["effort"] = "low" };
+
 			if (mail != null) {
 				body["instructions"] = input[0]!["content"]!.GetValue<string> ();
 				input.RemoveAt (0);
@@ -264,9 +279,12 @@ namespace DoodleMail.Desktop {
 				body["include"] = new JsonArray ("reasoning.encrypted_content");
 			}
 
+			progress?.Timing.Mark ("chatgpt.request");
 			while (true) {
 				using var response = await SendAsync (id, body, stop.Token);
-				var output = await ReadCompletedAsync (response, stop.Token);
+
+				progress?.Timing.Mark ("chatgpt.headers");
+				var output = await ReadCompletedAsync (response, progress, stop.Token);
 				var calls = output.EnumerateArray ().Where (item => Text (item, "type") == "function_call").ToArray ();
 
 				stop.Token.ThrowIfCancellationRequested ();

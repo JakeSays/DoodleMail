@@ -45,6 +45,12 @@ namespace DoodleMail.Desktop {
 		static readonly HttpClient client = new HttpClient (new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 		readonly HttpClient http;
 		readonly string key;
+		readonly HashSet<string> lowEffortModels = new HashSet<string> (StringComparer.Ordinal);
+
+		/// <summary>
+		/// Gets the models advertising low effort in the most recent catalog request.
+		/// </summary>
+		internal IReadOnlySet<string> LowEffortModels => lowEffortModels;
 
 		/// <summary>
 		/// Selects an API key without contacting Anthropic. An optional test transport remains caller-owned.
@@ -102,6 +108,7 @@ namespace DoodleMail.Desktop {
 			var models = new List<string> ();
 			string path = "models?limit=100";
 
+			lowEffortModels.Clear ();
 			stop.CancelAfter (TimeSpan.FromSeconds (60));
 
 			while (true) {
@@ -113,8 +120,13 @@ namespace DoodleMail.Desktop {
 				if (root?["data"] is not JsonArray data)
 					throw new JsonException ();
 
-				foreach (var model in data)
-					models.Add (Required (model ?? throw new JsonException (), "id"));
+				foreach (var model in data) {
+					var id = Required (model ?? throw new JsonException (), "id");
+
+					models.Add (id);
+					if (model["capabilities"]?["effort"]?["low"]?["supported"]?.GetValue<bool> () == true)
+						lowEffortModels.Add (id);
+				}
 
 				if (root["has_more"]?.GetValue<bool> () != true)
 					return models.ToArray ();
@@ -139,7 +151,8 @@ namespace DoodleMail.Desktop {
 			return tools;
 		}
 
-		static async Task<(string Reason, JsonArray Content)> ReadMessageAsync (HttpResponseMessage response, CancellationToken cancellationToken)
+		static async Task<(string Reason, JsonArray Content)> ReadMessageAsync (HttpResponseMessage response, ScoutSummaryProgress? progress,
+			CancellationToken cancellationToken)
 		{
 			using var stream = await response.Content.ReadAsStreamAsync (cancellationToken);
 			var content = new JsonArray ();
@@ -170,6 +183,14 @@ namespace DoodleMail.Desktop {
 					data.AsObject ().Remove ("content_block");
 					block = next;
 					buffer.Clear ();
+
+					if (progress != null && Required (block, "type") == "text") {
+						if (content.Count > 0)
+							progress.Report ("\n");
+
+						progress.Report (block["text"]?.GetValue<string> () ?? "");
+					}
+
 					break;
 				case "content_block_delta":
 					if (block == null || data["delta"] is not JsonObject delta)
@@ -177,7 +198,10 @@ namespace DoodleMail.Desktop {
 
 					switch (Required (block, "type"), Required (delta, "type")) {
 					case ("text", "text_delta"):
-						buffer.Append (delta["text"]?.GetValue<string> () ?? throw new JsonException ());
+						var text = delta["text"]?.GetValue<string> () ?? throw new JsonException ();
+
+						buffer.Append (text);
+						progress?.Report (text);
 						break;
 					case ("tool_use", "input_json_delta"):
 						buffer.Append (delta["partial_json"]?.GetValue<string> () ?? throw new JsonException ());
@@ -261,7 +285,7 @@ namespace DoodleMail.Desktop {
 		/// message, including signed thinking blocks, followed by the results of its verified local calls.
 		/// </remarks>
 		internal async Task<string> CompleteAsync (string model, IReadOnlyList<(string Prompt, string Reply)> history,
-			string prompt, ScoutMail? mail, ScoutMailTools? tools, CancellationToken cancellationToken)
+			string prompt, ScoutMail? mail, ScoutMailTools? tools, CancellationToken cancellationToken, ScoutSummaryProgress? progress = null)
 		{
 			if (string.IsNullOrWhiteSpace (model) || (tools != null && (mail != null || history.Count != 0)))
 				throw new ClaudeException (Localization.Settings.ScoutClaudeRejected);
@@ -273,6 +297,9 @@ namespace DoodleMail.Desktop {
 
 			stop.CancelAfter (TimeSpan.FromMinutes (2));
 
+			if (progress?.LowEffort == true)
+				body["output_config"] = new JsonObject { ["effort"] = "low" };
+
 			if (mail != null) {
 				body["system"] = messages[0]!["content"]!.GetValue<string> ();
 				messages.RemoveAt (0);
@@ -281,9 +308,12 @@ namespace DoodleMail.Desktop {
 				body["tools"] = MailTools ();
 			}
 
+			progress?.Timing.Mark ("claude.request");
 			while (true) {
 				using var response = await SendAsync ("messages", body, stop.Token);
-				var (reason, content) = await ReadMessageAsync (response, stop.Token);
+
+				progress?.Timing.Mark ("claude.headers");
+				var (reason, content) = await ReadMessageAsync (response, progress, stop.Token);
 				var calls = content.OfType<JsonObject> ().Where (item => Required (item, "type") == "tool_use").ToArray ();
 
 				stop.Token.ThrowIfCancellationRequested ();

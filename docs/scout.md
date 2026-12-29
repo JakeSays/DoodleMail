@@ -172,9 +172,15 @@ doesn't download models, send mail during setup or fall back to another server.
 ## Summarize this email
 
 Once you've saved a Scout provider and model, open an email and choose
-**Summarize this email** below the subject. Scout asks your selected provider
-for up to three bullet points, including requests and deadlines. Check the
-summary against the original before acting on it.
+**Summarize this email** below the subject. Opening the email alone never
+requests a summary. Scout asks your selected provider for up to three bullet
+points, including requests and deadlines. Points may appear while Scout is
+still working. **Ask Scout** becomes available only when the summary is
+complete. Check the summary against the original before acting on it.
+
+After a successful summary, Scout can keep the GitHub Copilot runtime
+running for faster results. Each summary uses a separate session, which
+Scout deletes before reusing the runtime.
 
 This sends up to 6,000 characters of the displayed email's plain text,
 including any quoted replies, but no headers, attachments, images, other

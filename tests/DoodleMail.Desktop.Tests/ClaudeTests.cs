@@ -6,6 +6,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using DoodleMail.Storage;
 using NUnit.Framework;
 
@@ -58,7 +59,7 @@ namespace DoodleMail.Desktop.Tests {
 
 					return new HttpResponseMessage (Status) {
 						Content = new StringContent (Pages == 1 ?
-							"""{"data":[{"id":"first"}],"has_more":true,"last_id":"first"}""" :
+							"""{"data":[{"id":"first","capabilities":{"effort":{"low":{"supported":true}}}}],"has_more":true,"last_id":"first"}""" :
 							"""{"data":[{"id":"second"}],"has_more":false}""")
 					};
 				}
@@ -190,6 +191,35 @@ namespace DoodleMail.Desktop.Tests {
 
 			data: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}
 			""" + "\n\n" + Stop;
+
+		/// <summary>
+		/// Only models advertising low effort receive it, and a streamed reply still requires message_stop.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SummaryUsesAdvertisedEffortAndStreamsText ()
+		{
+			var server = new Server ();
+			using var http = new HttpClient (server);
+			var client = new ClaudeClient (Key, http);
+			var models = await client.ListModelsAsync (default);
+			var mail = new ScoutMail (["Gate 3"], false, false);
+			using var timing = ActionTiming.Start ("Scout.Test");
+			string? preview = null;
+			var progress = new ScoutSummaryProgress (timing, client.LowEffortModels.Contains (models[0]), text => preview = text);
+
+			server.Responses.Enqueue (Answer);
+			var answer = await client.CompleteAsync (models[0], [], "Summarize", mail, null, default, progress);
+
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (preview, Is.EqualTo ("Gate 3 [1]"));
+			Assert.That (answer, Is.EqualTo (preview));
+			Assert.That (server.Messages.Single ().GetProperty ("output_config").GetProperty ("effort").GetString (), Is.EqualTo ("low"));
+
+			server.Responses.Enqueue (Answer[..^Stop.Length]);
+			progress = new ScoutSummaryProgress (timing, client.LowEffortModels.Contains (models[1]), _ => { });
+			Assert.ThrowsAsync<ClaudeException> (() => client.CompleteAsync (models[1], [], "Summarize", mail, null, default, progress));
+			Assert.That (server.Messages.Last ().TryGetProperty ("output_config", out _), Is.False);
+		}
 
 		/// <summary>
 		/// A tool turn replays signed blocks and verifies evidence; follow-ups use quoted sources without tools.

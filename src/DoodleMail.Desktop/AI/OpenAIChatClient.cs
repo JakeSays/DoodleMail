@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.ServerSentEvents;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -12,7 +13,7 @@ using System.Text.Json.Nodes;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
-	/// Lists models and requests non-streaming chat completions from one local OpenAI-compatible server.
+	/// Lists models and requests chat completions from one local OpenAI-compatible server.
 	/// </summary>
 	/// <remarks>
 	/// A loopback connection does not guarantee that the server runs the model on this computer.
@@ -20,13 +21,15 @@ namespace DoodleMail.Desktop {
 	/// </remarks>
 	internal sealed class OpenAIChatClient
 	{
+		const int MaxResponseSize = 1024 * 1024;
+
 		// The inner JSON is model input, not HTML. Keep non-ASCII mail readable instead of spelling out escape sequences.
 		static readonly JsonSerializerOptions promptOptions = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 		static readonly HttpClient client = new HttpClient (new SocketsHttpHandler {
 			ConnectCallback = ConnectLocalAsync, ActivityHeadersPropagator = null,
 			AllowAutoRedirect = false, UseProxy = false, UseCookies = false
 		}) {
-			Timeout = TimeSpan.FromSeconds (90), MaxResponseContentBufferSize = 1024 * 1024
+			Timeout = TimeSpan.FromSeconds (90), MaxResponseContentBufferSize = MaxResponseSize
 		};
 
 		readonly HttpClient http;
@@ -168,6 +171,57 @@ namespace DoodleMail.Desktop {
 			return Message ("user", input.ToJsonString (promptOptions));
 		}
 
+		static bool Finished (JsonElement choice)
+		{
+			if (!choice.TryGetProperty ("finish_reason", out var reason) || reason.ValueKind == JsonValueKind.Null)
+				return false;
+
+			if (reason.ValueKind != JsonValueKind.String || !reason.ValueEquals ("stop"))
+				throw new JsonException ();
+
+			return true;
+		}
+
+		static async Task<string> ReadSummaryAsync (HttpResponseMessage response, ScoutSummaryProgress progress, CancellationToken cancellationToken)
+		{
+			using var stream = await response.Content.ReadAsStreamAsync (cancellationToken).ConfigureAwait (false);
+			var text = new StringBuilder ();
+			bool finished = false;
+
+			await foreach (var item in SseParser.Create (stream).EnumerateAsync (cancellationToken).ConfigureAwait (false)) {
+				if (item.Data == "[DONE]")
+					break;
+
+				using var chunk = JsonDocument.Parse (item.Data);
+				var choices = Field (chunk.RootElement, "choices", JsonValueKind.Array);
+
+				if (choices.GetArrayLength () == 0)
+					continue;
+
+				var choice = choices[0];
+				var delta = Field (choice, "delta", JsonValueKind.Object);
+
+				if (finished)
+					throw new JsonException ();
+
+				if (delta.TryGetProperty ("content", out var content) && content.ValueKind != JsonValueKind.Null) {
+					var part = content.ValueKind == JsonValueKind.String ? content.GetString ()! : throw new JsonException ();
+
+					if (part.Length > MaxResponseSize - text.Length)
+						throw new JsonException ();
+
+					text.Append (part);
+					progress.Report (part);
+				}
+
+				finished = Finished (choice);
+			}
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			return finished && text.ToString ().Trim () is { Length: > 0 } answer ? answer : throw new JsonException ();
+		}
+
 		/// <summary>
 		/// Sends the completed turns in order, followed by the new user message.
 		/// </summary>
@@ -178,27 +232,45 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <returns>The first nonempty assistant reply.</returns>
 		internal async Task<string> CompleteAsync (string model, IReadOnlyList<(string Prompt, string Reply)> history,
-			string prompt, ScoutMail? mail, CancellationToken cancellationToken)
+			string prompt, ScoutMail? mail, CancellationToken cancellationToken, ScoutSummaryProgress? progress = null)
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace (model);
 
 			var body = new JsonObject {
 				["model"] = model,
 				["messages"] = Messages (history, prompt, mail),
-				["stream"] = false
+				["stream"] = progress != null
 			};
-			using var content = new StringContent (body.ToJsonString (), Encoding.UTF8, "application/json");
-			using var response = await http.PostAsync (new Uri (address, "chat/completions"), content, cancellationToken).ConfigureAwait (false);
+			using var request = new HttpRequestMessage (HttpMethod.Post, new Uri (address, "chat/completions")) {
+				Content = new StringContent (body.ToJsonString (), Encoding.UTF8, "application/json")
+			};
+			using var stop = CancellationTokenSource.CreateLinkedTokenSource (cancellationToken);
 
+			stop.CancelAfter (http.Timeout);
+			progress?.Timing.Mark ("local.request");
+
+			using var response = await http.SendAsync (request, HttpCompletionOption.ResponseHeadersRead, stop.Token).ConfigureAwait (false);
+
+			progress?.Timing.Mark ("local.headers");
 			response.EnsureSuccessStatusCode ();
 
-			using var document = JsonDocument.Parse (await response.Content.ReadAsByteArrayAsync (cancellationToken).ConfigureAwait (false));
+			if (progress != null && string.Equals (response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
+				return await ReadSummaryAsync (response, progress, stop.Token).ConfigureAwait (false);
+
+			await response.Content.LoadIntoBufferAsync (MaxResponseSize, stop.Token).ConfigureAwait (false);
+			using var document = JsonDocument.Parse (await response.Content.ReadAsByteArrayAsync (stop.Token).ConfigureAwait (false));
 			var choices = Field (document.RootElement, "choices", JsonValueKind.Array);
 
 			if (choices.GetArrayLength () == 0)
 				throw new JsonException ();
 
-			return Text (Field (choices[0], "message", JsonValueKind.Object), "content");
+			var message = Field (choices[0], "message", JsonValueKind.Object);
+
+			// Some local servers ignore stream and return a single reply without a finish reason.
+			if (progress != null)
+				Finished (choices[0]);
+
+			return Text (message, "content");
 		}
 
 		/// <summary>

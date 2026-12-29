@@ -171,13 +171,22 @@ namespace DoodleMail.Desktop {
 				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutOff))
 					return null;
 
-				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutClaude))
-					return new ScoutConnection (string.Empty, ClaudeModels.SelectedItem as string ?? string.Empty) { ClaudeKeyId = claudeKeyId };
+				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutClaude)) {
+					var model = ClaudeModels.SelectedItem as string ?? string.Empty;
 
-				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutChatGPT))
-					return new ScoutConnection (string.Empty, (ChatGPTModels.SelectedItem as ChatGPTModel)?.Slug ?? string.Empty) {
-						ChatGPTAccount = (ChatGPTPicker.SelectedItem as ChatGPTAccount)?.Id ?? Guid.Empty
+					return new ScoutConnection (string.Empty, model) {
+						ClaudeKeyId = claudeKeyId, SupportsLowEffort = claudeLowEffortModels?.Contains (model) == true
 					};
+				}
+
+				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutChatGPT)) {
+					var model = ChatGPTModels.SelectedItem as ChatGPTModel;
+
+					return new ScoutConnection (string.Empty, model?.Slug ?? string.Empty) {
+						ChatGPTAccount = (ChatGPTPicker.SelectedItem as ChatGPTAccount)?.Id ?? Guid.Empty,
+						SupportsLowEffort = model?.SupportsLowEffort == true
+					};
+				}
 
 				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutCopilot))
 					return new ScoutConnection (string.Empty, ScoutCopilotModel.SelectedItem as string ?? string.Empty) { CopilotAccount = copilotAccount ?? string.Empty };

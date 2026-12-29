@@ -229,6 +229,7 @@ namespace DoodleMail.Desktop {
 				// Cancellation requests a stop; delivery and folder work may still be using the store or client.
 				try {
 					await Task.WhenAll (TimeWorkerStopAsync (delivery, timing, "outbox-stopped"),
+						TimeWorkerStopAsync (Scout.StopAsync (), timing, "scout-stopped"),
 						TimeWorkerStopAsync (StopAgentsAsync (), timing, "agents-stopped"),
 						TimeWorkerStopAsync (contactRefresh, timing, "contact-refresh-stopped"),
 						TimeWorkerStopAsync (searchIndexer, timing, "search-indexer-stopped"),

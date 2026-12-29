@@ -234,6 +234,51 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Exercises the runtime lifetime without starting the SDK process or contacting GitHub.
+		/// A failed cleanup must retire the client, and shutdown must wait for the current borrower.
+		/// </summary>
+		[Test]
+		public async Task CopilotRuntimeOnlyReusesSuccessfulRequests ()
+		{
+			var runtime = new ScoutCopilotClient.Runtime ();
+			var entered = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+			var release = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (10));
+
+			try {
+				var first = await runtime.UseAsync ((client, warm) => {
+					Assert.That (warm, Is.False);
+					return Task.FromResult (client);
+				}, true, stop.Token);
+
+				Assert.ThrowsAsync<IOException> (() => runtime.UseAsync<bool> ((client, warm) => {
+					Assert.That (warm, Is.True);
+					Assert.That (client, Is.SameAs (first));
+					throw new IOException ("Session deletion failed");
+				}, true, stop.Token));
+
+				var active = runtime.UseAsync (async (client, warm) => {
+					Assert.That (warm, Is.False);
+					Assert.That (client, Is.Not.SameAs (first));
+					entered.SetResult ();
+					await release.Task.WaitAsync (stop.Token);
+					return client;
+				}, true, stop.Token);
+
+				await entered.Task.WaitAsync (stop.Token);
+				var shutdown = runtime.StopAsync ();
+
+				Assert.That (shutdown.IsCompleted, Is.False);
+				release.SetResult ();
+				await Task.WhenAll (active, shutdown);
+				Assert.That (await runtime.UseAsync ((_, warm) => Task.FromResult (warm), false, stop.Token), Is.False);
+			} finally {
+				release.TrySetResult ();
+				await runtime.StopAsync ();
+			}
+		}
+
+		/// <summary>
 		/// Checks the bundled runtime and signed-in account without creating a conversation or submitting any prompts.
 		/// </summary>
 		[Test, Explicit ("Contacts GitHub to list models using the current Copilot identity.")]
@@ -393,7 +438,7 @@ namespace DoodleMail.Desktop.Tests {
 					Assert.That (previous.Single (), Is.EqualTo (source));
 					return Task.FromResult (++checks == 1 ? previous : []);
 				},
-				AskCopilotAsync = async (_, history, _, mail, tools, token) => {
+				AskCopilotAsync = async (_, history, _, mail, tools, token, _) => {
 					requests++;
 					if (tools == null) {
 						Assert.That (history, Has.Count.EqualTo (1));
@@ -499,7 +544,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (settings.ScoutStatus.Text, Is.EqualTo (Localization.Settings.ScoutChatGPTSignIn));
 				Assert.That (File.Exists (Path.Combine (root.FullName, "scout-chatgpt.dat")), Is.False);
 				Assert.That (panel.ChatGPTUsage.IsVisible, Is.True);
-				panel.AskChatGPTAsync = (_, _, _, mail, tools, _) => {
+				panel.AskChatGPTAsync = (_, _, _, mail, tools, _, _) => {
 					Assert.That (mail, Is.Null);
 					Assert.That (tools, Is.Null);
 					return Task.FromResult ("OK");
@@ -748,6 +793,41 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// A failed stream clears both visible and queued text, leaving nothing to send to follow-up chat.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task FailedSummaryDiscardsPreview ()
+		{
+			var email = ReadMessage (new TextPart ("plain") { Text = "First email" });
+			var panel = new ScoutPanel { CurrentMessage = () => email };
+			var bar = new ScoutSummaryBar ();
+			var pending = new TaskCompletionSource<string> ();
+			ScoutSummaryProgress? progress = null;
+
+			panel.AttachSummary (bar, new ToggleButton ());
+			panel.ShowConnection (new ScoutConnection ("", "alpha") { ChatGPTAccount = Guid.NewGuid () });
+			panel.AskChatGPTAsync = (_, _, _, _, _, _, output) => {
+				progress = output;
+				return pending.Task;
+			};
+
+			Click (bar.Summarize);
+			progress!.Report ("Unverified");
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (bar.Points.Text, Does.Contain ("Unverified"));
+			progress.Report (" text");
+			pending.SetException (new ChatGPTException (Localization.Settings.ScoutChatGPTIncomplete));
+			await Task.Yield ();
+			Dispatcher.UIThread.RunJobs ();
+
+			Assert.That (bar.Points.Text, Is.Null.Or.Empty);
+			Assert.That (bar.Reply, Is.Null);
+			Assert.That (bar.Error.Text, Is.EqualTo (Localization.Settings.ScoutChatGPTIncomplete));
+			Assert.That (bar.Summarize.IsEnabled, Is.True);
+			Assert.That (panel.Transcript.Children, Is.Empty);
+		}
+
+		/// <summary>
 		/// A summary shares neither prior chat turns nor tools, and a late reply cannot
 		/// replace the next message's result even if the provider ignores cancellation.
 		/// </summary>
@@ -764,17 +844,19 @@ namespace DoodleMail.Desktop.Tests {
 
 			panel.AttachSummary (bar, new ToggleButton ());
 			panel.ShowConnection (selection);
-			panel.AskChatGPTAsync = (_, _, _, _, _, _) => Task.FromResult ("Private answer");
+			panel.AskChatGPTAsync = (_, _, _, _, _, _, _) => Task.FromResult ("Private answer");
 			panel.Prompt.Text = "Private question";
 			Click (panel.Send);
 			panel.Prompt.Text = "Unsent";
-			panel.AskChatGPTAsync = (_, history, _, mail, tools, cancellation) => {
+			panel.AskChatGPTAsync = (_, history, _, mail, tools, cancellation, progress) => {
 				Assert.That (history, Is.Empty);
 				Assert.That (tools, Is.Null);
 				token = cancellation;
 				calls++;
 				if (calls == 1) {
 					Assert.That (mail?.Messages.Single (), Is.EqualTo ("First email"));
+					progress!.Report ("First");
+					progress.Report (" point");
 					return pending.Task;
 				}
 
@@ -785,14 +867,20 @@ namespace DoodleMail.Desktop.Tests {
 			Click (bar.Summarize);
 			Click (bar.Summarize);
 			Assert.That (calls, Is.EqualTo (1));
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (bar.Points.Text, Does.Contain ("First point"));
+			Assert.That (bar.Reply, Is.Null);
+			Assert.That (bar.Footer.IsVisible, Is.False);
 			Assert.That (bar.Cancel.IsVisible, Is.True);
 			current = ReadMessage (new TextPart ("plain") { Text = new string ('x', ScoutMail.MaxText + 10) });
 			panel.RefreshMessage ();
 			Assert.That (token.IsCancellationRequested, Is.True);
+			Assert.That (bar.Points.Text, Is.Null.Or.Empty);
 			Click (bar.Summarize);
 			pending.SetResult ("Late first reply");
 			await Task.Yield ();
 			Assert.That (bar.Partial.IsVisible, Is.True);
+			Assert.That (bar.Footer.IsVisible, Is.True);
 			Assert.That (bar.Points.Text, Is.EqualTo ("\u2022  Second email" + Environment.NewLine + "\u2022  Next point"));
 			Assert.That (panel.Prompt.Text, Is.EqualTo ("Unsent"));
 			Assert.That (panel.Transcript.Children, Has.Count.EqualTo (2));

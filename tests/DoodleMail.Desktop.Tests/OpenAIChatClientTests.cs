@@ -2,7 +2,10 @@
 
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
+using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using NUnit.Framework;
 
 namespace DoodleMail.Desktop.Tests {
@@ -13,6 +16,7 @@ namespace DoodleMail.Desktop.Tests {
 			internal string? Request;
 			internal string? Body;
 			internal string Response = "";
+			internal string MediaType = "application/json";
 
 			protected override async Task<HttpResponseMessage> SendAsync (HttpRequestMessage request, CancellationToken cancellationToken)
 			{
@@ -20,7 +24,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (request.Headers.Authorization, Is.Null);
 				Body = request.Content == null ? null : await request.Content.ReadAsStringAsync (cancellationToken);
 
-				return new HttpResponseMessage (HttpStatusCode.OK) { Content = new StringContent (Response) };
+				return new HttpResponseMessage (HttpStatusCode.OK) { Content = new StringContent (Response, Encoding.UTF8, MediaType) };
 			}
 		}
 
@@ -66,6 +70,40 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (root.GetProperty ("stream").GetBoolean (), Is.False);
 			Assert.That (message.GetProperty ("role").GetString (), Is.EqualTo ("user"));
 			Assert.That (message.GetProperty ("content").GetString (), Is.EqualTo ("Say \"OK\"."));
+		}
+
+		/// <summary>
+		/// Only assistant content is previewed. Neither a truncated stream nor a token limit completes a summary.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SummaryStreamsOnlyAssistantTextAndRequiresCompletion ()
+		{
+			const string chunks = """
+				data: {"choices":[{"delta":{"role":"assistant","reasoning_content":"private"}}]}
+
+				data: {"choices":[{"delta":{"content":"Gate "},"finish_reason":null}]}
+
+				data: {"choices":[{"delta":{"content":"3"}}]}
+				""" + "\n\n";
+			const string end = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+			var server = new Server { Response = chunks + end, MediaType = "text/event-stream" };
+			using var http = new HttpClient (server);
+			var client = new OpenAIChatClient ("http://localhost:1234/v1", http);
+			var mail = new ScoutMail (["Board at gate 3"], false, false);
+			using var timing = ActionTiming.Start ("Scout.Test");
+			string? preview = null;
+			var progress = new ScoutSummaryProgress (timing, false, text => preview = text);
+
+			var answer = await client.CompleteAsync ("tiny", [], "Summarize", mail, default, progress);
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (JsonElement.Parse (server.Body!).GetProperty ("stream").GetBoolean (), Is.True);
+			Assert.That (preview, Is.EqualTo ("Gate 3"));
+			Assert.That (answer, Is.EqualTo (preview));
+
+			server.Response = chunks;
+			Assert.ThrowsAsync<JsonException> (() => client.CompleteAsync ("tiny", [], "Summarize", mail, default, progress));
+			server.Response = chunks + end.Replace ("stop", "length");
+			Assert.ThrowsAsync<JsonException> (() => client.CompleteAsync ("tiny", [], "Summarize", mail, default, progress));
 		}
 
 		/// <summary>
