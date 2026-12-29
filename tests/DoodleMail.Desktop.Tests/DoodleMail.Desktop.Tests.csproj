@@ -6,11 +6,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <DefineConstants Condition="'$(ScoutCopilot)' == 'true'">$(DefineConstants);SCOUT_COPILOT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\src\DoodleMail.Desktop\Localization\*.resx" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\DoodleMail.Desktop\DoodleMail.Desktop.csproj" />
     <PackageReference Include="Avalonia.Headless.NUnit" Version="12.2.1" />
+    <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.16" Condition="'$(ScoutCopilot)' == 'true'" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
     <PackageReference Include="NUnit" Version="4.5.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />

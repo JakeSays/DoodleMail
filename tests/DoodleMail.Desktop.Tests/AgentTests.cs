@@ -46,6 +46,141 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (query.Criteria (false).Candidates, Is.SameAs (SearchQuery.NotSeen));
 		}
 
+		/// <summary>
+		/// Invalid wire values never fall back to keyword search or trigger a permission prompt.
+		/// </summary>
+		[Test]
+		public async Task InvalidSearchModesAreRejectedBeforeConsent ()
+		{
+			var session = new AgentSession ();
+			var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Archive") };
+
+			foreach (var mode in new JsonNode?[] { "1", 1, "Hybrid", "unknown", null }) {
+				var request = Call ("search_messages", new JsonObject { ["query"] = "roof", ["mode"] = mode });
+				var response = await session.ExecuteAsync (request, accounts, [], UnexpectedPrompt, Unexpected, default);
+
+				Assert.That (response["error"], Is.Not.Null);
+			}
+		}
+
+		/// <summary>
+		/// Hybrid infers unread status without MiniLM. Exact treats the same wording literally,
+		/// and only an approved read can disclose the passage or follow a result handle.
+		/// </summary>
+		[Test]
+		public async Task ScoutBodyModesRespectFolderAndExcerptGrants ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var unread = new MimeMessage { Subject = "Current", Body = new TextPart ("plain") { Text = "Assigned ZX-4821 to Cedar." } };
+				using var seen = new MimeMessage { Subject = "Earlier", Body = new TextPart ("plain") {
+					Text = new string ('x', 700) + " Unread mail about ZX-4821."
+				} };
+				using var other = new MimeMessage { Subject = "Other", Body = new TextPart ("plain") { Text = "Unread mail about ZX-4821-A." } };
+				var session = new AgentSession ();
+				var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Archive") };
+				var target = new Location (Destination.Inbox);
+				var sent = new Location (Destination.Local, LocalId: LocalMailbox.Sent);
+				AgentFolder[] folders = [new AgentFolder (target, "inbox", "Inbox"), new AgentFolder (sent, "sent", "Sent")];
+
+				store.Connect ("localhost");
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var mailbox = new AgentMailbox (session, store, location => location == target ? new LocalFolderSource (inbox) :
+					throw new AssertionException ("Searched outside the requested folder."), (_, query) => query, (_, _) => { }) {
+					SemanticEnabled = () => false
+				};
+
+				inbox.Append (unread, MessageFlags.None);
+				inbox.Append (seen, MessageFlags.Seen);
+				inbox.Append (other, MessageFlags.None);
+
+				var args = new JsonObject { ["query"] = "unread mail about ZX-4821", ["mode"] = "hybrid", ["folderId"] = "inbox" };
+				var request = Call ("search_messages", args);
+				var hybrid = await session.ExecuteAsync (request, accounts, folders, AllowLocal, mailbox.ExecuteAsync, default);
+				var match = hybrid["messages"]!.AsArray ().Single ()!;
+
+				Assert.That (hybrid["cachedOnly"]!.GetValue<bool> (), Is.True);
+				Assert.That (match["subject"]!.GetValue<string> (), Is.EqualTo ("Current"));
+				Assert.That (match["excerpt"], Is.Null);
+				Assert.That (hybrid.ToJsonString (), Does.Not.Contain ("Cedar"));
+
+				args["mode"] = "exact";
+				args["includeExcerpts"] = true;
+				args["query"] = "unread  mail about zx-4821";
+				var denied = await session.ExecuteAsync (request, accounts, folders, Deny, Unexpected, default);
+
+				Assert.That (denied["error"], Is.Not.Null);
+
+				var exact = await session.ExecuteAsync (request, accounts, folders, AllowLocal, mailbox.ExecuteAsync, default);
+				var literal = exact["messages"]!.AsArray ().Single ()!;
+				var excerpt = literal["excerpt"]!.GetValue<string> ();
+				var read = Call ("get_message", new JsonObject { ["messageId"] = literal["messageId"]!.GetValue<string> () });
+				var body = await session.ExecuteAsync (read, accounts, folders, UnexpectedPrompt, mailbox.ExecuteAsync, default);
+
+				Assert.That (literal["subject"]!.GetValue<string> (), Is.EqualTo ("Earlier"));
+				Assert.That (excerpt, Does.Contain ("Unread mail about ZX-4821."));
+				Assert.That (excerpt.Length, Is.LessThanOrEqualTo (512));
+				Assert.That (body.ToJsonString (), Does.Contain ("Unread mail about ZX-4821."));
+
+				args["mode"] = "semantic";
+				var unavailable = await session.ExecuteAsync (request, accounts, folders, UnexpectedPrompt, mailbox.ExecuteAsync, default);
+
+				Assert.That (unavailable["error"]!.GetValue<string> (), Does.Contain ("MiniLM"));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// MCP can return more than Scout's five prompt sources and reports a further verified match.
+		/// </summary>
+		[Test]
+		public async Task ExactSearchHonorsTheMcpLimit ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var session = new AgentSession ();
+				var accounts = new Dictionary<string, AgentAccount> { ["local"] = new AgentAccount ("Archive") };
+				var folders = new[] { new AgentFolder (new Location (Destination.Inbox), "inbox", "Inbox") };
+				var args = new JsonObject { ["query"] = "ZX-4821", ["mode"] = "exact", ["limit"] = 20 };
+				var request = Call ("search_messages", args);
+
+				store.Connect ("localhost");
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var mailbox = new AgentMailbox (session, store, _ => new LocalFolderSource (inbox), (_, query) => query, (_, _) => { }) {
+					SemanticEnabled = () => throw new AssertionException ("Exact search should not require MiniLM.")
+				};
+
+				for (int i = 0; i < 20; i++) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = $"Update {i} for ZX-4821." } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				var full = await session.ExecuteAsync (request, accounts, folders, AllowLocal, mailbox.ExecuteAsync, default);
+
+				Assert.That (full["messages"]!.AsArray (), Has.Count.EqualTo (20));
+				Assert.That (full["limited"]!.GetValue<bool> (), Is.False);
+
+				using var extra = new MimeMessage { Body = new TextPart ("plain") { Text = "Final update for ZX-4821." } };
+
+				inbox.Append (extra, MessageFlags.None);
+				foreach (int limit in new[] { 20, 1 }) {
+					args["limit"] = limit;
+					var truncated = await session.ExecuteAsync (request, accounts, folders, UnexpectedPrompt, mailbox.ExecuteAsync, default);
+
+					Assert.That (truncated["messages"]!.AsArray (), Has.Count.EqualTo (limit));
+					Assert.That (truncated["limited"]!.GetValue<bool> (), Is.True);
+				}
+			} finally {
+				root.Delete (true);
+			}
+		}
+
 		[Test]
 		public async Task AccountListingIncludesCustomNamesOnlyForApprovedAccounts ()
 		{

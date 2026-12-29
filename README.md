@@ -716,7 +716,7 @@ offers setup once. You can also open **Settings → AI → Agent access** at any
    **Open in Claude** for Claude Desktop and approve the extension in Claude.
 3. Close Settings, leave Doodle Mail running and restart your assistant.
    For searches by meaning, also [enable semantic search](#optional-ai-assistance).
-   Keyword search works without MiniLM.
+   Keyword, exact and hybrid searches work without MiniLM.
 
 One registration covers the [GitHub Copilot desktop app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app),
 Copilot CLI and [VS Code's Copilot sessions](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
@@ -778,11 +778,22 @@ request you didn't initiate. Use **Disconnect all** under **Active connections**
 to end current grants, or turn access off to stop listening.
 
 The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
-`get_message`, `get_conversation` and `open_message`. Agents always use
-[Gmail-style filters](docs/search.md), regardless of the desktop preference.
-In the default mode, `from:pat is:unread semantic:"roof repairs"` filters
-cached mail before ranking it by meaning. `mode: "semantic"` also accepts
-natural-language descriptions. Search returns up to 20 summaries; excerpts
+`get_message`, `get_conversation` and `open_message`. `search_messages`
+accepts four modes:
+
+- `keyword` (default) uses [Gmail-style filters](docs/search.md) regardless
+  of the desktop preference. `from:pat is:unread semantic:"roof repairs"`
+  filters cached mail before ranking it by meaning.
+- `semantic` accepts natural-language descriptions. Like the `semantic:`
+  operator, it requires MiniLM.
+- `hybrid` uses Scout to rank cached body passages for a question, combining
+  words and inferred filters with semantic ranking when MiniLM is enabled.
+- `exact` uses Scout to find a literal body phrase or identifier such as
+  `ZX-4821`, ignoring case and whitespace differences.
+
+Hybrid and exact verify matches against the cached original. Use `accountId`
+and `folderId` for scope, not Gmail operators in these two modes.
+Search returns up to 20 summaries; excerpts
 also require permission to read messages. Server-only
 operators and thread filters aren't supported. Searches, conversation reads
 and read-only previews use cached mail only. An approved `get_message` call
@@ -1054,6 +1065,48 @@ passages with their subjects and available sent and received dates.
 Use its scope menu to include subfolders, the account or all accounts.
 Open the numbered sources to check the answer against the originals.
 **General chat** is the default and doesn't include mail automatically.
+
+### Comparing Scout strategies with GitHub Copilot
+
+This **developer-only** benchmark uses the signed-in GitHub Copilot account,
+not the desktop app's chat endpoint. It requires the installed MiniLM model.
+It sends synthetic questions and excerpts to Copilot and **consumes subscription
+usage**. It never opens your mailbox. Only the opt-in build downloads the
+Copilot SDK and its matching runtime.
+
+In a fresh PowerShell session, choose a model available on your plan. Clear
+any `COPILOT_CLI_PATH` override so the SDK uses its bundled runtime:
+
+```powershell
+$env:COPILOT_CLI_PATH = $null
+$env:SCOUT_BENCHMARK_MODEL = 'gpt-6-luna'
+dotnet test tests\DoodleMail.Desktop.Tests -p:ScoutCopilot=true --filter 'FullyQualifiedName=DoodleMail.Desktop.Tests.ScoutSearchBenchmark.CompareCopilotToolCalling' --logger 'console;verbosity=normal'
+```
+
+For each question, the first strategy supplies verified excerpts or skips
+the model if nothing matches. The second lets the model search and read a
+temporary Inbox, with up to five model turns. Each strategy starts fresh.
+The agent can use `search_mail` twice. Its optional `mode` selects `hybrid`
+(the default Scout search), `keyword` for lexical ranking, `semantic` for
+vector similarity alone, or `exact` for one whole phrase or reference code.
+Only hybrid mode infers mail filters. Search traces show the chosen mode
+and query; message IDs remain valid across both searches for that question.
+The report counts model calls, tokens, matches, citations and abstentions.
+A correct citation doesn't establish that the answer is accurate; review
+the replies alongside the evidence.
+
+For a separate eight-question comparison, replace `CompareCopilotToolCalling`
+with `CompareCopilotMultiStep`. Six questions require combining messages,
+for example matching a ticket to a partial refund by booking reference.
+Two more have related mail but insufficient evidence. The report scores
+exact values, citations covering all and only the required messages, and
+`NO_ANSWER` replies separately. The model never receives the answer key
+or the reference searches.
+
+To check that the evidence is reachable without contacting a chat model,
+run `VerifyMultiStepEvidence` in the same fixture without `-p:ScoutCopilot=true`.
+For a local comparison, use `CompareMultiStep` without that flag and set
+`SCOUT_BENCHMARK_MODEL` to a downloaded Ollama model.
 
 ### Comparing compact search models
 

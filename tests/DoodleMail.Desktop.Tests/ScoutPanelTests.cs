@@ -1184,6 +1184,82 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
+		/// <summary>
+		/// Explicit searches treat filter-like wording as body text and preserve whole codes and phrase order.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task ScoutLiteralSearchModes ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-literal-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var encoder = new OfferEncoder ();
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				foreach (var text in new[] { "Unread mail about ZX-4821.", "Reassigned ZX-4821 to Cedar.", "ZX-4821-A", "Cedar moved." }) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.Seen);
+				}
+
+				var codes = await search.FindAsync ("zx-4821", folders, encoder, ScoutSearchMode.Exact, default);
+				var phrase = await search.FindAsync ("unread  mail about ZX-4821", folders, encoder, ScoutSearchMode.Exact, default);
+				var words = await search.FindAsync ("mail unread ZX-4821", folders, encoder, ScoutSearchMode.Keyword, default);
+
+				Assert.That (codes.Select (hit => hit.Passage), Is.EquivalentTo (new[] { "Unread mail about ZX-4821.", "Reassigned ZX-4821 to Cedar." }));
+				Assert.That (phrase.Single ().Query.Natural, Is.Null);
+				Assert.That (await search.ReadAsync (phrase.Single (), default), Does.Contain ("Unread mail about ZX-4821."));
+				Assert.That (words.First ().Passage, Is.EqualTo (phrase.Single ().Passage));
+				Assert.That (await search.FindAsync ("mail unread ZX-4821", folders, encoder, ScoutSearchMode.Exact, default), Is.Empty);
+				Assert.That (encoder.PassageEncodings, Is.Zero);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Vector-only mode admits a paraphrase but not an unrelated passage that shares a literal word.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task ScoutSemanticSearchUsesOnlyTheQueryVector ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-vector-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				using var encoder = new OfferEncoder ();
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox)) {
+					IndexFor = (_, profile) => new SemanticIndex (root.FullName, null, profile: profile)
+				};
+
+				foreach (var text in new[] { "Birthday sale", "No discount available." }) {
+					using var message = new MimeMessage { Body = new TextPart ("plain") { Text = text } };
+
+					inbox.Append (message, MessageFlags.None);
+				}
+
+				var literal = await search.FindAsync ("discount", folders, encoder, ScoutSearchMode.Keyword, default);
+				var semantic = await search.FindAsync ("discount", folders, encoder, ScoutSearchMode.Semantic, default);
+
+				Assert.That (literal.Single ().Passage, Is.EqualTo ("No discount available."));
+				Assert.That (semantic.Single ().Passage, Is.EqualTo ("Birthday sale"));
+				Assert.ThrowsAsync<ArgumentNullException> (() => search.FindAsync ("discount", folders, null, ScoutSearchMode.Semantic, default));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
 		sealed class OfferEncoder : ISemanticEncoder
 		{
 			/// <summary>

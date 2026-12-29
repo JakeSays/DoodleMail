@@ -22,7 +22,7 @@ namespace DoodleMail.Desktop {
 	/// A validated tool call. Only the desktop decides which permission it requires.
 	/// </summary>
 	internal sealed record AgentRequest (string Tool, string Description, AgentPermissions Required, string? AccountId, string? FolderId, string? MessageId,
-		string? Query, bool Semantic, bool Excerpts, int Limit)
+		string? Query, ScoutSearchMode Mode, bool Excerpts, int Limit)
 	{
 		/// <summary>
 		/// Builds a cached search using the agent's fixed Gmail syntax, independent of desktop preferences.
@@ -30,10 +30,10 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal FolderQuery CreateSearchQuery ()
 		{
-			if (Query == null)
-				throw new InvalidOperationException ("A search request is required.");
+			if (Query == null || Mode is not (ScoutSearchMode.Keyword or ScoutSearchMode.Semantic))
+				throw new InvalidOperationException ("A keyword or semantic search request is required.");
 
-			return FolderQuery.FromInput (Query, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail, remote: false, byMeaning: Semantic);
+			return FolderQuery.FromInput (Query, MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail, remote: false, byMeaning: Mode == ScoutSearchMode.Semantic);
 		}
 
 		/// <summary>
@@ -53,7 +53,15 @@ namespace DoodleMail.Desktop {
 
 			var query = args["query"]?.GetValue<string> ();
 			var message = args["messageId"]?.GetValue<string> ();
-			var mode = args["mode"]?.GetValue<string> () ?? "keyword";
+			var mode = ScoutSearchMode.Keyword;
+
+			if (args["mode"] is JsonValue value) {
+				if (!value.TryGetValue<string> (out var name) || ScoutSearch.ParseMode (name) is not { } parsed)
+					return null;
+
+				mode = parsed;
+			}
+
 			var excerpts = args["includeExcerpts"]?.GetValue<bool> () ?? false;
 			var limit = args["limit"]?.GetValue<int> () ?? 10;
 			var (description, required) = tool switch {
@@ -68,11 +76,11 @@ namespace DoodleMail.Desktop {
 				_ => (null, AgentPermissions.None)
 			};
 
-			if (description == null || limit is < 1 or > 20 || mode is not ("keyword" or "semantic"))
+			if (description == null || limit is < 1 or > 20)
 				return null;
 
 			return new AgentRequest (tool, description, required, args["accountId"]?.GetValue<string> (), args["folderId"]?.GetValue<string> (),
-				message, query, mode == "semantic", excerpts, limit);
+				message, query, mode, excerpts, limit);
 		}
 	}
 

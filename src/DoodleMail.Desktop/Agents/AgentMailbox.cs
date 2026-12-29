@@ -11,6 +11,7 @@ namespace DoodleMail.Desktop {
 	internal sealed class AgentMailbox
 	{
 		const int BodyLimit = 256 * 1024;
+		const int ExcerptLimit = 512;
 
 		readonly Func<Location, FolderQuery, FolderQuery> resolve;
 		readonly Func<Location, IFolderSource> source;
@@ -23,6 +24,11 @@ namespace DoodleMail.Desktop {
 		/// Without a downloader this mailbox can only return cached content.
 		/// </summary>
 		internal Func<Location, Guid, CancellationToken, Task>? DownloadMessageAsync { get; init; }
+
+		/// <summary>
+		/// Checks whether the local model is installed and enabled before a search can use it.
+		/// </summary>
+		internal Func<bool> SemanticEnabled { get; init; } = () => SemanticModel.SearchEnabled;
 
 		/// <summary>
 		/// Borrows the archive and desktop folder adapters for this operation only.
@@ -56,11 +62,49 @@ namespace DoodleMail.Desktop {
 			};
 		}
 
+		JsonObject SearchResults (AgentRequest request, IEnumerable<(SearchHit Hit, string? Excerpt)> matches, bool more)
+		{
+			var results = new JsonArray ();
+
+			foreach (var (hit, excerpt) in matches) {
+				var item = Summary (hit);
+
+				if (request.Excerpts)
+					item["excerpt"] = Clip (excerpt ?? hit.Preview, ExcerptLimit);
+
+				results.Add ((JsonNode) item);
+			}
+
+			return new JsonObject { ["cachedOnly"] = true, ["limited"] = more, ["messages"] = results };
+		}
+
+		async Task<JsonObject> SearchBodiesAsync (AgentRequest request, AgentFolder[] folders, CancellationToken cancellationToken)
+		{
+			var scope = folders.Select (folder => (folder.Target, folder.Path)).ToArray ();
+			var search = new ScoutSearch (archive, source);
+			var hits = await Task.Run (async () => {
+				using var encoder = request.Mode == ScoutSearchMode.Hybrid && SemanticEnabled () ?
+					await SemanticModel.OpenAsync (SemanticModel.FilePath, cancellationToken) : null;
+
+				return await search.FindAsync (request.Query!, scope, encoder, request.Mode, SearchSyntax.Gmail, request.Limit + 1, cancellationToken);
+			}, cancellationToken);
+
+			cancellationToken.ThrowIfCancellationRequested ();
+
+			var matches = hits.Take (request.Limit).Select (hit => (hit.Hit,
+				request.Excerpts ? ScoutSearch.Excerpt (hit, request.Query!, request.Mode, ExcerptLimit) : null));
+
+			return SearchResults (request, matches, hits.Length > request.Limit);
+		}
+
 		async Task<JsonObject> SearchAsync (AgentRequest request, AgentFolder[] folders, CancellationToken cancellationToken)
 		{
+			if (request.Mode is ScoutSearchMode.Hybrid or ScoutSearchMode.Exact)
+				return await SearchBodiesAsync (request, folders, cancellationToken);
+
 			var query = request.CreateSearchQuery ();
 
-			if (query.Natural != null && !SemanticModel.SearchEnabled)
+			if (query.Natural != null && !SemanticEnabled ())
 				return AgentSession.Error ("Enable semantic search and install MiniLM in Doodle Mail before searching by meaning.");
 
 			if (query.SearchesThreads)
@@ -72,7 +116,6 @@ namespace DoodleMail.Desktop {
 			var prompt = encoder == null ? null : await Task.Run (() => new SemanticPrompt (topic!, encoder, cancellationToken), cancellationToken);
 			var ranking = new SemanticSearch ();
 			var best = new List<(SearchHit Hit, float Score, string? Excerpt)> ();
-			var results = new JsonArray ();
 			bool more = false;
 
 			foreach (var folder in folders) {
@@ -110,16 +153,7 @@ namespace DoodleMail.Desktop {
 				best = best.OrderByDescending (item => item.Score).ThenByDescending (item => item.Hit.Received).Take (request.Limit).ToList ();
 			}
 
-			foreach (var (hit, _, excerpt) in best) {
-				var item = Summary (hit);
-
-				if (request.Excerpts)
-					item["excerpt"] = Clip (excerpt ?? hit.Preview, 512);
-
-				results.Add ((JsonNode) item);
-			}
-
-			return new JsonObject { ["cachedOnly"] = true, ["limited"] = more, ["messages"] = results };
+			return SearchResults (request, best.Select (item => (item.Hit, item.Excerpt)), more);
 		}
 
 		async Task<IEnumerable<(int Position, string Text)>> ReadPassagesAsync (MailAccount? account, ISemanticEncoder encoder,
