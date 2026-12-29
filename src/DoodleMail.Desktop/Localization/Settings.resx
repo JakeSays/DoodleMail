@@ -1179,6 +1179,81 @@ Choose No to discard them, or Cancel to keep editing.</value>
   <data name="Scout" xml:space="preserve">
     <value>Scout</value>
   </data>
+  <data name="ScoutChatGPTAccount" xml:space="preserve">
+    <value>ChatGPT account</value>
+  </data>
+  <data name="ScoutChatGPTChoose" xml:space="preserve">
+    <value>Choose a ChatGPT model and save to use it with Scout.</value>
+  </data>
+  <data name="ScoutChatGPTConsent" xml:space="preserve">
+    <value>Signed in without ChatGPT plan access. Continue with ChatGPT in Settings → AI → Scout to grant permission.</value>
+  </data>
+  <data name="ScoutChatGPTContinue" xml:space="preserve">
+    <value>Continue with ChatGPT</value>
+  </data>
+  <data name="ScoutChatGPTDenied" xml:space="preserve">
+    <value>ChatGPT sign-in was not approved. No account was changed.</value>
+  </data>
+  <data name="ScoutChatGPTIncomplete" xml:space="preserve">
+    <value>The ChatGPT stream ended before the response was complete. No answer was saved.</value>
+  </data>
+  <data name="ScoutChatGPTIneligible" xml:space="preserve">
+    <value>ChatGPT plan usage isn't available for this account or workspace.</value>
+  </data>
+  <data name="ScoutChatGPTLimit" xml:space="preserve">
+    <value>A ChatGPT plan or app usage limit was reached. Choose Manage usage to review your limits.</value>
+  </data>
+  <data name="ScoutChatGPTManage" xml:space="preserve">
+    <value>Manage usage</value>
+  </data>
+  <data name="ScoutChatGPTMismatch" xml:space="preserve">
+    <value>Couldn't verify the selected ChatGPT registration. Sign in again with the original account or add another account.</value>
+  </data>
+  <data name="ScoutChatGPTNoModels" xml:space="preserve">
+    <value>ChatGPT listed no models for this account.</value>
+  </data>
+  <data name="ScoutChatGPTPlan" xml:space="preserve">
+    <value>Using ChatGPT plan</value>
+  </data>
+  <data name="ScoutChatGPTPolicy" xml:space="preserve">
+    <value>ChatGPT blocked this request. Check workspace permissions and regional availability.</value>
+  </data>
+  <data name="ScoutChatGPTPrivacy" xml:space="preserve">
+    <value>ChatGPT is a cloud service. You may need an eligible paid ChatGPT subscription to test the connection or chat with Scout. Tests and chats use your ChatGPT plan or available credits. OpenAI receives your questions, chat history and text from any email or conversation you select. With My mail, ChatGPT can search the selected folders twice and receive up to ten subjects and five verified excerpts with dates. Only use it for information you can share with OpenAI. Sign-in and listing models send no mail.</value>
+  </data>
+  <data name="ScoutChatGPTReturn" xml:space="preserve">
+    <value>Return to Doodle Mail to check the sign-in result. You can close this tab.</value>
+  </data>
+  <data name="ScoutChatGPTRevocation" xml:space="preserve">
+    <value>Signed out locally, but OpenAI didn't confirm revocation. Disconnect the app in ChatGPT settings.</value>
+  </data>
+  <data name="ScoutChatGPTSignIn" xml:space="preserve">
+    <value>Sign in with ChatGPT in Settings → AI → Scout to use this account.</value>
+  </data>
+  <data name="ScoutChatGPTSignOut" xml:space="preserve">
+    <value>Sign out now</value>
+  </data>
+  <data name="ScoutChatGPTSigningOut" xml:space="preserve">
+    <value>Signing out of ChatGPT...</value>
+  </data>
+  <data name="ScoutChatGPTSignedOut" xml:space="preserve">
+    <value>Signed out of ChatGPT. To turn off Scout, select None and save.</value>
+  </data>
+  <data name="ScoutChatGPTStorage" xml:space="preserve">
+    <value>Couldn't access the protected ChatGPT account file. Check your keyring and file permissions.</value>
+  </data>
+  <data name="ScoutChatGPTUnavailable" xml:space="preserve">
+    <value>Couldn't complete the ChatGPT request. Check your connection and try again later.</value>
+  </data>
+  <data name="ScoutChatGPTUnsupported" xml:space="preserve">
+    <value>ChatGPT doesn't support this request with the selected model. Check the model in Scout settings.</value>
+  </data>
+  <data name="ScoutChatGPTWaiting" xml:space="preserve">
+    <value>Complete ChatGPT sign-in in your browser...</value>
+  </data>
+  <data name="ScoutChatGPTWelcome" xml:space="preserve">
+    <value>Scout tests and chats will use your ChatGPT plan or available credits. Choose Manage usage to review limits in ChatGPT settings.</value>
+  </data>
   <data name="ScoutChooseModel" xml:space="preserve">
     <value>Choose a chat model from the list or enter its ID.</value>
   </data>

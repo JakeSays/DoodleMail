@@ -55,12 +55,30 @@ namespace DoodleMail.Desktop {
 		/// <value>A callback reporting query details and counts on the first search. Follow-ups return the same numbered sources or none if any are unavailable.</value>
 		internal Func<string, ScoutSource[], IProgress<ScoutSearchProgress>?, CancellationToken, Task<ScoutSource[]>>? ReadSourcesAsync { get; set; }
 
-#if SCOUT_COPILOT_PROVIDER
 		/// <summary>
-		/// Captures the approved search scope for the first Copilot question in a My mail chat.
+		/// Captures the approved scope for the first cloud question in a My mail chat.
 		/// </summary>
 		internal Func<IProgress<ScoutSearchProgress>?, ScoutMailTools>? CreateMailTools { get; set; }
 
+		Task<string> AskCloudAsync (ScoutConnection selection, string prompt, ScoutMail? context, ScoutMailTools? tools, CancellationToken cancellationToken)
+		{
+			if (selection.ChatGPTAccount != null)
+				return AskChatGPTAsync (selection, history, prompt, context, tools, cancellationToken);
+
+#if SCOUT_COPILOT_PROVIDER
+			if (selection.CopilotAccount != null)
+				return AskCopilotAsync (selection, history, prompt, context, tools, cancellationToken);
+#endif
+			throw new InvalidOperationException ();
+		}
+
+		/// <summary>
+		/// Sends only explicitly selected ChatGPT turns, with tools confined to the initial mail question.
+		/// </summary>
+		internal Func<ScoutConnection, IReadOnlyList<(string Prompt, string Reply)>, string, ScoutMail?, ScoutMailTools?, CancellationToken, Task<string>>
+			AskChatGPTAsync { get; set; } = new ChatGPTClient (ChatGPTAccounts.Shared).CompleteAsync;
+
+#if SCOUT_COPILOT_PROVIDER
 		/// <summary>
 		/// Sends an explicitly configured Copilot turn, with tools only for a new mailbox question.
 		/// </summary>
@@ -96,6 +114,10 @@ namespace DoodleMail.Desktop {
 
 			InitializeComponent ();
 
+			ManageUsage.Click += (_, _) => {
+				if (!DesktopLauncher.Open ("https://chatgpt.com/settings/usage"))
+					Status.Text = Localization.Settings.CannotOpenLinkInBrowser;
+			};
 			GeneralChat.IsCheckedChanged += OnContextChanged;
 			ThisEmail.IsCheckedChanged += OnContextChanged;
 			ThisConversation.IsCheckedChanged += OnContextChanged;
@@ -124,6 +146,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			connection = selection;
+			ChatGPTUsage.IsVisible = selection?.ChatGPTAccount != null;
 			Chat.IsVisible = selection != null;
 			Setup.IsVisible = selection == null;
 			ClearChat ();
@@ -275,6 +298,7 @@ namespace DoodleMail.Desktop {
 			if (sources != null) {
 				ChatNotice.Text = outbox ? Localization.Shell.ScoutOutboxNotice :
 					sources.Length > 0 ? Localization.Shell.ScoutMyMailFollowUp :
+					connection?.ChatGPTAccount != null ? Localization.Shell.ScoutChatGPTSearch :
 					connection?.CopilotAccount != null ? Localization.Shell.ScoutCopilotSearch : Localization.Shell.ScoutMyMailNotice;
 			} else if (chatConversation != null) {
 				ChatNotice.Text = mail is { Partial: true } ? string.Format (Localization.Shell.ScoutConversationPartial, mail.Messages.Length, chatConversation.Length) :
@@ -306,10 +330,8 @@ namespace DoodleMail.Desktop {
 			ThisEmail.IsEnabled = connection != null && ShareableMessage () != null;
 			ThisConversation.IsEnabled = connection != null && SelectedConversation () != null;
 			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
-#if SCOUT_COPILOT_PROVIDER
-			if (connection?.CopilotAccount != null && CreateMailTools == null)
+			if (connection?.IsCloud == true && CreateMailTools == null)
 				MyMail.IsEnabled = false;
-#endif
 		}
 
 		bool CheckContext ()
@@ -458,7 +480,7 @@ namespace DoodleMail.Desktop {
 			var thread = chatConversation;
 			var evidence = sources;
 			var context = mail;
-			bool copilot = selection.CopilotAccount != null;
+			bool cloud = selection.IsCloud;
 			using var stop = new CancellationTokenSource ();
 			string? reply = null, error = null;
 
@@ -485,7 +507,7 @@ namespace DoodleMail.Desktop {
 							if (sender != searchProgress || stop.IsCancellationRequested)
 								return;
 
-							if (copilot || !SearchDetails.IsVisible)
+							if (cloud || !SearchDetails.IsVisible)
 								ShowSearchDetails (progress);
 
 							if (request == stop && evidence is { Length: 0 } && progress.Examined > 0)
@@ -495,17 +517,18 @@ namespace DoodleMail.Desktop {
 
 					ScoutSource[] found;
 
-#if SCOUT_COPILOT_PROVIDER
-					if (copilot && evidence.Length == 0) {
-						var tools = CreateMailTools?.Invoke (searchProgress) ?? throw new ScoutCopilotException (Localization.Shell.ScoutSearchError);
-						var answer = await AskCopilotAsync (selection, history, prompt, null, tools, stop.Token);
+					if (cloud && evidence.Length == 0) {
+						if (CreateMailTools?.Invoke (searchProgress) is { } tools) {
+							var answer = await AskCloudAsync (selection, prompt, null, tools, stop.Token);
 
-						found = tools.Sources (answer);
-						if (found.Length > 0)
-							reply = answer;
-					} else
-#endif
-					{
+							found = tools.Sources (answer);
+							if (found.Length > 0)
+								reply = answer;
+						} else {
+							found = [];
+							error = Localization.Shell.ScoutSearchError;
+						}
+					} else {
 						var progress = evidence.Length == 0 ? searchProgress : null;
 
 						found = ReadSourcesAsync == null ? [] : await ReadSourcesAsync (prompt, evidence, progress, stop.Token);
@@ -517,7 +540,7 @@ namespace DoodleMail.Desktop {
 					stop.Token.ThrowIfCancellationRequested ();
 
 					if (found.Length == 0) {
-						error = evidence.Length == 0 ? Localization.Shell.ScoutNoSources : Localization.Shell.ScoutSourceUnavailable;
+						error ??= evidence.Length == 0 ? Localization.Shell.ScoutNoSources : Localization.Shell.ScoutSourceUnavailable;
 					} else {
 						evidence = found;
 						context = ScoutMail.FromSources (found);
@@ -539,17 +562,18 @@ namespace DoodleMail.Desktop {
 				} else if (error == null && reply == null) {
 					SearchCount.Text = null;
 					ActivityText.Text = Localization.Shell.ScoutThinking;
-#if SCOUT_COPILOT_PROVIDER
-					if (copilot)
-						reply = await AskCopilotAsync (selection, history, prompt, context, null, stop.Token);
+
+					if (cloud)
+						reply = await AskCloudAsync (selection, prompt, context, null, stop.Token);
 					else
-#endif
 						reply = await new OpenAIChatClient (selection.Endpoint, transport).CompleteAsync (selection.Model, history, prompt, context, stop.Token);
 				}
 #if SCOUT_COPILOT_PROVIDER
 			} catch (ScoutCopilotException ex) {
 				error = ex.Message;
 #endif
+			} catch (Exception ex) when (selection.ChatGPTAccount != null && ChatGPTException.IsExpected (ex)) {
+				error = ChatGPTException.Describe (ex);
 			} catch (OperationCanceledException) {
 				error = Localization.Settings.ScoutTimeout;
 			} catch (HttpRequestException ex) {

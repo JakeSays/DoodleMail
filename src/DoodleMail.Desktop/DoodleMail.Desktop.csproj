@@ -23,7 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(ScoutCopilot)' == 'false'">
-    <Compile Remove="AI\ScoutCopilotClient.cs;AI\ScoutMailTools.cs" />
+    <Compile Remove="AI\ScoutCopilotClient.cs" />
   </ItemGroup>
 
   <ItemGroup>

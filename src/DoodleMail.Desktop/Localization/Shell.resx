@@ -840,6 +840,9 @@ No messages were deleted.</value>
   <data name="ScoutContext" xml:space="preserve">
     <value>Context</value>
   </data>
+  <data name="ScoutChatGPTSearch" xml:space="preserve">
+    <value>ChatGPT can search the selected folders twice and read up to five matching excerpts.</value>
+  </data>
   <data name="ScoutCopilotSearch" xml:space="preserve">
     <value>Copilot can search the selected folders twice and read up to five matching excerpts.</value>
   </data>

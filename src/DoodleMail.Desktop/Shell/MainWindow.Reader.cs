@@ -233,7 +233,6 @@ namespace DoodleMail.Desktop {
 			return ReadScoutSourcesAsync (question, ScoutSearchMode.Hybrid, previous, progress, null, cancellationToken);
 		}
 
-#if SCOUT_COPILOT_PROVIDER
 		ScoutMailTools CreateScoutMailTools (IProgress<ScoutSearchProgress>? progress)
 		{
 			var scope = ScoutFolders ().Select (folder => folder.Target).ToHashSet ();
@@ -243,7 +242,6 @@ namespace DoodleMail.Desktop {
 				return await Dispatcher.UIThread.InvokeAsync (() => ReadScoutSourcesAsync (question, mode, previous, progress, scope, token));
 			});
 		}
-#endif
 
 		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSearchMode mode, ScoutSource[] previous,
 			IProgress<ScoutSearchProgress>? progress, HashSet<Location>? scope, CancellationToken cancellationToken)

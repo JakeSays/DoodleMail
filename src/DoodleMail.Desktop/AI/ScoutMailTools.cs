@@ -3,8 +3,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+#if SCOUT_COPILOT_PROVIDER
 using Microsoft.Copilot;
 using Microsoft.Extensions.AI;
+#endif
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -61,34 +63,39 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Supplies explicit JSON schemas so native builds need no reflection over function signatures.
+		/// Describes the only commands exposed to a cloud provider, without reflecting over method signatures.
 		/// </summary>
-		internal SessionToolOptions Options (CancellationToken token)
+		internal static IReadOnlyList<(string Name, string Description, string Schema)> Definitions { get; } = [
+			("search_mail", "Search cached mail for IDs and subjects. Hybrid combines terms, meaning and inferred filters. Exact matches a whole phrase or code. Keyword ranks words. Semantic finds paraphrases when enabled.",
+				"""{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":256},"mode":{"type":"string","enum":["hybrid","exact","keyword","semantic"],"default":"hybrid"}},"required":["query"],"additionalProperties":false}"""),
+			("read_mail", "Read a verified excerpt by search ID. Cite the returned citation number.",
+				"""{"type":"object","properties":{"id":{"type":"integer","minimum":1,"maximum":10}},"required":["id"],"additionalProperties":false}""")
+		];
+
+#if SCOUT_COPILOT_PROVIDER
+		/// <summary>
+		/// Binds the shared definitions to one Copilot session.
+		/// </summary>
+		internal SessionToolOptions Options (CancellationToken cancellationToken)
 		{
 			return new SessionToolOptions {
-				AvailableTools = ["search_mail", "read_mail"],
-				Definitions = [
-					new MailFunction (this, token, "search_mail",
-						"Search cached mail for IDs and subjects. Hybrid combines terms, meaning and inferred filters. Exact matches a whole phrase or code. Keyword ranks words. Semantic finds paraphrases when enabled.",
-						"""{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":256},"mode":{"type":"string","enum":["hybrid","exact","keyword","semantic"],"default":"hybrid"}},"required":["query"],"additionalProperties":false}"""),
-					new MailFunction (this, token, "read_mail", "Read a verified excerpt by search ID. Cite the returned citation number.",
-						"""{"type":"object","properties":{"id":{"type":"integer","minimum":1,"maximum":10}},"required":["id"],"additionalProperties":false}""")
-				]
+				AvailableTools = [.. Definitions.Select (tool => tool.Name)],
+				Definitions = [.. Definitions.Select (tool => new MailFunction (this, cancellationToken, tool.Name, tool.Description, tool.Schema))]
 			};
 		}
 
 		sealed class MailFunction : AIFunction
 		{
 			readonly ScoutMailTools owner;
-			readonly CancellationToken token;
+			readonly CancellationToken requestCancellationToken;
 
 			/// <summary>
 			/// Binds a tool to one request, including cancellation of pending cache work.
 			/// </summary>
-			internal MailFunction (ScoutMailTools owner, CancellationToken token, string name, string description, string schema)
+			internal MailFunction (ScoutMailTools owner, CancellationToken cancellationToken, string name, string description, string schema)
 			{
 				this.owner = owner;
-				this.token = token;
+				this.requestCancellationToken = cancellationToken;
 				Name = name;
 				Description = description;
 				JsonSchema = JsonElement.Parse (schema);
@@ -114,22 +121,31 @@ namespace DoodleMail.Desktop {
 			/// </summary>
 			protected override async ValueTask<object?> InvokeCoreAsync (AIFunctionArguments arguments, CancellationToken cancellationToken)
 			{
-				using var stop = CancellationTokenSource.CreateLinkedTokenSource (token, cancellationToken);
+				using var stop = CancellationTokenSource.CreateLinkedTokenSource (requestCancellationToken, cancellationToken);
 
-				await owner.gate.WaitAsync (stop.Token);
-				try {
-					var result = await owner.InvokeAsync (Name, arguments, stop.Token);
+				return await owner.InvokeAsync (Name, arguments, stop.Token);
+			}
+		}
+#endif
 
-					stop.Token.ThrowIfCancellationRequested ();
-					return result;
-				} catch (Exception ex) when (MainWindow.IsConnectionError (ex) || SemanticModel.IsRuntimeError (ex) ||
-					ex is MailKit.FolderNotFoundException or ArgumentException) {
-					stop.Token.ThrowIfCancellationRequested ();
-					System.Diagnostics.Trace.TraceWarning ("Scout mail lookup failed ({0}).", ex.GetType ().Name);
-					return "Cached mail unavailable.";
-				} finally {
-					owner.gate.Release ();
-				}
+		/// <summary>
+		/// Serializes calls against the question's shared budget without disclosing cache errors.
+		/// </summary>
+		internal async Task<string> InvokeAsync (string name, IDictionary<string, object?> arguments, CancellationToken cancellationToken)
+		{
+			await gate.WaitAsync (cancellationToken);
+			try {
+				var result = await ExecuteAsync (name, arguments, cancellationToken);
+
+				cancellationToken.ThrowIfCancellationRequested ();
+				return result;
+			} catch (Exception ex) when (MainWindow.IsConnectionError (ex) || SemanticModel.IsRuntimeError (ex) ||
+				ex is MailKit.FolderNotFoundException or ArgumentException) {
+				cancellationToken.ThrowIfCancellationRequested ();
+				System.Diagnostics.Trace.TraceWarning ("Scout mail lookup failed ({0}).", ex.GetType ().Name);
+				return "Cached mail unavailable.";
+			} finally {
+				gate.Release ();
 			}
 		}
 
@@ -139,7 +155,7 @@ namespace DoodleMail.Desktop {
 			_ => null
 		};
 
-		async Task<string> InvokeAsync (string name, AIFunctionArguments args, CancellationToken token)
+		async Task<string> ExecuteAsync (string name, IDictionary<string, object?> args, CancellationToken cancellationToken)
 		{
 			const string invalid = "Invalid or repeated call, or tool limit reached. Use available evidence.";
 
@@ -154,7 +170,7 @@ namespace DoodleMail.Desktop {
 					return invalid;
 
 				searches++;
-				var hits = await retrieve (text, strategy, [], token);
+				var hits = await retrieve (text, strategy, [], cancellationToken);
 
 				if (strategy == ScoutSearchMode.Semantic && hits.Length == 0)
 					return "No semantic results. The local semantic model may be disabled. Try hybrid or keyword search if a search remains.";
@@ -191,7 +207,7 @@ namespace DoodleMail.Desktop {
 			var source = results[id - 1];
 
 			reads++;
-			if ((await retrieve (string.Empty, ScoutSearchMode.Hybrid, [source], token)).Length != 1)
+			if ((await retrieve (string.Empty, ScoutSearchMode.Hybrid, [source], cancellationToken)).Length != 1)
 				return "Source unavailable.";
 
 			var excerpt = ScoutMail.FromSources ([source]).Sources![0];

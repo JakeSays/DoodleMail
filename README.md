@@ -36,21 +36,19 @@ omit submodules.
 
 ### Optional Scout providers
 
-Scout includes GitHub Copilot by default. To build without its SDK, runtime
-download or provider option, pass `-p:ScoutCopilot=false` to `dotnet build`,
-`run`, `test` or `publish`. For example:
+Scout always includes ChatGPT and includes GitHub Copilot by default.
+Neither is enabled until you choose it. To omit Copilot, its SDK and
+the runtime download, pass `-p:ScoutCopilot=false`:
 
 ```powershell
 dotnet build DoodleMail.slnx -p:ScoutCopilot=false
 ```
 
-Use the same setting for restore and build. Opt-out desktop builds use
-`bin/NoCopilot` and `obj/NoCopilot`. For the installer scripts, set
-`$env:ScoutCopilot = 'false'` in PowerShell or `export ScoutCopilot=false`
-in a shell before publishing. A saved Copilot
-selection stays inactive in that build. Local chat and the separate MCP
-bridge are unaffected. Use a separate `Scout<Provider>` property for each
-additional bundled provider.
+Use the same switch for restore, build, run, test and publish. Desktop builds
+without Copilot use `bin/NoCopilot` and `obj/NoCopilot`. For installer scripts,
+set `$env:ScoutCopilot = 'false'` in PowerShell or `export ScoutCopilot=false`
+in a shell. A saved Copilot selection stays inactive in that build. ChatGPT,
+local chat and the MCP bridge are unaffected.
 
 ## Contributing a translation
 
@@ -1069,6 +1067,10 @@ and save. It never switches from local chat to the cloud automatically.
   notice in Settings, choose **Connect**, confirm your signed-in GitHub
   account and select a model. No endpoint or API key is needed. Tests and
   chats use your Copilot subscription.
+- **[ChatGPT](docs/scout.md#chatgpt):** Read the privacy notice, choose
+  **Continue with ChatGPT** and authorize plan usage in your browser.
+  Select a model for the account. Tests and chats use your eligible
+  ChatGPT plan or available credits, not an OpenAI API key.
 - **[Local server](docs/scout.md#connect-scout):** Start Ollama or LM Studio
   and choose its preset. For another OpenAI-compatible server, choose
   **Custom** and enter a loopback URL such as `http://localhost:8080/v1`.

@@ -26,6 +26,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		internal readonly ScoutProviderRow ScoutCopilot = new ScoutProviderRow ("GitHub Copilot", "githubcopilot");
+		internal readonly ScoutProviderRow ScoutChatGPT = new ScoutProviderRow ("ChatGPT", "openai");
 		internal readonly ScoutProviderRow ScoutOllama = new ScoutProviderRow ("Ollama", "ollama");
 		internal readonly ScoutProviderRow ScoutLMStudio = new ScoutProviderRow ("LM Studio", "lmstudio");
 		internal readonly ScoutProviderRow ScoutCustom = new ScoutProviderRow (Localization.Settings.ScoutCustom, Glyph: (Geometry?) App.Current.Resource ("PlugConnected"));
@@ -65,6 +66,8 @@ namespace DoodleMail.Desktop {
 			if (savedScout?.CopilotAccount != null)
 				savedScout = null;
 #endif
+			ScoutProvider.Items.Add (ScoutChatGPT);
+			InitializeChatGPT ();
 			ScoutProvider.Items.Add (ScoutOllama);
 			ScoutProvider.Items.Add (ScoutLMStudio);
 			ScoutProvider.Items.Add (ScoutCustom);
@@ -78,9 +81,13 @@ namespace DoodleMail.Desktop {
 				var endpoint = provider == ScoutOllama ? OllamaEndpoint : provider == ScoutLMStudio ? LMStudioEndpoint : string.Empty;
 
 				ShowScout (provider == ScoutOff ? null : new ScoutConnection (endpoint, string.Empty) {
-					CopilotAccount = provider == ScoutCopilot ? string.Empty : null
+					CopilotAccount = provider == ScoutCopilot ? string.Empty : null,
+					ChatGPTAccount = provider == ScoutChatGPT ? Guid.Empty : null
 				});
 				EditScout ();
+
+				if (provider == ScoutChatGPT && ChatGPTPicker.SelectedItem == null)
+					ScoutStatus.Text = Localization.Settings.ScoutChatGPTStorage;
 			};
 			ScoutDisconnect.Click += (_, _) => ScoutProvider.SelectedItem = ScoutOff;
 			ScoutCopilotModel.SelectionChanged += (_, _) => {
@@ -106,21 +113,26 @@ namespace DoodleMail.Desktop {
 
 			try {
 				bool copilot = connection?.CopilotAccount != null;
+				bool chatGPT = connection?.ChatGPTAccount != null;
 
-				ScoutProvider.SelectedItem = connection == null ? ScoutOff : copilot ? ScoutCopilot : connection.Endpoint switch {
+				ScoutProvider.SelectedItem = connection == null ? ScoutOff : copilot ? ScoutCopilot : chatGPT ? ScoutChatGPT : connection.Endpoint switch {
 					OllamaEndpoint => ScoutOllama,
 					LMStudioEndpoint => ScoutLMStudio,
 					_ => ScoutCustom
 				};
 				ScoutOptions.IsVisible = connection != null;
-				ScoutLocalOptions.IsVisible = !copilot;
+				ScoutLocalOptions.IsVisible = !copilot && !chatGPT;
 				ScoutCopilotOptions.IsVisible = copilot;
+				ScoutChatGPTOptions.IsVisible = chatGPT;
 				ShowCopilot (connection?.CopilotAccount, connection is { CopilotAccount: not null, IsConfigured: true } ? [connection.Model] : [], connection?.Model);
 				ScoutEndpoint.IsReadOnly = !ReferenceEquals (ScoutProvider.SelectedItem, ScoutCustom);
-				ScoutEndpoint.Text = copilot ? null : connection?.Endpoint;
+				ScoutEndpoint.Text = ScoutLocalOptions.IsVisible ? connection?.Endpoint : null;
 				ScoutModel.ItemsSource = null;
-				ScoutModel.Text = copilot ? null : connection?.Model;
+				ScoutModel.Text = ScoutLocalOptions.IsVisible ? connection?.Model : null;
 				ScoutStatus.Text = null;
+
+				if (connection?.ChatGPTAccount is { } id)
+					ShowChatGPT (id, connection.Model);
 			} finally {
 				showingScout = false;
 			}
@@ -138,9 +150,22 @@ namespace DoodleMail.Desktop {
 			ScoutCopilotModel.SelectedItem = model != null && models.Contains (model) ? model : null;
 		}
 
-		ScoutConnection? ScoutSelection => ReferenceEquals (ScoutProvider.SelectedItem, ScoutOff) ? null : ReferenceEquals (ScoutProvider.SelectedItem, ScoutCopilot) ?
-			new ScoutConnection (string.Empty, ScoutCopilotModel.SelectedItem as string ?? string.Empty) { CopilotAccount = copilotAccount ?? string.Empty } :
-			new ScoutConnection (ScoutEndpoint.Text?.Trim () ?? "", ScoutModel.Text?.Trim () ?? "");
+		ScoutConnection? ScoutSelection {
+			get {
+				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutOff))
+					return null;
+
+				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutChatGPT))
+					return new ScoutConnection (string.Empty, (ChatGPTModels.SelectedItem as ChatGPTModel)?.Slug ?? string.Empty) {
+						ChatGPTAccount = (ChatGPTPicker.SelectedItem as ChatGPTAccount)?.Id ?? Guid.Empty
+					};
+
+				if (ReferenceEquals (ScoutProvider.SelectedItem, ScoutCopilot))
+					return new ScoutConnection (string.Empty, ScoutCopilotModel.SelectedItem as string ?? string.Empty) { CopilotAccount = copilotAccount ?? string.Empty };
+
+				return new ScoutConnection (ScoutEndpoint.Text?.Trim () ?? "", ScoutModel.Text?.Trim () ?? "");
+			}
+		}
 
 		void EditScout (bool cancelRequest = true)
 		{
@@ -155,6 +180,20 @@ namespace DoodleMail.Desktop {
 		{
 			if (selection == null)
 				return true;
+
+			if (selection.ChatGPTAccount != null) {
+				if (ChatGPTPicker.SelectedItem == null) {
+					ScoutStatus.Text = Localization.Settings.ScoutChatGPTStorage;
+					return false;
+				}
+
+				if (!requireModel || (selection.IsConfigured && ChatGPTPicker.SelectedItem is ChatGPTAccount { CanUsePlan: true }))
+					return true;
+
+				ScoutStatus.Text = ChatGPTPrompt ();
+				(ChatGPTModels.IsEnabled ? (Control) ChatGPTModels : ChatGPTContinue).Focus ();
+				return false;
+			}
 
 			if (selection.CopilotAccount != null) {
 				if (!requireModel || selection.IsConfigured)
@@ -197,11 +236,17 @@ namespace DoodleMail.Desktop {
 			using var stop = new CancellationTokenSource ();
 
 			scoutRequest = stop;
+			ChatGPTPicker.IsEnabled = ChatGPTContinue.IsEnabled = ChatGPTList.IsEnabled = ChatGPTSignOut.IsEnabled = ChatGPTModels.IsEnabled = false;
 			ScoutConnect.IsEnabled = ScoutListModels.IsEnabled = ScoutTest.IsEnabled = false;
 			ScoutCancel.IsVisible = true;
 			ScoutStatus.Text = test ? Localization.Settings.ScoutTesting : Localization.Settings.ScoutListing;
 
 			try {
+				if (selection.ChatGPTAccount != null) {
+					await RequestChatGPTAsync (sender, selection, stop.Token);
+					return;
+				}
+
 #if SCOUT_COPILOT_PROVIDER
 				if (!test && selection.CopilotAccount != null) {
 					var profile = await ConnectCopilotAsync (stop.Token);
@@ -252,6 +297,9 @@ namespace DoodleMail.Desktop {
 				if (!stop.IsCancellationRequested)
 					ScoutStatus.Text = ex.Message;
 #endif
+			} catch (Exception ex) when (selection.ChatGPTAccount != null && ChatGPTException.IsExpected (ex)) {
+				if (!stop.IsCancellationRequested)
+					ScoutStatus.Text = ChatGPTException.Describe (ex);
 			} catch (OperationCanceledException) {
 				if (!stop.IsCancellationRequested)
 					ScoutStatus.Text = Localization.Settings.ScoutTimeout;
@@ -263,6 +311,8 @@ namespace DoodleMail.Desktop {
 					ScoutStatus.Text = Localization.Settings.ScoutInvalidResponse;
 			} finally {
 				scoutRequest = null;
+				ChatGPTPicker.IsEnabled = ChatGPTContinue.IsEnabled = ChatGPTList.IsEnabled = ChatGPTSignOut.IsEnabled = true;
+				ChatGPTModels.IsEnabled = ChatGPTModels.ItemCount > 0;
 				ScoutCancel.IsVisible = false;
 				ScoutConnect.IsEnabled = ScoutListModels.IsEnabled = ScoutTest.IsEnabled = true;
 			}

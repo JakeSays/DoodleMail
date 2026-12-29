@@ -541,7 +541,7 @@ namespace DoodleMail.Desktop {
 	/// <summary>
 	/// Identifies the provider and chat model selected for Scout, never its credentials.
 	/// </summary>
-	/// <param name="Endpoint">The loopback API base URL, or an empty string for GitHub Copilot.</param>
+	/// <param name="Endpoint">The loopback API base URL, or an empty string for a cloud provider.</param>
 	/// <param name="Model">The server's model identifier, not a display name.</param>
 	internal sealed record ScoutConnection (string Endpoint, string Model)
 	{
@@ -550,6 +550,17 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public string? CopilotAccount { get; init; }
+
+		/// <summary>
+		/// Gets the local identifier of the selected ChatGPT registration, not its email or tokens.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public Guid? ChatGPTAccount { get; init; }
+
+		/// <summary>
+		/// Gets whether Scout must use the explicitly selected cloud provider rather than a local endpoint.
+		/// </summary>
+		internal bool IsCloud => CopilotAccount != null || ChatGPTAccount != null;
 
 		/// <summary>
 		/// Validates a base URL before saving or connecting, without looking up any host names.
@@ -574,11 +585,17 @@ namespace DoodleMail.Desktop {
 				if (string.IsNullOrWhiteSpace (Model))
 					return false;
 
-				if (CopilotAccount == null)
+				if (!IsCloud)
 					return LocalAddress (Endpoint) != null;
 
+				if (Endpoint != string.Empty || (CopilotAccount != null && ChatGPTAccount != null))
+					return false;
+
+				if (ChatGPTAccount is { } account)
+					return account != Guid.Empty;
+
 #if SCOUT_COPILOT_PROVIDER
-				return Endpoint == string.Empty && !string.IsNullOrWhiteSpace (CopilotAccount);
+				return !string.IsNullOrWhiteSpace (CopilotAccount);
 #else
 				return false;
 #endif

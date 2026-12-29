@@ -1,6 +1,6 @@
 # Set up Scout
 
-Choose [GitHub Copilot](#github-copilot) or a local server. Scout starts
+Choose [GitHub Copilot](#github-copilot), [ChatGPT](#chatgpt) or a local server. Scout starts
 off and never switches providers automatically. You can chat with the
 selected model or [ask about an email, a conversation or your cached mail](#choose-a-context).
 Ordinary [mail search](search.md) doesn't contact the chat provider.
@@ -31,6 +31,38 @@ matches. Copilot can request up to two searches of the selected scope,
 see up to ten subjects and read up to five verified excerpts with dates.
 Only use it for information you can share with the service. Scout doesn't
 give Copilot access to your files, shell or configured MCP servers.
+
+## ChatGPT
+
+1. In **Settings → AI → Scout**, select **ChatGPT** and read the privacy
+   notice. You may need an eligible paid ChatGPT subscription to test
+   the connection or chat with Scout.
+2. Choose **Continue with ChatGPT**. In your browser, select the account
+   and workspace and allow Doodle Mail to use your ChatGPT plan. Sign-in
+   alone doesn't authorize inference. If you declined plan access, use
+   **Continue with ChatGPT** again to grant it.
+3. Choose a model and **Save**. To switch registrations, choose a saved
+   account and **List models**, or choose **Add account** and sign in.
+   The numbers distinguish registrations with the same email address.
+   Signing in and listing models send no mail and don't run a prompt.
+4. **Test connection** and chats use your eligible plan or available credits.
+   Use [Manage usage](https://chatgpt.com/settings/usage) to check plan and
+   app limits. Scout never switches to API billing or another provider.
+
+**Privacy:** OpenAI receives your prompts, chat history and selected mail
+context. **My mail** sends the question even if no matches are found.
+ChatGPT can request two searches in the selected folders, see up to ten
+subjects and read up to five verified excerpts with dates. Only use it
+for information you can share with OpenAI. Scout requests `store: false`
+and resends the needed history. It doesn't import your ChatGPT conversations.
+
+**Sign out now** takes effect immediately, even if you discard preference
+edits. Scout attempts to revoke the renewable session, clears its local
+tokens and keeps the registration for later sign-in. If revocation isn't
+confirmed, disconnect the app in ChatGPT settings. Selecting **None** and
+saving only disables Scout; it doesn't sign you out. Registrations and
+tokens are protected in `scout-chatgpt.dat` beside `settings.json`, using
+the same desktop credential protection as mail accounts.
 
 ## Local servers
 
@@ -181,10 +213,10 @@ the shortlisted messages' summaries to verify sources. It reuses recently
 extracted passages in memory across chats in the same window. This cache
 doesn't write message text to disk or replace verification of the original.
 With a local provider, Scout searches first and doesn't send your question
-if it can't verify any matching passages. With Copilot, the model can
+if it can't verify any matching passages. With Copilot or ChatGPT, the model can
 choose hybrid, keyword, exact or semantic search and look up a reference
 it found in another email. Semantic search requires MiniLM. Only the
-first question in **My mail** gives Copilot search and read tools.
+first question in **My mail** gives the cloud provider search and read tools.
 
 Use the numbered **Sources** below a reply to check the model's answer.
 Each button selects the message in the message list and shows it in the

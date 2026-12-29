@@ -464,6 +464,60 @@ namespace DoodleMail.Desktop.Tests {
 #endif
 
 		/// <summary>
+		/// ChatGPT is always available but requires an explicit registration and never inherits another provider.
+		/// </summary>
+		[AvaloniaTest]
+		public void ChatGPTSelectionIsExplicit ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-");
+
+			try {
+				using var archive = new LocalStore (root.FullName);
+				var settings = new SettingsWindow (new AccountBook (root.FullName), archive, false, _ => { }, () => { },
+					_ => throw new NotSupportedException (), (_, _, _, _) => throw new NotSupportedException (), (_, _) => throw new NotSupportedException ());
+				var saved = new ScoutConnection (string.Empty, "alpha") { ChatGPTAccount = Guid.NewGuid () };
+				var json = JsonSerializer.Serialize (saved, PreferencesJson.Default.ScoutConnection);
+				var panel = new ScoutPanel ();
+				using var http = new HttpClient (new ChatServer ());
+
+				Assert.That (settings.ScoutProvider.Items, Does.Contain (settings.ScoutChatGPT));
+				Assert.That ((saved with { CopilotAccount = "test@github.com" }).IsConfigured, Is.False);
+				Assert.That ((saved with { Endpoint = "http://localhost:1234/v1" }).IsConfigured, Is.False);
+				Assert.That ((saved with { ChatGPTAccount = Guid.Empty }).IsConfigured, Is.False);
+				panel.ShowConnection (JsonSerializer.Deserialize (json, PreferencesJson.Default.ScoutConnection));
+
+				settings.ChatGPTSessions = new ChatGPTAccounts (root.FullName, http, _ => throw new AssertionException ("Unexpected browser launch"));
+				settings.ScoutProvider.SelectedItem = settings.ScoutOllama;
+				settings.ScoutModel.Text = "local";
+				settings.ScoutProvider.SelectedItem = settings.ScoutChatGPT;
+				Assert.That (settings.ScoutLocalOptions.IsVisible, Is.False);
+				Assert.That (settings.ScoutCopilotOptions.IsVisible, Is.False);
+				Assert.That (settings.ScoutChatGPTOptions.IsVisible, Is.True);
+				Assert.That (settings.ChatGPTPicker.SelectedItem, Is.TypeOf<ChatGPTAccount> ());
+				Assert.That (settings.ChatGPTModels.SelectedItem, Is.Null);
+				Click (settings.ScoutTest);
+				Assert.That (settings.ScoutStatus.Text, Is.EqualTo (Localization.Settings.ScoutChatGPTSignIn));
+				Assert.That (File.Exists (Path.Combine (root.FullName, "scout-chatgpt.dat")), Is.False);
+				Assert.That (panel.ChatGPTUsage.IsVisible, Is.True);
+				panel.AskChatGPTAsync = (_, _, _, mail, tools, _) => {
+					Assert.That (mail, Is.Null);
+					Assert.That (tools, Is.Null);
+					return Task.FromResult ("OK");
+				};
+				panel.Prompt.Text = "Hello";
+				Click (panel.Send);
+				Assert.That (panel.Transcript.Children, Is.Not.Empty);
+				panel.ShowConnection (saved with { ChatGPTAccount = Guid.NewGuid () });
+				Assert.That (panel.Transcript.Children, Is.Empty);
+
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "alpha"));
+				Assert.That (panel.ChatGPTUsage.IsVisible, Is.False);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
 		/// Only an explicit provider selection replaces the setup invitation.
 		/// </summary>
 		[AvaloniaTest]
