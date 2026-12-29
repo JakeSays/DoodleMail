@@ -230,14 +230,38 @@ namespace DoodleMail.Desktop {
 
 		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSource[] previous, IProgress<ScoutSearchProgress>? progress, CancellationToken cancellationToken)
 		{
+			return ReadScoutSourcesAsync (question, ScoutSearchMode.Hybrid, previous, progress, null, cancellationToken);
+		}
+
+		ScoutMailTools CreateScoutMailTools (IProgress<ScoutSearchProgress>? progress)
+		{
+			var scope = ScoutFolders ().Select (folder => folder.Target).ToHashSet ();
+
+			return new ScoutMailTools (async (question, mode, previous, token) => {
+				token.ThrowIfCancellationRequested ();
+				return await Dispatcher.UIThread.InvokeAsync (() => ReadScoutSourcesAsync (question, mode, previous, progress, scope, token));
+			});
+		}
+
+		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSearchMode mode, ScoutSource[] previous,
+			IProgress<ScoutSearchProgress>? progress, HashSet<Location>? scope, CancellationToken cancellationToken)
+		{
 			return QueueScoutReadAsync (async token => {
 				var folders = ScoutFolders ();
+
+				if (scope != null)
+					folders = folders.Where (folder => scope.Contains (folder.Target)).ToArray ();
+
 				var searcher = new ScoutSearch (archive!, target => GetFolderSource (target)) { Progress = progress, Cache = scoutPassages };
 				var sources = await Task.Run (async () => {
 					if (previous.Length == 0) {
-						using var encoder = SemanticModel.SearchEnabled ? await SemanticModel.OpenAsync (SemanticModel.FilePath, token) : null;
+						bool encode = mode is ScoutSearchMode.Hybrid or ScoutSearchMode.Semantic && SemanticModel.SearchEnabled;
+						using var encoder = encode ? await SemanticModel.OpenAsync (SemanticModel.FilePath, token) : null;
 
-						return await searcher.FindAsync (question, folders, encoder, token);
+						if (mode == ScoutSearchMode.Semantic && encoder == null)
+							return Array.Empty<ScoutSource> ();
+
+						return await searcher.FindAsync (question, folders, encoder, mode, token);
 					}
 
 					foreach (var citation in previous) {

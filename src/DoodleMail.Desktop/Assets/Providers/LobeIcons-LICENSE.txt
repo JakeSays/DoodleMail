@@ -1,5 +1,6 @@
-antigravity.png, claude.png, githubcopilot.png and openai.png are resized
-from the light variants in @lobehub/icons-static-png 2.13.0.
+antigravity.png, claude.png, githubcopilot.png, lmstudio.png, ollama.png
+and openai.png are resized from the light variants in
+@lobehub/icons-static-png 2.13.0.
 https://github.com/lobehub/lobe-icons
 
 MIT License

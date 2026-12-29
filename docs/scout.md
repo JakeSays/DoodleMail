@@ -1,4 +1,97 @@
-# Set up Scout with a local chat model
+# Set up Scout
+
+Choose [GitHub Copilot](#github-copilot), [ChatGPT](#chatgpt), [Claude](#claude)
+or a local server. Scout starts
+off and never switches providers automatically. You can chat with the
+selected model or [ask about an email, a conversation or your cached mail](#choose-a-context).
+Ordinary [mail search](search.md) doesn't contact the chat provider.
+
+## GitHub Copilot
+
+If GitHub Copilot isn't listed, your build may [omit the provider](../README.md#optional-scout-providers).
+
+1. Use a GitHub account with Copilot access. Scout uses an existing sign-in
+   available to the bundled Copilot runtime. If needed, sign in outside
+   Doodle Mail with `copilot login` or `gh auth login`.
+2. Open **Settings → AI → Scout**, select **GitHub Copilot** and read the
+   privacy notice. **Connect** checks the account and lists models without
+   sending a chat prompt or any mail.
+3. Check the displayed account and choose a model. If `auto` is listed,
+   selecting it lets Copilot choose the model. **Test connection** is
+   optional; it asks for “OK” without sending any mail.
+4. Choose **Save** and [start a chat](#chat-with-scout). Scout saves the
+   account name, host and model, not your GitHub credentials. If the account
+   changes or the model becomes unavailable, reconnect or choose **List
+   models** instead of resending. **Disconnect** and **Save** turn Scout
+   off without signing you out of GitHub.
+
+**Privacy and usage:** Tests and chats use your Copilot subscription.
+Copilot receives your questions, chat history and any mail context you
+choose. **My mail** sends the question before searching, even if nothing
+matches. Copilot can request up to two searches of the selected scope,
+see up to ten subjects and read up to five verified excerpts with dates.
+Only use it for information you can share with the service. Scout doesn't
+give Copilot access to your files, shell or configured MCP servers.
+
+## ChatGPT
+
+1. In **Settings → AI → Scout**, select **ChatGPT** and read the privacy
+   notice. You may need an eligible paid ChatGPT subscription to test
+   the connection or chat with Scout.
+2. Choose **Continue with ChatGPT**. In your browser, select the account
+   and workspace and allow Doodle Mail to use your ChatGPT plan. Sign-in
+   alone doesn't authorize inference. If you declined plan access, use
+   **Continue with ChatGPT** again to grant it.
+3. Choose a model and **Save**. To switch registrations, choose a saved
+   account and **List models**, or choose **Add account** and sign in.
+   The numbers distinguish registrations with the same email address.
+   Signing in and listing models send no mail and don't run a prompt.
+4. **Test connection** and chats use your eligible plan or available credits.
+   Use [Manage usage](https://chatgpt.com/settings/usage) to check plan and
+   app limits. Scout never switches to API billing or another provider.
+
+**Privacy:** OpenAI receives your prompts, chat history and selected mail
+context. **My mail** sends the question even if no matches are found.
+ChatGPT can request two searches in the selected folders, see up to ten
+subjects and read up to five verified excerpts with dates. Only use it
+for information you can share with OpenAI. Scout requests `store: false`
+and resends the needed history. It doesn't import your ChatGPT conversations.
+
+**Sign out now** takes effect immediately, even if you discard preference
+edits. Scout attempts to revoke the renewable session, clears its local
+tokens and keeps the registration for later sign-in. If revocation isn't
+confirmed, disconnect the app in ChatGPT settings. Selecting **None** and
+saving only disables Scout; it doesn't sign you out. Registrations and
+tokens are protected in `scout-chatgpt.dat` beside `settings.json`, using
+the same desktop credential protection as mail accounts.
+
+## Claude
+
+1. In [Claude Console](https://platform.claude.com/keys/api-keys), create a
+   personal API key scoped to **one workspace**. Scout doesn't use your
+   Claude Desktop or Claude Code sign-in. Neither app is required.
+2. Open **Settings → AI → Scout**, choose **Claude** and read the privacy
+   notice. Paste the key and choose **List models**. This contacts Anthropic
+   without sending mail or running a prompt.
+3. Choose a model and **Save**. **Test connection** is optional. Tests and
+   chats use API credits or incur API charges, separate from chat limits.
+   Check [Console billing](https://platform.claude.com/spending/billing)
+   and any [monthly API credits](https://support.claude.com/en/articles/17154008)
+   before testing. A single **My mail** question can make several API calls.
+
+**Privacy:** Anthropic receives your prompts, chat history and any selected
+mail context. **My mail** sends your question even if there are no results.
+Claude can search twice in the selected scope and receive up to ten subjects
+and five verified excerpts with dates. Scout doesn't expose files, shell
+commands or external MCP tools to Claude.
+
+Saving protects the key with the same desktop credential protection as
+mail accounts in a separate `scout-claude-<id>.dat` file. To replace it,
+enter a new key, list models again, choose a model and save. Saving another
+provider or **None** removes the local key. To revoke it at Anthropic,
+delete it in Claude Console.
+
+## Local servers
 
 Choose **one** server to run on the same computer as Doodle Mail. If you
 already have a server and a chat model, skip to [Connect Scout](#connect-scout).
@@ -8,11 +101,7 @@ already have a server and a chat model, skip to [Connect Scout](#connect-scout).
 | [Ollama](#ollama) | A quick setup from a terminal | `http://127.0.0.1:11434/v1` |
 | [LM Studio](#lm-studio) | Browsing, downloading and loading models in a desktop app | `http://127.0.0.1:1234/v1` |
 
-Scout lets you chat with the selected model or [ask about an email,
-a conversation or your cached mail](#choose-a-context).
-Ordinary [mail search](search.md) doesn't contact the chat server.
-
-**Privacy:** Scout uses the OpenAI-compatible API, not an OpenAI account.
+**Privacy:** For local servers, Scout uses the OpenAI-compatible API, not an OpenAI account.
 It connects only to this computer, but a local server can forward requests
 to a cloud model. Choose a downloaded model for on-device processing. Scout
 doesn't download models, send mail during setup or fall back to another server.
@@ -80,6 +169,24 @@ doesn't download models, send mail during setup or fall back to another server.
    To disconnect later, select **None** and save. This doesn't stop the
    server or delete downloaded models.
 
+## Summarize this email
+
+Once you've saved a Scout provider and model, open an email and choose
+**Summarize this email** below the subject. Scout asks your selected provider
+for up to three bullet points, including requests and deadlines. Check the
+summary against the original before acting on it.
+
+This sends up to 6,000 characters of the displayed email's plain text,
+including any quoted replies, but no headers, attachments, images, other
+messages or chat history. Normal provider usage charges or limits apply.
+Scout flags shortened text and doesn't summarize encrypted mail.
+
+Select **Summary** to collapse or reopen the result without another request.
+Switching emails or changing providers or models clears it. **Cancel** stops
+waiting but can't recall text already sent. **Ask Scout** opens a **This email**
+chat with the summary ready for follow-up questions. Scout asks before
+replacing an existing chat or unsent question.
+
 ## Chat with Scout
 
 Click the dog portrait and type a message. Press **Enter** or choose **Send**.
@@ -88,13 +195,13 @@ lines for a picnic invitation,” then “Make the second one shorter.”
 Drag the panel's left edge to make the chat wider or narrower.
 
 By default, Scout sends only what you type and the previous messages and
-replies in this chat to your selected server. Anything you paste into the
+replies in this chat to your selected provider. Anything you paste into the
 box is part of your message.
 
 **Cancel** stops waiting for a reply and restores your draft. Closing the
 panel also cancels a pending reply but keeps an ordinary chat in memory.
 Choose **New chat** to start over. Doodle Mail clears the chat when you
-change the server or model or quit the app. Your server may have its own
+change the provider, account, API key or model or quit the app. Your provider may have its own
 retention policy. To change providers, open **Settings → AI → Scout**.
 
 ## Choose a context
@@ -150,8 +257,11 @@ using cached membership keys, arrival dates and deletion flags, then loads
 the shortlisted messages' summaries to verify sources. It reuses recently
 extracted passages in memory across chats in the same window. This cache
 doesn't write message text to disk or replace verification of the original.
-If Scout can't verify any matching passages, it doesn't send your question
-to the chat server.
+With a local provider, Scout searches first and doesn't send your question
+if it can't verify any matching passages. With a cloud provider, the model can
+choose hybrid, keyword, exact or semantic search and look up a reference
+it found in another email. Semantic search requires MiniLM. Only the
+first question in **My mail** gives the cloud provider search and read tools.
 
 Use the numbered **Sources** below a reply to check the model's answer.
 Each button selects the message in the message list and shows it in the

@@ -37,15 +37,16 @@ Copy-Item "$root/submodules/MailKit/submodules/MimeKit/LICENSE" "$licenses/MimeK
 # Native AOT consumes each managed build but does not publish its dependency manifest.
 foreach ($component in $project, $bridge) {
     $aot = if ($component -eq $project) { '-p:PublishProfile=NativeAot' } else { '-p:PublishAot=true' }
-    $deps = dotnet msbuild $component @properties $aot -nologo -getProperty:ProjectDepsFilePath
+    $paths = dotnet msbuild $component @properties $aot -nologo -getProperty:ProjectDepsFilePath,ProjectAssetsFile
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $manifest = Get-Content -LiteralPath $deps -Raw | ConvertFrom-Json -AsHashtable
+    $paths = ($paths | ConvertFrom-Json).Properties
+    $manifest = Get-Content -LiteralPath $paths.ProjectDepsFilePath -Raw | ConvertFrom-Json -AsHashtable
     if ($component -eq $project) {
         $app = $manifest.libraries.Keys | Where-Object { $_ -like 'DoodleMail.Desktop/*' }
         Set-Content "$output/VERSION" ($app.Split('/')[1]) -NoNewline
     }
 
-    $assets = Get-Content "$component/obj/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
+    $assets = Get-Content -LiteralPath $paths.ProjectAssetsFile -Raw | ConvertFrom-Json -AsHashtable
     foreach ($entry in $manifest.libraries.GetEnumerator()) {
         if ($entry.Value.type -notin 'package', 'runtimepack') { continue }
         $package = ($entry.Key -replace '^runtimepack\.', '').ToLowerInvariant()

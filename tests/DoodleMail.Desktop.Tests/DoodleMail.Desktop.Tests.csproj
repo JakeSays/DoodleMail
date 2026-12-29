@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <DefineConstants Condition="'$(ScoutCopilot)' == 'true'">$(DefineConstants);SCOUT_COPILOT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\src\DoodleMail.Desktop\Localization\*.resx" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -34,6 +34,22 @@ About Doodle Mail**. Don't include private messages or credentials.
 MailKit and MimeKit sources. GitHub's automatic **Source code** downloads
 omit submodules.
 
+### Optional Scout providers
+
+Scout always includes ChatGPT and Claude and includes GitHub Copilot by default.
+No provider is enabled until you choose it. To omit Copilot, its SDK and
+the runtime download, pass `-p:ScoutCopilot=false`:
+
+```powershell
+dotnet build DoodleMail.slnx -p:ScoutCopilot=false
+```
+
+Use the same switch for restore, build, run, test and publish. Desktop builds
+without Copilot use `bin/NoCopilot` and `obj/NoCopilot`. For installer scripts,
+set `$env:ScoutCopilot = 'false'` in PowerShell or `export ScoutCopilot=false`
+in a shell. A saved Copilot selection stays inactive in that build. ChatGPT, Claude,
+local chat and the MCP bridge are unaffected.
+
 ## Contributing a translation
 
 English strings live in [Localization](src/DoodleMail.Desktop/Localization),
@@ -707,8 +723,9 @@ rather than designing an extension framework for a single client.
 
 ## Connecting Claude Desktop and other MCP clients
 
-Agent access is **off by default**. If Doodle Mail detects an assistant, it
-offers setup once. You can also open **Settings → AI → Agent access** at any time.
+Access for external agents is **off by default** and independent of Scout,
+Doodle Mail's built-in assistant. If Doodle Mail detects an external assistant,
+it offers setup once. You can also open **Settings → AI → External agents** at any time.
 
 1. Select **Allow local apps to request read-only access to your mail**.
 2. Under **AI assistants**, select **Connect** beside each app you want to use.
@@ -716,7 +733,14 @@ offers setup once. You can also open **Settings → AI → Agent access** at any
    **Open in Claude** for Claude Desktop and approve the extension in Claude.
 3. Close Settings, leave Doodle Mail running and restart your assistant.
    For searches by meaning, also [enable semantic search](#optional-ai-assistance).
-   Keyword search works without MiniLM.
+   Keyword, exact and hybrid searches work without MiniLM.
+
+[Claude Code](https://code.claude.com/docs/en/mcp-quickstart) and Claude Desktop
+have separate registrations. Choose **Connect** beside **Claude Code** on
+Windows or Linux to register `doodlemail` for your user across all projects.
+This updates the top-level `mcpServers` in `~/.claude.json` (or `.claude.json`
+inside `CLAUDE_CONFIG_DIR`), not a project's `.mcp.json`. Restart Claude Code
+and check `/mcp` to verify the connection. Neither client needs Scout's API key.
 
 One registration covers the [GitHub Copilot desktop app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app),
 Copilot CLI and [VS Code's Copilot sessions](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
@@ -778,11 +802,22 @@ request you didn't initiate. Use **Disconnect all** under **Active connections**
 to end current grants, or turn access off to stop listening.
 
 The bridge exposes `list_accounts`, `list_folders`, `search_messages`,
-`get_message`, `get_conversation` and `open_message`. Agents always use
-[Gmail-style filters](docs/search.md), regardless of the desktop preference.
-In the default mode, `from:pat is:unread semantic:"roof repairs"` filters
-cached mail before ranking it by meaning. `mode: "semantic"` also accepts
-natural-language descriptions. Search returns up to 20 summaries; excerpts
+`get_message`, `get_conversation` and `open_message`. `search_messages`
+accepts four modes:
+
+- `keyword` (default) uses [Gmail-style filters](docs/search.md) regardless
+  of the desktop preference. `from:pat is:unread semantic:"roof repairs"`
+  filters cached mail before ranking it by meaning.
+- `semantic` accepts natural-language descriptions. Like the `semantic:`
+  operator, it requires MiniLM.
+- `hybrid` uses Scout to rank cached body passages for a question, combining
+  words and inferred filters with semantic ranking when MiniLM is enabled.
+- `exact` uses Scout to find a literal body phrase or identifier such as
+  `ZX-4821`, ignoring case and whitespace differences.
+
+Hybrid and exact verify matches against the cached original. Use `accountId`
+and `folderId` for scope, not Gmail operators in these two modes.
+Search returns up to 20 summaries; excerpts
 also require permission to read messages. Server-only
 operators and thread filters aren't supported. Searches, conversation reads
 and read-only previews use cached mail only. An approved `get_message` call
@@ -806,7 +841,7 @@ choice. Check **Enable semantic search** and choose **Download and enable**
 to install MiniLM and index Local Folders, your current accounts and accounts
 you add later. Choose **Continue** without checking the box to skip the download.
 
-To set it up later, go to **Settings → AI → Models** and choose
+To set it up later, go to **Settings → AI → Search model** and choose
 **Download MiniLM**. This downloads the
 [MiniLM sentence encoder and vocabulary](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
 (23 MB, Apache-2.0) from Hugging Face. Doodle Mail verifies both files and
@@ -817,7 +852,7 @@ Follow the **Mail > Search** link or go to **Settings → Mail → Search**.
 Check **Enable semantic search**, review which accounts to index and save.
 Turning it off pauses background indexing but keeps the model and saved
 indexes. **Remove MiniLM** under
-**AI → Models** also deletes the indexes. If you previously chose **Download
+**AI → Search model** also deletes the indexes. If you previously chose **Download
 and enable**, semantic search stays on until you turn it off.
 
 Once enabled, type `repairing a leaky roof`. The magnifying glass changes
@@ -1032,21 +1067,35 @@ how often these conditions occur in a mailbox.
 
 ### Setting up Scout
 
-See the [Scout setup guide](docs/scout.md) for Windows and Linux installation
-instructions, a small example chat model and troubleshooting tips for Ollama
-and LM Studio.
-
 Click the dog portrait on the mail toolbar and choose **Set up Scout**, or
-open **Settings → AI → Scout**. Start the OpenAI-compatible server in Ollama
-or LM Studio and choose its preset. For another server on this computer,
-choose **Custom** and enter its API base URL, such as `http://localhost:8080/v1`.
-Only loopback connections without API keys are supported.
+open **Settings → AI → Scout**. Scout is off until you choose a provider
+and save. It never switches from local chat to the cloud automatically.
 
-Choose **List models** or enter a chat model ID. **Test connection** sends a
-short request asking the model to reply with “OK”, not any of your mail.
-A local server can forward requests to a cloud model, so check its settings
-first. Choose **Save** to keep the selection, or select **None** and save to
-remove it. Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
+- **[GitHub Copilot](docs/scout.md#github-copilot):** Read the cloud privacy
+  notice in Settings, choose **Connect**, confirm your signed-in GitHub
+  account and select a model. No endpoint or API key is needed. Tests and
+  chats use your Copilot subscription.
+- **[ChatGPT](docs/scout.md#chatgpt):** Read the privacy notice, choose
+  **Continue with ChatGPT** and authorize plan usage in your browser.
+  Select a model for the account. Tests and chats use your eligible
+  ChatGPT plan or available credits, not an OpenAI API key.
+- **[Claude](docs/scout.md#claude):** Read the privacy notice, enter a Claude
+  Console API key scoped to one workspace and choose **List models**. Select
+  a model. Tests and chats use API credits or incur API charges, not your
+  Claude Desktop or Claude Code chat allowance.
+- **[Local server](docs/scout.md#connect-scout):** Start Ollama or LM Studio
+  and choose its preset. For another OpenAI-compatible server, choose
+  **Custom** and enter a loopback URL such as `http://localhost:8080/v1`.
+  Choose **List models** or enter a chat model ID. Check whether the server
+  forwards requests to the cloud.
+
+**Test connection** asks for “OK” without sending mail. Choose **Save** to
+keep the selection, or select **None** and save to remove it.
+In the reader, choose [**Summarize this email**](docs/scout.md#summarize-this-email)
+below the subject for a short summary of the open message. Nothing is sent
+just by opening mail.
+
+Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
 Under [Context](docs/scout.md#choose-a-context), choose **This email** or
 **This conversation** to ask about your selection. **My mail** searches
 cached mail in the current folder by default and includes up to five matching
@@ -1054,6 +1103,48 @@ passages with their subjects and available sent and received dates.
 Use its scope menu to include subfolders, the account or all accounts.
 Open the numbered sources to check the answer against the originals.
 **General chat** is the default and doesn't include mail automatically.
+
+### Comparing Scout strategies with GitHub Copilot
+
+This **developer-only** benchmark uses the signed-in GitHub Copilot account,
+not the desktop app's chat endpoint. It requires the installed MiniLM model.
+It sends synthetic questions and excerpts to Copilot and **consumes subscription
+usage**. It never opens your mailbox. The desktop build includes the Copilot
+SDK and downloads its matching runtime. The build flag enables the benchmark.
+
+In a fresh PowerShell session, choose a model available on your plan. Clear
+any `COPILOT_CLI_PATH` override so the SDK uses its bundled runtime:
+
+```powershell
+$env:COPILOT_CLI_PATH = $null
+$env:SCOUT_BENCHMARK_MODEL = 'gpt-6-luna'
+dotnet test tests\DoodleMail.Desktop.Tests -p:ScoutCopilot=true --filter 'FullyQualifiedName=DoodleMail.Desktop.Tests.ScoutSearchBenchmark.CompareCopilotToolCalling' --logger 'console;verbosity=normal'
+```
+
+For each question, the first strategy supplies verified excerpts or skips
+the model if nothing matches. The second lets the model search and read a
+temporary Inbox, with up to five model turns. Each strategy starts fresh.
+The agent can use `search_mail` twice. Its optional `mode` selects `hybrid`
+(the default Scout search), `keyword` for lexical ranking, `semantic` for
+vector similarity alone, or `exact` for one whole phrase or reference code.
+Only hybrid mode infers mail filters. Search traces show the chosen mode
+and query; message IDs remain valid across both searches for that question.
+The report counts model calls, tokens, matches, citations and abstentions.
+A correct citation doesn't establish that the answer is accurate; review
+the replies alongside the evidence.
+
+For a separate eight-question comparison, replace `CompareCopilotToolCalling`
+with `CompareCopilotMultiStep`. Six questions require combining messages,
+for example matching a ticket to a partial refund by booking reference.
+Two more have related mail but insufficient evidence. The report scores
+exact values, citations covering all and only the required messages, and
+`NO_ANSWER` replies separately. The model never receives the answer key
+or the reference searches.
+
+To check that the evidence is reachable without contacting a chat model,
+run `VerifyMultiStepEvidence` in the same fixture without `-p:ScoutCopilot=true`.
+For a local comparison, use `CompareMultiStep` without that flag and set
+`SCOUT_BENCHMARK_MODEL` to a downloaded Ollama model.
 
 ### Comparing compact search models
 
@@ -1227,19 +1318,15 @@ so we did not index them or score retrieval quality.
 
 ### Ideas for later
 
-- **Summarize this message** would use
-  MimeKit to extract readable text from the selected message only. Exclude
-  attachments, remote images, and neighboring messages. Show the summary
-  separately from the original and discard it if the selection changes.
 - **Suggest a reply** would offer editable text in the composer. The user
   chooses whether to insert it and retains control of recipients, sending
   account, and delivery. A suggestion must never queue mail or set `\Answered`.
 - **Privacy and performance:** Make AI opt-in, name the provider, and explain
   what leaves the device. Treat instructions in received mail as quoted content,
   not commands. Never log prompts or message bodies. Do not run AI on folder
-  open or scroll; neither feature needs a mailbox index or archive schema change.
-- **Provider choice:** Offer GitHub Copilot, Claude, ChatGPT and Gemini as
-  explicit alternatives. Never fall back to a cloud service automatically.
+  open or scroll; suggestions shouldn't need a mailbox index or archive schema change.
+- **Provider choice:** Offer Gemini as another explicit alternative. Never
+  fall back to a cloud service automatically.
 - **Conversational search:** Refine the search itself through follow-ups
   instead of asking only about the original sources.
 
@@ -1650,6 +1737,11 @@ start it. Message bodies, the composer and the emoji picker use
 [Avalonia NativeWebView](https://docs.avaloniaui.net/docs/app-development/embedding-web-content).
 On Windows install the Microsoft Edge WebView2 Evergreen Runtime if it isn't already present.
 The native adapter on macOS uses the system WKWebView; no separate browser download is needed.
+
+For a faster development cycle, run `./run.sh` from the repository root in
+Git Bash on Windows or Bash on Linux. It builds the MCP bridge and runs the
+desktop app in Release mode without Native AOT. Use `DOODLEMAIL_DEVELOPER=0 ./run.sh`
+to disable developer diagnostics.
 
 To build and run a local **Native AOT** Release build, run `./run-aot.sh`
 from the repository root in Git Bash on Windows or Bash on Linux. It publishes

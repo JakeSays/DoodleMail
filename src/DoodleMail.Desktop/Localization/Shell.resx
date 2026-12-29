@@ -840,6 +840,15 @@ No messages were deleted.</value>
   <data name="ScoutContext" xml:space="preserve">
     <value>Context</value>
   </data>
+  <data name="ScoutChatGPTSearch" xml:space="preserve">
+    <value>ChatGPT can search the selected folders twice and read up to five matching excerpts.</value>
+  </data>
+  <data name="ScoutClaudeSearch" xml:space="preserve">
+    <value>Claude can search the selected folders twice and read up to five matching excerpts. API charges may apply.</value>
+  </data>
+  <data name="ScoutCopilotSearch" xml:space="preserve">
+    <value>Copilot can search the selected folders twice and read up to five matching excerpts.</value>
+  </data>
   <data name="ScoutConversationError" xml:space="preserve">
     <value>Couldn't read the cached conversation. Refresh the folder and try again.</value>
   </data>
@@ -930,6 +939,30 @@ No messages were deleted.</value>
   <data name="ScoutSourceUnavailable" xml:space="preserve">
     <value>A source is no longer available. Start a new chat to search again.</value>
   </data>
+  <data name="ScoutSummarizeEmail" xml:space="preserve">
+    <value>Summarize this email</value>
+  </data>
+  <data name="ScoutSummarizePrompt" xml:space="preserve">
+    <value>Summarize this email in one to three short bullet points. Lead with the main point and include any explicit requests and deadlines. Use one line per point, with no heading or other formatting.</value>
+  </data>
+  <data name="ScoutSummarizeTip" xml:space="preserve">
+    <value>Scout will send up to {0:N0} characters of this email's text to {1} for a summary.</value>
+  </data>
+  <data name="ScoutSummarizing" xml:space="preserve">
+    <value>Summarizing this email...</value>
+  </data>
+  <data name="ScoutSummary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="ScoutSummaryGenerated" xml:space="preserve">
+    <value>AI-generated</value>
+  </data>
+  <data name="ScoutSummaryPartial" xml:space="preserve">
+    <value>Based on the beginning of this long email only.</value>
+  </data>
+  <data name="ScoutSummaryReplaceChat" xml:space="preserve">
+    <value>Start a chat about this summary? This will clear the current Scout chat and any unsent question.</value>
+  </data>
   <data name="ScoutTagline" xml:space="preserve">
     <value>Your inbox's best friend.</value>
   </data>
@@ -946,7 +979,7 @@ No messages were deleted.</value>
     <value>Each question includes only the beginning of this long email.</value>
   </data>
   <data name="ScoutWelcome" xml:space="preserve">
-    <value>Let's connect to a chat model on this computer. You can keep searching your mail without setting me up.</value>
+    <value>Let's connect to a chat model. You can keep searching your mail without setting me up.</value>
   </data>
   <data name="ScoutYou" xml:space="preserve">
     <value>You</value>

@@ -463,29 +463,7 @@ namespace DoodleMail.Desktop {
 		internal static async Task<GoogleIdentity> VerifyIdTokenAsync (string idToken, string clientId, CancellationToken cancellationToken,
 			HttpClient? http = null, DateTimeOffset? now = null)
 		{
-			var parts = idToken.Split ('.');
-
-			if (parts.Length != 3)
-				throw Invalid ("it is not a signed JWT");
-
-			JsonElement header, payload;
-			byte[] signature;
-
-			try {
-				header = JsonDocument.Parse (Base64Url.DecodeFromChars (parts[0])).RootElement.Clone ();
-				payload = JsonDocument.Parse (Base64Url.DecodeFromChars (parts[1])).RootElement.Clone ();
-				signature = Base64Url.DecodeFromChars (parts[2]);
-			} catch (Exception ex) when (ex is FormatException or JsonException) {
-				throw Invalid ("it is malformed", ex);
-			}
-
-			if (header.ValueKind != JsonValueKind.Object || payload.ValueKind != JsonValueKind.Object || Text (header, "alg") != "RS256" || Text (header, "kid") is not { Length: > 0 } kid)
-				throw Invalid ("it does not use an RS256 signing key");
-
-			using var key = await FindKeyAsync (http ?? client, kid, cancellationToken).ConfigureAwait (false);
-
-			if (!key.VerifyData (Encoding.ASCII.GetBytes (parts[0] + "." + parts[1]), signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
-				throw Invalid ("its signature does not match Google's key");
+			var payload = await OpenIdToken.VerifySignatureAsync (http ?? client, KeysEndpoint, "Google", idToken, cancellationToken).ConfigureAwait (false);
 
 			if (Text (payload, "iss") is not ("accounts.google.com" or "https://accounts.google.com"))
 				throw Invalid ("it was not issued by Google");
@@ -519,39 +497,6 @@ namespace DoodleMail.Desktop {
 		static InvalidOperationException Invalid (string reason, Exception? inner = null)
 		{
 			return new InvalidOperationException ($"The Google ID token could not be verified because {reason}. Check the system clock and the configured Google client ID, then reconnect.", inner);
-		}
-
-		static async Task<RSA> FindKeyAsync (HttpClient http, string kid, CancellationToken cancellationToken)
-		{
-			using var timeout = CancellationTokenSource.CreateLinkedTokenSource (cancellationToken);
-
-			timeout.CancelAfter (http.Timeout);
-
-			using var response = await http.GetAsync (KeysEndpoint, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait (false);
-
-			response.EnsureSuccessStatusCode ();
-
-			using var data = await ReadJsonAsync (response, timeout.Token).ConfigureAwait (false);
-
-			if (data.RootElement.ValueKind == JsonValueKind.Object && data.RootElement.TryGetProperty ("keys", out var keys) && keys.ValueKind == JsonValueKind.Array) {
-				foreach (var jwk in keys.EnumerateArray ()) {
-					if (jwk.ValueKind != JsonValueKind.Object || Text (jwk, "kid") != kid || Text (jwk, "kty") != "RSA" ||
-						Text (jwk, "n") is not { } modulus || Text (jwk, "e") is not { } exponent)
-						continue;
-
-					var rsa = RSA.Create ();
-
-					try {
-						rsa.ImportParameters (new RSAParameters { Modulus = Base64Url.DecodeFromChars (modulus), Exponent = Base64Url.DecodeFromChars (exponent) });
-						return rsa;
-					} catch {
-						rsa.Dispose ();
-						throw;
-					}
-				}
-			}
-
-			throw Invalid ("Google no longer publishes its signing key");
 		}
 	}
 }

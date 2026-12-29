@@ -24,6 +24,32 @@ namespace DoodleMail.Desktop {
 		int FolderCount, int Examined);
 
 	/// <summary>
+	/// Selects how Scout interprets and ranks a cached body search.
+	/// </summary>
+	internal enum ScoutSearchMode
+	{
+		/// <summary>
+		/// Interpret natural filters and combine lexical and available semantic rankings.
+		/// </summary>
+		Hybrid,
+
+		/// <summary>
+		/// Match one entire phrase or identifier, ignoring case and differences in whitespace.
+		/// </summary>
+		Exact,
+
+		/// <summary>
+		/// Rank literal words and adjacent pairs without inferring filters or using embeddings.
+		/// </summary>
+		Keyword,
+
+		/// <summary>
+		/// Compare the whole query vector to cached passages without lexical boosting or filters.
+		/// </summary>
+		Semantic
+	}
+
+	/// <summary>
 	/// Finds evidence in cached bodies without consulting a mail server or changing the message list.
 	/// </summary>
 	internal sealed class ScoutSearch
@@ -72,6 +98,20 @@ namespace DoodleMail.Desktop {
 		{
 			this.archive = archive;
 			this.source = source;
+		}
+
+		/// <summary>
+		/// Recognizes only the lowercase mode names advertised to agents. Each tool chooses its own default.
+		/// </summary>
+		internal static ScoutSearchMode? ParseMode (string? name)
+		{
+			return name switch {
+				"hybrid" => ScoutSearchMode.Hybrid,
+				"exact" => ScoutSearchMode.Exact,
+				"keyword" => ScoutSearchMode.Keyword,
+				"semantic" => ScoutSearchMode.Semantic,
+				_ => null
+			};
 		}
 
 		static IEnumerable<string> Windows (string text, CancellationToken cancellationToken)
@@ -158,32 +198,83 @@ namespace DoodleMail.Desktop {
 		/// indexes by text digest, never by message position. Reopen shortlisted originals
 		/// so a hidden alternative, stale cache entry or encrypted body cannot become evidence.
 		/// </remarks>
-		internal async Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
+		internal Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
 			ISemanticEncoder? encoder, CancellationToken cancellationToken)
 		{
-			var description = question.Trim ().TrimEnd ('?').TrimEnd ();
+			return FindAsync (question, folders, encoder, ScoutSearchMode.Hybrid, cancellationToken);
+		}
+
+		/// <summary>
+		/// Searches the supplied cached folders with the selected matching strategy and verifies each returned passage.
+		/// </summary>
+		/// <remarks>
+		/// Only hybrid searches infer mail filters. The caller owns the encoder, which is required for
+		/// semantic searches and unused for exact and keyword searches.
+		/// </remarks>
+		internal Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
+			ISemanticEncoder? encoder, ScoutSearchMode mode, CancellationToken cancellationToken)
+		{
+			return FindAsync (question, folders, encoder, mode, Preferences.User.SearchSyntax, MaxSources, cancellationToken);
+		}
+
+		/// <summary>
+		/// Ranks verified passages across the supplied folders using the caller's filter syntax and result budget.
+		/// </summary>
+		/// <remarks>
+		/// The caller owns the encoder. MCP may request one extra verified result to detect truncation
+		/// without changing the five-source budget used to build Scout prompts.
+		/// </remarks>
+		internal async Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
+			ISemanticEncoder? encoder, ScoutSearchMode mode, SearchSyntax syntax, int limit, CancellationToken cancellationToken)
+		{
+			var description = question.Trim ();
+			int shortlistLimit = Math.Max (SemanticSearch.Limit, limit);
 
 			cancellationToken.ThrowIfCancellationRequested ();
+			ArgumentOutOfRangeException.ThrowIfLessThan (limit, 1);
+			ArgumentOutOfRangeException.ThrowIfGreaterThan (limit, SemanticSearch.Limit + 1);
+
+			if (mode == ScoutSearchMode.Hybrid)
+				description = description.TrimEnd ('?').TrimEnd ();
 
 			if (description.Length == 0)
 				return [];
 
-			var query = FolderQuery.ByMeaning (description, MailSortField.Date, true, FolderFilter.All, Preferences.User.SearchSyntax);
-			if (query.Natural is not { Topic.Length: > 0 } natural)
+			var query = mode == ScoutSearchMode.Hybrid ?
+				FolderQuery.ByMeaning (description, MailSortField.Date, true, FolderFilter.All, syntax) :
+				FolderQuery.Parse ("", MailSortField.Date, true, FolderFilter.All, syntax, false);
+			var topic = query.Natural?.Topic ?? description;
+			var (terms, identifiers) = mode switch {
+				ScoutSearchMode.Exact => (new[] { Normalize (topic) }, 0u),
+				ScoutSearchMode.Semantic => (Array.Empty<string> (), 0u),
+				ScoutSearchMode.Hybrid or ScoutSearchMode.Keyword => Keywords (topic),
+				_ => throw new ArgumentOutOfRangeException (nameof (mode))
+			};
+
+			if (mode == ScoutSearchMode.Semantic)
+				ArgumentNullException.ThrowIfNull (encoder);
+			else if (terms.Length == 0)
 				return [];
 
-			var topic = natural.Topic;
-			var (terms, identifiers) = Keywords (topic);
-
-			if (terms.Length == 0)
-				return [];
+			if (mode is ScoutSearchMode.Exact or ScoutSearchMode.Keyword)
+				encoder = null;
 
 			using var timing = ActionTiming.Start ("scout.search");
 			var queries = new List<string> ();
-			var prompt = encoder == null ? null : new SemanticPrompt (topic, text => {
-				queries.Add (text);
-				return encoder.EncodeQuery (text);
-			}, cancellationToken, encoder.Profile);
+			SemanticPrompt? prompt = null;
+
+			if (encoder != null) {
+				if (mode == ScoutSearchMode.Semantic) {
+					queries.Add (topic);
+					prompt = new SemanticPrompt (encoder.EncodeQuery (topic), encoder.Profile, null);
+				} else {
+					prompt = new SemanticPrompt (topic, text => {
+						queries.Add (text);
+						return encoder.EncodeQuery (text);
+					}, cancellationToken, encoder.Profile);
+				}
+			}
+
 			var progress = new ScoutSearchProgress (query.Text, terms, queries, folders.Length, 0);
 			var pairs = WordPairs (topic, terms);
 			var frequencies = new int[terms.Length + pairs.Length];
@@ -275,7 +366,7 @@ namespace DoodleMail.Desktop {
 					started = Stopwatch.GetTimestamp ();
 					encoded += ScanPassages (texts, encoder, prompt, passages, cancellationToken, (position, text, score) => {
 						scanned++;
-						ulong matches = MatchTerms (text, terms, identifiers, pairs);
+						ulong matches = MatchTerms (text, terms, identifiers, pairs, mode);
 
 						seen[position] = seen.GetValueOrDefault (position) | matches;
 						if (matches == 0 && score < MinimumSemantic)
@@ -286,10 +377,10 @@ namespace DoodleMail.Desktop {
 						// Rarity isn't known until the last folder. Reserve space for each
 						// keyword so common terms cannot crowd out a rare name on an early page.
 						for (ulong bits = matches; bits != 0; bits &= bits - 1)
-							Keep (keywords[BitOperations.TrailingZeroCount (bits)], candidate, byMeaning: false);
+							Keep (keywords[BitOperations.TrailingZeroCount (bits)], candidate, shortlistLimit, byMeaning: false);
 
 						if (score >= MinimumSemantic)
-							Keep (semantic, candidate, byMeaning: true);
+							Keep (semantic, candidate, shortlistLimit, byMeaning: true);
 					});
 
 					documents += seen.Count;
@@ -312,7 +403,7 @@ namespace DoodleMail.Desktop {
 			var ranking = new Ranking (frequencies, documents, terms.Length, identifiers);
 			var candidates = keywords.SelectMany (list => list).Concat (semantic).Distinct ();
 			var best = Ranked (candidates.Select (ranking.Score).OfType<Evidence> ())
-				.Take (SemanticSearch.Limit).ToArray ();
+				.Take (shortlistLimit).ToArray ();
 			var verified = new List<Evidence> ();
 			var hits = new Dictionary<SearchMembership, (SearchHit Hit, DateOnly? Sent)> ();
 			var alternatives = new CachedBody ();
@@ -326,12 +417,13 @@ namespace DoodleMail.Desktop {
 					continue;
 
 				hits[candidate.Message] = (current.Hit, current.Sent);
+
 				if (ContainsPassage (current.Body, candidate.Passage, cancellationToken))
 					verified.Add (best[i]);
 				else
 					alternatives.Parts.Add ((i, current.Body));
 
-				if (verified.Count == MaxSources)
+				if (verified.Count == limit)
 					break;
 			}
 
@@ -341,7 +433,7 @@ namespace DoodleMail.Desktop {
 				var replacements = new Dictionary<int, Evidence> ();
 
 				ScanPassages (alternatives.Passages (split, cancellationToken), encoder, prompt, null, cancellationToken, (position, text, similarity) => {
-					ulong matches = MatchTerms (text, terms, identifiers, pairs);
+					ulong matches = MatchTerms (text, terms, identifiers, pairs, mode);
 					var candidate = new Candidate (best[position].Candidate.Message, Normalize (text), matches, similarity);
 					var replacement = ranking.Score (candidate);
 
@@ -350,6 +442,7 @@ namespace DoodleMail.Desktop {
 
 					replacements[position] = replacement;
 				});
+
 				verified.AddRange (replacements.Values);
 			}
 
@@ -361,7 +454,7 @@ namespace DoodleMail.Desktop {
 			// Only evidence the reader can verify sets the bar for the other sources.
 			float cutoff = verified.Max (item => item.Confidence) * RelativeCutoff;
 
-			return Ranked (verified.Where (item => item.Confidence >= cutoff)).Take (MaxSources).Select (item => {
+			return Ranked (verified.Where (item => item.Confidence >= cutoff)).Take (limit).Select (item => {
 				var (hit, sent) = hits[item.Candidate.Message];
 
 				return new ScoutSource (hit, item.Candidate.Passage, query, sent);
@@ -403,11 +496,11 @@ namespace DoodleMail.Desktop {
 					char.IsLetterOrDigit (text[index + direction]));
 		}
 
-		static bool ContainsIdentifier (ReadOnlySpan<char> text, ReadOnlySpan<char> term)
+		static int IndexOfIdentifier (ReadOnlySpan<char> text, ReadOnlySpan<char> term, bool allowVersionPrefix = true)
 		{
 			bool prefix = term[0] is 'v' or 'V';
 			var number = prefix ? term[1..] : term;
-			bool version = number.Length >= 3 && char.IsDigit (number[0]) && number.Contains ('.');
+			bool version = allowVersionPrefix && number.Length >= 3 && char.IsDigit (number[0]) && number.Contains ('.');
 
 			// A leading v is conventional for dotted versions, not for arbitrary product codes.
 			if (version)
@@ -426,20 +519,58 @@ namespace DoodleMail.Desktop {
 					before--;
 
 				if (!Joined (text, before, -1) && !Joined (text, index + term.Length, 1))
-					return true;
+					return index;
 
 				start = index + 1;
 			}
 
-			return false;
+			return -1;
 		}
 
-		static ulong MatchTerms (string text, string[] terms, uint identifiers, (uint Words, string Text)[] pairs)
+		/// <summary>
+		/// Keeps the literal match or a topic term in a short excerpt of an already verified passage.
+		/// </summary>
+		internal static string Excerpt (ScoutSource source, string question, ScoutSearchMode mode, int limit)
 		{
+			var text = source.Passage;
+
+			if (text.Length <= limit)
+				return text;
+
+			var topic = Normalize (source.Query.Natural?.Topic ?? question);
+			int index = IndexOfIdentifier (text, topic, allowVersionPrefix: false);
+			int length = topic.Length;
+
+			if (index < 0 && mode == ScoutSearchMode.Hybrid) {
+				foreach (var term in Keywords (topic).Terms) {
+					index = SemanticPrompt.IndexOfTerm (text, term);
+					if (index >= 0) {
+						length = term.Length;
+						break;
+					}
+				}
+			}
+
+			int start = Math.Clamp (index - Math.Max (0, limit - length) / 2, 0, text.Length - limit);
+			int end = start + limit;
+
+			if (char.IsLowSurrogate (text[start]))
+				start++;
+			if (end < text.Length && char.IsLowSurrogate (text[end]))
+				end--;
+
+			return text[start..end];
+		}
+
+		static ulong MatchTerms (string text, string[] terms, uint identifiers, (uint Words, string Text)[] pairs, ScoutSearchMode mode)
+		{
+			if (mode == ScoutSearchMode.Exact)
+				return IndexOfIdentifier (Normalize (text), terms[0], allowVersionPrefix: false) >= 0 ? 1UL : 0;
+
 			ulong matches = 0;
 
 			for (int i = 0; i < terms.Length; i++) {
-				if ((identifiers & (1u << i)) != 0 ? ContainsIdentifier (text, terms[i]) : SemanticPrompt.IndexOfTerm (text, terms[i]) >= 0)
+				if (((identifiers & (1u << i)) != 0 ? IndexOfIdentifier (text, terms[i]) : SemanticPrompt.IndexOfTerm (text, terms[i])) >= 0)
 					matches |= 1u << i;
 			}
 
@@ -453,15 +584,15 @@ namespace DoodleMail.Desktop {
 			return matches;
 		}
 
-		static void Keep (List<Candidate> candidates, Candidate candidate, bool byMeaning)
+		static void Keep (List<Candidate> candidates, Candidate candidate, int limit, bool byMeaning)
 		{
 			candidates.Add (candidate);
-			if (candidates.Count < SemanticSearch.Limit * 2)
+			if (candidates.Count < limit * 2)
 				return;
 
 			var best = candidates.OrderByDescending (item => byMeaning ? item.Semantic : BitOperations.PopCount (item.Matches))
 				.ThenByDescending (item => item.Semantic).ThenByDescending (item => item.Message.Received)
-				.DistinctBy (item => item.Message).DistinctBy (item => item.Passage).Take (SemanticSearch.Limit).ToArray ();
+				.DistinctBy (item => item.Message).DistinctBy (item => item.Passage).Take (limit).ToArray ();
 
 			candidates.Clear ();
 			candidates.AddRange (best);
@@ -499,6 +630,10 @@ namespace DoodleMail.Desktop {
 			/// </summary>
 			internal Evidence? Score (Candidate candidate)
 			{
+				// A vector-only query has neither a lexical denominator nor a lexical admission threshold.
+				if (weights.Length == 0)
+					return candidate.Semantic >= MinimumSemantic ? new Evidence (candidate, 0, candidate.Semantic) : null;
+
 				float matched = 0, lexical = 0;
 
 				for (ulong bits = candidate.Matches; bits != 0; bits &= bits - 1) {

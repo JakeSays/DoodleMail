@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\AccountSignIn.Submission.cs" Link="AccountSignIn.Submission.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\GoogleOAuth.cs" Link="GoogleOAuth.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\IspDatabase.cs" Link="IspDatabase.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\OpenIdToken.cs" Link="OpenIdToken.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\PopDownload.cs" Link="PopDownload.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\AI\NaturalSearch.cs" Link="NaturalSearch.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\AI\SearchIntent.cs" Link="SearchIntent.cs" />

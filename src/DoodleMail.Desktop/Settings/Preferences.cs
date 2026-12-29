@@ -539,11 +539,78 @@ namespace DoodleMail.Desktop {
 	internal sealed record ContactSort (ContactSortField Field, bool Descending);
 
 	/// <summary>
-	/// Identifies the OpenAI-compatible service and chat model selected for Scout.
+	/// Identifies the provider and chat model selected for Scout, never its credentials.
 	/// </summary>
-	/// <param name="Endpoint">The loopback API base URL, including its version path.</param>
+	/// <param name="Endpoint">The loopback API base URL, or an empty string for a cloud provider.</param>
 	/// <param name="Model">The server's model identifier, not a display name.</param>
-	internal sealed record ScoutConnection (string Endpoint, string Model);
+	internal sealed record ScoutConnection (string Endpoint, string Model)
+	{
+		/// <summary>
+		/// Gets the GitHub identity confirmed in Settings. Null retains the local provider used by older settings.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string? CopilotAccount { get; init; }
+
+		/// <summary>
+		/// Gets the local identifier of the selected ChatGPT registration, not its email or tokens.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public Guid? ChatGPTAccount { get; init; }
+
+		/// <summary>
+		/// Gets the local identifier of the protected Claude API key, never the key itself.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public Guid? ClaudeKeyId { get; init; }
+
+		/// <summary>
+		/// Gets whether Scout must use the explicitly selected cloud provider rather than a local endpoint.
+		/// </summary>
+		internal bool IsCloud => CopilotAccount != null || ChatGPTAccount != null || ClaudeKeyId != null;
+
+		/// <summary>
+		/// Validates a base URL before saving or connecting, without looking up any host names.
+		/// </summary>
+		/// <returns>The base URL with a trailing slash, or null for a nonlocal or malformed address.</returns>
+		internal static Uri? LocalAddress (string? endpoint)
+		{
+			if (!Uri.TryCreate (endpoint, UriKind.Absolute, out var uri) || !uri.IsWellFormedOriginalString () ||
+				uri.Scheme is not ("http" or "https") || uri.Host is not ("localhost" or "127.0.0.1" or "[::1]") ||
+				uri.Port == 0 || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+				return null;
+
+			return new Uri (uri.AbsoluteUri.TrimEnd ('/') + "/");
+		}
+
+		/// <summary>
+		/// Gets whether the selection identifies one provider included in this build and a model, without contacting it.
+		/// </summary>
+		[JsonIgnore]
+		internal bool IsConfigured {
+			get {
+				if (string.IsNullOrWhiteSpace (Model))
+					return false;
+
+				if (!IsCloud)
+					return LocalAddress (Endpoint) != null;
+
+				if (Endpoint != string.Empty || (CopilotAccount != null && ChatGPTAccount != null))
+					return false;
+
+				if (ClaudeKeyId is { } key)
+					return key != Guid.Empty && CopilotAccount == null && ChatGPTAccount == null;
+
+				if (ChatGPTAccount is { } account)
+					return account != Guid.Empty;
+
+#if SCOUT_COPILOT_PROVIDER
+				return !string.IsNullOrWhiteSpace (CopilotAccount);
+#else
+				return false;
+#endif
+			}
+		}
+	}
 
 	/// <summary>
 	/// Generates the serialization code for every type stored in settings.json, so preferences work without runtime reflection.

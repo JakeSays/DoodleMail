@@ -75,6 +75,10 @@
         </Button>
         <TextBlock x:Name="ChatNotice" TextWrapping="Wrap" FontSize="12" AutomationProperties.LiveSetting="Polite"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <WrapPanel x:Name="ChatGPTUsage" IsVisible="False">
+          <TextBlock Text="{x:Static loc:Settings.ScoutChatGPTPlan}" VerticalAlignment="Center" FontSize="12"/>
+          <HyperlinkButton x:Name="ManageUsage" Content="{x:Static loc:Settings.ScoutChatGPTManage}" FontSize="12" Padding="6,2"/>
+        </WrapPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
           <TextBox x:Name="Prompt" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="96"
                    ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="{x:Static loc:Shell.ScoutPlaceholder}"

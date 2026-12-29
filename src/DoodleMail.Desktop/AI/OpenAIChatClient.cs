@@ -42,22 +42,8 @@ namespace DoodleMail.Desktop {
 		/// </exception>
 		internal OpenAIChatClient (string endpoint, HttpClient? transport = null)
 		{
-			address = LocalAddress (endpoint) ?? throw new ArgumentException (Localization.Settings.ScoutInvalidEndpoint, nameof (endpoint));
+			address = ScoutConnection.LocalAddress (endpoint) ?? throw new ArgumentException (Localization.Settings.ScoutInvalidEndpoint, nameof (endpoint));
 			http = transport ?? client;
-		}
-
-		/// <summary>
-		/// Validates a base URL before saving or connecting, without looking up any host names.
-		/// </summary>
-		/// <returns>The base URL with a trailing slash, or null for a nonlocal or malformed address.</returns>
-		internal static Uri? LocalAddress (string? endpoint)
-		{
-			if (!Uri.TryCreate (endpoint, UriKind.Absolute, out var uri) || !uri.IsWellFormedOriginalString () ||
-				uri.Scheme is not ("http" or "https") || uri.Host is not ("localhost" or "127.0.0.1" or "[::1]") ||
-				uri.Port == 0 || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-				return null;
-
-			return new Uri (uri.AbsoluteUri.TrimEnd ('/') + "/");
 		}
 
 		/// <summary>
@@ -195,6 +181,32 @@ namespace DoodleMail.Desktop {
 			string prompt, ScoutMail? mail, CancellationToken cancellationToken)
 		{
 			ArgumentException.ThrowIfNullOrWhiteSpace (model);
+
+			var body = new JsonObject {
+				["model"] = model,
+				["messages"] = Messages (history, prompt, mail),
+				["stream"] = false
+			};
+			using var content = new StringContent (body.ToJsonString (), Encoding.UTF8, "application/json");
+			using var response = await http.PostAsync (new Uri (address, "chat/completions"), content, cancellationToken).ConfigureAwait (false);
+
+			response.EnsureSuccessStatusCode ();
+
+			using var document = JsonDocument.Parse (await response.Content.ReadAsByteArrayAsync (cancellationToken).ConfigureAwait (false));
+			var choices = Field (document.RootElement, "choices", JsonValueKind.Array);
+
+			if (choices.GetArrayLength () == 0)
+				throw new JsonException ();
+
+			return Text (Field (choices[0], "message", JsonValueKind.Object), "content");
+		}
+
+		/// <summary>
+		/// Snapshots Scout's completed turns and bounded mail context for either chat provider.
+		/// Only application instructions can create a system message.
+		/// </summary>
+		internal static JsonArray Messages (IReadOnlyList<(string Prompt, string Reply)> history, string prompt, ScoutMail? mail)
+		{
 			ArgumentException.ThrowIfNullOrWhiteSpace (prompt);
 
 			var messages = new JsonArray ();
@@ -221,23 +233,7 @@ namespace DoodleMail.Desktop {
 
 			messages.Add (UserMessage (prompt, mail));
 
-			var body = new JsonObject {
-				["model"] = model,
-				["messages"] = messages,
-				["stream"] = false
-			};
-			using var content = new StringContent (body.ToJsonString (), Encoding.UTF8, "application/json");
-			using var response = await http.PostAsync (new Uri (address, "chat/completions"), content, cancellationToken).ConfigureAwait (false);
-
-			response.EnsureSuccessStatusCode ();
-
-			using var document = JsonDocument.Parse (await response.Content.ReadAsByteArrayAsync (cancellationToken).ConfigureAwait (false));
-			var choices = Field (document.RootElement, "choices", JsonValueKind.Array);
-
-			if (choices.GetArrayLength () == 0)
-				throw new JsonException ();
-
-			return Text (Field (choices[0], "message", JsonValueKind.Object), "content");
+			return messages;
 		}
 	}
 }

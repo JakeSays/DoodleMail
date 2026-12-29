@@ -1307,18 +1307,79 @@
               <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutDescription}"/>
               <TextBlock x:Name="ScoutProviderLabel" Classes="SectionTitle" Text="{x:Static loc:Settings.ScoutProvider}"/>
               <ComboBox x:Name="ScoutProvider" AutomationProperties.LabeledBy="{Binding #ScoutProviderLabel}" HorizontalAlignment="Stretch">
-                <ComboBoxItem x:Name="ScoutOff" Content="{x:Static loc:Settings.None}"/>
-                <ComboBoxItem x:Name="ScoutOllama" Content="Ollama"/>
-                <ComboBoxItem x:Name="ScoutLMStudio" Content="LM Studio"/>
-                <ComboBoxItem x:Name="ScoutCustom" Content="{x:Static loc:Settings.ScoutCustom}"/>
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:SettingsWindow+ScoutProviderRow">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Grid Width="22" Height="22" AutomationProperties.AccessibilityView="Raw">
+                        <Border Background="White" CornerRadius="5" Padding="2"
+                                IsVisible="{Binding Logo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <Image Source="{Binding Logo}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Border>
+                        <PathIcon Data="{Binding Glyph}" Width="16" Height="16"
+                                  IsVisible="{Binding Glyph, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                      </Grid>
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
               </ComboBox>
               <StackPanel x:Name="ScoutOptions" Spacing="8">
-                <TextBlock x:Name="ScoutEndpointLabel" Text="{x:Static loc:Settings.ScoutEndpoint}"/>
-                <TextBox x:Name="ScoutEndpoint" AutomationProperties.LabeledBy="{Binding #ScoutEndpointLabel}"
-                         PlaceholderText="http://127.0.0.1:8080/v1"/>
-                <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutPrivacy}"/>
+                <StackPanel x:Name="ScoutLocalOptions" Spacing="8">
+                  <TextBlock x:Name="ScoutEndpointLabel" Text="{x:Static loc:Settings.ScoutEndpoint}"/>
+                  <TextBox x:Name="ScoutEndpoint" AutomationProperties.LabeledBy="{Binding #ScoutEndpointLabel}"
+                           PlaceholderText="http://127.0.0.1:8080/v1"/>
+                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutPrivacy}"/>
+                </StackPanel>
+                <StackPanel x:Name="ScoutCopilotOptions" IsVisible="False" Spacing="8">
+                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutCopilotPrivacy}"/>
+                  <TextBlock x:Name="ScoutAccount" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ScoutConnect" Click="OnScoutRequest" Content="{x:Static loc:Settings.ScoutConnect}"/>
+                    <Button x:Name="ScoutDisconnect" Content="{x:Static loc:Settings.ScoutDisconnect}"/>
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="ScoutChatGPTOptions" IsVisible="False" Spacing="8">
+                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutChatGPTPrivacy}"/>
+                  <TextBlock x:Name="ChatGPTLabel" Text="{x:Static loc:Settings.ScoutChatGPTAccount}"/>
+                  <ComboBox x:Name="ChatGPTPicker" HorizontalAlignment="Stretch" AutomationProperties.LabeledBy="{Binding #ChatGPTLabel}"/>
+                  <WrapPanel>
+                    <Button x:Name="ChatGPTContinue" Click="OnScoutRequest" Margin="0,0,8,4"
+                            AutomationProperties.Name="{x:Static loc:Settings.ScoutChatGPTContinue}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Background="White" CornerRadius="4" Padding="2">
+                          <Image Source="/Assets/Providers/openai.png" Width="18" Height="18"/>
+                        </Border>
+                        <TextBlock Text="{x:Static loc:Settings.ScoutChatGPTContinue}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="ChatGPTList" Click="OnScoutRequest" Margin="0,0,8,4" Content="{x:Static loc:Settings.ScoutListModels}"/>
+                    <Button x:Name="ChatGPTSignOut" Click="OnScoutRequest" Margin="0,0,8,4" Content="{x:Static loc:Settings.ScoutChatGPTSignOut}"/>
+                  </WrapPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock x:Name="ChatGPTPlan" Text="{x:Static loc:Settings.ScoutChatGPTPlan}" VerticalAlignment="Center"/>
+                    <HyperlinkButton Click="OnOpenAboutLink" Tag="https://chatgpt.com/settings/usage" Content="{x:Static loc:Settings.ScoutChatGPTManage}"/>
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="ScoutClaudeOptions" IsVisible="False" Spacing="8">
+                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutClaudePrivacy}"/>
+                  <TextBlock x:Name="ClaudeKeyLabel" TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutClaudeKey}"/>
+                  <local:PasswordReveal x:Name="ClaudeKey" AutomationProperties.LabeledBy="{Binding #ClaudeKeyLabel}"/>
+                  <WrapPanel>
+                    <Button x:Name="ClaudeList" Click="OnScoutRequest" Margin="0,0,8,4" Content="{x:Static loc:Settings.ScoutListModels}"/>
+                    <HyperlinkButton Click="OnOpenAboutLink" Tag="https://platform.claude.com/keys/api-keys"
+                                     Content="{x:Static loc:Settings.ScoutClaudeManageKeys}"/>
+                    <HyperlinkButton Click="OnOpenAboutLink" Tag="https://platform.claude.com/spending/billing"
+                                     Content="{x:Static loc:Settings.ScoutClaudeManageBilling}"/>
+                  </WrapPanel>
+                </StackPanel>
                 <TextBlock x:Name="ScoutModelLabel" Text="{x:Static loc:Settings.ScoutModel}"/>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox x:Name="ClaudeModels" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"
+                          HorizontalAlignment="Stretch" IsVisible="{Binding #ScoutClaudeOptions.IsVisible}"/>
+                <ComboBox x:Name="ChatGPTModels" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"
+                          HorizontalAlignment="Stretch" IsVisible="{Binding #ScoutChatGPTOptions.IsVisible}"/>
+                <ComboBox x:Name="ScoutCopilotModel" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"
+                          HorizontalAlignment="Stretch" IsVisible="{Binding #ScoutCopilotOptions.IsVisible}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding #ScoutLocalOptions.IsVisible}">
                   <AutoCompleteBox x:Name="ScoutModel" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"
                                    MinimumPrefixLength="0" FilterMode="None" PlaceholderText="{x:Static loc:Settings.ScoutEnterModel}"/>
                   <Button x:Name="ScoutListModels" Grid.Column="1" Click="OnScoutRequest" Content="{x:Static loc:Settings.ScoutListModels}"/>
@@ -1334,6 +1395,7 @@
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Settings.AgentAccess}" IsVisible="{Binding #AgentsNav.IsChecked}">
             <StackPanel Spacing="8">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.AgentAccessDescription}"/>
               <CheckBox x:Name="AgentAccess">
                 <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.AllowLocalAppsToRequestReadOnlyAccess}"/>
               </CheckBox>

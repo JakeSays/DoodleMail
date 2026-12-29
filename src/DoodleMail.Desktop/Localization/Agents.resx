@@ -20,6 +20,9 @@
   <data name="AllAccounts" xml:space="preserve">
     <value>All accounts ({0})</value>
   </data>
+  <data name="AllYourProjects" xml:space="preserve">
+    <value>All your projects</value>
+  </data>
   <data name="AllowLocalAppsToRequestAccessAndOpen" xml:space="preserve">
     <value>Allow local apps to request access and open setup</value>
   </data>
@@ -32,7 +35,7 @@
   <data name="AnyLocalAppCanAskWhileDoodleMail" xml:space="preserve">
     <value>Any local app can ask while Doodle Mail is running. You choose which accounts and read-only actions to approve. An assistant may send results to its AI provider. No app is connected automatically.
 
-You can change this in Settings &gt; AI &gt; Agent access.</value>
+You can change this in Settings &gt; AI &gt; External agents.</value>
   </data>
   <data name="Approve" xml:space="preserve">
     <value>_Approve</value>

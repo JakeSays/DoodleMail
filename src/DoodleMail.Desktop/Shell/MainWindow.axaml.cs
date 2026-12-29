@@ -68,9 +68,11 @@ namespace DoodleMail.Desktop {
 			Scout.CurrentConversation = CurrentScoutConversation;
 			Scout.ReadConversationAsync = ReadScoutConversationAsync;
 			Scout.ReadSourcesAsync = ReadScoutSourcesAsync;
+			Scout.CreateMailTools = CreateScoutMailTools;
 			Scout.OpenSourceAsync = OpenScoutSourceAsync;
+			Scout.AttachSummary (Body.Summary, AskScoutButton);
 			Body.VisibleMessageChanged += Scout.RefreshMessage;
-			Scout.ShowConnection (Preferences.User.Scout);
+			ShowScoutConnection ();
 			Scout.Setup.Click += (_, _) => ShowSettings (this, settings => settings.ShowScoutSettings ());
 
 			welcomeFeatures = [
@@ -991,6 +993,26 @@ namespace DoodleMail.Desktop {
 				await MessageBox.ShowAsync (this, error, Localization.Shell.CannotPrintMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
+		void ShowScoutConnection ()
+		{
+			var selection = Preferences.User.Scout;
+
+			if (selection?.ClaudeKeyId is { } key && !ClaudeKeys.Shared.Exists (key))
+				selection = null;
+
+			if (selection?.ChatGPTAccount is { } id) {
+				try {
+					if (!ChatGPTAccounts.Shared.List ().Any (account => account.Id == id && account.CanUsePlan))
+						selection = null;
+				} catch (Exception ex) when (ChatGPTException.IsExpected (ex)) {
+					System.Diagnostics.Trace.TraceWarning ("Scout ChatGPT credentials unavailable ({0}).", ex.GetType ().Name);
+					selection = null;
+				}
+			}
+
+			Scout.ShowConnection (selection);
+		}
+
 		void OnSettings (object sender, RoutedEventArgs e)
 		{
 			ShowSettings (this, false);
@@ -1011,6 +1033,10 @@ namespace DoodleMail.Desktop {
 					SaveAccountSettingsAsync, DeleteAccountAsync);
 
 				ConfigureAgents (settings);
+				settings.SigningOutChatGPT = id => {
+					if (Preferences.User.Scout?.ChatGPTAccount == id)
+						Scout.ShowConnection (null);
+				};
 				selectPage?.Invoke (settings);
 
 				settings.TaskbarEnvelopeChanged += UpdateNotificationStyle;
@@ -1057,7 +1083,7 @@ namespace DoodleMail.Desktop {
 
 				await settings.ShowDialog<bool?> (owner);
 
-				Scout.ShowConnection (Preferences.User.Scout);
+				ShowScoutConnection ();
 				RefreshRuleChanges (settings.RuleChanges);
 
 				ModePicker.IsVisible = SemanticModel.SearchEnabled;

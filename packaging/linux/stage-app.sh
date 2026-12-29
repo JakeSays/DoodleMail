@@ -12,5 +12,8 @@ chmod 755 "$stage" "$stage/opt" "$stage/usr" "$stage/usr/bin"
 find "$app" -type d -exec chmod 755 {} +
 find "$app" -type f -exec chmod 644 {} +
 chmod 755 "$app/DoodleMail.Desktop" "$app/DoodleMail.Mcp"
+if [ -f "$app/runtimes/linux-x64/native/copilot-runtime" ]; then
+    chmod 755 "$app/runtimes/linux-x64/native/copilot-runtime"
+fi
 ln -s /opt/doodlemail/DoodleMail.Desktop "$stage/usr/bin/doodlemail"
 DESTDIR="$stage" sh "$here/install-desktop-entry.sh" doodlemail

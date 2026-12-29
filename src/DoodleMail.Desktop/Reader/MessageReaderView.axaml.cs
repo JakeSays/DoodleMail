@@ -544,6 +544,9 @@ namespace DoodleMail.Desktop {
 				staged.Close ();
 			}
 
+			// The previous message must not move when its summary disappears.
+			SummaryScroll.MinHeight = fullMessageOnScreen ? SummaryScroll.Bounds.Height : 0;
+
 			active = null;
 			displayed = false;
 			VisibleMessageChanged?.Invoke ();
@@ -580,6 +583,7 @@ namespace DoodleMail.Desktop {
 			preview = null;
 			notice = text;
 			fullMessageOnScreen = false;
+			SummaryScroll.MinHeight = 0;
 			ShowCards ();
 			OriginalChanged?.Invoke ();
 		}
@@ -708,6 +712,7 @@ namespace DoodleMail.Desktop {
 			clicked = null;
 			OriginalChanged?.Invoke ();
 			VisibleMessageChanged?.Invoke ();
+			SummaryScroll.MinHeight = 0;
 			PrintAvailabilityChanged?.Invoke ();
 			EndRender (stage);
 
@@ -737,6 +742,18 @@ namespace DoodleMail.Desktop {
 
 			if (Stage?.Child is MessageBodyView staged)
 				ApplyAppearance (staged);
+		}
+
+		/// <summary>
+		/// Leaves at least half of the reading pane to the messages, however long the summary is.
+		/// </summary>
+		/// <param name="availableSize">Size offered by the window, which may be unbounded.</param>
+		/// <returns>The desired size of the reader.</returns>
+		protected override Size MeasureOverride (Size availableSize)
+		{
+			SummaryScroll.MaxHeight = availableSize.Height / 2;
+
+			return base.MeasureOverride (availableSize);
 		}
 
 		/// <summary>

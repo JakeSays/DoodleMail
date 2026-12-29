@@ -155,7 +155,11 @@ namespace DoodleMail.Desktop {
 
 		string JsonEntry (string command)
 		{
-			var type = Path.GetFileName (path) == "mcp-config.json" ? "\"type\":\"local\"," : "";
+			var type = Path.GetFileName (path) switch {
+				"mcp-config.json" => "\"type\":\"local\",",
+				".claude.json" => "\"type\":\"stdio\",",
+				_ => ""
+			};
 
 			return $"{{{type}\"command\":\"{JsonEncodedText.Encode (command)}\",\"args\":[]}}";
 		}

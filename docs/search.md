@@ -22,7 +22,7 @@ different read or flagged states.
 In the welcome dialog, check **Enable semantic search** and choose
 **Download and enable** to install MiniLM (23 MB) and index existing
 and future accounts locally. If you skip this one-time offer, download
-MiniLM in **Settings → AI → Models**, then check **Enable semantic search**
+MiniLM in **Settings → AI → Search model**, then check **Enable semantic search**
 in **Settings → Mail → Search**, review the accounts selected for
 indexing and save. A sparkle labeled **Semantic** replaces the magnifying
 glass when Doodle Mail recognizes a description. Press **Enter** to search cached
@@ -90,7 +90,7 @@ enabled. POP3 accounts share the **Local Folders** setting.
 Settings shows indexing progress and disk usage under each indexed account.
 You can search while indexing runs.
 Turning off semantic search pauses indexing without deleting saved data.
-Removing MiniLM in **AI → Models** also removes its search indexes.
+Removing MiniLM in **AI → Search model** also removes its search indexes.
 
 **Auto** uses keyword search for fewer than three words or 12 characters,
 quoted topics like `"roof repairs"`, fields like `from:pat`, wildcards and

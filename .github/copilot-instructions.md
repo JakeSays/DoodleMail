@@ -1,5 +1,11 @@
 # DoodleMail
 
+## Git commit messages
+
+Write a concise, imperative subject on one line. Separate it from the body with a blank line. Hard-wrap body prose at 72 characters, including when amending a commit. Keep URLs, code and Git trailers intact. Follow this convention even when the local hook is not installed.
+
+To enable automatic wrapping in a checkout, run `git config --local core.hooksPath .githooks` if no other hooks are configured.
+
 ## Build and test
 
 The desktop app uses Avalonia 12 and runs on Windows and Linux (natively on Wayland, falling back to X11) with the .NET 11 SDK (or newer). Message bodies, the HTML composer and the emoji picker use Avalonia NativeWebView; `Web/HtmlView.cs` owns the native adapter. On Linux it renders WebKitGTK offscreen so Avalonia owns focus and input, and `Web/WebKitGtkKeyboard.cs` delivers keys with the correct shift level. On NixOS, run commands inside `nix-shell` from the repository root, which provides the native libraries Avalonia and WebKitGTK load.

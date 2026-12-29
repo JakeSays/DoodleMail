@@ -4,4 +4,16 @@
   <PropertyGroup>
     <MailKitSourceRoot Condition="'$(MailKitSourceRoot)' == ''">$(MSBuildThisFileDirectory)submodules\MailKit</MailKitSourceRoot>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DoodleMail.Desktop' Or '$(MSBuildProjectName)' == 'DoodleMail.Desktop.Tests'">
+    <DefineConstants Condition="'$(ScoutCopilot)' != 'false'">$(DefineConstants);SCOUT_COPILOT_PROVIDER</DefineConstants>
+    <ScoutBuildVariant Condition="'$(ScoutCopilot)' == 'false'">NoCopilot</ScoutBuildVariant>
+  </PropertyGroup>
+
+  <!-- Keep optional SDK imports and downloaded runtimes out of builds that omit them. -->
+  <PropertyGroup Condition="'$(ScoutBuildVariant)' != ''">
+    <BaseIntermediateOutputPath>obj\$(ScoutBuildVariant)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin\$(ScoutBuildVariant)\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>

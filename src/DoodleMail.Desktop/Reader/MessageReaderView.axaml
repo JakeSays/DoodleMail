@@ -58,6 +58,12 @@
     </DockPanel>
     <TextBlock x:Name="Subject" DockPanel.Dock="Top" IsVisible="False" FontSize="18" FontWeight="Bold"
                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding $self.Text}"/>
+    <ScrollViewer x:Name="SummaryScroll" DockPanel.Dock="Top" HorizontalScrollBarVisibility="Disabled">
+      <!-- The scroll area itself would reserve the margin of a hidden summary. -->
+      <Panel>
+        <local:ScoutSummaryBar x:Name="Summary" Margin="0,8"/>
+      </Panel>
+    </ScrollViewer>
     <Panel>
       <!-- The background lets the mouse wheel work between the cards. -->
       <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Background="Transparent" BringIntoViewOnFocusChange="False">

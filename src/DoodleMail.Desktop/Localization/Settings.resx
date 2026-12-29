@@ -63,7 +63,10 @@
     <value>After moving or deleting the message you're reading</value>
   </data>
   <data name="AgentAccess" xml:space="preserve">
-    <value>Agent access</value>
+    <value>External agents</value>
+  </data>
+  <data name="AgentAccessDescription" xml:space="preserve">
+    <value>External AI assistants such as GitHub Copilot, Claude and ChatGPT can request read-only access to your mail through the Model Context Protocol (MCP). These settings don't affect Scout.</value>
   </data>
   <data name="AllowLocalAppsToRequestReadOnlyAccess" xml:space="preserve">
     <value>Allow local apps to request read-only access to your mail</value>
@@ -426,7 +429,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>Download MiniLM</value>
   </data>
   <data name="DownloadMiniLMInAISettingsToUseSemantic" xml:space="preserve">
-    <value>Download MiniLM in AI settings to use semantic search.</value>
+    <value>Download MiniLM in Settings → AI → Search model to use semantic search.</value>
   </data>
   <data name="DownloadSmallIMAPMessagesInTheBackground" xml:space="preserve">
     <value>Download small IMAP messages in the background</value>
@@ -645,7 +648,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>email add manage mailbox reorder drag sort</value>
   </data>
   <data name="KeywordsAgentAccess" xml:space="preserve">
-    <value>connect assistant setup register install repair remove local MCP stdio Claude GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
+    <value>agent access external AI assistants clients connect setup register install repair remove local Model Context Protocol MCP stdio Claude Desktop Claude Code GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
   </data>
   <data name="KeywordsAlphabeticalFolders" xml:space="preserve">
     <value>alphabetical A to Z custom order move up down</value>
@@ -783,13 +786,13 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>position right bottom below</value>
   </data>
   <data name="KeywordsScout" xml:space="preserve">
-    <value>chat assistant provider model Ollama LM Studio llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
+    <value>built-in chat assistant provider model llama.cpp OpenAI compatible local server localhost endpoint test connection Anthropic Console API key billing</value>
   </data>
   <data name="KeywordsSemanticHeading" xml:space="preserve">
     <value>AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages</value>
   </data>
   <data name="KeywordsSemanticSetup" xml:space="preserve">
-    <value>embedding model semantic search local private CPU download remove Hugging Face</value>
+    <value>embedding models semantic search local private CPU download remove Hugging Face</value>
   </data>
   <data name="KeywordsSenderFavicons" xml:space="preserve">
     <value>sender domain logos Google favicons</value>
@@ -881,7 +884,7 @@ Mail on the server, messages in Local Inbox, and queued Outbox messages will not
     <value>Manage</value>
   </data>
   <data name="ManageAIModels" xml:space="preserve">
-    <value>Manage AI models</value>
+    <value>Manage search model</value>
   </data>
   <data name="ManageAccount" xml:space="preserve">
     <value>Manage account</value>
@@ -957,7 +960,7 @@ Enter on a draft: Open it for editing.</value>
     <value>Minimum 10 MiB. Reducing the size removes older automatic copies on the next background sync.</value>
   </data>
   <data name="Models" xml:space="preserve">
-    <value>Models</value>
+    <value>Search model</value>
   </data>
   <data name="MoreFormattingOptions" xml:space="preserve">
     <value>More formatting options</value>
@@ -1179,14 +1182,170 @@ Choose No to discard them, or Cancel to keep editing.</value>
   <data name="Scout" xml:space="preserve">
     <value>Scout</value>
   </data>
+  <data name="ScoutChatGPTAccount" xml:space="preserve">
+    <value>ChatGPT account</value>
+  </data>
+  <data name="ScoutChatGPTChoose" xml:space="preserve">
+    <value>Choose a ChatGPT model and save to use it with Scout.</value>
+  </data>
+  <data name="ScoutChatGPTConsent" xml:space="preserve">
+    <value>Signed in without ChatGPT plan access. Continue with ChatGPT in Settings → AI → Scout to grant permission.</value>
+  </data>
+  <data name="ScoutChatGPTContinue" xml:space="preserve">
+    <value>Continue with ChatGPT</value>
+  </data>
+  <data name="ScoutChatGPTDenied" xml:space="preserve">
+    <value>ChatGPT sign-in was not approved. No account was changed.</value>
+  </data>
+  <data name="ScoutChatGPTIncomplete" xml:space="preserve">
+    <value>The ChatGPT stream ended before the response was complete. No answer was saved.</value>
+  </data>
+  <data name="ScoutChatGPTIneligible" xml:space="preserve">
+    <value>ChatGPT plan usage isn't available for this account or workspace.</value>
+  </data>
+  <data name="ScoutChatGPTLimit" xml:space="preserve">
+    <value>A ChatGPT plan or app usage limit was reached. Choose Manage usage to review your limits.</value>
+  </data>
+  <data name="ScoutChatGPTManage" xml:space="preserve">
+    <value>Manage usage</value>
+  </data>
+  <data name="ScoutChatGPTMismatch" xml:space="preserve">
+    <value>Couldn't verify the selected ChatGPT registration. Sign in again with the original account or add another account.</value>
+  </data>
+  <data name="ScoutChatGPTNoModels" xml:space="preserve">
+    <value>ChatGPT listed no models for this account.</value>
+  </data>
+  <data name="ScoutChatGPTPlan" xml:space="preserve">
+    <value>Using ChatGPT plan</value>
+  </data>
+  <data name="ScoutChatGPTPolicy" xml:space="preserve">
+    <value>ChatGPT blocked this request. Check workspace permissions and regional availability.</value>
+  </data>
+  <data name="ScoutChatGPTPrivacy" xml:space="preserve">
+    <value>ChatGPT is a cloud service. You may need an eligible paid ChatGPT subscription to test the connection or chat with Scout. Tests and chats use your ChatGPT plan or available credits. OpenAI receives your questions, chat history and text from any email or conversation you select. With My mail, ChatGPT can search the selected folders twice and receive up to ten subjects and five verified excerpts with dates. Only use it for information you can share with OpenAI. Sign-in and listing models send no mail.</value>
+  </data>
+  <data name="ScoutChatGPTReturn" xml:space="preserve">
+    <value>Return to Doodle Mail to check the sign-in result. You can close this tab.</value>
+  </data>
+  <data name="ScoutChatGPTRevocation" xml:space="preserve">
+    <value>Signed out locally, but OpenAI didn't confirm revocation. Disconnect the app in ChatGPT settings.</value>
+  </data>
+  <data name="ScoutChatGPTSignIn" xml:space="preserve">
+    <value>Sign in with ChatGPT in Settings → AI → Scout to use this account.</value>
+  </data>
+  <data name="ScoutChatGPTSignOut" xml:space="preserve">
+    <value>Sign out now</value>
+  </data>
+  <data name="ScoutChatGPTSigningOut" xml:space="preserve">
+    <value>Signing out of ChatGPT...</value>
+  </data>
+  <data name="ScoutChatGPTSignedOut" xml:space="preserve">
+    <value>Signed out of ChatGPT. To turn off Scout, select None and save.</value>
+  </data>
+  <data name="ScoutChatGPTStorage" xml:space="preserve">
+    <value>Couldn't access the protected ChatGPT account file. Check your keyring and file permissions.</value>
+  </data>
+  <data name="ScoutChatGPTUnavailable" xml:space="preserve">
+    <value>Couldn't complete the ChatGPT request. Check your connection and try again later.</value>
+  </data>
+  <data name="ScoutChatGPTUnsupported" xml:space="preserve">
+    <value>ChatGPT doesn't support this request with the selected model. Check the model in Scout settings.</value>
+  </data>
+  <data name="ScoutChatGPTWaiting" xml:space="preserve">
+    <value>Complete ChatGPT sign-in in your browser...</value>
+  </data>
+  <data name="ScoutChatGPTWelcome" xml:space="preserve">
+    <value>Scout tests and chats will use your ChatGPT plan or available credits. Choose Manage usage to review limits in ChatGPT settings.</value>
+  </data>
   <data name="ScoutChooseModel" xml:space="preserve">
     <value>Choose a chat model from the list or enter its ID.</value>
+  </data>
+  <data name="ScoutClaudeBilling" xml:space="preserve">
+    <value>Check your API credits and billing in Claude Console before trying again.</value>
+  </data>
+  <data name="ScoutClaudeChoose" xml:space="preserve">
+    <value>List models, choose a Claude model and save to use it with Scout.</value>
+  </data>
+  <data name="ScoutClaudeDenied" xml:space="preserve">
+    <value>Claude denied access. Check your API key, workspace permissions and model access.</value>
+  </data>
+  <data name="ScoutClaudeEnterKey" xml:space="preserve">
+    <value>Enter a Claude Console API key scoped to one workspace.</value>
+  </data>
+  <data name="ScoutClaudeIncomplete" xml:space="preserve">
+    <value>Claude stopped before completing the answer. No answer was saved.</value>
+  </data>
+  <data name="ScoutClaudeKey" xml:space="preserve">
+    <value>Claude Console API key (single workspace)</value>
+  </data>
+  <data name="ScoutClaudeLimit" xml:space="preserve">
+    <value>Claude reached an API rate limit. Wait a moment before trying again.</value>
+  </data>
+  <data name="ScoutClaudeManageBilling" xml:space="preserve">
+    <value>Review API billing</value>
+  </data>
+  <data name="ScoutClaudeManageKeys" xml:space="preserve">
+    <value>Manage API keys</value>
+  </data>
+  <data name="ScoutClaudeNoModels" xml:space="preserve">
+    <value>Claude listed no models for this workspace.</value>
+  </data>
+  <data name="ScoutClaudePrivacy" xml:space="preserve">
+    <value>Claude is a cloud service. Tests and chats use Claude Console API credits or incur API charges, not your Claude chat allowance. Anthropic receives your questions, chat history and text from any email or conversation you select. With My mail, Claude can search the selected folders twice and receive up to ten subjects and five verified excerpts with dates. Only share information you can send to Anthropic. Listing models sends no mail and runs no prompt.</value>
+  </data>
+  <data name="ScoutClaudeRejected" xml:space="preserve">
+    <value>Claude rejected the request. Check the workspace key, model and API credits in Claude Console.</value>
+  </data>
+  <data name="ScoutClaudeRemoveFailed" xml:space="preserve">
+    <value>Settings were saved, but the old protected key couldn't be removed. Revoke it in Claude Console.</value>
+  </data>
+  <data name="ScoutClaudeSaved" xml:space="preserve">
+    <value>Using saved key. Enter a new key to replace it.</value>
+  </data>
+  <data name="ScoutClaudeStorage" xml:space="preserve">
+    <value>Couldn't access the protected Claude API key. Check your keyring and file permissions or enter the key again in Settings → AI → Scout.</value>
+  </data>
+  <data name="ScoutClaudeUnavailable" xml:space="preserve">
+    <value>Couldn't complete the Claude request. Check your connection and try again later.</value>
+  </data>
+  <data name="ScoutConnect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="ScoutCopilotAccount" xml:space="preserve">
+    <value>GitHub account: {0}</value>
+  </data>
+  <data name="ScoutCopilotAccountChanged" xml:space="preserve">
+    <value>The signed-in GitHub account has changed. Reconnect in Settings → AI → Scout.</value>
+  </data>
+  <data name="ScoutCopilotChoose" xml:space="preserve">
+    <value>Choose a Copilot model and save to use it with Scout.</value>
+  </data>
+  <data name="ScoutCopilotConnect" xml:space="preserve">
+    <value>Connect to list models for your signed-in GitHub account. No mail is sent.</value>
+  </data>
+  <data name="ScoutCopilotModelChanged" xml:space="preserve">
+    <value>The selected model is unavailable. List models in Settings → AI → Scout and choose another.</value>
+  </data>
+  <data name="ScoutCopilotNoModels" xml:space="preserve">
+    <value>No Copilot chat models are available. Check your GitHub subscription and organization policies.</value>
+  </data>
+  <data name="ScoutCopilotPrivacy" xml:space="preserve">
+    <value>GitHub Copilot is a cloud service. Tests and chats use your subscription. Scout sends your questions and chat history to Copilot. When you choose an email or conversation, it also sends text from that selection. With My mail, Copilot can search the selected folders twice and receive up to ten subjects and five verified excerpts with dates. Only use this provider if you can share that information. Disconnecting Scout won't sign you out of GitHub.</value>
+  </data>
+  <data name="ScoutCopilotSignIn" xml:space="preserve">
+    <value>Sign in to GitHub with copilot login or gh auth login, then connect again.</value>
+  </data>
+  <data name="ScoutCopilotUnavailable" xml:space="preserve">
+    <value>Couldn't complete the GitHub Copilot request. Check your connection, GitHub sign-in and Copilot access.</value>
   </data>
   <data name="ScoutCustom" xml:space="preserve">
     <value>Custom (OpenAI-compatible)</value>
   </data>
   <data name="ScoutDescription" xml:space="preserve">
-    <value>Choose a chat server running on this computer. Scout doesn't install models or change your mail search settings.</value>
+    <value>Scout is Doodle Mail's built-in AI assistant. Choose a chat provider and model to get started.</value>
+  </data>
+  <data name="ScoutDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
   </data>
   <data name="ScoutEndpoint" xml:space="preserve">
     <value>API base URL</value>
@@ -1255,7 +1414,7 @@ Choose No to discard them, or Cancel to keep editing.</value>
     <value>Accounts → Your accounts</value>
   </data>
   <data name="SearchAgentAccess" xml:space="preserve">
-    <value>AI → Agent access</value>
+    <value>AI → External agents</value>
   </data>
   <data name="SearchAlphabeticalFolders" xml:space="preserve">
     <value>Mail → Folder Pane → Sort folders</value>
@@ -1405,7 +1564,7 @@ Choose No to discard them, or Cancel to keep editing.</value>
     <value>AI → Scout</value>
   </data>
   <data name="SearchSemanticSetup" xml:space="preserve">
-    <value>AI → Models → MiniLM</value>
+    <value>AI → Search model → MiniLM</value>
   </data>
   <data name="SearchSenderFavicons" xml:space="preserve">
     <value>Mail → Images and privacy → Website icons</value>

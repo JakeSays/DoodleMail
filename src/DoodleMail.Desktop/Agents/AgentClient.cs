@@ -96,15 +96,24 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Finds user profiles without starting applications, reading their contents or creating directories.
+		/// Finds user profiles in display order without starting applications, reading their contents or creating directories.
 		/// </summary>
 		internal static IEnumerable<AgentClient> Discover ()
 		{
 			var home = Environment.GetFolderPath (Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
 			var config = Environment.GetFolderPath (Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+			var claude = Path.Combine (ProfileDirectory ("CLAUDE_CONFIG_DIR", home), ".claude.json");
+			var launcher = Path.Combine (home, ".local", "bin", OperatingSystem.IsWindows () ? "claude.exe" : "claude");
 			var copilot = ProfileDirectory ("COPILOT_HOME", Path.Combine (home, ".copilot"));
 			var codex = ProfileDirectory ("CODEX_HOME", Path.Combine (home, ".codex"));
 			var google = Path.Combine (home, ".gemini", "config");
+
+			yield return new AgentClient ("GitHub Copilot", "githubcopilot", Path.Combine (copilot, "mcp-config.json"),
+				Directory.Exists (copilot) || Directory.Exists (Path.Combine (config, "Code", "User")) || HasLauncher ("copilot") || HasLauncher ("code"),
+				"https://github.com/features/copilot") { Details = Localization.Agents.DesktopCLIAndVSCode };
+
+			yield return new AgentClient ("ChatGPT Desktop", "openai", Path.Combine (codex, "config.toml"),
+				Directory.Exists (codex) || HasLauncher ("codex"), "https://chatgpt.com/codex") { Details = Localization.Agents.SharedWithOpenAICodex };
 
 			if (OperatingSystem.IsWindows ()) {
 				var local = Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData);
@@ -114,12 +123,9 @@ namespace DoodleMail.Desktop {
 					"https://claude.ai/download");
 			}
 
-			yield return new AgentClient ("GitHub Copilot", "githubcopilot", Path.Combine (copilot, "mcp-config.json"),
-				Directory.Exists (copilot) || Directory.Exists (Path.Combine (config, "Code", "User")) || HasLauncher ("copilot") || HasLauncher ("code"),
-				"https://github.com/features/copilot") { Details = Localization.Agents.DesktopCLIAndVSCode };
-
-			yield return new AgentClient ("ChatGPT Desktop", "openai", Path.Combine (codex, "config.toml"),
-				Directory.Exists (codex) || HasLauncher ("codex"), "https://chatgpt.com/codex") { Details = Localization.Agents.SharedWithOpenAICodex };
+			yield return new AgentClient ("Claude Code", "claude", claude,
+				File.Exists (claude) || File.Exists (launcher) || HasLauncher ("claude"),
+				"https://code.claude.com/docs/en/quickstart") { Details = Localization.Agents.AllYourProjects };
 
 			yield return new AgentClient ("Google Antigravity", "antigravity", Path.Combine (google, "mcp_config.json"),
 				File.Exists (Path.Combine (google, "mcp_config.json")) || Directory.Exists (Path.Combine (config, "Antigravity")) ||
