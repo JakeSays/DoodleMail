@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+
+comment=$(git config --default '#' --get core.commentChar)
+output=$(mktemp "$1.XXXXXX")
+trap 'rm -f "$output"' EXIT
+
+subject=true
+fence=
+while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line == "$comment ------------------------ >8 ------------------------"* ]]; then
+        printf '%s\n' "$line"
+        cat
+        break
+    fi
+
+    if [[ $line == "$comment"* || $line =~ ^[[:space:]]*$ ]]; then
+        :
+    elif $subject; then
+        subject=false
+    elif [[ -n $fence ]]; then
+        if [[ $line == "$fence"* ]]; then
+            fence=
+        fi
+    elif [[ $line == '```'* || $line == '~~~'* ]]; then
+        fence=${line:0:3}
+    elif [[ ${#line} -gt 72 && ! $line =~ ^([[:space:]]|[[:alnum:]-]+:[[:space:]]) ]]; then
+        # Split long prose lines without joining paragraphs or breaking URLs.
+        printf '%s\n' "$line" | fmt -s -w 72
+        continue
+    fi
+    printf '%s\n' "$line"
+done < "$1" > "$output"
+
+mv -f "$output" "$1"
