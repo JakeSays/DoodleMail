@@ -1731,6 +1731,11 @@ start it. Message bodies, the composer and the emoji picker use
 On Windows install the Microsoft Edge WebView2 Evergreen Runtime if it isn't already present.
 The native adapter on macOS uses the system WKWebView; no separate browser download is needed.
 
+For a faster development cycle, run `./run.sh` from the repository root in
+Git Bash on Windows or Bash on Linux. It builds the MCP bridge and runs the
+desktop app in Release mode without Native AOT. Use `DOODLEMAIL_DEVELOPER=0 ./run.sh`
+to disable developer diagnostics.
+
 To build and run a local **Native AOT** Release build, run `./run-aot.sh`
 from the repository root in Git Bash on Windows or Bash on Linux. It publishes
 the desktop app and its MCP bridge together in `artifacts/local/<runtime>`

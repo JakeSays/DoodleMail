@@ -1,4 +1,5 @@
 .githooks/commit-msg text eol=lf
+run.sh text eol=lf
 run-aot.sh text eol=lf
 packaging/linux/*.sh text eol=lf
 packaging/linux/*.spec text eol=lf
