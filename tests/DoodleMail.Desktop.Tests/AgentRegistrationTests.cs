@@ -86,11 +86,14 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
+		/// <summary>
+		/// Detection changes the action, not the position, even when only Claude Code is installed.
+		/// </summary>
 		[AvaloniaTest]
-		public async Task ListShowsAllAssistantsWithLogosAndDetectedAppsFirst ()
+		public async Task ListKeepsAssistantOrderRegardlessOfDetection ()
 		{
-			var clients = AgentClient.Discover ().Select ((client, index) => client with {
-				Profile = Path.Combine (directory, client.Name + ".json"), Detected = index > 0
+			var clients = AgentClient.Discover ().Select (client => client with {
+				Profile = Path.Combine (directory, client.Name + ".json"), Detected = client.Name == "Claude Code"
 			}).ToArray ();
 			var setup = new AgentSetup (bridge, () => clients);
 			var owner = new Window { Content = setup, Width = 520, Height = 600 };
@@ -101,9 +104,12 @@ namespace DoodleMail.Desktop.Tests {
 				owner.UpdateLayout ();
 
 				var visuals = setup.Clients.GetVisualDescendants ();
-				var expected = clients.Skip (1).Append (clients[0]).ToArray ();
+				string[] expected = OperatingSystem.IsWindows () ?
+					["GitHub Copilot", "ChatGPT Desktop", "Claude Desktop", "Claude Code", "Google Antigravity"] :
+					["GitHub Copilot", "ChatGPT Desktop", "Claude Code", "Google Antigravity"];
 
-				Assert.That (visuals.OfType<Image> ().Select (image => image.Source), Is.EqualTo (expected.Select (client => client.Icon)));
+				Assert.That (setup.Clients.Items.Cast<AgentSetup.AssistantRow> ().Select (row => row.Client.Name), Is.EqualTo (expected));
+				Assert.That (visuals.OfType<Image> ().Select (image => image.Source), Is.EqualTo (clients.Select (client => client.Icon)));
 				Assert.That (clients.DistinctBy (client => client.Logo).Select (client => client.Icon), Is.Unique);
 				foreach (var client in clients) {
 					var name = visuals.OfType<TextBlock> ().Single (label => label.Text == client.Name);
@@ -116,8 +122,8 @@ namespace DoodleMail.Desktop.Tests {
 				setup.Width = 235;
 				owner.UpdateLayout ();
 
-				var first = visuals.OfType<TextBlock> ().Single (label => label.Text == expected[0].Name);
-				var button = Actions (setup, expected[0]).Single ();
+				var first = visuals.OfType<TextBlock> ().Single (label => label.Text == clients[0].Name);
+				var button = Actions (setup, clients[0]).Single ();
 
 				Assert.That (setup.Clients.Bounds.Width, Is.LessThanOrEqualTo (235));
 				Assert.That (button.TranslatePoint (default, first)?.Y, Is.GreaterThanOrEqualTo (first.Bounds.Height));

@@ -69,8 +69,7 @@ namespace DoodleMail.Desktop {
 			Command.Text = available ? bridge : MissingBridge;
 			Feedback.Text = Clients.Items.Count == 0 ? Localization.Agents.CheckingSetup : null;
 
-			var rows = await Task.Run (() => discover ().OrderByDescending (client => client.Detected)
-				.Select (client => Inspect (client, available)).ToArray ());
+			var rows = await Task.Run (() => discover ().Select (client => Inspect (client, available)).ToArray ());
 
 			if (request != refresh)
 				return;
