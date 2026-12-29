@@ -557,7 +557,7 @@
               <RadioButton x:Name="AppearanceNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.Appearance}"/>
               <RadioButton x:Name="NotificationsNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.Notifications}"/>
               <RadioButton x:Name="AccessibilityNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.Accessibility}"/>
-              <RadioButton x:Name="AboutNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.AboutDoodleMail}" IsCheckedChanged="OnAboutSelected"/>
+              <RadioButton x:Name="AboutNav" Theme="{StaticResource SettingsSubpage}" Content="{x:Static loc:Settings.AboutDoodleMail}"/>
             </StackPanel>
           </Border>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Settings.LanguageAndTime}" IsVisible="{Binding #LanguageNav.IsChecked}">
@@ -657,7 +657,7 @@
             <StackPanel>
               <TextBlock Classes="SectionTitle" Text="{x:Static loc:Settings.Version}"/>
               <Border BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <Grid.Styles>
                     <Style Selector="TextBox">
@@ -677,12 +677,10 @@
                   <TextBox Grid.Row="2" Grid.Column="1" x:Name="MailKitVersion" AutomationProperties.LabeledBy="{Binding #MailKitVersionLabel}"/>
                   <Label Grid.Row="3" x:Name="MimeKitVersionLabel" Content="{x:Static loc:Settings.MimeKitVersion}" Target="{Binding #MimeKitVersion}" VerticalAlignment="Center"/>
                   <TextBox Grid.Row="3" Grid.Column="1" x:Name="MimeKitVersion" AutomationProperties.LabeledBy="{Binding #MimeKitVersionLabel}"/>
-                  <Label Grid.Row="4" x:Name="RuntimeVersionLabel" Content="{x:Static loc:Settings.WebRenderingEngine}" Target="{Binding #RuntimeVersion}" VerticalAlignment="Center"/>
-                  <TextBox Grid.Row="4" Grid.Column="1" x:Name="RuntimeVersion" AutomationProperties.LabeledBy="{Binding #RuntimeVersionLabel}"/>
                 </Grid>
               </Border>
               <Button Content="{x:Static loc:Settings.CopyAll}" Click="OnCopyVersionDetails" HorizontalAlignment="Left" Margin="0,8,0,0"
-                      ToolTip.Tip="{x:Static loc:Settings.CopyVersionDetailsIncludingTheNativeWebViewBindingVersion}"/>
+                      ToolTip.Tip="{x:Static loc:Settings.CopyVersionDetails}"/>
               <TextBlock Classes="SectionTitle" Text="{x:Static loc:Settings.LicenseAndProjectLinks}"/>
               <TextBlock Text="{x:Static loc:Settings.DoodleMailLicense}" TextWrapping="Wrap"/>
               <StackPanel Margin="0,8,0,0">

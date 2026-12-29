@@ -16,7 +16,6 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using DoodleMail.Desktop.Web;
 using DoodleMail.Storage;
 using Microsoft.Data.Sqlite;
 using MimeKit.Text;
@@ -369,14 +368,6 @@ namespace DoodleMail.Desktop {
 			];
 		}
 
-		void OnAboutSelected (object? sender, RoutedEventArgs e)
-		{
-			if (AboutNav.IsChecked != true)
-				return;
-
-			RuntimeVersion.Text = HtmlView.Runtime is { } info ? $"{info.Type} {info.Version}".TrimEnd () : Localization.Settings.NotInitialized;
-		}
-
 		async void OnOpenAboutLink (object? sender, RoutedEventArgs e)
 		{
 			e.Handled = true;
@@ -390,9 +381,7 @@ namespace DoodleMail.Desktop {
 		{
 			var details = string.Join (Environment.NewLine,
 				$"{AppVersionLabel.Content} {AppVersion.Text}", $"{AvaloniaVersionLabel.Content} {AvaloniaVersion.Text}",
-				$"{MailKitVersionLabel.Content} {MailKitVersion.Text}",
-				$"{MimeKitVersionLabel.Content} {MimeKitVersion.Text}", $"{RuntimeVersionLabel.Content} {RuntimeVersion.Text}",
-				string.Format (Localization.Settings.WebViewVersion, DisplayVersion (typeof (NativeWebView).Assembly)));
+				$"{MailKitVersionLabel.Content} {MailKitVersion.Text}", $"{MimeKitVersionLabel.Content} {MimeKitVersion.Text}");
 
 			if (Clipboard is { } clipboard) {
 				await clipboard.SetTextAsync (details);

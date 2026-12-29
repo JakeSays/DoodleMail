@@ -14,6 +14,7 @@ using DoodleMail.Storage;
 using MimeKit;
 using NUnit.Framework;
 using Std.Html.Controls.Messages;
+using Std.Html.Controls.Printing;
 using Std.Html.Parsing;
 
 namespace DoodleMail.Desktop.Tests {
@@ -280,6 +281,50 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (reader.Subject.Text, Is.EqualTo ("Second"));
 			Assert.That (reader.Cards.IsHitTestVisible, Is.True);
 			Assert.That (events, Is.EqualTo (new[] { "shown", "shown" }));
+		}
+
+		/// <summary>
+		/// A long summary leaves half of the pane to the message, which does not move while the next one is being prepared.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SummaryLeavesRoomForTheMessageAndDoesNotMoveIt ()
+		{
+			var connection = new ScoutConnection ("http://localhost:1234/v1", "tiny-chat");
+			var reply = string.Join ('\n', Enumerable.Range (1, 100).Select (i => "Point " + i));
+
+			reader.VisibleMessageChanged += () => reader.Summary.Reset (reader.VisibleMessage == null ? null : connection);
+			reader.SetConversation (null, null, null, Row (1, "First"));
+			await ShowAsync (Html ("First", "<div style='height:900px'>First</div>"));
+			window.UpdateLayout ();
+
+			double collapsed = reader.Scroller.TranslatePoint (default, reader)!.Value.Y;
+
+			Assert.That (reader.Summary.IsVisible, Is.True);
+			Assert.That (reader.Summary.TranslatePoint (default, reader)!.Value.Y, Is.GreaterThan (reader.Subject.TranslatePoint (default, reader)!.Value.Y));
+
+			reader.Summary.ShowReply (reply, false);
+			window.UpdateLayout ();
+
+			double top = reader.Scroller.TranslatePoint (default, reader)!.Value.Y;
+
+			Assert.That (reader.SummaryScroll.Bounds.Height, Is.EqualTo (reader.Bounds.Height / 2).Within (1));
+			Assert.That (reader.Scroller.Bounds.Height, Is.GreaterThan (reader.Bounds.Height / 3));
+
+			reader.SetConversation (null, null, null, Row (2, "Second"));
+			reader.BeginMessageLoad (null);
+			window.UpdateLayout ();
+			Assert.That (reader.Summary.IsVisible, Is.False);
+			Assert.That (reader.Scroller.TranslatePoint (default, reader)!.Value.Y, Is.EqualTo (top));
+
+			await ShowAsync (Html ("Second", "Second"));
+			window.UpdateLayout ();
+			Assert.That (reader.Summary.IsVisible, Is.True);
+			Assert.That (reader.Summary.Reply, Is.Null);
+			Assert.That (reader.Scroller.TranslatePoint (default, reader)!.Value.Y, Is.EqualTo (collapsed));
+
+			reader.ShowNotice ("Nothing to show");
+			window.UpdateLayout ();
+			Assert.That (reader.SummaryScroll.Bounds.Height, Is.Zero);
 		}
 
 		[AvaloniaTest]
@@ -601,6 +646,80 @@ namespace DoodleMail.Desktop.Tests {
 
 			body.Viewer.SelectAll ();
 			Assert.That (body.CopySelection (), Does.Contain ("One two").And.Contain ("Six"));
+		}
+
+		static MimeMessage Encoded (string? charset, byte[] html)
+		{
+			var part = new TextPart ("html") { Content = new MimeContent (new MemoryStream (html)), ContentTransferEncoding = ContentEncoding.Base64 };
+
+			part.ContentType.Charset = charset;
+			return Message ("Encoded", part);
+		}
+
+		static byte[] Bytes (string text)
+		{
+			// Each character stands for one byte.
+			return System.Text.Encoding.Latin1.GetBytes (text);
+		}
+
+		[AvaloniaTest]
+		public void BodyIsDecodedWithItsEncoding ()
+		{
+			var cases = new (string? Charset, string Bytes, string Expected)[] {
+				("iso-8859-1", "\u0093a\u0094 \u0096 5 \u0080", "“a” – 5 €"),
+				("windows-1251", "\u00cc\u00e8\u00f0", "Мир"),
+				("utf-8", "\u00c3\u00a9", "é"),
+				(null, "<meta charset=koi8-r>\u00ed\u00c9\u00d2", "Мир"),
+				(null, "\u00c3\u00a9t\u00c3\u00a9", "été"),
+				("us-ascii", "\u00c3\u00a9t\u00c3\u00a9", "été")
+			};
+
+			foreach (var (charset, bytes, expected) in cases) {
+				var content = Read (Encoded (charset, Bytes (bytes)));
+
+				Assert.That (content.Html, Does.EndWith (expected), charset);
+				Assert.That (content.Authored!.Bytes, Is.EqualTo (Bytes (bytes)), charset);
+				Assert.That (content.Authored.Charset, Is.EqualTo (charset));
+			}
+
+			Assert.That (Read (Message ("Plain", new TextPart ("plain") { Text = "Text" })).Authored, Is.Null);
+		}
+
+		[AvaloniaTest]
+		public async Task OldHebrewMessagesHaveTheRightOrderOfLetters ()
+		{
+			const string style = "<body style='margin:0;font:40px Arial'>";
+
+			// The word is stored as it appears on the screen, so its first letter comes last.
+			var visual = await DrawAsync (Encoded ("iso-8859-8", Bytes (style + "\u00ed\u00e5\u00ec\u00f9")));
+			var logical = await DrawAsync (Html ("Logical", style + "שלום"));
+			var wrong = await DrawAsync (Html ("Wrong", style + "םולש"));
+
+			// The letters can be a fraction of a pixel away, because their places are calculated from the other side.
+			Assert.That (Difference (visual, logical) * 5, Is.LessThan (Difference (visual, wrong)));
+
+			// Most Hebrew messages use this name for the usual order.
+			Assert.That (await DrawAsync (Encoded ("iso-8859-8-i", Bytes (style + "\u00f9\u00ec\u00e5\u00ed"))), Is.EqualTo (logical));
+		}
+
+		static long Difference (byte[] first, byte[] second)
+		{
+			return first.Zip (second).Sum (pair => (long) Math.Abs (pair.First - pair.Second));
+		}
+
+		async Task<byte[]> DrawAsync (MimeMessage message)
+		{
+			reader.SetConversation (null, null, null, Row (1, "Drawing"));
+			await ShowAsync (message);
+
+			// Windows are not really drawn in these tests, but printed pages are.
+			var pages = await Cards.Single ().Message!.Body!.Viewer.Paginate (new PrintOptions ());
+			const int width = 300, height = 150;
+			var pixels = GC.AllocateArray<byte> (width * height * 4, pinned: true);
+
+			pages.DrawPage (0, new PixelRect (0, 0, width, height), 96, System.Runtime.InteropServices.Marshal.UnsafeAddrOfPinnedArrayElement (pixels, 0), width * 4);
+			Assert.That (pixels.Count (value => value < 100), Is.InRange (300, pixels.Length / 2));
+			return pixels;
 		}
 
 		[AvaloniaTest]

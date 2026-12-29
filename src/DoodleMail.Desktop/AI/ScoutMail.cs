@@ -80,7 +80,7 @@ namespace DoodleMail.Desktop {
 		static string ExtractText (MessageContent message, out bool partial)
 		{
 			// Authored HTML is complete. Its style sheets and the data of its pictures must not use up the limit.
-			var markup = message.IsPlainText || message.BodyMarkup.IsEmpty ? message.BodyMarkup.ToString () : PrintedMessage.Sanitize (message.Html);
+			var markup = message.IsPlainText || message.BodyMarkup.IsEmpty ? message.BodyMarkup.ToString () : BodySanitizer.Sanitize (message.Html);
 			var converter = new HtmlToText { OutputLinkUrls = false, OutputImageAltText = false };
 
 			partial = markup.Length > MaxMarkup;

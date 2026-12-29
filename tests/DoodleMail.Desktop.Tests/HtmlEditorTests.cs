@@ -6,10 +6,13 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MimeKit;
 using NUnit.Framework;
 using SkiaSharp;
+using Std.Html.Controls.Menus;
 using Std.Html.Controls.Viewer;
 using ResourceProvider = Std.Html.Controls.Resources.ResourceProvider;
 
@@ -17,6 +20,8 @@ namespace DoodleMail.Desktop.Tests {
 	public class HtmlEditorTests
 	{
 		const int PictureHeight = 10;
+
+		static string AvifFile { get; } = Path.Combine (AppContext.BaseDirectory, "TestData", "animation.avif");
 
 		Window window = null!;
 		HtmlEditor editor = null!;
@@ -443,19 +448,42 @@ namespace DoodleMail.Desktop.Tests {
 			var svg = Convert.ToBase64String (Encoding.UTF8.GetBytes ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"30\" height=\"20\">" +
 				"<image href=\"https://example.com/remote.png\" width=\"30\" height=\"20\"/><rect width=\"30\" height=\"20\" fill=\"#00ff00\"/></svg>"));
 
+			var avif = Convert.ToBase64String (File.ReadAllBytes (AvifFile));
+
 			await LoadAsync ("<div>Text</div>");
-			editor.InsertHtml ($"<img src=\"data:image/webp;base64,{webp}\"><img src=\"data:image/svg+xml;base64,{svg}\">");
+			editor.InsertHtml ($"<img src=\"data:image/webp;base64,{webp}\"><img src=\"data:image/svg+xml;base64,{svg}\"><img src=\"data:image/avif;base64,{avif}\">");
 
 			var pictures = (await editor.CaptureAsync ()).Pictures;
 
-			Assert.That (pictures.Select (picture => picture.Subtype), Is.EqualTo (new[] { "png", "png" }));
+			Assert.That (pictures.Select (picture => picture.Subtype), Is.EqualTo (new[] { "png", "png", "png" }));
 
 			using var bitmap = SKBitmap.Decode (pictures[0].Bytes);
 			using var drawing = SKBitmap.Decode (pictures[1].Bytes);
+			using var frame = SKBitmap.Decode (pictures[2].Bytes);
+			var red = frame.GetPixel (frame.Width / 2, frame.Height / 2);
+
+			// The first picture of the animation is red.
+			Assert.That (red.Red > 240 && red.Green < 15 && red.Blue < 15, Is.True);
 
 			Assert.That (bitmap.Width, Is.EqualTo (12));
 			Assert.That (drawing.Width, Is.EqualTo (60));
 			Assert.That (drawing.GetPixel (30, 20), Is.EqualTo (new SKColor (0, 255, 0)));
+		}
+
+		[AvaloniaTest]
+		public void InsertedFilesCanBeAvif ()
+		{
+			using var file = File.OpenRead (AvifFile);
+			var picture = PictureConverter.ConvertBitmap (file, "/photos/beach.avif");
+
+			Assert.That (picture.Subtype, Is.EqualTo ("png"));
+			Assert.That (picture.Name, Is.EqualTo ("beach.png"));
+			Assert.That (PictureConverter.IsAvif (File.ReadAllBytes (AvifFile)), Is.True);
+			Assert.That (PictureConverter.IsAvif (picture.Bytes) || PictureConverter.IsAvif ("\0\0\0 ftypheic"u8) || PictureConverter.IsAvif ([]), Is.False);
+
+			using var damaged = new MemoryStream (File.ReadAllBytes (AvifFile)[..100]);
+
+			Assert.Throws<NotSupportedException> (() => PictureConverter.ConvertBitmap (damaged, null));
 		}
 
 		[AvaloniaTest]
@@ -509,6 +537,93 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (html.Split ("<tr").Length - 1, Is.EqualTo (2));
 			Assert.That (html.Split ("<td").Length - 1, Is.EqualTo (6));
 			Assert.That (html[..html.IndexOf ("</td>", StringComparison.Ordinal)], Does.EndWith ("Cell"));
+		}
+
+		[AvaloniaTest]
+		public async Task CellsCanBeMergedAndSplitFromTheMenu ()
+		{
+			await LoadAsync ("<table><tbody><tr><td>One</td><td>Two</td></tr></tbody></table>");
+
+			var menu = await OpenTableMenuAsync ();
+
+			Assert.That (menu.Items.OfType<MenuItem> ().Select (item => item.Header), Is.SupersetOf (new[] {
+				"Merge cells", "Unmerge cells", "Split into two columns", "Split into two rows"
+			}));
+			Assert.That (Entry (menu, "Merge cells").IsEnabled || Entry (menu, "Unmerge cells").IsEnabled, Is.False);
+			Choose (menu, "Split into two rows");
+
+			var html = await HtmlAsync ();
+
+			Assert.That (html.Split ("<tr").Length - 1, Is.EqualTo (2));
+			Assert.That (html, Does.Contain ("rowspan=\"2\""));
+
+			// A selection of two cells
+			await LoadAsync ("<table><tbody><tr><td>One</td><td>Two</td></tr><tr><td>Three</td><td>Four</td></tr></tbody></table>");
+
+			Press (PhysicalKey.ArrowRight);
+
+			for (int i = 0; i < 4; i++)
+				Press (PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+
+			menu = await OpenTableMenuAsync ();
+			Choose (menu, "Merge cells");
+			html = await HtmlAsync ();
+			Assert.That (html, Does.Contain ("colspan=\"2\"").And.Contain ("One").And.Contain ("Two"));
+			Assert.That (html.Split ("<td").Length - 1, Is.EqualTo (3));
+
+			menu = await OpenTableMenuAsync ();
+			Choose (menu, "Unmerge cells");
+			Assert.That ((await HtmlAsync ()).Split ("<td").Length - 1, Is.EqualTo (4));
+		}
+
+		/// <summary>
+		/// Opens the context menu at the caret.
+		/// </summary>
+		async Task<MenuItem> OpenTableMenuAsync ()
+		{
+			var view = editor.GetVisualDescendants ().OfType<Std.Html.Controls.Editor.HtmlEditor> ().Single ();
+			var opened = new TaskCompletionSource<MenuItem> ();
+			EventHandler<MenuOpeningEventArgs> report = (_, e) => {
+				e.Cancel = true;
+				opened.TrySetResult (e.Items.OfType<MenuItem> ().Single (item => item.Header is "Table"));
+			};
+
+			view.MenuOpening += report;
+			view.RaiseEvent (new ContextRequestedEventArgs ());
+
+			var menu = await opened.Task.WaitAsync (TimeSpan.FromSeconds (10));
+
+			view.MenuOpening -= report;
+			return menu;
+		}
+
+		static MenuItem Entry (MenuItem menu, string text)
+		{
+			return menu.Items.OfType<MenuItem> ().Single (item => item.Header is string header && header == text);
+		}
+
+		static void Choose (MenuItem menu, string text)
+		{
+			var item = Entry (menu, text);
+
+			Assert.That (item.IsEnabled, Is.True, text);
+			item.RaiseEvent (new RoutedEventArgs (MenuItem.ClickEvent));
+			Dispatcher.UIThread.RunJobs ();
+		}
+
+		[AvaloniaTest]
+		public void MenuUsesTheTextsOfTheApplication ()
+		{
+			var labels = new MenuLabels ();
+			var texts = typeof (MenuLabels).GetProperties ();
+
+			foreach (var text in texts)
+				text.SetValue (labels, "not translated");
+
+			MessageMenuLabels.Apply (labels);
+
+			foreach (var text in texts)
+				Assert.That (text.GetValue (labels), Is.EqualTo (typeof (Localization.MessageMenu).GetProperty (text.Name)!.GetValue (null)), text.Name);
 		}
 
 		[AvaloniaTest]

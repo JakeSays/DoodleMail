@@ -141,25 +141,18 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	/// <remarks>
 	/// Prepare the session before starting Avalonia so Linux applications launched later retain
-	/// the original Wayland display and WebKit renderer settings.
+	/// the original Wayland display.
 	/// </remarks>
 	internal static class DesktopLauncher
 	{
-		const string WebKitForceShm = "WEBKIT_DMABUF_RENDERER_FORCE_SHM";
 		static string? waylandDisplay;
-		static bool addedWebKitForceShm;
 		static bool sessionCaptured;
 
-		[DllImport ("libc", SetLastError = true)]
-		static extern int setenv (string name, string value, int overwrite);
-
 		/// <summary>
-		/// Records the desktop session and selects shared memory for offscreen WebKitGTK views on Linux.
+		/// Records the desktop session.
 		/// </summary>
 		/// <remarks>
-		/// Call before Avalonia starts. WebKit caches the buffer transport on first use. Shared memory
-		/// avoids GBM allocation failures on some drivers without disabling accelerated compositing.
-		/// An explicit setting from the user's session takes precedence.
+		/// Call before Avalonia starts, because it can change the environment.
 		/// </remarks>
 		internal static void PrepareSessionEnvironment ()
 		{
@@ -167,13 +160,6 @@ namespace DoodleMail.Desktop {
 				return;
 
 			waylandDisplay = Environment.GetEnvironmentVariable ("WAYLAND_DISPLAY");
-			if (OperatingSystem.IsLinux () && Environment.GetEnvironmentVariable (WebKitForceShm) == null) {
-				// WebKit reads libc's environment, not the managed copy updated by Environment.SetEnvironmentVariable.
-				addedWebKitForceShm = setenv (WebKitForceShm, "1", 0) == 0;
-				if (!addedWebKitForceShm)
-					Trace.TraceWarning ("Could not select shared memory for WebKitGTK: {0}", Marshal.GetLastPInvokeErrorMessage ());
-			}
-
 			sessionCaptured = true;
 		}
 
@@ -185,7 +171,7 @@ namespace DoodleMail.Desktop {
 		/// On Linux the launched program does not inherit <c>LD_LIBRARY_PATH</c>: it is only needed to load Doodle Mail's own
 		/// native libraries (for example under <c>nix-shell</c>) and makes browsers built against other library versions fail
 		/// to start. It also gets back the session's <c>WAYLAND_DISPLAY</c>, which Avalonia's GTK helper replaces with a
-		/// placeholder when the web view starts GTK; Qt-based launchers such as KDE's then failed to reach the compositor.
+		/// placeholder when a file dialog starts GTK; Qt-based launchers such as KDE's then failed to reach the compositor.
 		/// </remarks>
 		/// <param name="target">The file path or URL whose scheme the caller has already checked.</param>
 		/// <returns><see langword="true"/> if the launch request succeeded without waiting for the application to open the target;
@@ -202,8 +188,6 @@ namespace DoodleMail.Desktop {
 
 				if (OperatingSystem.IsLinux ()) {
 					start.Environment.Remove ("LD_LIBRARY_PATH");
-					if (addedWebKitForceShm)
-						start.Environment.Remove (WebKitForceShm);
 
 					if (sessionCaptured) {
 						if (waylandDisplay == null)

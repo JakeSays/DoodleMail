@@ -20,7 +20,8 @@ Section: mail
 Priority: optional
 Architecture: amd64
 Maintainer: Doodle Mail <jstedfast@users.noreply.github.com>
-Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3t64 | libssl3, libgssapi-krb5-2, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0, libsoup-3.0-0, libsecret-1-0, libnotify4, libfontconfig1, libfreetype6, libgl1, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxi6, libxrandr2, libxrender1, libxtst6, libxkbcommon0, libwayland-client0
+Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3t64 | libssl3, libgssapi-krb5-2, libgtk-3-0t64 | libgtk-3-0, libsecret-1-0, libnotify4, libfontconfig1, libfreetype6, libgl1, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxi6, libxrandr2, libxrender1, libxtst6, libxkbcommon0, libwayland-client0
+Recommends: libdav1d7
 Description: Doodle Mail desktop email client (nightly build)
 EOF
 

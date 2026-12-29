@@ -33,6 +33,8 @@ Copy-Item "$root/LICENSE" "$licenses/DoodleMail.txt"
 Copy-Item "$root/src/DoodleMail.Desktop/Assets/Octicons/LICENSE.txt" "$licenses/Octicons.txt"
 Copy-Item "$root/submodules/MailKit/LICENSE" "$licenses/MailKit.txt"
 Copy-Item "$root/submodules/MailKit/submodules/MimeKit/LICENSE" "$licenses/MimeKit.txt"
+Copy-Item "$root/submodules/html-editor/THIRD-PARTY-NOTICES.md" "$licenses/html-editor-THIRD-PARTY-NOTICES.md"
+Copy-Item "$root/submodules/html-editor/Painting/Native/dav1d.license.txt" "$licenses/dav1d.txt"
 
 # Native AOT consumes each managed build but does not publish its dependency manifest.
 foreach ($component in $project, $bridge) {

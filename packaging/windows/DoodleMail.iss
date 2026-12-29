@@ -32,16 +32,4 @@ Type: files; Name: "{userprograms}\DoodleMail.lnk"
 Name: "{userprograms}\Doodle Mail"; Filename: "{app}\DoodleMail.Desktop.exe"
 
 [Run]
-Filename: "https://developer.microsoft.com/microsoft-edge/webview2/"; Description: "Download the required Microsoft Edge WebView2 Runtime"; Flags: shellexec postinstall skipifsilent; Check: not HasWebView2
-Filename: "{app}\DoodleMail.Desktop.exe"; Description: "Launch Doodle Mail"; Flags: nowait postinstall skipifsilent; Check: HasWebView2
-
-[Code]
-function HasWebView2: Boolean;
-var
-  Version: String;
-  Key: String;
-begin
-  Key := 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
-  Result := (RegQueryStringValue(HKLM32, Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0')) or
-            (RegQueryStringValue(HKCU, Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0'));
-end;
+Filename: "{app}\DoodleMail.Desktop.exe"; Description: "Launch Doodle Mail"; Flags: nowait postinstall skipifsilent

@@ -42,7 +42,7 @@ jobs:
           Built from $GITHUB_SHA ([workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)).
 
           Experimental x64 Native AOT builds. No .NET installation required. Back up your profile before testing.
-          * **Windows:** Run the unsigned .exe installer. Microsoft Edge WebView2 is required.
+          * **Windows:** Run the unsigned .exe installer.
           * **Debian/Ubuntu:** Run \`sudo apt install ./doodlemail-linux-amd64.deb\`.
           * **Fedora:** Run \`sudo dnf install ./doodlemail-linux-x86_64.rpm\`.
 

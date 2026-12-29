@@ -4,6 +4,8 @@ using System.IO;
 using System.Xml;
 using System.Xml.Linq;
 using SkiaSharp;
+using Std.Html.Controls.Messages;
+using Std.Html.Controls.Resources;
 using Svg.Skia;
 
 namespace DoodleMail.Desktop {
@@ -21,9 +23,14 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		const float DrawingScale = 2;
 
+		static readonly MessageLimits limits = new MessageLimits (maximumImagePixelCount: MaxPixels);
+
 		/// <summary>
 		/// Decodes a bitmap file and saves it as PNG.
 		/// </summary>
+		/// <remarks>
+		/// The decoder is that of the message editor, which also reads AVIF files and turns photos upright.
+		/// </remarks>
 		/// <param name="source">The stream positioned at the start of the file. Only the first frame of an animation is used.</param>
 		/// <param name="fileName">An optional path or file name, whose extension is replaced.</param>
 		/// <returns>A new picture with the converted bytes.</returns>
@@ -35,10 +42,28 @@ namespace DoodleMail.Desktop {
 		/// </exception>
 		internal static ComposerPicture ConvertBitmap (Stream source, string? fileName)
 		{
-			using var codec = OpenBitmap (source);
-			using var bitmap = SKBitmap.Decode (codec) ?? throw new NotSupportedException (Unreadable);
+			using var copy = new MemoryStream ();
 
-			return Create (bitmap, fileName);
+			source.CopyTo (copy);
+
+			var file = copy.GetBuffer ().AsSpan (0, (int) copy.Length);
+
+			if (!IsAvif (file)) {
+				copy.Position = 0;
+				CheckBitmap (copy);
+			}
+
+			return Create (ImageConverter.ConvertToPng (file, limits) ?? throw new NotSupportedException (Unreadable), fileName);
+		}
+
+		/// <summary>
+		/// Recognizes AVIF files, for which Skia has no decoder.
+		/// </summary>
+		/// <param name="start">At least the first twelve bytes of the file.</param>
+		/// <returns>True for a single picture and for an animation.</returns>
+		internal static bool IsAvif (ReadOnlySpan<byte> start)
+		{
+			return start.Length >= 12 && start[4..].StartsWith ("ftypavi"u8) && start[11] is (byte) 'f' or (byte) 's';
 		}
 
 		/// <summary>
@@ -114,7 +139,9 @@ namespace DoodleMail.Desktop {
 			canvas.Translate (-bounds.Left, -bounds.Top);
 			canvas.DrawPicture (drawing);
 
-			return Create (bitmap, fileName);
+			using var png = bitmap.Encode (SKEncodedImageFormat.Png, 100);
+
+			return Create (png.ToArray (), fileName);
 		}
 
 		static bool IsExternal (XAttribute attribute)
@@ -124,14 +151,12 @@ namespace DoodleMail.Desktop {
 			return attribute.Name.LocalName is "href" or "src" && !value.StartsWith ('#') && !value.StartsWith ("data:", StringComparison.OrdinalIgnoreCase);
 		}
 
-		static ComposerPicture Create (SKBitmap bitmap, string? fileName)
+		static ComposerPicture Create (byte[] png, string? fileName)
 		{
-			using var png = bitmap.Encode (SKEncodedImageFormat.Png, 100);
-
-			if (png.Size > ComposerPicture.MaxBytes)
+			if (png.Length > ComposerPicture.MaxBytes)
 				throw new NotSupportedException ("The converted PNG exceeds 20 MiB. Resize the picture or attach the original file.");
 
-			return new ComposerPicture (Guid.NewGuid (), "png", png.ToArray (), Path.ChangeExtension (Path.GetFileName (fileName), ".png"));
+			return new ComposerPicture (Guid.NewGuid (), "png", png, Path.ChangeExtension (Path.GetFileName (fileName), ".png"));
 		}
 	}
 }

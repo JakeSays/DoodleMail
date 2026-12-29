@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="BackgroundColors" xml:space="preserve">
+    <value>_Background colors and images</value>
+  </data>
+  <data name="CannotPrint" xml:space="preserve">
+    <value>Cannot print: {0}</value>
+  </data>
+  <data name="CannotSavePdf" xml:space="preserve">
+    <value>Cannot save the PDF file: {0}</value>
+  </data>
+  <data name="Copies" xml:space="preserve">
+    <value>_Copies</value>
+  </data>
+  <data name="DefaultMargins" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Incomplete" xml:space="preserve">
+    <value>The message is too large. The end of it is missing.</value>
+  </data>
+  <data name="Landscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="Margins" xml:space="preserve">
+    <value>_Margins</value>
+  </data>
+  <data name="MessageHeader" xml:space="preserve">
+    <value>Subject and _addresses</value>
+  </data>
+  <data name="NoMargins" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="NoPrinter" xml:space="preserve">
+    <value>No printer is available. You can still save a PDF file.</value>
+  </data>
+  <data name="NothingToPrint" xml:space="preserve">
+    <value>There is nothing to print.</value>
+  </data>
+  <data name="Orientation" xml:space="preserve">
+    <value>_Orientation</value>
+  </data>
+  <data name="PageNumbers" xml:space="preserve">
+    <value>Page _numbers</value>
+  </data>
+  <data name="PageOf" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="PageWidth" xml:space="preserve">
+    <value>Page width</value>
+  </data>
+  <data name="Paper" xml:space="preserve">
+    <value>Pap_er</value>
+  </data>
+  <data name="PdfFile" xml:space="preserve">
+    <value>PDF file</value>
+  </data>
+  <data name="Portrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="PreparingPages" xml:space="preserve">
+    <value>Preparing pages...</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Print preview</value>
+  </data>
+  <data name="Print" xml:space="preserve">
+    <value>_Print</value>
+  </data>
+  <data name="Printer" xml:space="preserve">
+    <value>P_rinter</value>
+  </data>
+  <data name="PrintMessage" xml:space="preserve">
+    <value>Print message</value>
+  </data>
+  <data name="PrintWithDialog" xml:space="preserve">
+    <value>_Print...</value>
+  </data>
+  <data name="SavePdf" xml:space="preserve">
+    <value>Save as P_DF...</value>
+  </data>
+  <data name="SavePdfTitle" xml:space="preserve">
+    <value>Save as PDF</value>
+  </data>
+  <data name="Scale" xml:space="preserve">
+    <value>_Scale</value>
+  </data>
+  <data name="SelectionOnly" xml:space="preserve">
+    <value>Se_lection only</value>
+  </data>
+  <data name="SendingToPrinter" xml:space="preserve">
+    <value>Sending to the printer...</value>
+  </data>
+  <data name="WholePage" xml:space="preserve">
+    <value>Whole page</value>
+  </data>
+  <data name="WideMargins" xml:space="preserve">
+    <value>Wide</value>
+  </data>
+  <data name="Zoom" xml:space="preserve">
+    <value>_Zoom</value>
+  </data>
+</root>

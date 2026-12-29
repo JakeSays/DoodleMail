@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AddToDictionary" xml:space="preserve">
+    <value>Add to dictionary</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="CopyLinkAddress" xml:space="preserve">
+    <value>Copy link address</value>
+  </data>
+  <data name="Cut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="DeleteColumns" xml:space="preserve">
+    <value>Delete columns</value>
+  </data>
+  <data name="DeleteRows" xml:space="preserve">
+    <value>Delete rows</value>
+  </data>
+  <data name="DeleteTable" xml:space="preserve">
+    <value>Delete table</value>
+  </data>
+  <data name="IgnoreWord" xml:space="preserve">
+    <value>Ignore</value>
+  </data>
+  <data name="InsertColumnAfter" xml:space="preserve">
+    <value>Insert column after</value>
+  </data>
+  <data name="InsertColumnBefore" xml:space="preserve">
+    <value>Insert column before</value>
+  </data>
+  <data name="InsertRowAbove" xml:space="preserve">
+    <value>Insert row above</value>
+  </data>
+  <data name="InsertRowBelow" xml:space="preserve">
+    <value>Insert row below</value>
+  </data>
+  <data name="MergeCells" xml:space="preserve">
+    <value>Merge cells</value>
+  </data>
+  <data name="NoSuggestions" xml:space="preserve">
+    <value>No suggestions</value>
+  </data>
+  <data name="OpenLink" xml:space="preserve">
+    <value>Open link</value>
+  </data>
+  <data name="Paste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="PasteAsPlainText" xml:space="preserve">
+    <value>Paste as plain text</value>
+  </data>
+  <data name="RemoveLink" xml:space="preserve">
+    <value>Remove link</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="SplitIntoColumns" xml:space="preserve">
+    <value>Split into two columns</value>
+  </data>
+  <data name="SplitIntoRows" xml:space="preserve">
+    <value>Split into two rows</value>
+  </data>
+  <data name="Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="UnmergeCells" xml:space="preserve">
+    <value>Unmerge cells</value>
+  </data>
+</root>

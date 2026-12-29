@@ -2,7 +2,6 @@
 
 using System.Net;
 using System.Net.Http;
-using AngleSharp.Html.Parser;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
@@ -190,27 +189,25 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
-		public async Task PrintedMessageIsSanitizedAndContainsOnlyVisiblePictures ()
+		public async Task PrintedMessageContainsOnlyVisiblePictures ()
 		{
-			const string html = "<style>p{color:red}</style><p style='color:blue;position:fixed' onclick='x()'>Text</p><script>x()</script><iframe src='https://a.example.test/'></iframe>" +
-				"<a href='https://a.example.test/'>Link</a><img src='https://a.example.test/one.png'><img src='https://b.example.test/two.png' alt='Two'><img src='cid:one@example.test'>";
+			const string html = "<style>img{display:block}</style><script>x()</script><iframe src='https://a.example.test/'></iframe>" +
+				"<img src='https://a.example.test/one.png'><img src='https://b.example.test/two.png' alt='Two'><img src='cid:one@example.test'><img src='cid:none'>";
 			var content = Read (new MultipartRelated { new TextPart ("html") { Text = html }, Picture ("one", 30) });
 			var pictures = new MessagePictures (content.Pictures, host => host == "a.example.test", Download);
 			var body = await ShowAsync (content, pictures);
-			var parser = new HtmlParser ();
 
 			body.StartPictures ();
 			await WaitAsync (body);
+			requests.Clear ();
 
-			using var shell = parser.ParseDocument (PrintedMessage.Create (content, pictures, Typography, false));
-			using var printed = parser.ParseDocument (shell.QuerySelector ("iframe")!.GetAttribute ("srcdoc")!);
+			var pages = await body.Viewer.Paginate ();
 
-			Assert.That (printed.QuerySelector ("script,iframe,link,[onclick],[href]"), Is.Null);
-			Assert.That (printed.QuerySelector ("#doodlemail-print-headers h1")!.TextContent, Is.EqualTo ("Pictures & more"));
-			Assert.That (printed.QuerySelector ("#doodlemail-print-headers")!.TextContent, Does.Contain ("From: \"Ada\" <ada@example.test>"));
-			Assert.That (printed.QuerySelector ("p")!.TextContent, Is.EqualTo ("Text"));
-			Assert.That (printed.QuerySelectorAll ("img").Select (img => img.GetAttribute ("src")), Is.EqualTo (new string?[] {
-				"data:image/png;base64," + Convert.ToBase64String (Png (40)), null, "data:image/png;base64," + Convert.ToBase64String (Png (30)) }));
+			// The rows of the two pictures that the reader shows, and nothing of the blocked one
+			Assert.That (pages.PageSizes, Has.Length.EqualTo (1));
+			Assert.That (PrintedPixels.CountByRow (pages, 0, (red, green, blue) => red > 200 && green < 50 && blue < 50).Where (count => count != 0),
+				Is.EqualTo (Enumerable.Repeat (40, 10).Concat (Enumerable.Repeat (30, 10))));
+			Assert.That (requests, Is.Empty);
 		}
 	}
 }

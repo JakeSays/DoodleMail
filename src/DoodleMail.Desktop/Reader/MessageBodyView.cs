@@ -31,6 +31,7 @@ namespace DoodleMail.Desktop {
 
 		readonly HtmlViewer viewer;
 		readonly string markup;
+		readonly AuthoredHtml? authored;
 		readonly bool plainText;
 		readonly MailTypography typography;
 
@@ -41,14 +42,17 @@ namespace DoodleMail.Desktop {
 		/// <param name="plainText">Whether the reader created the markup from plain text.</param>
 		/// <param name="pictures">Supplies the pictures and decides which remote ones are permitted.</param>
 		/// <param name="typography">The reading font and the overrides for authored HTML.</param>
-		internal MessageBodyView (string html, bool plainText, MessagePictures pictures, MailTypography typography)
+		/// <param name="authored">The bytes of authored HTML, which the viewer decodes itself, or null to use <paramref name="html"/>.</param>
+		internal MessageBodyView (string html, bool plainText, MessagePictures pictures, MailTypography typography, AuthoredHtml? authored = null)
 		{
 			markup = plainText ? "<!doctype html><body>" + html : html;
+			this.authored = authored;
 			this.plainText = plainText;
 			this.typography = typography;
 			Pictures = pictures;
 			viewer = new HtmlViewer { ResourceProvider = pictures };
 
+			MessageMenuLabels.Apply (viewer.MenuLabels);
 			AutomationProperties.SetName (viewer, Localization.Reader.MessageContent);
 			viewer.LinkActivated += (_, e) => {
 				ShowLinkTip (null);
@@ -97,7 +101,9 @@ namespace DoodleMail.Desktop {
 		/// <returns>A task yielding false if the message took too long. After <see cref="Close"/>, the result has no meaning.</returns>
 		internal async Task<bool> LoadAsync ()
 		{
-			if (await viewer.Load (markup) == LoadOutcome.TimedOut)
+			var outcome = authored != null ? await viewer.Load (authored.Bytes, authored.Charset) : await viewer.Load (markup);
+
+			if (outcome == LoadOutcome.TimedOut)
 				return false;
 
 			var ready = new TaskCompletionSource ();
@@ -182,9 +188,10 @@ namespace DoodleMail.Desktop {
 			if (fontOverrides.Length != 0)
 				sheet.Append ("body,body *{").Append (fontOverrides).Append ('}');
 
+			// Paper is always light.
 			if (darkSurface is { } color) {
-				sheet.Append ($":root{{color-scheme:dark;background:#{color.R:x2}{color.G:x2}{color.B:x2};color:#fff}}")
-					.Append ("a:any-link{color:#db97ff}");
+				sheet.Append ($"@media screen{{:root{{color-scheme:dark;background:#{color.R:x2}{color.G:x2}{color.B:x2};color:#fff}}")
+					.Append ("a:any-link{color:#db97ff}}");
 			}
 
 			return sheet.ToString ();

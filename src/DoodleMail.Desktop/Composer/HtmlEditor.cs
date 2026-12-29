@@ -21,6 +21,7 @@ using Std.Html.Controls.Clipboard;
 using Std.Html.Controls.Editor;
 using Std.Html.Controls.Menus;
 using Std.Html.Controls.Messages;
+using Std.Html.Controls.Printing;
 using Std.Html.Editing.Cleaning;
 using Std.Html.Editing.Commands;
 using Std.Html.Editing.Formats;
@@ -166,6 +167,7 @@ namespace DoodleMail.Desktop {
 			var scroller = new ScrollViewer { Content = view, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
 
 			view.ResourceProvider = pictures;
+			MessageMenuLabels.Apply (view.MenuLabels);
 			view.StateChanged += OnStateChanged;
 			view.ContentChanged += OnContentChanged;
 			view.TextTyped += OnTextTyped;
@@ -641,39 +643,28 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Prints the document below a header, or prints plain text instead of the document.
+		/// Lays out the document in pages for the print window.
 		/// </summary>
-		/// <param name="owner">The composer that owns the detached preview.</param>
-		/// <param name="headerHtml">Trusted HTML shown above the body only when printing.</param>
-		/// <param name="plainText">Text to print instead of the document, or null to print the document.</param>
-		/// <returns>A task yielding false if the print interface could not be prepared. A true result does not confirm printing.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The editor could not load the body.
-		/// </exception>
-		/// <exception cref="OperationCanceledException">
-		/// The editor closed while preparing the document for printing.
-		/// </exception>
-		internal async Task<bool> PrintAsync (Window owner, string headerHtml, string? plainText)
+		/// <remarks>
+		/// Pictures shrink to the width of the paper. The document on the screen stays as it is.
+		/// </remarks>
+		/// <param name="options">The options from the print window.</param>
+		/// <param name="cancellationToken">Cancels the layout. The result does not have any pages in this case.</param>
+		/// <returns>A task yielding the pages, after a body that is still loading has arrived.</returns>
+		internal async Task<PaginatedMessage> PaginateAsync (PrintOptions options, CancellationToken cancellationToken)
 		{
-			var images = new Dictionary<string, ReaderImage> (StringComparer.OrdinalIgnoreCase);
-			string body;
+			await pending;
 
-			if (plainText == null) {
-				var content = await CaptureAsync ();
+			options.StyleSheet = "img{max-width:100%;object-fit:contain}";
+			return await view.Paginate (options, cancellationToken);
+		}
 
-				foreach (var picture in content.Pictures)
-					images[PictureScheme + picture.ContentId] = new ReaderImage ("image/" + picture.Subtype, picture.Bytes);
-
-				body = "<div style=\"font-family:" + WebUtility.HtmlEncode (MailFont.CssFamily (DefaultFamily)) + ";font-size:" +
-					DefaultPoints.ToString (CultureInfo.InvariantCulture) + "pt\">" + content.Html + "</div>";
-			} else {
-				body = "<div style=\"white-space:pre-wrap\">" + WebUtility.HtmlEncode (plainText) + "</div>";
-			}
-
-			var html = "<style>body{overflow-wrap:break-word}img,table{max-width:100%}img{height:auto}</style>" +
-				"<div style=\"margin-bottom:14px\">" + headerHtml + "</div>" + body;
-
-			return await MessageReaderView.ShowPrintPreviewAsync (owner, "Print draft", ReaderDocument.Build (html, images, false, false));
+		/// <summary>
+		/// Gets whether the user has selected a part of the document, which can be printed alone.
+		/// </summary>
+		/// <value>False if there is only a caret.</value>
+		internal bool HasSelection {
+			get { return view.HasSelection; }
 		}
 
 		/// <summary>

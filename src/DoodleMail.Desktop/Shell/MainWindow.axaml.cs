@@ -981,16 +981,12 @@ namespace DoodleMail.Desktop {
 		async void OnPrintMessage (object sender, RoutedEventArgs e)
 		{
 			using var action = ActionTiming.Begin ("MainWindow.PrintMessage");
-			string? error;
 
 			try {
-				error = await Body.PrintAsync () ? null : "This message cannot be printed.";
-			} catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException) {
-				error = ex.Message;
+				await Body.PrintAsync ();
+			} catch (InvalidOperationException ex) {
+				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotPrintMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
-
-			if (error != null)
-				await MessageBox.ShowAsync (this, error, Localization.Shell.CannotPrintMessage, MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		void ShowScoutConnection ()

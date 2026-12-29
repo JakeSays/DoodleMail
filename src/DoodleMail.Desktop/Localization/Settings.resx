@@ -290,8 +290,8 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   <data name="CopyAll" xml:space="preserve">
     <value>Copy all</value>
   </data>
-  <data name="CopyVersionDetailsIncludingTheNativeWebViewBindingVersion" xml:space="preserve">
-    <value>Copy version details, including the NativeWebView binding version</value>
+  <data name="CopyVersionDetails" xml:space="preserve">
+    <value>Copy version details</value>
   </data>
   <data name="CouldNotOpenGmailSettingsInYourBrowser" xml:space="preserve">
     <value>Could not open Gmail settings in your browser.</value>
@@ -660,7 +660,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>message format sending account sender field</value>
   </data>
   <data name="KeywordsAppVersion" xml:space="preserve">
-    <value>app version build Avalonia MailKit MimeKit WebView2 WebKit native browser copy all license GPL website GitHub source code</value>
+    <value>app version build Avalonia MailKit MimeKit copy all license GPL website GitHub source code</value>
   </data>
   <data name="KeywordsAppearanceNav" xml:space="preserve">
     <value>choose mode theme light dark use system settings accent color swatches Windows</value>
@@ -1009,9 +1009,6 @@ Enter on a draft: Open it for editing.</value>
   </data>
   <data name="None" xml:space="preserve">
     <value>None</value>
-  </data>
-  <data name="NotInitialized" xml:space="preserve">
-    <value>Not initialized</value>
   </data>
   <data name="NotInstalled" xml:space="preserve">
     <value>Not installed.</value>
@@ -1841,12 +1838,6 @@ This cache contains unsynced changes. Deleting it will discard those changes per
   </data>
   <data name="WarnMeWhenAMessageMayBeMissing" xml:space="preserve">
     <value>Warn me when a message may be missing an attachment</value>
-  </data>
-  <data name="WebRenderingEngine" xml:space="preserve">
-    <value>Web rendering engine:</value>
-  </data>
-  <data name="WebViewVersion" xml:space="preserve">
-    <value>NativeWebView binding version: {0}</value>
   </data>
   <data name="WhenASearchStarts" xml:space="preserve">
     <value> when a search starts</value>

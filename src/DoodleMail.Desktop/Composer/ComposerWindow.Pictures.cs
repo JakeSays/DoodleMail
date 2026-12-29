@@ -31,7 +31,7 @@ namespace DoodleMail.Desktop {
 			var files = await top.StorageProvider.OpenFilePickerAsync (new FilePickerOpenOptions {
 				Title = Localization.Composer.InsertPicture,
 				FileTypeFilter = [new FilePickerFileType (Localization.Composer.Pictures) {
-					Patterns = ["*.png", "*.apng", "*.jpg", "*.jpeg", "*.jpe", "*.jfif", "*.pjp", "*.pjpeg", "*.gif", "*.bmp", "*.ico", "*.tif", "*.tiff", "*.webp"]
+					Patterns = ["*.png", "*.apng", "*.jpg", "*.jpeg", "*.jpe", "*.jfif", "*.pjp", "*.pjpeg", "*.gif", "*.bmp", "*.ico", "*.tif", "*.tiff", "*.webp", "*.avif"]
 				}]
 			});
 
@@ -70,7 +70,7 @@ namespace DoodleMail.Desktop {
 			bool tiff = signature.StartsWith ("II*\0"u8) || signature.StartsWith ("MM\0*"u8);
 			bool webp = signature.Length >= 12 && signature.StartsWith ("RIFF"u8) && signature[8..].StartsWith ("WEBP"u8);
 
-			if (!icon && !tiff && !webp && !signature.StartsWith ("BM"u8)) {
+			if (!icon && !tiff && !webp && !signature.StartsWith ("BM"u8) && !PictureConverter.IsAvif (signature)) {
 				var original = ComposerPicture.Read (Guid.NewGuid (), file, path);
 
 				using var source = new MemoryStream (original.Bytes, false);

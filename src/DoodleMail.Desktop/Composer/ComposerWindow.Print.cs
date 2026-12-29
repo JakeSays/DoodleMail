@@ -1,42 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Net;
-using System.Text;
 using Avalonia.Interactivity;
+using Std.Html.Controls.Printing;
 
 namespace DoodleMail.Desktop {
 	internal partial class ComposerWindow
 	{
 		/// <summary>
-		/// Builds the subject and recipient lines printed above the body.
+		/// Describes the draft for the print window, in the format in which it would be sent.
 		/// </summary>
-		string PrintHeaderHtml ()
+		/// <returns>The subject and the recipients with the current body.</returns>
+		internal PrintJob CreatePrintJob ()
 		{
-			var headers = new StringBuilder ("<b>Subject: </b>").Append (WebUtility.HtmlEncode (SubjectField.Text ?? ""));
+			var subject = SubjectField.Text ?? string.Empty;
+			var header = PrintJob.CreateHeader (subject, [("To", RecipientText (ToField)), ("Cc", RecipientText (CcField)), ("Bcc", RecipientText (BccField))]);
+			var title = subject.Length == 0 ? Localization.Composer.PrintDraft : subject;
 
-			foreach (var (label, text) in new[] { ("To", RecipientText (ToField)), ("Cc", RecipientText (CcField)), ("Bcc", RecipientText (BccField)) }) {
-				if (text.Length == 0)
-					continue;
+			if (FormatList.SelectedIndex == 0)
+				return new PrintJob (title, header, HtmlField.HasSelection, HtmlField.PaginateAsync);
 
-				headers.Append ("<br><b>").Append (label).Append (": </b>").Append (WebUtility.HtmlEncode (text));
-			}
+			var text = BodyField.Text ?? string.Empty;
+			var message = new PrintableMessage ("<!doctype html><div style=\"white-space:pre-wrap\">" + WebUtility.HtmlEncode (text) + "</div>") {
+				UserStyleSheet = "body{overflow-wrap:break-word;" + Preferences.User.Typography.ReaderCss (false) + "}"
+			};
 
-			return headers.ToString ();
+			return new PrintJob (title, header, false, (options, token) => PaginatedMessage.Create (message, options, token));
 		}
 
 		async void OnPrintDraft (object? sender, RoutedEventArgs e)
 		{
-			bool rich = FormatList.SelectedIndex == 0;
-			bool printed;
-
-			try {
-				printed = await HtmlField.PrintAsync (this, PrintHeaderHtml (), rich ? null : BodyField.Text ?? "");
-			} catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or InvalidOperationException) {
-				printed = false;
-			}
-
-			if (!printed)
-				await MessageBox.ShowAsync (this, Localization.Composer.CannotPrintDraftTheMessageCouldNotBe, Localization.Composer.PrintDraft, MessageBoxButton.OK, MessageBoxImage.Error);
+			await new PrintWindow (Localization.Composer.PrintDraft, CreatePrintJob ()).ShowDialog (this);
 		}
 	}
 }

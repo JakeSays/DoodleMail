@@ -15,9 +15,11 @@ AutoProv:       no
 
 # The runtime and UI load these libraries dynamically, outside the ELF dependency scan.
 Requires:       ca-certificates, libgcc, libstdc++, libicu, openssl-libs, krb5-libs, libz.so.1()(64bit)
-Requires:       gtk3, webkit2gtk4.1, libsoup3, libsecret, libnotify, fontconfig, freetype
+Requires:       gtk3, libsecret, libnotify, fontconfig, freetype
 Requires:       libGL.so.1()(64bit), libwayland-client, libxkbcommon
 Requires:       libICE, libSM, libX11, libXcursor, libXext, libXi, libXrandr, libXrender, libXtst
+# Only AVIF pictures need this one.
+Recommends:     libdav1d
 
 %description
 Doodle Mail is a desktop email client for IMAP, POP3 and local mail.

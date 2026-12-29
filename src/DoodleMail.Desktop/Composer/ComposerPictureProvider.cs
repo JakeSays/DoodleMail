@@ -82,7 +82,7 @@ namespace DoodleMail.Desktop {
 				return image.MimeType is "image/png" or "image/jpeg" or "image/gif" ? ComposerPicture.Read (Guid.NewGuid (), source, null) :
 					PictureConverter.ConvertBitmap (source, null);
 			} catch (Exception ex) when (ex is FormatException or NotSupportedException or IOException) {
-				// The reader could not display such a picture either.
+				// The file is damaged, too large, or not a picture.
 				return null;
 			}
 		}

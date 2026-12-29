@@ -46,7 +46,6 @@
     <AvaloniaResource Include="Assets\Icons\scout.png" />
     <AvaloniaResource Include="Assets\Providers\*.png" />
     <None Update="Assets\Emoji\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="Assets\Editor\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\Fluent\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Providers\LobeIcons-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\DoodleMail.Storage\DoodleMail.Storage.csproj" />
@@ -57,7 +56,6 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Wayland" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <PackageReference Include="DnsClient" Version="1.7.0" />
     <PackageReference Include="HtmlSanitizer" Version="11.0.26" />
     <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.16" Condition="'$(ScoutCopilot)' != 'false'" />
@@ -78,4 +76,7 @@
                              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
+
+  <!-- Adds the native decoder for AVIF pictures on Windows. On Linux, it is a package of the system. -->
+  <Import Project="..\..\submodules\html-editor\Painting\Native\Dav1d.targets" />
 </Project>

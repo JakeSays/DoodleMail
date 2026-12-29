@@ -116,7 +116,7 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	/// <remarks>
 	/// Authored HTML is unchanged, so it can contain scripts and remote addresses. Only a viewer that ignores
-	/// both may display it. The print view removes them first.
+	/// both may display it.
 	/// </remarks>
 	/// <param name="Headers">Formatted message headers.</param>
 	/// <param name="Html">Authored HTML, or a fragment converted from plain text.</param>
@@ -132,6 +132,12 @@ namespace DoodleMail.Desktop {
 		/// </remarks>
 		/// <value>The same text as the displayed body, empty for missing or encrypted bodies, even after unlocking.</value>
 		internal ReadOnlyMemory<char> BodyMarkup { get; private init; }
+
+		/// <summary>
+		/// Gets the bytes of the HTML body for the viewer.
+		/// </summary>
+		/// <value>The body as the sender encoded it, or null for plain text and missing bodies.</value>
+		internal AuthoredHtml? Authored { get; private init; }
 
 		/// <summary>
 		/// Gets whether the displayed MIME body is plain text and can use the reader's colors.
@@ -325,6 +331,7 @@ namespace DoodleMail.Desktop {
 
 			return new MessageContent (headers, html ?? "(No displayable message body.)", preview.Pictures, attachments) {
 				BodyMarkup = retainBodyMarkup ? html.AsMemory () : default,
+				Authored = preview.Authored,
 				Receipt = ReadReceiptRequest.FromMessage (message),
 				Signatures = signatures,
 				InlineEncryption = unlocked != null,
@@ -360,6 +367,12 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <value>The decoded pictures, empty before <see cref="Render"/> or if there are none.</value>
 		internal EmbeddedPictures Pictures { get; private set; } = EmbeddedPictures.None;
+
+		/// <summary>
+		/// Gets the bytes of the selected body if it is HTML.
+		/// </summary>
+		/// <value>The body as the sender encoded it, or null before <see cref="Render"/> and for plain text.</value>
+		internal AuthoredHtml? Authored { get; private set; }
 
 		/// <summary>
 		/// Identifies the multipart/related context of a candidate message body.
@@ -502,7 +515,8 @@ namespace DoodleMail.Desktop {
 				return PlainHtml (body.Part);
 
 			Pictures = EmbeddedPictures.Read (Scope.Groups (body.Related), stop);
-			return body.Part.Text;
+			Authored = AuthoredHtml.Read (body.Part, stop);
+			return Authored.Decode ();
 		}
 
 		/// <summary>

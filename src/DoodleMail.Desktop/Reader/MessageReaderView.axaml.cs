@@ -9,7 +9,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using DoodleMail.Desktop.Web;
 using DoodleMail.Storage;
 using Microsoft.Data.Sqlite;
 using MimeKit;
@@ -641,7 +640,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			int version = renderVersion;
-			var body = new MessageBodyView (content.Html, content.IsPlainText, PicturesFor (content, unlocked), Preferences.User.Typography);
+			var body = new MessageBodyView (content.Html, content.IsPlainText, PicturesFor (content, unlocked), Preferences.User.Typography, content.Authored);
 			string? error = null;
 
 			body.LinkActivated += destination => LinkActivated?.Invoke (destination);
@@ -865,100 +864,29 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Opens a print preview for the displayed message.
+		/// Describes the displayed message for the print window.
 		/// </summary>
-		/// <remarks>
-		/// The preview uses a web view and receives a sanitized copy of the message with the pictures that are visible in the reader.
-		/// </remarks>
-		/// <returns>A task yielding <see langword="false"/> if the document could not be handed to the printer or viewer.</returns>
-		/// <exception cref="InvalidOperationException">
-		/// The current message is not ready to print.
-		/// </exception>
-		internal async Task<bool> PrintAsync ()
+		/// <returns>The message with the pictures that are visible in the reader, or null if it is not ready to print.</returns>
+		internal PrintJob? CreatePrintJob ()
 		{
-			if (!CanPrint || active is not { Body: { } body } message)
-				throw new InvalidOperationException ("The message is not ready to print.");
+			if (!CanPrint || active is not { Body.Viewer: { } viewer, Content: { } content })
+				return null;
 
-			return TopLevel.GetTopLevel (this) is Window owner &&
-				await ShowPrintPreviewAsync (owner, "Print message", PrintedMessage.Create (message.Content, body.Pictures, Preferences.User.Typography, IsDark ()));
+			return new PrintJob (content.Headers.Subject, PrintJob.CreateHeader (content.Headers.Subject, PrintJob.HeaderLines (content)), viewer.HasSelection, viewer.Paginate);
 		}
 
 		/// <summary>
-		/// Opens a separate print preview for a sandboxed message or draft snapshot.
+		/// Opens the print window for the displayed message.
 		/// </summary>
-		/// <remarks>
-		/// Closing the preview, including during loading, counts as cancellation rather than
-		/// a print failure. The result does not indicate whether the user sent a job to a printer.
-		/// </remarks>
-		/// <param name="owner">The window to return to when the preview closes.</param>
-		/// <param name="title">The preview window title.</param>
-		/// <param name="document">An in-memory document prepared by <see cref="ReaderDocument.Build"/>.</param>
-		/// <returns>A task yielding false if preview preparation or printing failed to start, otherwise true.</returns>
-		internal static async Task<bool> ShowPrintPreviewAsync (Window owner, string title, string document)
+		/// <returns>A task that completes when the window closes. It does not tell whether the user has printed the message.</returns>
+		/// <exception cref="InvalidOperationException">
+		/// The current message is not ready to print.
+		/// </exception>
+		internal async Task PrintAsync ()
 		{
-			HtmlView preview;
+			var job = CreatePrintJob () ?? throw new InvalidOperationException ("The message is not ready to print.");
 
-			try {
-				// Chromium insets its print UI by 25 DIPs at the sides and bottom of the web view.
-				// Extend only this disposable host; leave the window chrome and paper size alone.
-				preview = new HtmlView { Margin = OperatingSystem.IsWindows () ? new Thickness (-25, 0, -25, -25) : default };
-			} catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or InvalidOperationException or IOException) {
-				Trace.TraceWarning ("Doodle Mail could not start the print preview: {0}", ex.Message);
-				return false;
-			}
-
-			var window = new Window {
-				Title = title, Icon = owner.Icon, Content = new Border { ClipToBounds = true, Child = preview }, ShowInTaskbar = false,
-				Width = Math.Min (1000, owner.Bounds.Width), Height = Math.Min (780, owner.Bounds.Height),
-				WindowStartupLocation = WindowStartupLocation.CenterOwner
-			};
-			var loaded = new TaskCompletionSource<bool> (TaskCreationOptions.RunContinuationsAsynchronously);
-			var printFinished = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
-			bool closed = false;
-
-			preview.DocumentLoaded += (_, _) => loaded.TrySetResult (true);
-			preview.DocumentFailed += (_, reason) => loaded.TrySetException (new InvalidOperationException (reason));
-			preview.MessageReceived += (_, e) => {
-				if (e.TryGetString () == "afterprint")
-					printFinished.TrySetResult ();
-			};
-
-			window.Closed += (_, _) => {
-				closed = true;
-				loaded.TrySetResult (false);
-				preview.Close ();
-			};
-
-			var dismissed = window.ShowDialog (owner);
-
-			try {
-				preview.LoadHtml ("about:blank", document);
-
-				if (!await loaded.Task || closed)
-					return true; // Closing the window during loading is cancellation, not a print error.
-
-				await preview.EvaluateAsync<bool> ("""
-					window.addEventListener('afterprint', () => window.invokeCSharpAction(
-						JSON.stringify({id: window.doodleMailDocument, value: 'afterprint'})), {once: true});
-					return true;
-					""");
-
-				if (!await preview.EvaluateAsync<bool> (ReaderDocument.RestrictInteraction) ||
-					!await preview.EvaluateAsync<bool> (ReaderDocument.PreparePrint) || !await preview.PrintAsync ())
-					return false;
-
-				await Task.WhenAny (dismissed, printFinished.Task);
-				return true;
-			} catch (Exception ex) when (ex is not OutOfMemoryException) {
-				if (closed)
-					return true;
-
-				Trace.TraceWarning ("Doodle Mail could not open the print preview ({0}).", ex.GetType ().Name);
-				return false;
-			} finally {
-				if (!closed)
-					window.Close ();
-			}
+			await new PrintWindow (Localization.Printing.PrintMessage, job).ShowDialog ((Window) TopLevel.GetTopLevel (this)!);
 		}
 
 		/// <summary>
