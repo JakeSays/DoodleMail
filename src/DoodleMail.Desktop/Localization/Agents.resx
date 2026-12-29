@@ -20,6 +20,9 @@
   <data name="AllAccounts" xml:space="preserve">
     <value>All accounts ({0})</value>
   </data>
+  <data name="AllYourProjects" xml:space="preserve">
+    <value>All your projects</value>
+  </data>
   <data name="AllowLocalAppsToRequestAccessAndOpen" xml:space="preserve">
     <value>Allow local apps to request access and open setup</value>
   </data>

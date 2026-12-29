@@ -102,6 +102,8 @@ namespace DoodleMail.Desktop {
 		{
 			var home = Environment.GetFolderPath (Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
 			var config = Environment.GetFolderPath (Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+			var claude = Path.Combine (ProfileDirectory ("CLAUDE_CONFIG_DIR", home), ".claude.json");
+			var launcher = Path.Combine (home, ".local", "bin", OperatingSystem.IsWindows () ? "claude.exe" : "claude");
 			var copilot = ProfileDirectory ("COPILOT_HOME", Path.Combine (home, ".copilot"));
 			var codex = ProfileDirectory ("CODEX_HOME", Path.Combine (home, ".codex"));
 			var google = Path.Combine (home, ".gemini", "config");
@@ -113,6 +115,10 @@ namespace DoodleMail.Desktop {
 					Directory.Exists (Path.Combine (config, "Claude")) || File.Exists (Path.Combine (local, "AnthropicClaude", "claude.exe")),
 					"https://claude.ai/download");
 			}
+
+			yield return new AgentClient ("Claude Code", "claude", claude,
+				File.Exists (claude) || File.Exists (launcher) || HasLauncher ("claude"),
+				"https://code.claude.com/docs/en/quickstart") { Details = Localization.Agents.AllYourProjects };
 
 			yield return new AgentClient ("GitHub Copilot", "githubcopilot", Path.Combine (copilot, "mcp-config.json"),
 				Directory.Exists (copilot) || Directory.Exists (Path.Combine (config, "Code", "User")) || HasLauncher ("copilot") || HasLauncher ("code"),

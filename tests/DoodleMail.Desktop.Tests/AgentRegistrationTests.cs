@@ -56,11 +56,41 @@ namespace DoodleMail.Desktop.Tests {
 				.Where (button => button.IsVisible && button.DataContext is AgentSetup.AssistantRow row && row.Client == client);
 		}
 
+		/// <summary>
+		/// Claude Code uses its own user profile, not the Claude Desktop extension or a project file.
+		/// </summary>
+		[Test, NonParallelizable]
+		public void ClaudeCodeUsesTheSelectedConfigDirectory ()
+		{
+			var previous = Environment.GetEnvironmentVariable ("CLAUDE_CONFIG_DIR");
+			var home = Environment.GetFolderPath (Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
+			var profile = Path.Combine (directory, ".claude.json");
+
+			try {
+				Environment.SetEnvironmentVariable ("CLAUDE_CONFIG_DIR", null);
+				Assert.That (AgentClient.Discover ().Single (client => client.Name == "Claude Code").Profile,
+					Is.EqualTo (Path.Combine (home, ".claude.json")));
+
+				Environment.SetEnvironmentVariable ("CLAUDE_CONFIG_DIR", directory);
+				File.WriteAllText (profile, "{}");
+				var clients = AgentClient.Discover ().ToArray ();
+				var code = clients.Single (client => client.Name == "Claude Code");
+
+				Assert.That (code.Profile, Is.EqualTo (profile));
+				Assert.That (code.Detected, Is.True);
+				Assert.That (File.ReadAllText (profile), Is.EqualTo ("{}"));
+				if (OperatingSystem.IsWindows ())
+					Assert.That (clients.Single (client => client.Name == "Claude Desktop").Profile, Is.Null);
+			} finally {
+				Environment.SetEnvironmentVariable ("CLAUDE_CONFIG_DIR", previous);
+			}
+		}
+
 		[AvaloniaTest]
 		public async Task ListShowsAllAssistantsWithLogosAndDetectedAppsFirst ()
 		{
 			var clients = AgentClient.Discover ().Select ((client, index) => client with {
-				Profile = Path.Combine (directory, client.Logo + ".json"), Detected = index > 0
+				Profile = Path.Combine (directory, client.Name + ".json"), Detected = index > 0
 			}).ToArray ();
 			var setup = new AgentSetup (bridge, () => clients);
 			var owner = new Window { Content = setup, Width = 520, Height = 600 };
@@ -74,7 +104,7 @@ namespace DoodleMail.Desktop.Tests {
 				var expected = clients.Skip (1).Append (clients[0]).ToArray ();
 
 				Assert.That (visuals.OfType<Image> ().Select (image => image.Source), Is.EqualTo (expected.Select (client => client.Icon)));
-				Assert.That (clients.Select (client => client.Icon), Is.Unique);
+				Assert.That (clients.DistinctBy (client => client.Logo).Select (client => client.Icon), Is.Unique);
 				foreach (var client in clients) {
 					var name = visuals.OfType<TextBlock> ().Single (label => label.Text == client.Name);
 					var action = Actions (setup, client).Single ();
@@ -164,6 +194,7 @@ namespace DoodleMail.Desktop.Tests {
 			}
 		}
 
+		[TestCase (".claude.json")]
 		[TestCase ("mcp-config.json")]
 		[TestCase ("mcp_config.json")]
 		[TestCase ("config.toml")]
@@ -183,6 +214,8 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (server.GetProperty ("args").GetArrayLength (), Is.Zero);
 				if (file == "mcp-config.json")
 					Assert.That (server.GetProperty ("type").GetString (), Is.EqualTo ("local"));
+				if (file == ".claude.json")
+					Assert.That (server.GetProperty ("type").GetString (), Is.EqualTo ("stdio"));
 			}
 
 			var connected = new AgentRegistration (path, bridge);
@@ -203,6 +236,7 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (File.ReadAllText (path), Does.Not.Contain ("doodlemail"));
 		}
 
+		[TestCase (".claude.json", """{"projects":{"work":{"mcpServers":{"doodlemail":{"command":"custom"}}}},"mcpServers":{"other":{"command":"abc"}}}""")]
 		[TestCase ("mcp-config.json", "{ \"other\": [1], \"mcpServers\": { // Keep this\n \"one\": { \"command\": \"abc\" }, }, }")]
 		[TestCase ("mcp_config.json", "{\"mcpServers\":{\"one\":{\"command\":\"abc\"}},\"other\":123}")]
 		[TestCase ("config.toml", "# local settings\r\nmodel = 'example'\r\n[mcp_servers.one]\r\ncommand = 'abc'\r\n")]

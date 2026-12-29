@@ -648,7 +648,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>email add manage mailbox reorder drag sort</value>
   </data>
   <data name="KeywordsAgentAccess" xml:space="preserve">
-    <value>agent access external AI assistants clients connect setup register install repair remove local Model Context Protocol MCP stdio Claude GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
+    <value>agent access external AI assistants clients connect setup register install repair remove local Model Context Protocol MCP stdio Claude Desktop Claude Code GitHub Copilot ChatGPT OpenAI Codex Google Gemini Antigravity permissions disconnect revoke read only</value>
   </data>
   <data name="KeywordsAlphabeticalFolders" xml:space="preserve">
     <value>alphabetical A to Z custom order move up down</value>

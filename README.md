@@ -735,6 +735,13 @@ it offers setup once. You can also open **Settings → AI → External agents** 
    For searches by meaning, also [enable semantic search](#optional-ai-assistance).
    Keyword, exact and hybrid searches work without MiniLM.
 
+[Claude Code](https://code.claude.com/docs/en/mcp-quickstart) and Claude Desktop
+have separate registrations. Choose **Connect** beside **Claude Code** on
+Windows or Linux to register `doodlemail` for your user across all projects.
+This updates the top-level `mcpServers` in `~/.claude.json` (or `.claude.json`
+inside `CLAUDE_CONFIG_DIR`), not a project's `.mcp.json`. Restart Claude Code
+and check `/mcp` to verify the connection. Neither client needs Scout's API key.
+
 One registration covers the [GitHub Copilot desktop app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app),
 Copilot CLI and [VS Code's Copilot sessions](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
 using the same local Copilot profile. This is **not** the Microsoft Copilot app.
