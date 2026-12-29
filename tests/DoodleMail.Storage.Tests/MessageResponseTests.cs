@@ -54,6 +54,41 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (reply.TextBody, Does.EndWith ("> Full message"));
 		}
 
+		/// <summary>
+		/// The user's own address stays in a reply if there is nobody else, for example in a test message to oneself.
+		/// </summary>
+		[TestCase ("me@example.net", null, "me@example.net", null, "me@example.net", "me@example.net")]
+		[TestCase ("me@example.net", null, "work@example.net", null, "me@example.net", "me@example.net")]
+		[TestCase ("me@example.net", "work@example.net", "me@example.net", null, "work@example.net", "work@example.net")]
+		[TestCase ("writer@example.net", "me@example.net", "me@example.net", null, "writer@example.net", "writer@example.net")]
+		[TestCase ("me@example.net", null, "me@example.net", "copy@example.net", "me@example.net", "")]
+		[TestCase ("writer@example.net", null, "me@example.net", null, "writer@example.net", "writer@example.net")]
+		public void ReplyAlwaysHasARecipient (string from, string? replyTo, string to, string? cc, string expected, string expectedForAll)
+		{
+			using var original = Original ();
+
+			original.ReplyTo.Clear ();
+			original.Cc.Clear ();
+			original.From.Clear ();
+			original.To.Clear ();
+			original.From.Add (MailboxAddress.Parse (from));
+			original.To.Add (MailboxAddress.Parse (to));
+
+			if (replyTo != null)
+				original.ReplyTo.Add (MailboxAddress.Parse (replyTo));
+
+			if (cc != null)
+				original.Cc.Add (MailboxAddress.Parse (cc));
+
+			using var reply = MessageResponse.Create (original, ResponseKind.Reply, null, ["me@example.net", "work@example.net"]);
+			using var replyToAll = MessageResponse.Create (original, ResponseKind.ReplyAll, null, ["me@example.net", "work@example.net"]);
+
+			Assert.That (reply.To.ToString (), Is.EqualTo (expected));
+			Assert.That (reply.Cc, Is.Empty);
+			Assert.That (replyToAll.To.ToString (), Is.EqualTo (expectedForAll));
+			Assert.That (replyToAll.Cc.ToString (), Is.EqualTo (cc ?? string.Empty));
+		}
+
 		[Test]
 		public void InlineForwardUsesOriginalHeadersAndConvertsHtmlWithoutActiveContent ()
 		{

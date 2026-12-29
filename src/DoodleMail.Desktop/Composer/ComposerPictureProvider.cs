@@ -8,8 +8,8 @@ namespace DoodleMail.Desktop {
 	/// Supplies an <see cref="HtmlEditor"/> with the pictures of a draft, a signature or a quoted message.
 	/// </summary>
 	/// <remarks>
-	/// Only pictures in memory are available. Every other request, such as one for a remote image that the reader has not
-	/// downloaded, stays blocked.
+	/// Only pictures in memory are available. A remote image that the reader has not downloaded stays blocked, and the editor
+	/// shows a placeholder for it.
 	/// </remarks>
 	internal sealed class ComposerPictureProvider : ResourceProvider
 	{
@@ -92,7 +92,7 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <param name="request">The file the document refers to.</param>
 		/// <param name="cancellationToken">Not used, because the picture is available at once.</param>
-		/// <returns>A completed task yielding the picture, or null for anything else.</returns>
+		/// <returns>A completed task yielding the picture, a placeholder for a remote one, or null for anything else.</returns>
 		public override Task<ResourceContent?> Load (ResourceRequest request, CancellationToken cancellationToken)
 		{
 			var bytes = Find (request.Text)?.Bytes;
@@ -101,7 +101,12 @@ namespace DoodleMail.Desktop {
 			if (bytes == null && request.Kind == ResourceKind.Image)
 				bytes = original?.ShownPictures?.Find (request.Address)?.Bytes;
 
-			return Task.FromResult (bytes == null ? null : new ResourceContent (bytes));
+			if (bytes != null)
+				return Task.FromResult<ResourceContent?> (new ResourceContent (bytes));
+
+			bool remote = Uri.TryCreate (request.Address, UriKind.Absolute, out var uri) && RemoteImageDownload.IsEligible (uri);
+
+			return Task.FromResult (remote ? ResourceContent.NotDownloaded : null);
 		}
 	}
 }

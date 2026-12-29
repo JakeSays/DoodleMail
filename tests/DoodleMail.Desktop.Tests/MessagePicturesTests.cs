@@ -154,6 +154,23 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
+		public async Task BlockedPicturesKeepTheirPlace ()
+		{
+			var content = ReadHtml ("<!doctype html><style>body{margin:0}img{display:block}</style>" +
+				"<img src='https://a.example.test/one.png' width=40 height=10 alt='A long description'><img src='https://a.example.test/missing.png' width=40 height=10 alt=''>");
+			var body = await ShowAsync (content, new MessagePictures (content.Pictures, _ => false, Download));
+
+			window.UpdateLayout ();
+			Assert.That (body.Viewer.DesiredSize.Height, Is.EqualTo (20));
+			Assert.That (requests, Is.Empty);
+
+			body.DownloadPictures ();
+			await WaitAsync (body);
+			Assert.That (body.Viewer.DesiredSize.Height, Is.EqualTo (20));
+			Assert.That (requests, Has.Count.EqualTo (2));
+		}
+
+		[AvaloniaTest]
 		public async Task FailedPicturesAreExplainedAndCanBeRetried ()
 		{
 			var content = ReadHtml ("<img src='https://a.example.test/missing.png'><img src='https://a.example.test/slow.png'><img src='https://a.example.test/large.png'><img src='https://a.example.test/late.png'>");

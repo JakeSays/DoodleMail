@@ -165,12 +165,20 @@ namespace DoodleMail.Desktop {
 			if (authors.Count == 0 && original.Sender != null)
 				AddUniqueRecipients (response.To, [original.Sender], seen);
 
+			// The reply address can be one of the user's own, although somebody else wrote the message.
+			if (response.To.Count == 0)
+				AddUniqueRecipients (response.To, original.From.Mailboxes, seen);
+
 			// A reply to a sent copy goes to its recipients, not back to the sending account.
 			if (all || (response.To.Count == 0 && original.From.Mailboxes.Any (m => seen.Contains (m.Address))))
 				AddUniqueRecipients (response.To, original.To.Mailboxes, seen);
 
 			if (all)
 				AddUniqueRecipients (response.Cc, original.Cc.Mailboxes, seen);
+
+			// The user can also write to one of their own accounts, and then nobody else is left.
+			if (response.To.Count == 0 && response.Cc.Count == 0)
+				AddUniqueRecipients (response.To, authors.Mailboxes, new HashSet<string> (StringComparer.OrdinalIgnoreCase));
 		}
 
 		static void AddThreadHeaders (MimeMessage response, MimeMessage original)

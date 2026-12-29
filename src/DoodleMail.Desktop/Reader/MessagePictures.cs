@@ -165,7 +165,10 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <param name="request">The file that the message refers to.</param>
 		/// <param name="cancellationToken">Cancels the download when the reader closes the message.</param>
-		/// <returns>A task yielding the file, or null if it is blocked, not eligible or could not be downloaded.</returns>
+		/// <returns>
+		/// A task yielding the file, or null if it is not eligible or could not be downloaded. A picture that waits for permission is not
+		/// downloaded, so the viewer shows a placeholder instead of a broken picture.
+		/// </returns>
 		public override async Task<ResourceContent?> Load (ResourceRequest request, CancellationToken cancellationToken)
 		{
 			if (request.Kind != ResourceKind.Image)
@@ -189,7 +192,7 @@ namespace DoodleMail.Desktop {
 				return new ResourceContent (known.Bytes);
 
 			if (!started || (!approved && !isTrusted (uri.IdnHost)))
-				return null;
+				return ResourceContent.NotDownloaded;
 
 			return await DownloadAsync (uri, cancellationToken) is { } picture ? new ResourceContent (picture.Bytes) : null;
 		}
