@@ -997,6 +997,9 @@ namespace DoodleMail.Desktop {
 		{
 			var selection = Preferences.User.Scout;
 
+			if (selection?.ClaudeKeyId is { } key && !ClaudeKeys.Shared.Exists (key))
+				selection = null;
+
 			if (selection?.ChatGPTAccount is { } id) {
 				try {
 					if (!ChatGPTAccounts.Shared.List ().Any (account => account.Id == id && account.CanUsePlan))

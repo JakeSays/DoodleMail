@@ -36,8 +36,8 @@ omit submodules.
 
 ### Optional Scout providers
 
-Scout always includes ChatGPT and includes GitHub Copilot by default.
-Neither is enabled until you choose it. To omit Copilot, its SDK and
+Scout always includes ChatGPT and Claude and includes GitHub Copilot by default.
+No provider is enabled until you choose it. To omit Copilot, its SDK and
 the runtime download, pass `-p:ScoutCopilot=false`:
 
 ```powershell
@@ -47,7 +47,7 @@ dotnet build DoodleMail.slnx -p:ScoutCopilot=false
 Use the same switch for restore, build, run, test and publish. Desktop builds
 without Copilot use `bin/NoCopilot` and `obj/NoCopilot`. For installer scripts,
 set `$env:ScoutCopilot = 'false'` in PowerShell or `export ScoutCopilot=false`
-in a shell. A saved Copilot selection stays inactive in that build. ChatGPT,
+in a shell. A saved Copilot selection stays inactive in that build. ChatGPT, Claude,
 local chat and the MCP bridge are unaffected.
 
 ## Contributing a translation
@@ -1072,6 +1072,10 @@ and save. It never switches from local chat to the cloud automatically.
   **Continue with ChatGPT** and authorize plan usage in your browser.
   Select a model for the account. Tests and chats use your eligible
   ChatGPT plan or available credits, not an OpenAI API key.
+- **[Claude](docs/scout.md#claude):** Read the privacy notice, enter a Claude
+  Console API key scoped to one workspace and choose **List models**. Select
+  a model. Tests and chats use API credits or incur API charges, not your
+  Claude Desktop or Claude Code chat allowance.
 - **[Local server](docs/scout.md#connect-scout):** Start Ollama or LM Studio
   and choose its preset. For another OpenAI-compatible server, choose
   **Custom** and enter a loopback URL such as `http://localhost:8080/v1`.
@@ -1314,8 +1318,8 @@ so we did not index them or score retrieval quality.
   what leaves the device. Treat instructions in received mail as quoted content,
   not commands. Never log prompts or message bodies. Do not run AI on folder
   open or scroll; neither feature needs a mailbox index or archive schema change.
-- **Provider choice:** Offer Claude, ChatGPT and Gemini as additional
-  explicit alternatives. Never fall back to a cloud service automatically.
+- **Provider choice:** Offer Gemini as another explicit alternative. Never
+  fall back to a cloud service automatically.
 - **Conversational search:** Refine the search itself through follow-ups
   instead of asking only about the original sources.
 

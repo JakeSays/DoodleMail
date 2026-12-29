@@ -60,16 +60,27 @@ namespace DoodleMail.Desktop {
 			return slide.RunAsync (FooterButtons);
 		}
 
+		void WritePreferences ()
+		{
+			Preferences.User.Update (p => {
+				foreach (var edit in pending.Values)
+					edit.Write (p);
+			});
+		}
+
 		async Task<bool> SavePreferences ()
 		{
 			if (pending.ContainsKey (nameof (EditScout)) && !ValidateScout (ScoutSelection, requireModel: true))
 				return false;
 
 			try {
-				Preferences.User.Update (p => {
-					foreach (var edit in pending.Values)
-						edit.Write (p);
-				});
+				if (pending.ContainsKey (nameof (EditScout)) && ScoutSelection?.ClaudeKeyId is { } id && id != savedScout?.ClaudeKeyId)
+					ClaudeStore.Save (id, ClaudeKey.Password.Trim (), WritePreferences);
+				else
+					WritePreferences ();
+			} catch (System.Security.Cryptography.CryptographicException) {
+				ScoutStatus.Text = Localization.Settings.ScoutClaudeStorage;
+				return false;
 			} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
 				await MessageBox.ShowAsync (this, string.Format (Localization.Settings.CannotSaveSettings, ex.Message), Localization.Common.Settings, MessageBoxButton.OK, MessageBoxImage.Error);
 				return false;

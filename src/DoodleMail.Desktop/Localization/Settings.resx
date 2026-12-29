@@ -786,7 +786,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>position right bottom below</value>
   </data>
   <data name="KeywordsScout" xml:space="preserve">
-    <value>built-in chat assistant provider model llama.cpp OpenAI compatible local server localhost endpoint test connection</value>
+    <value>built-in chat assistant provider model llama.cpp OpenAI compatible local server localhost endpoint test connection Anthropic Console API key billing</value>
   </data>
   <data name="KeywordsSemanticHeading" xml:space="preserve">
     <value>AI assistance search by meaning natural language local private enable disable find related indexing accounts storage embeddings summaries passages</value>
@@ -1259,6 +1259,54 @@ Choose No to discard them, or Cancel to keep editing.</value>
   </data>
   <data name="ScoutChooseModel" xml:space="preserve">
     <value>Choose a chat model from the list or enter its ID.</value>
+  </data>
+  <data name="ScoutClaudeBilling" xml:space="preserve">
+    <value>Check your API credits and billing in Claude Console before trying again.</value>
+  </data>
+  <data name="ScoutClaudeChoose" xml:space="preserve">
+    <value>List models, choose a Claude model and save to use it with Scout.</value>
+  </data>
+  <data name="ScoutClaudeDenied" xml:space="preserve">
+    <value>Claude denied access. Check your API key, workspace permissions and model access.</value>
+  </data>
+  <data name="ScoutClaudeEnterKey" xml:space="preserve">
+    <value>Enter a Claude Console API key scoped to one workspace.</value>
+  </data>
+  <data name="ScoutClaudeIncomplete" xml:space="preserve">
+    <value>Claude stopped before completing the answer. No answer was saved.</value>
+  </data>
+  <data name="ScoutClaudeKey" xml:space="preserve">
+    <value>Claude Console API key (single workspace)</value>
+  </data>
+  <data name="ScoutClaudeLimit" xml:space="preserve">
+    <value>Claude reached an API rate limit. Wait a moment before trying again.</value>
+  </data>
+  <data name="ScoutClaudeManageBilling" xml:space="preserve">
+    <value>Review API billing</value>
+  </data>
+  <data name="ScoutClaudeManageKeys" xml:space="preserve">
+    <value>Manage API keys</value>
+  </data>
+  <data name="ScoutClaudeNoModels" xml:space="preserve">
+    <value>Claude listed no models for this workspace.</value>
+  </data>
+  <data name="ScoutClaudePrivacy" xml:space="preserve">
+    <value>Claude is a cloud service. Tests and chats use Claude Console API credits or incur API charges, not your Claude chat allowance. Anthropic receives your questions, chat history and text from any email or conversation you select. With My mail, Claude can search the selected folders twice and receive up to ten subjects and five verified excerpts with dates. Only share information you can send to Anthropic. Listing models sends no mail and runs no prompt.</value>
+  </data>
+  <data name="ScoutClaudeRejected" xml:space="preserve">
+    <value>Claude rejected the request. Check the workspace key, model and API credits in Claude Console.</value>
+  </data>
+  <data name="ScoutClaudeRemoveFailed" xml:space="preserve">
+    <value>Settings were saved, but the old protected key couldn't be removed. Revoke it in Claude Console.</value>
+  </data>
+  <data name="ScoutClaudeSaved" xml:space="preserve">
+    <value>Using saved key. Enter a new key to replace it.</value>
+  </data>
+  <data name="ScoutClaudeStorage" xml:space="preserve">
+    <value>Couldn't access the protected Claude API key. Check your keyring and file permissions or enter the key again in Settings → AI → Scout.</value>
+  </data>
+  <data name="ScoutClaudeUnavailable" xml:space="preserve">
+    <value>Couldn't complete the Claude request. Check your connection and try again later.</value>
   </data>
   <data name="ScoutConnect" xml:space="preserve">
     <value>Connect</value>

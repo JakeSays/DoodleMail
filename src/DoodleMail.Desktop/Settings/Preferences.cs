@@ -558,9 +558,15 @@ namespace DoodleMail.Desktop {
 		public Guid? ChatGPTAccount { get; init; }
 
 		/// <summary>
+		/// Gets the local identifier of the protected Claude API key, never the key itself.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public Guid? ClaudeKeyId { get; init; }
+
+		/// <summary>
 		/// Gets whether Scout must use the explicitly selected cloud provider rather than a local endpoint.
 		/// </summary>
-		internal bool IsCloud => CopilotAccount != null || ChatGPTAccount != null;
+		internal bool IsCloud => CopilotAccount != null || ChatGPTAccount != null || ClaudeKeyId != null;
 
 		/// <summary>
 		/// Validates a base URL before saving or connecting, without looking up any host names.
@@ -590,6 +596,9 @@ namespace DoodleMail.Desktop {
 
 				if (Endpoint != string.Empty || (CopilotAccount != null && ChatGPTAccount != null))
 					return false;
+
+				if (ClaudeKeyId is { } key)
+					return key != Guid.Empty && CopilotAccount == null && ChatGPTAccount == null;
 
 				if (ChatGPTAccount is { } account)
 					return account != Guid.Empty;

@@ -1,6 +1,7 @@
 # Set up Scout
 
-Choose [GitHub Copilot](#github-copilot), [ChatGPT](#chatgpt) or a local server. Scout starts
+Choose [GitHub Copilot](#github-copilot), [ChatGPT](#chatgpt), [Claude](#claude)
+or a local server. Scout starts
 off and never switches providers automatically. You can chat with the
 selected model or [ask about an email, a conversation or your cached mail](#choose-a-context).
 Ordinary [mail search](search.md) doesn't contact the chat provider.
@@ -63,6 +64,32 @@ confirmed, disconnect the app in ChatGPT settings. Selecting **None** and
 saving only disables Scout; it doesn't sign you out. Registrations and
 tokens are protected in `scout-chatgpt.dat` beside `settings.json`, using
 the same desktop credential protection as mail accounts.
+
+## Claude
+
+1. In [Claude Console](https://platform.claude.com/keys/api-keys), create a
+   personal API key scoped to **one workspace**. Scout doesn't use your
+   Claude Desktop or Claude Code sign-in. Neither app is required.
+2. Open **Settings → AI → Scout**, choose **Claude** and read the privacy
+   notice. Paste the key and choose **List models**. This contacts Anthropic
+   without sending mail or running a prompt.
+3. Choose a model and **Save**. **Test connection** is optional. Tests and
+   chats use API credits or incur API charges, separate from chat limits.
+   Check [Console billing](https://platform.claude.com/spending/billing)
+   and any [monthly API credits](https://support.claude.com/en/articles/17154008)
+   before testing. A single **My mail** question can make several API calls.
+
+**Privacy:** Anthropic receives your prompts, chat history and any selected
+mail context. **My mail** sends your question even if there are no results.
+Claude can search twice in the selected scope and receive up to ten subjects
+and five verified excerpts with dates. Scout doesn't expose files, shell
+commands or external MCP tools to Claude.
+
+Saving protects the key with the same desktop credential protection as
+mail accounts in a separate `scout-claude-<id>.dat` file. To replace it,
+enter a new key, list models again, choose a model and save. Saving another
+provider or **None** removes the local key. To revoke it at Anthropic,
+delete it in Claude Console.
 
 ## Local servers
 
@@ -156,7 +183,7 @@ box is part of your message.
 **Cancel** stops waiting for a reply and restores your draft. Closing the
 panel also cancels a pending reply but keeps an ordinary chat in memory.
 Choose **New chat** to start over. Doodle Mail clears the chat when you
-change the provider, account or model or quit the app. Your provider may have its own
+change the provider, account, API key or model or quit the app. Your provider may have its own
 retention policy. To change providers, open **Settings → AI → Scout**.
 
 ## Choose a context
@@ -213,7 +240,7 @@ the shortlisted messages' summaries to verify sources. It reuses recently
 extracted passages in memory across chats in the same window. This cache
 doesn't write message text to disk or replace verification of the original.
 With a local provider, Scout searches first and doesn't send your question
-if it can't verify any matching passages. With Copilot or ChatGPT, the model can
+if it can't verify any matching passages. With a cloud provider, the model can
 choose hybrid, keyword, exact or semantic search and look up a reference
 it found in another email. Semantic search requires MiniLM. Only the
 first question in **My mail** gives the cloud provider search and read tools.

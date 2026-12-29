@@ -60,8 +60,16 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal Func<IProgress<ScoutSearchProgress>?, ScoutMailTools>? CreateMailTools { get; set; }
 
+		/// <summary>
+		/// Gets or sets the protected key store consulted only for an explicit Claude request.
+		/// </summary>
+		internal ClaudeKeys ClaudeStore { get; set; } = ClaudeKeys.Shared;
+
 		Task<string> AskCloudAsync (ScoutConnection selection, string prompt, ScoutMail? context, ScoutMailTools? tools, CancellationToken cancellationToken)
 		{
+			if (selection.ClaudeKeyId is { } key)
+				return new ClaudeClient (ClaudeStore.Read (key), transport).CompleteAsync (selection.Model, history, prompt, context, tools, cancellationToken);
+
 			if (selection.ChatGPTAccount != null)
 				return AskChatGPTAsync (selection, history, prompt, context, tools, cancellationToken);
 
@@ -298,6 +306,7 @@ namespace DoodleMail.Desktop {
 			if (sources != null) {
 				ChatNotice.Text = outbox ? Localization.Shell.ScoutOutboxNotice :
 					sources.Length > 0 ? Localization.Shell.ScoutMyMailFollowUp :
+					connection?.ClaudeKeyId != null ? Localization.Shell.ScoutClaudeSearch :
 					connection?.ChatGPTAccount != null ? Localization.Shell.ScoutChatGPTSearch :
 					connection?.CopilotAccount != null ? Localization.Shell.ScoutCopilotSearch : Localization.Shell.ScoutMyMailNotice;
 			} else if (chatConversation != null) {
@@ -572,6 +581,8 @@ namespace DoodleMail.Desktop {
 			} catch (ScoutCopilotException ex) {
 				error = ex.Message;
 #endif
+			} catch (Exception ex) when (selection.ClaudeKeyId != null && ClaudeException.Describe (ex) is { } message) {
+				error = message;
 			} catch (Exception ex) when (selection.ChatGPTAccount != null && ChatGPTException.IsExpected (ex)) {
 				error = ChatGPTException.Describe (ex);
 			} catch (OperationCanceledException) {

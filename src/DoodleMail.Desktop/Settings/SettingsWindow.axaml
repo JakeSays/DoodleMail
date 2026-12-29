@@ -1360,7 +1360,21 @@
                     <HyperlinkButton Click="OnOpenAboutLink" Tag="https://chatgpt.com/settings/usage" Content="{x:Static loc:Settings.ScoutChatGPTManage}"/>
                   </StackPanel>
                 </StackPanel>
+                <StackPanel x:Name="ScoutClaudeOptions" IsVisible="False" Spacing="8">
+                  <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutClaudePrivacy}"/>
+                  <TextBlock x:Name="ClaudeKeyLabel" TextWrapping="Wrap" Text="{x:Static loc:Settings.ScoutClaudeKey}"/>
+                  <local:PasswordReveal x:Name="ClaudeKey" AutomationProperties.LabeledBy="{Binding #ClaudeKeyLabel}"/>
+                  <WrapPanel>
+                    <Button x:Name="ClaudeList" Click="OnScoutRequest" Margin="0,0,8,4" Content="{x:Static loc:Settings.ScoutListModels}"/>
+                    <HyperlinkButton Click="OnOpenAboutLink" Tag="https://platform.claude.com/keys/api-keys"
+                                     Content="{x:Static loc:Settings.ScoutClaudeManageKeys}"/>
+                    <HyperlinkButton Click="OnOpenAboutLink" Tag="https://platform.claude.com/spending/billing"
+                                     Content="{x:Static loc:Settings.ScoutClaudeManageBilling}"/>
+                  </WrapPanel>
+                </StackPanel>
                 <TextBlock x:Name="ScoutModelLabel" Text="{x:Static loc:Settings.ScoutModel}"/>
+                <ComboBox x:Name="ClaudeModels" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"
+                          HorizontalAlignment="Stretch" IsVisible="{Binding #ScoutClaudeOptions.IsVisible}"/>
                 <ComboBox x:Name="ChatGPTModels" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"
                           HorizontalAlignment="Stretch" IsVisible="{Binding #ScoutChatGPTOptions.IsVisible}"/>
                 <ComboBox x:Name="ScoutCopilotModel" AutomationProperties.LabeledBy="{Binding #ScoutModelLabel}"

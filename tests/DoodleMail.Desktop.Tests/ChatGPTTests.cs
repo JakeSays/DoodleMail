@@ -306,7 +306,7 @@ namespace DoodleMail.Desktop.Tests {
 			var client = new ChatGPTClient (accounts);
 			var models = await client.ListModelsAsync (id, stop.Token);
 			var selection = new ScoutConnection ("", models[0].Slug) { ChatGPTAccount = id };
-			var row = new ArchiveRow (1, Guid.NewGuid (), "Flight", "Private sender");
+			var row = new ArchiveRow (1, Guid.CreateVersion7 (), "Flight", "Private sender");
 			var hit = new SearchHit (new Location (Destination.Inbox), "Private folder", row, null);
 			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
 			var source = new ScoutSource (hit, "Boston gate 3.", query);
