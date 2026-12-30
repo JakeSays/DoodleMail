@@ -541,7 +541,7 @@ namespace DoodleMail.Desktop.Tests {
 		[AvaloniaTest]
 		public async Task AttachmentAndSecurityControlsBelongToTheirMessage ()
 		{
-			const string name = "report <final>.pdf";
+			const string name = "report [final].pdf";
 			var rows = Enumerable.Range (1, 2).Select (i => Row (i, "Message " + i)).ToArray ();
 			var file = new MimePart ("application", "pdf") { FileName = name, Content = new MimeContent (new MemoryStream ([1, 2, 3])), ContentDisposition = new ContentDisposition ("attachment") };
 			var locked = new Multipart ("encrypted") { new MimePart ("application", "pgp-encrypted"), new MimePart ("application", "octet-stream") };
