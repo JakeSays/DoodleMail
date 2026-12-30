@@ -96,6 +96,8 @@ namespace DoodleMail.Desktop {
 				if (Body.VisibleCard is { } shown && Messages.SelectedItem is IFolderEntry restored &&
 					ConversationRow.Key (shown) != ConversationRow.Key (restored))
 					OnSelect ();
+				else
+					Scout.RefreshMessage ();
 				return;
 			}
 
@@ -205,6 +207,27 @@ namespace DoodleMail.Desktop {
 				return cards.Length > 1 && activeCard != null ? cards : null;
 
 			return Messages.CollapsedSelection?.Members;
+		}
+
+		void OpenSummarySource (IFolderEntry[] members, int position)
+		{
+			if (!ReferenceEquals (members, CurrentScoutConversation ())) {
+				Scout.RefreshMessage ();
+				return;
+			}
+
+			var entry = members[position];
+
+			if (members == cards) {
+				Body.RevealConversationCard (entry);
+				return;
+			}
+
+			// A folded list row can supply the thread even in single-message reader mode.
+			int index = Messages.ItemsSource is System.Collections.IList rows ? rows.IndexOf (entry) : -1;
+
+			if (index < 0 || !Messages.OpenResultRow (index, entry, expand: true))
+				Status.Text = Localization.Shell.ScoutSourceUnavailable;
 		}
 
 		Task<ScoutMail?> ReadScoutConversationAsync (IFolderEntry[] members, CancellationToken cancellationToken)

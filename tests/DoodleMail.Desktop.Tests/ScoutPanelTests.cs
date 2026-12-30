@@ -975,6 +975,112 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Summaries follow the selected branch, not its active card. Source numbers follow
+		/// the shared excerpts even when a reply in the middle is missing from the cache.
+		/// </summary>
+		[AvaloniaTest]
+		public void ConversationSummaryLinksOnlyIncludedMessagesAndReusesThemForChat ()
+		{
+			var email = ReadMessage (new TextPart ("plain") { Text = "Single email" });
+			IFolderEntry[] members = [Member (3), Member (2), Member (1)];
+			IFolderEntry[]? selected = null;
+			IFolderEntry? opened = null;
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http) { CurrentMessage = () => email, CurrentConversation = () => selected };
+			var bar = new ScoutSummaryBar ();
+			var launcher = new ToggleButton ();
+			var window = new Window { Content = new StackPanel { Children = { launcher, bar, panel } }, Width = 460, Height = 640 };
+			int reads = 0;
+
+			try {
+				panel.ReadConversationAsync = (rows, token) => {
+					reads++;
+					return Task.FromResult (ScoutMail.FromConversation (rows, member => member == members[1] ? throw new FileNotFoundException () :
+						MessageStream (new TextPart ("plain") { Text = member == members[0] ? "Approved." : "Proposal" }), token));
+				};
+				bar.SourceOpened += (rows, index) => opened = rows[index];
+				panel.Attach (launcher);
+				panel.AttachSummary (bar, launcher);
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				window.Show ();
+				Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeEmail));
+				selected = members;
+				panel.RefreshMessage ();
+				Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeConversation));
+				Assert.That (reads, Is.Zero);
+				Click (bar.Summarize);
+
+				var first = server.Requests.Single ();
+				using var input = JsonDocument.Parse (first[1].Content);
+
+				Assert.That (input.RootElement.GetProperty ("question").GetString (), Is.EqualTo (Localization.Shell.ScoutSummarizeConversationPrompt));
+				Assert.That (input.RootElement.GetProperty ("conversation").EnumerateArray ().Select (item => item.GetString ()),
+					Is.EqualTo (new[] { "Proposal", "Approved." }));
+				Assert.That (first[1].Content, Does.Not.Contain ("Private sender").And.Not.Contain ("Single email"));
+				Assert.That (bar.Partial.Text, Is.EqualTo (string.Format (Localization.Shell.ScoutConversationPartial, 2, 3)));
+				Assert.That (bar.SourceLinks.Children, Has.Count.EqualTo (2));
+				Click ((Button) bar.SourceLinks.Children[0]);
+				Assert.That (opened, Is.SameAs (members[2]));
+				email = email with { };
+				panel.RefreshMessage ();
+				Click ((Button) bar.SourceLinks.Children[1]);
+				Assert.That (opened, Is.SameAs (members[0]));
+				Click (bar.Ask);
+				Assert.That (panel.ThisConversation.IsChecked, Is.True);
+				panel.Prompt.Text = "What was decided?";
+				Click (panel.Send);
+				Assert.That (reads, Is.EqualTo (1));
+				Assert.That (server.Requests.Last (), Is.EqualTo (new[] { first[0], first[1], ("assistant", "An answer"), ("user", "What was decided?") }));
+
+				selected = [members[0]];
+				panel.RefreshMessage ();
+				Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeEmail));
+				Assert.That (bar.SourceLinks.Children, Is.Empty);
+				Assert.That (bar.Reply, Is.Null);
+				Assert.That (panel.Transcript.Children, Is.Empty);
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Switching branches while reading cached mail must not share the old excerpts
+		/// or fall back to the visible email when the new branch has no readable messages.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task ConversationSummaryRechecksSelectionBeforeSending ()
+		{
+			var email = ReadMessage (new TextPart ("plain") { Text = "Visible message" });
+			IFolderEntry[] members = [Member (1), Member (2)];
+			var pending = new TaskCompletionSource<ScoutMail?> ();
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http) { CurrentMessage = () => email, CurrentConversation = () => members };
+			var bar = new ScoutSummaryBar ();
+			CancellationToken read = default;
+
+			panel.ReadConversationAsync = (_, token) => {
+				read = token;
+				return pending.Task;
+			};
+			panel.AttachSummary (bar, new ToggleButton ());
+			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+			Click (bar.Summarize);
+			Assert.That (bar.Cancel.IsVisible, Is.True);
+			members = [Member (3), Member (4)];
+			panel.RefreshMessage ();
+			Assert.That (read.IsCancellationRequested, Is.True);
+			pending.SetResult (new ScoutMail (["Stale reply"], true, true));
+			await Task.Yield ();
+			panel.ReadConversationAsync = (_, _) => Task.FromResult<ScoutMail?> (null);
+			Click (bar.Summarize);
+			Assert.That (server.Requests, Is.Empty);
+			Assert.That (bar.Error.Text, Is.EqualTo (Localization.Shell.ScoutNoThreadText));
+			Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeConversation));
+		}
+
+		/// <summary>
 		/// An unreadable body never reaches the provider. Errors and cancellation leave
 		/// the summary available for an explicit retry, not a background request.
 		/// </summary>

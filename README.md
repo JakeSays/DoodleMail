@@ -1091,9 +1091,9 @@ and save. It never switches from local chat to the cloud automatically.
 
 **Test connection** asks for “OK” without sending mail. Choose **Save** to
 keep the selection, or select **None** and save to remove it.
-In the reader, choose [**Summarize this email**](docs/scout.md#summarize-this-email)
-below the subject for a short summary of the open message. Nothing is sent
-just by opening mail.
+In the reader, choose **Summarize this message...** or **Summarize this
+conversation...** below the subject. A [conversation summary](docs/scout.md#summarize-a-message-or-conversation)
+links back to the messages Scout used. Opening mail alone sends nothing.
 
 When replying, choose [**Draft with Scout**](docs/scout.md#draft-with-scout)
 to preview a suggested reply before inserting it into your message.

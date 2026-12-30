@@ -33,6 +33,12 @@ namespace DoodleMail.Desktop {
 		internal Source[]? Sources { get; private init; }
 
 		/// <summary>
+		/// Maps each conversation excerpt to its position in the selected branch.
+		/// These positions stay local and are valid only for that membership array.
+		/// </summary>
+		internal int[] ConversationPositions { get; private init; } = [];
+
+		/// <summary>
 		/// Gets whether the request is for a reply body rather than a chat answer.
 		/// </summary>
 		internal bool DraftingReply { get; init; }
@@ -127,30 +133,32 @@ namespace DoodleMail.Desktop {
 		/// <returns>New contributions in receipt order, or null if none are readable.</returns>
 		internal static ScoutMail? FromConversation (IFolderEntry[] members, Func<IFolderEntry, Stream> open, CancellationToken cancellationToken)
 		{
-			var recent = members.OrderByDescending (row => ((IMessageListItem) row).Received).Take (MaxMessages).Reverse ();
+			var recent = Enumerable.Range (0, members.Length).OrderByDescending (i => ((IMessageListItem) members[i]).Received)
+				.Take (MaxMessages).Reverse ();
 			var bodies = new CachedBody ();
 			bool partial = false;
 
-			foreach (var member in recent) {
+			foreach (int position in recent) {
 				cancellationToken.ThrowIfCancellationRequested ();
 
 				try {
-					using var stream = open (member);
+					using var stream = open (members[position]);
 					var content = MessageContent.Read (stream, cancellationToken);
 
 					if (content.BodyMarkup.IsEmpty)
 						continue;
 
 					partial |= content.BodyMarkup.Length > MaxMarkup;
-					bodies.Parts.Add ((bodies.Parts.Count, BodyText (content)));
+					bodies.Parts.Add ((position, BodyText (content)));
 				} catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or MessageNotFoundException or
 					KeyNotFoundException or UnauthorizedAccessException) {
 					System.Diagnostics.Trace.TraceWarning ("Cannot read cached Scout message ({0}).", ex.GetType ().Name);
 				}
 			}
 
-			var replies = bodies.SplitReply (cancellationToken, keepInlineQuotes: true).Reply.Parts;
-			var messages = replies.Select (part => part.Text.Trim ()).Where (text => text.Length > 0).ToArray ();
+			var replies = bodies.SplitReply (cancellationToken, keepInlineQuotes: true).Reply.Parts
+				.Where (part => !string.IsNullOrWhiteSpace (part.Text)).ToArray ();
+			var messages = replies.Select (part => part.Text.Trim ()).ToArray ();
 
 			if (messages.Length == 0)
 				return null;
@@ -171,7 +179,9 @@ namespace DoodleMail.Desktop {
 				remaining -= messages[index].Length;
 			}
 
-			return new ScoutMail (messages, true, partial || messages.Length < members.Length);
+			return new ScoutMail (messages, true, partial || messages.Length < members.Length) {
+				ConversationPositions = replies.Select (part => part.Position).ToArray ()
+			};
 		}
 	}
 }

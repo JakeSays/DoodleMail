@@ -227,6 +227,22 @@ namespace DoodleMail.Desktop {
 				CardOpened?.Invoke (card.Entry);
 		}
 
+		/// <summary>
+		/// Opens a summary source or scrolls the active card back into view without reloading it.
+		/// </summary>
+		internal void RevealConversationCard (IFolderEntry entry)
+		{
+			if (VisibleCard is not { } active || ConversationRow.Key (active) != ConversationRow.Key (entry)) {
+				CardOpened?.Invoke (entry);
+				return;
+			}
+
+			currentExpanded = true;
+			RememberCard ();
+			UpdateConversationSurface (true);
+			VisibleMessageChanged?.Invoke ();
+		}
+
 		void OnCardReply (object? sender, RoutedEventArgs e)
 		{
 			CardResponse?.Invoke (sender == CardForwardInline ? ResponseKind.Forward : sender == CardForwardAttachment ? ResponseKind.ForwardAttachment :
