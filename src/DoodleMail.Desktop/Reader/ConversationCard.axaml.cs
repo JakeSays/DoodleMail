@@ -283,7 +283,6 @@ namespace DoodleMail.Desktop {
 			Face.Focusable = foldable;
 			Face.Classes.Set ("foldable", foldable);
 			Face.Classes.Set ("folded", foldable && !open);
-			Face.Classes.Set ("open", open);
 			AutomationProperties.SetHelpText (Face, open ? "Expanded" : "Collapsed");
 			AutomationProperties.SetItemStatus (Face, Message == null && !foldable ? "Loading" : null);
 		}

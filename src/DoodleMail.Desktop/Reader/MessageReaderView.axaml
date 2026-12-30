@@ -8,7 +8,7 @@
   <UserControl.Styles>
     <!-- The whole header of a card folds the message. Its own buttons handle their clicks first. -->
     <Style Selector="Button.card-face">
-      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Background" Value="{DynamicResource MailSurfaceBackground}"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
@@ -20,9 +20,6 @@
     </Style>
     <Style Selector="Button.card-face.foldable">
       <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="Button.card-face.open">
-      <Setter Property="Background" Value="{DynamicResource ControlAltFillColorTertiaryBrush}"/>
     </Style>
     <Style Selector="Button.card-face.folded:pointerover">
       <Setter Property="Background" Value="{DynamicResource NeutralHoverBackground}"/>

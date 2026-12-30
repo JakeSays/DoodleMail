@@ -65,10 +65,15 @@
     <Panel x:Name="PictureBanner" IsVisible="False">
       <Border Background="{DynamicResource SystemFillColorCautionBrush}" Opacity=".1"/>
       <Border BorderBrush="{DynamicResource SystemFillColorCautionBrush}" BorderThickness="0,1" Opacity=".45"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="8,5">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="6,3">
         <TextBlock x:Name="PictureStatus" VerticalAlignment="Center" TextWrapping="Wrap"/>
-        <SplitButton x:Name="DownloadPictures" Grid.Column="1" VerticalAlignment="Center" Content="Download images" Click="OnDownloadPictures"
+        <SplitButton x:Name="DownloadPictures" Grid.Column="1" VerticalAlignment="Center" MinHeight="22" Padding="5,1"
+                     FontSize="12" Background="{DynamicResource MailSurfaceBackground}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                     Content="Download images" Click="OnDownloadPictures"
                      ToolTip.Tip="Download for this message only. Image hosts may learn that you opened it. The arrow opens the permissions by site.">
+          <SplitButton.Resources>
+            <x:Double x:Key="SplitButtonSecondaryButtonSize">22</x:Double>
+          </SplitButton.Resources>
           <SplitButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight"/></SplitButton.Flyout>
         </SplitButton>
       </Grid>
