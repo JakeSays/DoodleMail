@@ -2899,8 +2899,18 @@ namespace DoodleMail.Desktop {
 						}
 					}
 
-					if (rows[i] != row)
+					if (ReferenceEquals (rows[i], row))
+						continue;
+
+					if (rows[i].CanUpdateFrom (row)) {
+						var status = ConversationRow.StatusOf (rows[i]);
+
+						rows[i].UpdateFrom (row);
+						if (threaded && status != ConversationRow.StatusOf (rows[i]))
+							UpdateConversationStatus (row.Uid);
+					} else {
 						rows[i] = row;
+					}
 				}
 
 				// A server change isn't a reading action: leave the document alone

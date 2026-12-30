@@ -1463,6 +1463,14 @@ namespace DoodleMail.Desktop {
 				return;
 			}
 
+			if (state.Unified == null && (state.CacheBound || state.PreserveViewport) && Messages.SelectableResult == null &&
+				(Messages.SelectedCount == 0 || Messages.SelectedItem is InboxRow) && Messages.ItemsSource is VirtualMessageList current &&
+				current.TryRefreshInbox (result with { ReadRangeAsync = read }, seed, report)) {
+				current.RowsShown = SchedulePreviews;
+				state.Timing.Mark ("server-page-shown");
+				return;
+			}
+
 			Messages.SetVirtualSource (state.Count, read, report, () => state.Timing.Mark ("server-page-shown"), seed, result.ReadCachedRangeAsync,
 				combined: state.Unified != null);
 

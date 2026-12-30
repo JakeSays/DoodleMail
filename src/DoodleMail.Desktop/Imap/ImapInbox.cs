@@ -176,6 +176,35 @@ namespace DoodleMail.Desktop {
 		public event PropertyChangedEventHandler? PropertyChanged;
 
 		/// <summary>
+		/// Checks whether a fresh summary can update this membership without replacing the bound row.
+		/// </summary>
+		/// <remarks>
+		/// Record equality also compares notification subscribers and array references. Compare the
+		/// immutable summary data instead, including UIDVALIDITY, which UID equality alone ignores.
+		/// </remarks>
+		internal bool CanUpdateFrom (InboxRow row)
+		{
+			return Key == row.Key && Uid.Validity == row.Uid.Validity && Uid == row.Uid && Headers == row.Headers &&
+				Received == row.Received && MessageId == row.MessageId && ThreadId == row.ThreadId && Size == row.Size &&
+				Importance == row.Importance && MatchingAttachment == row.MatchingAttachment && FetchedProtection == row.FetchedProtection &&
+				(FetchedTypes == row.FetchedTypes || FetchedTypes != null && row.FetchedTypes != null && FetchedTypes.SequenceEqual (row.FetchedTypes)) &&
+				ThreadReferences.SequenceEqual (row.ThreadReferences);
+		}
+
+		/// <summary>
+		/// Applies flags and preview data from a compatible summary without dropping pending UI edits.
+		/// </summary>
+		/// <param name="row">Fresh summary verified by <see cref="CanUpdateFrom"/>.</param>
+		internal void UpdateFrom (InboxRow row)
+		{
+			SetUnread (row.Unread);
+			Deleted = row.Deleted;
+			Flagged = row.Flagged;
+			Answered = row.Answered;
+			ApplyExtras ((row.Preview, row.ListIdHeader, row.ExtrasLoaded));
+		}
+
+		/// <summary>
 		/// Applies the result of a supplemental summary fetch.
 		/// </summary>
 		/// <remarks>

@@ -1978,7 +1978,9 @@ namespace DoodleMail.Storage.Tests
 
 					var folder = client.Inbox;
 					var changes = await client.CreateIdleSession ().WaitForChangesAsync (stop.Token);
-					var flags = new ImapFlagChanges (changes.Events, folder, folder.UidValidity, true);
+					var events = changes.Events.Append (new FolderStatusChangedIdleEvent (folder, StatusItems.Recent))
+						.Append (new FolderStatusChangedIdleEvent (folder, StatusItems.Size));
+					var flags = new ImapFlagChanges (events, folder, folder.UidValidity, true);
 					Assert.That (flags.RefreshCount, Is.True);
 					Assert.That (flags.RefreshList, Is.False);
 					Assert.That (flags.Indexes, Is.EquivalentTo (new[] { 0 }));

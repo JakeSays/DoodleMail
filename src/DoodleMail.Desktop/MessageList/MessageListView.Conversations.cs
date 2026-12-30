@@ -526,8 +526,37 @@ namespace DoodleMail.Desktop {
 					}
 				}
 
+				if (roots.Count == 0 && !view.UnresolvedTop.HasValue && !view.RevealMoveNeighbor &&
+					view.Indented == IndentConversations && view.Collapsed.SetEquals (folds) && SameConversationOrder (view, layout)) {
+					view.Layout = layout;
+					view.Visible = layout.Visible (folds, view.Indented);
+
+					if (!ConversationIncomplete && Messages.Selection.Count == 1)
+						ConversationMembersChanged?.Invoke ();
+
+					return;
+				}
+
 				ReprojectConversation (view, replacement: layout, roots: roots, folds: folds);
 			}
+		}
+
+		static bool SameConversationOrder (ConversationView view, ConversationLayout layout)
+		{
+			var previous = view.Indented ? view.Layout?.Nodes : view.Layout?.FlatNodes;
+			var nodes = view.Indented ? layout.Nodes : layout.FlatNodes;
+			int prefix = previous?.Length ?? 0;
+
+			// Compare hidden replies too: collapsed rows retain their branch's status lookup.
+			if (!nodes.AsSpan (0, prefix).SequenceEqual (previous))
+				return false;
+
+			for (int i = prefix; i < nodes.Length; i++) {
+				if (nodes[i] != new ConversationLayout.Node (i, 0, false))
+					return false;
+			}
+
+			return true;
 		}
 
 		int RevealConversationPosition (ConversationView view, int position)

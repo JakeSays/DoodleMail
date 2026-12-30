@@ -135,7 +135,8 @@ namespace DoodleMail.Desktop
 					if ((message.Fields & ~(MessageSummaryItems.Flags | MessageSummaryItems.UniqueId | MessageSummaryItems.ModSeq)) != 0)
 						RefreshList = true;
 					break;
-				case FolderStatusChangedIdleEvent status when (status.Item & ~(StatusItems.Unread | StatusItems.HighestModSeq)) == 0:
+				case FolderStatusChangedIdleEvent status when (status.Item & ~(StatusItems.Unread | StatusItems.HighestModSeq |
+					StatusItems.Recent | StatusItems.Size | StatusItems.DeletedStorage)) == 0:
 					RefreshCount |= (status.Item & StatusItems.Unread) != 0;
 					break;
 				default:
