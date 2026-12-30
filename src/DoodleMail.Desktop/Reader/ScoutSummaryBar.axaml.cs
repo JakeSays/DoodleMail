@@ -38,9 +38,7 @@ namespace DoodleMail.Desktop {
 			if (selection == null)
 				return;
 
-			var provider = selection.ClaudeKeyId != null ? "Claude" : selection.ChatGPTAccount != null ? "ChatGPT" :
-				selection.CopilotAccount != null ? "GitHub Copilot" : selection.Endpoint;
-			var tip = string.Format (Localization.Shell.ScoutSummarizeTip, ScoutMail.MaxText, provider);
+			var tip = string.Format (Localization.Shell.ScoutSummarizeTip, ScoutMail.MaxText, selection.ProviderName);
 
 			SetTitle (Localization.Shell.ScoutSummarizeEmail);
 			ToolTip.SetTip (Summarize, tip);

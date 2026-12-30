@@ -419,6 +419,35 @@ namespace DoodleMail.Desktop {
 				BodyField.Focus ();
 		}
 
+		/// <summary>
+		/// Inserts a reviewed suggestion above the existing body, ignoring any selection.
+		/// Normal editor change events mark the reply for autosave.
+		/// </summary>
+		internal void InsertReply (string reply)
+		{
+			if (HtmlField.IsVisible)
+				HtmlField.PrependReply (reply);
+			else
+				InsertPlainReply (BodyField, reply);
+
+			FocusBody ();
+		}
+
+		/// <summary>
+		/// Prepends literal text without replacing an edit, the automatic signature or the original quote.
+		/// </summary>
+		internal static void InsertPlainReply (TextBox field, string reply)
+		{
+			var body = field.Text ?? "";
+			var separator = body.StartsWith (Environment.NewLine + Environment.NewLine, StringComparison.Ordinal) || body.Length == 0 ? "" :
+				body.StartsWith (Environment.NewLine, StringComparison.Ordinal) ? Environment.NewLine : Environment.NewLine + Environment.NewLine;
+			var text = reply.ReplaceLineEndings ();
+
+			field.SelectionStart = field.SelectionEnd = 0;
+			field.SelectedText = text + separator;
+			field.CaretIndex = text.Length;
+		}
+
 		void UpdateFolderSettings ()
 		{
 			FolderSettings.IsVisible = ReviewFolders != null && SelectedSender?.Account is { } account &&

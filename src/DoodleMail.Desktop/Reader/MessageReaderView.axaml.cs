@@ -157,7 +157,7 @@ namespace DoodleMail.Desktop {
 		string? loadedAddress;
 		readonly SenderBadge badge = new SenderBadge ();
 		readonly Dictionary<string, IFolderEntry> cardEntries = new Dictionary<string, IFolderEntry> ();
-		sealed record ExpandedCard (string Frame, MessageHeaders Headers, Func<Task<Stream>> Source, CardDetails Details);
+		sealed record ExpandedCard (string Frame, MessageHeaders Headers, Func<Task<Stream>> Source, CardDetails Details, ReadOnlyMemory<char> BodyMarkup);
 		readonly Dictionary<(Guid, long), ExpandedCard> expandedFrames = new Dictionary<(Guid, long), ExpandedCard> ();
 		IFolderEntry? currentCard;
 		string? currentFrame;
@@ -322,6 +322,18 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Captures the shareable body of the exact message being replied to, not a later reader selection.
+		/// </summary>
+		/// <returns>The sanitized fragment without headers, or empty for missing or encrypted bodies.</returns>
+		internal ReadOnlyMemory<char> ReplyBody (IFolderEntry? card)
+		{
+			if (card == null)
+				return VisibleMessage?.BodyMarkup ?? default;
+
+			return expandedFrames.GetValueOrDefault (ConversationRow.Key (card))?.BodyMarkup ?? default;
+		}
+
+		/// <summary>
 		/// Gets the message whose body can be retained when a folder refresh changes only its grouping.
 		/// </summary>
 		/// <value>The current folder entry, or null if there is no active card or the document is not visible.</value>
@@ -332,7 +344,8 @@ namespace DoodleMail.Desktop {
 		void RememberCard ()
 		{
 			if (ConversationSubject.IsVisible && currentCard != null && currentFrame != null && originalSource != null && currentDetails != null && ReaderAvatar.Content is MessageHeaders fields)
-				expandedFrames[ConversationRow.Key (currentCard)] = new ExpandedCard (currentFrame, fields, originalSource, currentDetails);
+				expandedFrames[ConversationRow.Key (currentCard)] = new ExpandedCard (currentFrame, fields, originalSource, currentDetails,
+					pictures?.Content.BodyMarkup ?? default);
 		}
 
 		string FormatCard (IFolderEntry entry, string token, string? label, HeaderAddresses? addresses, string? frame, string? details = null)

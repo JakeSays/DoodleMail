@@ -576,6 +576,12 @@ namespace DoodleMail.Desktop {
 		internal bool IsCloud => CopilotAccount != null || ChatGPTAccount != null || ClaudeKeyId != null;
 
 		/// <summary>
+		/// Gets the destination to show before sharing mail with Scout.
+		/// </summary>
+		internal string ProviderName => ClaudeKeyId != null ? "Claude" : ChatGPTAccount != null ? "ChatGPT" :
+			CopilotAccount != null ? "GitHub Copilot" : Endpoint;
+
+		/// <summary>
 		/// Validates a base URL before saving or connecting, without looking up any host names.
 		/// </summary>
 		/// <returns>The base URL with a trailing slash, or null for a nonlocal or malformed address.</returns>

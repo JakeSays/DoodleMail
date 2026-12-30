@@ -1095,6 +1095,9 @@ In the reader, choose [**Summarize this email**](docs/scout.md#summarize-this-em
 below the subject for a short summary of the open message. Nothing is sent
 just by opening mail.
 
+When replying, choose [**Draft with Scout**](docs/scout.md#draft-with-scout)
+to preview a suggested reply before inserting it into your message.
+
 Open Scout and type a message to [start a chat](docs/scout.md#chat-with-scout).
 Under [Context](docs/scout.md#choose-a-context), choose **This email** or
 **This conversation** to ask about your selection. **My mail** searches

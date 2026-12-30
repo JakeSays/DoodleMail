@@ -22,6 +22,7 @@ namespace DoodleMail.Desktop {
 		readonly List<(string Prompt, string Reply)> history = [];
 		readonly HttpClient? transport;
 		ScoutConnection? connection;
+		event Action? ConnectionChanged;
 		CancellationTokenSource? request;
 		ScoutSummaryBar? summary;
 		MessageContent? summaryMessage;
@@ -189,6 +190,7 @@ namespace DoodleMail.Desktop {
 			ResetSummary (null);
 			StopSummaryRuntime ();
 			connection = selection;
+			ConnectionChanged?.Invoke ();
 			ChatGPTUsage.IsVisible = selection?.ChatGPTAccount != null;
 			Chat.IsVisible = selection != null;
 			Setup.IsVisible = selection == null;
@@ -402,6 +404,55 @@ namespace DoodleMail.Desktop {
 			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
 			if (connection?.IsCloud == true && CreateMailTools == null)
 				MyMail.IsEnabled = false;
+		}
+
+		/// <summary>
+		/// Offers suggestions for one reply until its composer closes. Changing the provider
+		/// closes any preview so neither instructions nor suggestions cross accounts.
+		/// </summary>
+		internal void AttachReply (Window owner, Button launcher, ReadOnlyMemory<char> body, Action<string> insert)
+		{
+			ScoutReplyWindow? dialog = null;
+			Action refresh = () => {
+				launcher.IsVisible = connection != null && !body.IsEmpty;
+				dialog?.Close ();
+			};
+
+			refresh ();
+			ConnectionChanged += refresh;
+			owner.Closed += (_, _) => {
+				ConnectionChanged -= refresh;
+				if (dialog?.IsVisible == true)
+					dialog.Close ();
+			};
+			launcher.Click += async (_, _) => {
+				if (dialog != null || connection is not { } selection || body.IsEmpty)
+					return;
+
+				dialog = new ScoutReplyWindow (this, selection, ScoutMail.FromBody (body));
+
+				var reply = await dialog.ShowDialog<string?> (owner);
+
+				dialog = null;
+				if (reply != null && owner.IsVisible && connection == selection)
+					insert (reply);
+			};
+		}
+
+		/// <summary>
+		/// Requests a single reply without chat history or mailbox tools. An expected provider
+		/// failure returns a localized error instead of any provisional text.
+		/// </summary>
+		internal async Task<(string? Reply, string? Error)> DraftReplyAsync (ScoutConnection selection, ScoutMail mail, string prompt,
+			ScoutSummaryProgress progress, CancellationToken cancellationToken)
+		{
+			try {
+				var reply = await AskAsync (selection, [], prompt, mail with { DraftingReply = true }, null, cancellationToken, progress);
+
+				return string.IsNullOrWhiteSpace (reply) ? (null, Localization.Settings.ScoutInvalidResponse) : (reply.Trim (), null);
+			} catch (Exception ex) when (RequestError (selection, ex) is { } message) {
+				return (null, message);
+			}
 		}
 
 		/// <summary>

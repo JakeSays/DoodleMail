@@ -33,6 +33,16 @@ namespace DoodleMail.Desktop {
 		internal Source[]? Sources { get; private init; }
 
 		/// <summary>
+		/// Gets whether the request is for a reply body rather than a chat answer.
+		/// </summary>
+		internal bool DraftingReply { get; init; }
+
+		/// <summary>
+		/// Gets the last completed suggestion for an explicit revision, never the composer's contents.
+		/// </summary>
+		internal string? PreviousSuggestion { get; init; }
+
+		/// <summary>
 		/// Bounds shared mail text without splitting a UTF-16 surrogate pair.
 		/// </summary>
 		internal static string Clip (string text, int limit)
@@ -74,7 +84,11 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal static string BodyText (MessageContent message)
 		{
-			var markup = message.BodyMarkup;
+			return BodyText (message.BodyMarkup);
+		}
+
+		static string BodyText (ReadOnlyMemory<char> markup)
+		{
 			var converter = new HtmlToText { OutputLinkUrls = false, OutputImageAltText = false };
 
 			return converter.Convert (markup[..Math.Min (markup.Length, MaxMarkup)].ToString ()).Trim ();
@@ -86,10 +100,19 @@ namespace DoodleMail.Desktop {
 		/// <returns>Null for encrypted, missing or non-text bodies.</returns>
 		internal static ScoutMail? FromMessage (MessageContent message)
 		{
-			var text = BodyText (message);
+			return FromBody (message.BodyMarkup);
+		}
+
+		/// <summary>
+		/// Bounds a reader body fragment captured before the reader could switch messages.
+		/// </summary>
+		/// <returns>Only the original email's text, or null if there is none to share.</returns>
+		internal static ScoutMail? FromBody (ReadOnlyMemory<char> markup)
+		{
+			var text = BodyText (markup);
 
 			return text.Length == 0 ? null : new ScoutMail ([Clip (text, MaxText)], false,
-				message.BodyMarkup.Length > MaxMarkup || text.Length > MaxText);
+				markup.Length > MaxMarkup || text.Length > MaxText);
 		}
 
 		/// <summary>

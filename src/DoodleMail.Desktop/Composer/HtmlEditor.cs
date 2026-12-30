@@ -438,6 +438,14 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Inserts literal reply text at the start without replacing a selection or reloading the document.
+		/// </summary>
+		internal void PrependReply (string text)
+		{
+			Run ("editor.prependReply(" + ScriptJson.Quote (text.ReplaceLineEndings ("\n")) + ");");
+		}
+
+		/// <summary>
 		/// Inserts a picture at the caret, scaled down to at most 800 pixels wide.
 		/// </summary>
 		/// <remarks>

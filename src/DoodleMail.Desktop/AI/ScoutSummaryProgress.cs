@@ -5,8 +5,8 @@ using Avalonia.Threading;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
-	/// Coalesces provisional assistant text for one explicit reader request. Only the
-	/// provider's completed answer can replace the preview and enter a follow-up chat.
+	/// Coalesces provisional text for one summary or reply suggestion. Only a completed
+	/// answer can enter a follow-up chat or be inserted in the composer.
 	/// </summary>
 	internal sealed class ScoutSummaryProgress
 	{

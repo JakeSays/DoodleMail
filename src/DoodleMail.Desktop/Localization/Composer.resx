@@ -494,6 +494,54 @@
   <data name="ScheduleSend" xml:space="preserve">
     <value>S_chedule Send</value>
   </data>
+  <data name="DraftWithScout" xml:space="preserve">
+    <value>Draft with Scout</value>
+  </data>
+  <data name="ReplyNotice" xml:space="preserve">
+    <value>Scout sends {1} your instructions and up to {0:N0} characters of the original email, not your draft or attachments. Revisions include the current suggestion.</value>
+  </data>
+  <data name="ReplyInstructions" xml:space="preserve">
+    <value>Optional instructions, e.g. politely decline and suggest next Tuesday</value>
+  </data>
+  <data name="ReplyReview" xml:space="preserve">
+    <value>Review the suggestion before inserting it above your message.</value>
+  </data>
+  <data name="GenerateReply" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="RegenerateReply" xml:space="preserve">
+    <value>Regenerate</value>
+  </data>
+  <data name="DraftingReply" xml:space="preserve">
+    <value>Drafting a reply...</value>
+  </data>
+  <data name="MakeShorter" xml:space="preserve">
+    <value>Make shorter</value>
+  </data>
+  <data name="ChangeTone" xml:space="preserve">
+    <value>Change tone</value>
+  </data>
+  <data name="FriendlyTone" xml:space="preserve">
+    <value>Friendly</value>
+  </data>
+  <data name="ProfessionalTone" xml:space="preserve">
+    <value>Professional</value>
+  </data>
+  <data name="DirectTone" xml:space="preserve">
+    <value>Direct</value>
+  </data>
+  <data name="InsertReply" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="GenerateReplyPrompt" xml:space="preserve">
+    <value>Draft a reply to this email.</value>
+  </data>
+  <data name="ShortenReplyPrompt" xml:space="preserve">
+    <value>Make the previous suggestion shorter without changing its meaning.</value>
+  </data>
+  <data name="ReplyTonePrompt" xml:space="preserve">
+    <value>Rewrite the previous suggestion without changing its meaning. Use this tone: {0}.</value>
+  </data>
   <data name="SchedulingMessage" xml:space="preserve">
     <value>Scheduling message…</value>
   </data>

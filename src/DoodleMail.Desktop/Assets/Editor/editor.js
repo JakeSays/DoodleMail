@@ -662,6 +662,19 @@
 			focusEditor ();
 			exec ("insertText", text);
 		},
+		prependReply (text) {
+			// Keep the insertion outside any list, formatted text or signature at the top.
+			let line = root.firstChild;
+			if (line === signature || line?.nodeName !== "DIV" || line.childNodes.length !== 1 || line.firstChild.nodeName !== "BR") {
+				line = document.createElement ("div");
+				line.append (document.createElement ("br"));
+				root.prepend (line);
+			}
+			root.focus ();
+			placeCaretAtStart ();
+			const next = line.nextSibling;
+			exec ("insertText", next && next.firstChild?.nodeName !== "BR" ? text + "\n" : text);
+		},
 		setDefaultSignature (html, response) {
 			if (signature) {
 				if (signature.parentNode !== root || signature.innerHTML !== signatureHtml)

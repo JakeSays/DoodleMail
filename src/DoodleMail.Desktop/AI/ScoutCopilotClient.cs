@@ -50,7 +50,7 @@ namespace DoodleMail.Desktop {
 			ArgumentException or JsonException or HttpRequestException or TimeoutException || ex.GetType ().Assembly == typeof (CopilotClient).Assembly;
 
 		/// <summary>
-		/// Owns a lazily started runtime. Only successful, tool-free reader summaries
+		/// Owns a lazily started runtime. Only successful, tool-free summaries and reply suggestions
 		/// keep it warm, after their session data has been deleted.
 		/// </summary>
 		internal sealed class Runtime
@@ -221,7 +221,7 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <remarks>
 		/// The caller retains history and citations. Ordinary turns use a disposable runtime.
-		/// A reader summary can borrow a warm runtime but never a previous session or tools.
+		/// A summary or reply suggestion can borrow a warm runtime but never a previous session or tools.
 		/// </remarks>
 		internal static Task<string> CompleteAsync (ScoutConnection selection, IReadOnlyList<(string Prompt, string Reply)> history,
 			string prompt, ScoutMail? mail, ScoutMailTools? tools, CancellationToken cancellationToken,
