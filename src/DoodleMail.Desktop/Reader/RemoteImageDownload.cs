@@ -12,7 +12,7 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	/// <remarks>
 	/// Embedded MIME resources and completed downloads use the same representation. The bytes
-	/// remain in their image format until the reader embeds them as a data URL.
+	/// remain in their image format until the viewer decodes them in memory.
 	/// </remarks>
 	/// <param name="MimeType">The accepted image media type.</param>
 	/// <param name="Bytes">The image bytes, not the base64 text of a MIME part.</param>
@@ -197,7 +197,7 @@ namespace DoodleMail.Desktop {
 				response.EnsureSuccessStatusCode ();
 				string? type = response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant ();
 
-				if (type is not ("image/png" or "image/jpeg" or "image/gif" or "image/webp" or "image/bmp" or "image/avif"))
+				if (type is not ("image/png" or "image/jpeg" or "image/gif" or "image/webp" or "image/bmp" or "image/avif" or "image/svg+xml"))
 					throw new InvalidDataException ("Unsupported remote image format.");
 
 				await response.Content.LoadIntoBufferAsync (MaxImageBytes, timeout.Token).ConfigureAwait (false);

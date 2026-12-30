@@ -43,6 +43,26 @@ namespace DoodleMail.Desktop.Tests {
 			return data.ToArray ();
 		}
 
+		sealed class SvgServer : HttpMessageHandler
+		{
+			/// <summary>
+			/// Serves a drawing with a nested remote reference without contacting either host.
+			/// </summary>
+			protected override Task<HttpResponseMessage> SendAsync (HttpRequestMessage request, CancellationToken cancellationToken)
+			{
+				const string drawing = """
+					<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10">
+					  <rect width="40" height="10" fill="red"/>
+					  <image href="https://other.example.test/nested.png" width="1" height="1"/>
+					</svg>
+					""";
+
+				return Task.FromResult (new HttpResponseMessage (HttpStatusCode.OK) {
+					Content = new StringContent (drawing, System.Text.Encoding.UTF8, "image/svg+xml")
+				});
+			}
+		}
+
 		static MimePart Picture (string name, int width)
 		{
 			return new MimePart ("image", "png") {
@@ -168,6 +188,27 @@ namespace DoodleMail.Desktop.Tests {
 			await WaitAsync (body);
 			Assert.That (body.Viewer.DesiredSize.Height, Is.EqualTo (20));
 			Assert.That (requests, Has.Count.EqualTo (2));
+		}
+
+		[AvaloniaTest]
+		public async Task ApprovedSvgRendersWithoutFetchingNestedImages ()
+		{
+			const string url = "https://images.example.test/logo.svg?theme=light";
+			using var http = new HttpClient (new SvgServer ());
+			var content = ReadHtml ($"<style>body{{margin:0}}img{{display:block}}</style><img src='{url}'>");
+			var pictures = new MessagePictures (content.Pictures, _ => false, (uri, trusted, token) => {
+				requests.Add (uri.AbsoluteUri);
+				return RemoteImageDownload.FetchAsync (http, uri, trusted, token);
+			});
+			var body = await ShowAsync (content, pictures);
+
+			Assert.That (requests, Is.Empty);
+			body.DownloadPictures ();
+			await WaitAsync (body);
+
+			Assert.That (pictures.Status, Is.Empty);
+			Assert.That (requests, Is.EqualTo (new[] { url }));
+			Assert.That (body.Viewer.DesiredSize.Height, Is.EqualTo (10));
 		}
 
 		[AvaloniaTest]
