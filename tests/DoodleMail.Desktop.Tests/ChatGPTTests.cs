@@ -346,16 +346,16 @@ namespace DoodleMail.Desktop.Tests {
 			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
 			var source = new ScoutSource (hit, "Boston gate 3.", query);
 			int reads = 0;
-			var tools = new ScoutMailTools ((text, mode, previous, _) => {
+			var tools = new ScoutMailTools ((text, mode, sort, previous, _) => {
 				if (previous.Length > 0)
 					reads++;
 				else
-					Assert.That ((text, mode), Is.EqualTo (("Boston", ScoutSearchMode.Exact)));
+					Assert.That ((text, mode, sort), Is.EqualTo (("Boston", ScoutSearchMode.Exact, ScoutSearchSort.Newest)));
 				return Task.FromResult (new[] { source });
 			});
 
 			Assert.That (models.Select (item => item.Name), Is.EqualTo (new[] { "First", "Second" }));
-			server.Events.Enqueue (Call ("search_mail", """{"query":"Boston","mode":"exact"}"""));
+			server.Events.Enqueue (Call ("search_mail", """{"query":"Boston","mode":"exact","sort":"newest"}"""));
 			server.Events.Enqueue (Call ("read_mail", """{"id":1}"""));
 			server.Events.Enqueue (Answer);
 			var answer = await client.CompleteAsync (selection, [], "Which gate?", null, tools, stop.Token);

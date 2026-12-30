@@ -3,6 +3,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -320,9 +321,9 @@ namespace DoodleMail.Desktop.Tests {
 					inbox.Append (message, MessageFlags.None);
 				}
 
-				var tools = new ScoutMailTools (async (query, mode, previous, token) => {
+				var tools = new ScoutMailTools (async (query, mode, sort, previous, token) => {
 					if (previous.Length == 0)
-						return await search.FindAsync (query, folders, null, mode, token);
+						return await search.FindAsync (query, folders, null, mode, sort, token);
 
 					return await search.ReadAsync (previous.Single (), token) != null ? previous : [];
 				});
@@ -357,15 +358,15 @@ namespace DoodleMail.Desktop.Tests {
 		[Test]
 		public async Task CopilotLimitsSearchAndReadTools ()
 		{
-			var modes = new List<ScoutSearchMode> ();
+			var modes = new List<(ScoutSearchMode, ScoutSearchSort)> ();
 			int reads = 0;
-			var tools = new ScoutMailTools ((_, mode, previous, _) => {
+			var tools = new ScoutMailTools ((_, mode, sort, previous, _) => {
 				if (previous.Length != 0) {
 					reads++;
 					return Task.FromResult (previous);
 				}
 
-				modes.Add (mode);
+				modes.Add ((mode, sort));
 				return Task.FromResult (Enumerable.Range (modes.Count == 1 ? 1 : 6, 6).Select (CopilotSource).ToArray ());
 			});
 			var functions = tools.Options (default).Definitions!.Cast<AIFunction> ();
@@ -376,7 +377,7 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (JsonElement.Parse (summaries).GetArrayLength (), Is.EqualTo (5));
 			Assert.That (summaries, Does.Contain ("Flight 1").And.Not.Contain ("Private").And.Not.Contain ("gate"));
 			Assert.That (tools.Sources ("Flight [1]"), Is.Empty);
-			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "gate", ["mode"] = "exact" });
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "gate", ["mode"] = "exact", ["sort"] = "oldest" });
 			var first = (string) (await read.InvokeAsync (new AIFunctionArguments { ["id"] = JsonElement.Parse ("6") }))!;
 
 			Assert.That (first, Does.Contain ("Boston gate 6").And.Not.Contain ("Private"));
@@ -387,7 +388,7 @@ namespace DoodleMail.Desktop.Tests {
 				await read.InvokeAsync (new AIFunctionArguments { ["id"] = id });
 			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "again" });
 
-			Assert.That (modes, Is.EqualTo (new[] { ScoutSearchMode.Hybrid, ScoutSearchMode.Exact }));
+			Assert.That (modes, Is.EqualTo (new[] { (ScoutSearchMode.Hybrid, ScoutSearchSort.Relevance), (ScoutSearchMode.Exact, ScoutSearchSort.Oldest) }));
 			Assert.That (reads, Is.EqualTo (5));
 			Assert.That (tools.Sources ("Flight [1] [5]").Select (source => source.Hit.Subject),
 				Is.EqualTo (new[] { "Flight 6", "Flight 1", "Flight 2", "Flight 3", "Flight 4" }));
@@ -401,7 +402,7 @@ namespace DoodleMail.Desktop.Tests {
 		{
 			using var stop = new CancellationTokenSource ();
 			int calls = 0;
-			var tools = new ScoutMailTools ((_, _, previous, _) => {
+			var tools = new ScoutMailTools ((_, _, _, previous, _) => {
 				calls++;
 				return Task.FromResult (previous.Length == 0 ? new[] { CopilotSource (1) } : Array.Empty<ScoutSource> ());
 			});
@@ -411,6 +412,7 @@ namespace DoodleMail.Desktop.Tests {
 
 			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston", ["scope"] = "all" });
 			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston", ["mode"] = "all" });
+			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston", ["sort"] = "1" });
 			await read.InvokeAsync (new AIFunctionArguments { ["id"] = 1 });
 			Assert.That (calls, Is.Zero);
 			await search.InvokeAsync (new AIFunctionArguments { ["query"] = "Boston" });
@@ -433,7 +435,10 @@ namespace DoodleMail.Desktop.Tests {
 			int requests = 0, checks = 0;
 			var panel = new ScoutPanel (http) {
 				OpenSourceAsync = _ => Task.FromResult (true),
-				CreateMailTools = _ => new ScoutMailTools ((_, _, _, _) => Task.FromResult (new[] { source })),
+				CreateMailTools = (order, _) => new ScoutMailTools ((_, _, sort, _, _) => {
+					Assert.That (sort, Is.EqualTo (ScoutSearchSort.Newest));
+					return Task.FromResult (new[] { source });
+				}, order),
 				ReadSourcesAsync = (_, previous, _, _) => {
 					Assert.That (previous.Single (), Is.EqualTo (source));
 					return Task.FromResult (++checks == 1 ? previous : []);
@@ -458,7 +463,7 @@ namespace DoodleMail.Desktop.Tests {
 
 			panel.ShowConnection (new ScoutConnection (string.Empty, "alpha") { CopilotAccount = "test@github.com" });
 			panel.MyMail.IsChecked = true;
-			panel.Prompt.Text = "Which gate?";
+			panel.Prompt.Text = "Which gate for my most recent Boston flight?";
 			Click (panel.Send);
 			Assert.That (panel.ChatNotice.Text, Is.EqualTo (Localization.Shell.ScoutMyMailFollowUp));
 			panel.Prompt.Text = "Where?";
@@ -1664,6 +1669,57 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// A long run of old exact phrases must not crowd out a newer receipt with the same words.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task MyMailFindsTheMostRecentPaymentBeforeTrimmingTheShortlist ()
+		{
+			var root = Directory.CreateTempSubdirectory ("doodlemail-scout-recent-");
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folders = new[] { (new Location (Destination.Inbox), "Inbox") };
+				var today = new DateTimeOffset (2026, 6, 1, 9, 0, 0, TimeSpan.Zero);
+				const string receipt = "Thank you for your payment of $42.50 to Northwind.";
+				using var current = new MimeMessage { Body = new TextPart ("plain") { Text = receipt } };
+				using var unrelated = new MimeMessage { Body = new TextPart ("plain") { Text = "Your payment to the bookstore was received." } };
+
+				store.Connect ("localhost");
+
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var search = new ScoutSearch (store, _ => new LocalFolderSource (inbox));
+
+				inbox.Append (current, MessageFlags.None, today);
+				inbox.Append (unrelated, MessageFlags.None, today.AddHours (1));
+				for (int i = 0; i < 45; i++) {
+					using var old = new MimeMessage { Body = new TextPart ("plain") { Text = $"Northwind payment received: $99.99. Reference {i}." } };
+
+					inbox.Append (old, MessageFlags.Seen, today.AddYears (-6).AddDays (-i));
+				}
+
+				var results = await search.FindAsync ("How much was my most recent Northwind payment?", folders, null, default);
+
+				Assert.That (results.FirstOrDefault ()?.Passage, Is.EqualTo (receipt));
+				Assert.That (results.Select (item => item.Passage), Has.None.Contains ("bookstore"));
+				Assert.That ((await search.FindAsync ("Northwind payment", folders, null, default)).First ().Passage, Does.StartWith ("Northwind payment"));
+
+				var tools = new ScoutMailTools ((text, mode, sort, previous, token) => previous.Length == 0 ?
+					search.FindAsync (text, folders, null, mode, sort, token) : Task.FromResult (previous));
+				var newest = await tools.InvokeAsync ("search_mail", new Dictionary<string, object?> { ["query"] = "Northwind payment", ["sort"] = "newest" }, default);
+				var oldest = await tools.InvokeAsync ("search_mail", new Dictionary<string, object?> { ["query"] = "Northwind payment", ["sort"] = "oldest" }, default);
+
+				foreach (var (summary, expected) in new[] { (newest, receipt), (oldest, "Reference 44.") }) {
+					var id = JsonElement.Parse (summary)[0].GetProperty ("id");
+					var result = await tools.InvokeAsync ("read_mail", new Dictionary<string, object?> { ["id"] = id }, default);
+
+					Assert.That (JsonElement.Parse (result).GetProperty ("text").GetString (), Does.Contain (expected));
+				}
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
 		/// Keep corroborating matches but don't fill the remaining slots with weaker financial mail.
 		/// Only verified, reader-visible passages can set the cutoff.
 		/// </summary>
@@ -2312,7 +2368,7 @@ namespace DoodleMail.Desktop.Tests {
 			var pending = new TaskCompletionSource<ScoutSource[]> ();
 			var hit = new SearchHit (new Location (Destination.Inbox), "Inbox", Member (1), null);
 			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
-			var update = new ScoutSearchProgress ("is:unread", ["Boston"], ["Boston flight"], 1, 64);
+			var update = new ScoutSearchProgress ("is:unread", ["Boston"], ["Boston flight"], 1, 64, ScoutSearchSort.Newest);
 			IProgress<ScoutSearchProgress>? progress = null;
 			var panel = new ScoutPanel (http) {
 				ReadSourcesAsync = (_, _, reporter, token) => {
@@ -2332,11 +2388,16 @@ namespace DoodleMail.Desktop.Tests {
 				Click (panel.Send);
 				progress!.Report (update);
 				await Dispatcher.UIThread.InvokeAsync (() => { }, DispatcherPriority.Background);
+				window.UpdateLayout ();
 				Assert.That (panel.ActivityText.Text, Is.EqualTo (Localization.Shell.ScoutSearchingMail));
+				Assert.That (panel.Activity.Children.OfType<Image> ().Single (image => image.IsEffectivelyVisible), Is.SameAs (panel.SearchingDoodle));
+				Assert.That (panel.SearchingDoodle.Bounds.Bottom, Is.LessThan (panel.ActivityText.TranslatePoint (default, panel.Activity)!.Value.Y));
+				Assert.That (panel.SearchingDoodle.Bounds.Center.X, Is.EqualTo (panel.Activity.Bounds.Width / 2).Within (1));
 				Assert.That (panel.SearchCount.IsEffectivelyVisible, Is.True);
 				Assert.That (panel.SearchCount.Text, Is.EqualTo (string.Format (Localization.Shell.ScoutMessagesChecked, 64)));
 				Assert.That (panel.SearchDetails.IsEffectivelyVisible, Is.True);
 				Assert.That (panel.SearchDetailsText.Text, Does.Contain ("is:unread").And.Contain ("Boston flight").And.Contain (Localization.Folders.CurrentFolder));
+				Assert.That (panel.SearchDetailsText.Text, Does.Contain (Localization.MessageList.NewestOnTop));
 				panel.SearchDetails.Focus ();
 				window.KeyPressQwerty (PhysicalKey.Enter, RawInputModifiers.None);
 				window.KeyReleaseQwerty (PhysicalKey.Enter, RawInputModifiers.None);
@@ -2356,6 +2417,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (panel.SearchCount.IsEffectivelyVisible, Is.False);
 				Assert.That (panel.ActivityText.IsEffectivelyVisible, Is.True);
 				Assert.That (panel.ActivityText.Text, Is.EqualTo (Localization.Shell.ScoutThinking));
+				Assert.That (panel.Activity.Children.OfType<Image> ().Single (image => image.IsEffectivelyVisible), Is.Not.SameAs (panel.SearchingDoodle));
 				Assert.That (server.Requests.Single ().Select (message => message.Content), Has.None.Contains ("is:unread"));
 				server.Pending.SetResult (new HttpResponseMessage (HttpStatusCode.OK) {
 					Content = new StringContent ("""{"choices":[{"message":{"role":"assistant","content":"An answer"}}]}""")

@@ -266,6 +266,12 @@ Open **Search details** to see the scope, folder count, filters, body keywords
 and any queries sent to the local semantic model. These details stay in
 Doodle Mail. Follow-ups reuse the original search rather than running a new one.
 
+Scout normally ranks matches by relevance. Ask for the “most recent” or
+“oldest” match to prioritize when the email arrived. A cloud provider can
+also choose newest first, oldest first or relevance for each search.
+**Search details** shows when Scout uses date order. The email's arrival
+date isn't necessarily the date of the event it describes.
+
 Scout gives more weight to words and word pairs that appear in fewer messages.
 For example, “North Beach” counts more than “north” and “beach” scattered
 through a message. Repeating a word or phrase in one email doesn't give it

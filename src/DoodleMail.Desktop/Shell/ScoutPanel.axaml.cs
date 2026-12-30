@@ -62,7 +62,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Captures the approved scope for the first cloud question in a My mail chat.
 		/// </summary>
-		internal Func<IProgress<ScoutSearchProgress>?, ScoutMailTools>? CreateMailTools { get; set; }
+		internal Func<ScoutSearchSort, IProgress<ScoutSearchProgress>?, ScoutMailTools>? CreateMailTools { get; set; }
 
 		/// <summary>
 		/// Gets or sets the protected key store consulted only for an explicit Claude request.
@@ -693,6 +693,9 @@ namespace DoodleMail.Desktop {
 			if (progress.Filters.Length > 0)
 				lines.Add (string.Format (Localization.Shell.ScoutSearchFilters, progress.Filters));
 
+			if (progress.Sort != ScoutSearchSort.Relevance)
+				lines.Add (progress.Sort == ScoutSearchSort.Newest ? Localization.MessageList.NewestOnTop : Localization.MessageList.OldestOnTop);
+
 			lines.Add (string.Format (Localization.Shell.ScoutSearchKeywords, string.Join (", ", progress.Keywords)));
 			if (progress.SemanticQueries.Count > 0) {
 				lines.Add (Localization.Shell.ScoutSemanticQueries);
@@ -723,6 +726,7 @@ namespace DoodleMail.Desktop {
 			Prompt.Clear ();
 			Status.Text = null;
 			SearchCount.Text = null;
+			SearchingDoodle.IsVisible = evidence is { Length: 0 };
 			ActivityText.Text = evidence switch {
 				{ Length: 0 } => Localization.Shell.ScoutSearchingMail,
 				not null => Localization.Shell.ScoutCheckingSources,
@@ -752,7 +756,7 @@ namespace DoodleMail.Desktop {
 					ScoutSource[] found;
 
 					if (cloud && evidence.Length == 0) {
-						if (CreateMailTools?.Invoke (searchProgress) is { } tools) {
+						if (CreateMailTools?.Invoke (ScoutSearch.SortFor (prompt), searchProgress) is { } tools) {
 							var answer = await AskAsync (selection, history, prompt, null, tools, stop.Token);
 
 							found = tools.Sources (answer);
@@ -795,6 +799,7 @@ namespace DoodleMail.Desktop {
 					error = Localization.Shell.ScoutNoThreadText;
 				} else if (error == null && reply == null) {
 					SearchCount.Text = null;
+					SearchingDoodle.IsVisible = false;
 					ActivityText.Text = Localization.Shell.ScoutThinking;
 
 					reply = await AskAsync (selection, history, prompt, context, null, stop.Token);

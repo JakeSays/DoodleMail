@@ -86,7 +86,7 @@ namespace DoodleMail.Desktop {
 				using var encoder = request.Mode == ScoutSearchMode.Hybrid && SemanticEnabled () ?
 					await SemanticModel.OpenAsync (SemanticModel.FilePath, cancellationToken) : null;
 
-				return await search.FindAsync (request.Query!, scope, encoder, request.Mode, SearchSyntax.Gmail, request.Limit + 1, cancellationToken);
+				return await search.FindAsync (request.Query!, scope, encoder, request.Mode, ScoutSearchSort.Relevance, SearchSyntax.Gmail, request.Limit + 1, cancellationToken);
 			}, cancellationToken);
 
 			cancellationToken.ThrowIfCancellationRequested ();

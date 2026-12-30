@@ -234,7 +234,7 @@ namespace DoodleMail.Desktop.Tests {
 			var hit = new SearchHit (new Location (Destination.Inbox), "Private folder", row, null);
 			var query = FolderQuery.ByMeaning ("Boston", MailSortField.Date, true, FolderFilter.All, SearchSyntax.Gmail);
 			var source = new ScoutSource (hit, "Boston gate 3.", query);
-			var tools = new ScoutMailTools ((text, mode, previous, _) => {
+			var tools = new ScoutMailTools ((text, mode, sort, previous, _) => {
 				Assert.That (text, Is.EqualTo (previous.Length == 0 ? "Boston" : ""));
 				return Task.FromResult (new[] { source });
 			});
@@ -274,7 +274,7 @@ namespace DoodleMail.Desktop.Tests {
 			var server = new Server ();
 			using var http = new HttpClient (server);
 			var client = new ClaudeClient (Key, http);
-			var tools = new ScoutMailTools ((_, _, _, _) => throw new AssertionException ("Unexpected mail access"));
+			var tools = new ScoutMailTools ((_, _, _, _, _) => throw new AssertionException ("Unexpected mail access"));
 			var call = Tool ("search_mail", "\\\"query\\\":\\\"Boston\\\"");
 
 			server.Responses.Enqueue (call[..^Stop.Length]);
