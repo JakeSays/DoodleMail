@@ -41,6 +41,33 @@ namespace DoodleMail.Desktop.Tests {
 	public class SearchModeButtonTests
 	{
 		/// <summary>
+		/// Search progress changes the empty pane without displacing content selected mid-search.
+		/// </summary>
+		[AvaloniaTest]
+		public void SearchPromptNeverReplacesReaderContent ()
+		{
+			var reader = new MessageReaderView ();
+
+			reader.ShowEmpty ();
+			Assert.That (reader.StumpedDoodle.IsVisible, Is.True);
+			reader.SetEmptyPrompt (ReaderPrompt.Searching);
+			Assert.That (reader.SearchingDoodle.IsVisible, Is.True);
+			Assert.That (reader.StumpedDoodle.IsVisible, Is.False);
+
+			reader.ShowNotice ("Loading a selected message");
+			reader.SetEmptyPrompt (ReaderPrompt.NoMatches);
+			Assert.That (reader.EmptyState.IsVisible, Is.False);
+			Assert.That (reader.Notice.Text, Is.EqualTo ("Loading a selected message"));
+
+			reader.ShowEmpty ();
+			Assert.That (reader.EmptyPrompt.Text, Is.EqualTo (Localization.Shell.NoMatches));
+			Assert.That (reader.StumpedDoodle.IsVisible, Is.True);
+			Assert.That (reader.SearchingDoodle.IsVisible, Is.False);
+			reader.SetEmptyPrompt (ReaderPrompt.SelectMessage);
+			Assert.That (reader.EmptyPrompt.Text, Is.EqualTo (Localization.Reader.SelectAMessageToRead));
+		}
+
+		/// <summary>
 		/// Reopening explicit ranking keeps the operator editor and does not offer a keyword retry.
 		/// </summary>
 		[AvaloniaTest]

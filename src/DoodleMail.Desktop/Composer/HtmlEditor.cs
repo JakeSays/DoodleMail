@@ -23,6 +23,7 @@ using Std.Html.Controls.Email;
 using Std.Html.Controls.Html;
 using Std.Html.Controls.Menus;
 using Std.Html.Controls.Printing;
+using Std.Html.Dom.Elements;
 using Std.Html.Editing.Cleaning;
 using Std.Html.Editing.Commands;
 using Std.Html.Editing.Formats;
@@ -534,6 +535,29 @@ namespace DoodleMail.Desktop {
 		internal void InsertText (string text)
 		{
 			Run (() => view.Execute (EditCommands.InsertText (text)));
+		}
+
+		/// <summary>
+		/// Inserts literal reply text at the start without replacing a selection or reloading the document.
+		/// </summary>
+		/// <param name="text">The reviewed suggestion, with any standard line endings.</param>
+		internal void PrependReply (string text)
+		{
+			Run (() => {
+				var document = view.Document;
+				var body = document?.Body ?? throw new InvalidOperationException ("The message body could not be loaded.");
+
+				// A new reply already has two blank lines before the signature or quote.
+				var separator = body.FirstChild switch {
+					null => "",
+					DivElement { FirstChild: LineBreakElement { NextSibling: null } } line =>
+						line.NextSibling is null or { FirstChild: LineBreakElement } ? "" : "\n",
+					_ => "\n\n"
+				};
+
+				document.Selection.Collapse (body);
+				view.Execute (EditCommands.InsertText (text + separator));
+			});
 		}
 
 		/// <summary>

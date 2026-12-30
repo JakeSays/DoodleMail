@@ -16,6 +16,16 @@ using MimeKit.Cryptography;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
+	/// Describes the reading pane while no message is selected.
+	/// </summary>
+	internal enum ReaderPrompt
+	{
+		SelectMessage,
+		Searching,
+		NoMatches
+	}
+
+	/// <summary>
 	/// Displays a message, or a conversation with a card for each of its messages.
 	/// </summary>
 	/// <remarks>
@@ -340,6 +350,18 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Captures the original body for a reply before the reader can switch messages.
+		/// </summary>
+		/// <param name="card">The open conversation card, or null for the active message.</param>
+		/// <returns>Body markup for Scout to sanitize on request, or empty for missing or encrypted bodies.</returns>
+		internal ReadOnlyMemory<char> ReplyBody (IFolderEntry? card)
+		{
+			var message = card == null ? VisibleMessage : opened.GetValueOrDefault (Key (card))?.Content;
+
+			return message?.BodyMarkup ?? default;
+		}
+
+		/// <summary>
 		/// Updates the subject, the cards and the notice for the current selection.
 		/// </summary>
 		/// <remarks>
@@ -553,7 +575,22 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Shows the reading pane's prompt to select a message.
+		/// Updates only the empty pane, so a search finishing in the background cannot
+		/// replace a message opened from the first results.
+		/// </summary>
+		internal void SetEmptyPrompt (ReaderPrompt prompt)
+		{
+			SearchingDoodle.IsVisible = prompt == ReaderPrompt.Searching;
+			StumpedDoodle.IsVisible = !SearchingDoodle.IsVisible;
+			EmptyPrompt.Text = prompt switch {
+				ReaderPrompt.Searching => Localization.Shell.SearchingMail,
+				ReaderPrompt.NoMatches => Localization.Shell.NoMatches,
+				_ => Localization.Reader.SelectAMessageToRead
+			};
+		}
+
+		/// <summary>
+		/// Shows the reading pane's current search or selection prompt.
 		/// </summary>
 		/// <remarks>
 		/// Discards the previous message and its actions before displaying the prompt.

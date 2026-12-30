@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Diagnostics;
+using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -16,20 +19,38 @@ namespace DoodleMail.Desktop {
 	internal static class MailAlert
 	{
 		const string Title = "Doodle Mail";
+		static readonly string iconPath = Path.Combine (AppContext.BaseDirectory, "Assets", "Icons", "doodle-newmail.png");
+
+		/// <summary>
+		/// Identifies the receiving account as it appears in the folder tree. The sound test
+		/// uses a generic alert and neither form includes message headers or content.
+		/// </summary>
+		internal static string Body (MailAccount? account)
+		{
+			if (account == null)
+				return Localization.Shell.InboxAlert;
+
+			var name = FolderTreeView.AccountName (account).ReplaceLineEndings (" ").Replace ('\0', ' ');
+
+			return string.Format (Localization.Shell.AccountInboxAlert, name);
+		}
 
 		/// <summary>
 		/// Shows (or refreshes) the new-mail notification.
 		/// </summary>
 		/// <param name="window">The main window, which owns the Windows notification icon.</param>
 		/// <param name="sound">Whether to play the new-mail sound.</param>
+		/// <param name="account">The receiving account, or null for a sample notification.</param>
 		/// <returns><see langword="null"/> on success, otherwise a status message explaining what failed.</returns>
-		internal static string? Show (Window window, bool sound)
+		internal static string? Show (Window window, bool sound, MailAccount? account = null)
 		{
+			var body = Body (account);
+
 			try {
 				if (OperatingSystem.IsWindows ())
-					return Win32.Show (window, sound);
+					return Win32.Show (window, sound, body);
 
-				return FreeDesktop.Show (sound);
+				return FreeDesktop.Show (sound, body);
 			} catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) {
 				Trace.TraceWarning ("Desktop notifications are unavailable ({0}).", ex.GetType ().Name);
 				return Localization.Shell.NoNotificationService;
@@ -96,8 +117,9 @@ namespace DoodleMail.Desktop {
 			/// so it can be closed when the application exits.
 			/// </remarks>
 			/// <param name="sound">True to request the desktop theme's new-mail sound.</param>
+			/// <param name="body">Plain text to escape for notification servers that support markup.</param>
 			/// <returns>Null on success, or a status message if initialization or display failed.</returns>
-			internal static string? Show (bool sound)
+			internal static string? Show (bool sound, string body)
 			{
 				if (!initialized && !(initialized = notify_init (Title)))
 					return Localization.Shell.NotificationServiceUnavailable;
@@ -105,7 +127,7 @@ namespace DoodleMail.Desktop {
 				if (notification != IntPtr.Zero)
 					g_object_unref (notification);
 
-				notification = notify_notification_new (Title, Localization.Shell.InboxAlert, "mail-unread");
+				notification = notify_notification_new (Title, WebUtility.HtmlEncode (body), File.Exists (iconPath) ? iconPath : "mail-unread");
 				notify_notification_set_category (notification, "email.arrived");
 				notify_notification_set_hint_string (notification, "desktop-entry", "doodlemail");
 				if (sound)
@@ -143,6 +165,7 @@ namespace DoodleMail.Desktop {
 		{
 			const uint SoundAsync = 1, NoDefault = 2, SoundAlias = 0x10000, SystemNotification = 0x200000;
 			const uint Icon = 2, Tip = 4, Info = 16, NoSound = 16;
+			const uint UserIcon = 4, LargeIcon = 32;
 			const uint Add = 0, Modify = 1, Delete = 2;
 			const int ApplicationIconId = 32512;
 
@@ -201,7 +224,7 @@ namespace DoodleMail.Desktop {
 				/// </summary>
 				public Guid Guid;
 				/// <summary>
-				/// Optional custom balloon icon handle, left unset for new mail.
+				/// Custom new-mail icon, independent of the notification-area icon.
 				/// </summary>
 				public IntPtr BalloonIcon;
 			}
@@ -218,6 +241,28 @@ namespace DoodleMail.Desktop {
 			[DllImport ("user32.dll", EntryPoint = "LoadIconW")]
 			static extern IntPtr LoadIcon (IntPtr instance, IntPtr name);
 
+			[DllImport ("user32.dll")]
+			static extern IntPtr CreateIconFromResourceEx (byte[] bits, uint size, bool icon, uint version, int width, int height, uint flags);
+
+			[DllImport ("user32.dll")]
+			static extern bool DestroyIcon (IntPtr icon);
+
+			static IntPtr LoadBalloonIcon ()
+			{
+				try {
+					var png = File.ReadAllBytes (iconPath);
+					var icon = CreateIconFromResourceEx (png, (uint) png.Length, true, 0x00030000, 0, 0, 0);
+
+					if (icon == IntPtr.Zero)
+						Trace.TraceWarning ("Could not decode the new-mail icon.");
+
+					return icon;
+				} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+					Trace.TraceWarning ("Could not load the new-mail icon ({0}).", ex.GetType ().Name);
+					return IntPtr.Zero;
+				}
+			}
+
 			static IntPtr Handle (Window window) => window.TryGetPlatformHandle ()?.Handle ?? IntPtr.Zero;
 
 			/// <summary>
@@ -229,22 +274,31 @@ namespace DoodleMail.Desktop {
 			/// </remarks>
 			/// <param name="window">Main window whose native handle identifies the icon owner.</param>
 			/// <param name="sound">True to play the Windows new-mail sound after showing the balloon.</param>
+			/// <param name="body">Plain text identifying the receiving account or the sample alert.</param>
 			/// <returns>Null on success, or a status message identifying a notification or sound failure.</returns>
-			internal static string? Show (Window window, bool sound)
+			internal static string? Show (Window window, bool sound, string body)
 			{
 				var data = new NotifyIconData {
 					Size = (uint) Marshal.SizeOf<NotifyIconData> (), Window = Handle (window), Id = 1, Flags = Info,
-					Title = Title, Info = Localization.Shell.InboxAlert, InfoFlags = NoSound, Timeout = 5000
+					Title = Title, Info = body, InfoFlags = NoSound, Timeout = 5000, BalloonIcon = LoadBalloonIcon ()
 				};
 
-				if (!Notify (Modify, ref data)) {
-					data.Flags |= Icon | Tip;
-					// The SDK embeds ApplicationIcon in the executable under the standard application icon ID.
-					data.IconHandle = LoadIcon (GetModuleHandle (null), ApplicationIconId);
-					data.Tip = Title;
+				try {
+					if (data.BalloonIcon != IntPtr.Zero)
+						data.InfoFlags |= UserIcon | LargeIcon;
 
-					if (!Notify (Add, ref data))
-						return Localization.Shell.WindowsNotificationFailed;
+					if (!Notify (Modify, ref data)) {
+						data.Flags |= Icon | Tip;
+						// The SDK embeds ApplicationIcon in the executable under the standard application icon ID.
+						data.IconHandle = LoadIcon (GetModuleHandle (null), ApplicationIconId);
+						data.Tip = Title;
+
+						if (!Notify (Add, ref data))
+							return Localization.Shell.WindowsNotificationFailed;
+					}
+				} finally {
+					if (data.BalloonIcon != IntPtr.Zero)
+						DestroyIcon (data.BalloonIcon);
 				}
 
 				if (sound && !PlaySound ("MailBeep", IntPtr.Zero, SoundAlias | SoundAsync | NoDefault | SystemNotification))

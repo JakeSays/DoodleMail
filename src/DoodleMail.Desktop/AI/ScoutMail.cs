@@ -33,6 +33,16 @@ namespace DoodleMail.Desktop {
 		internal Source[]? Sources { get; private init; }
 
 		/// <summary>
+		/// Gets whether the request is for a reply body rather than a chat answer.
+		/// </summary>
+		internal bool DraftingReply { get; init; }
+
+		/// <summary>
+		/// Gets the last completed suggestion for an explicit revision, never the composer's contents.
+		/// </summary>
+		internal string? PreviousSuggestion { get; init; }
+
+		/// <summary>
 		/// Bounds shared mail text without splitting a UTF-16 surrogate pair.
 		/// </summary>
 		internal static string Clip (string text, int limit)
@@ -74,13 +84,13 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal static string BodyText (MessageContent message)
 		{
-			return ExtractText (message, out _);
+			return ExtractText (message.BodyMarkup, message.IsPlainText, out _);
 		}
 
-		static string ExtractText (MessageContent message, out bool partial)
+		static string ExtractText (ReadOnlyMemory<char> body, bool plainText, out bool partial)
 		{
 			// Authored HTML is complete. Its style sheets and the data of its pictures must not use up the limit.
-			var markup = message.IsPlainText || message.BodyMarkup.IsEmpty ? message.BodyMarkup.ToString () : BodySanitizer.Sanitize (message.Html);
+			var markup = plainText || body.IsEmpty ? body.ToString () : BodySanitizer.Sanitize (body.ToString ());
 			var converter = new HtmlToText { OutputLinkUrls = false, OutputImageAltText = false };
 
 			partial = markup.Length > MaxMarkup;
@@ -94,7 +104,16 @@ namespace DoodleMail.Desktop {
 		/// <returns>Null for encrypted, missing or non-text bodies.</returns>
 		internal static ScoutMail? FromMessage (MessageContent message)
 		{
-			var text = ExtractText (message, out bool partial);
+			return FromBody (message.BodyMarkup, message.IsPlainText);
+		}
+
+		/// <summary>
+		/// Bounds a reader body fragment captured before the reader could switch messages.
+		/// </summary>
+		/// <returns>Only the original email's text, or null if there is none to share.</returns>
+		internal static ScoutMail? FromBody (ReadOnlyMemory<char> markup, bool plainText = false)
+		{
+			var text = ExtractText (markup, plainText, out bool partial);
 
 			return text.Length == 0 ? null : new ScoutMail ([Clip (text, MaxText)], false, partial || text.Length > MaxText);
 		}
@@ -125,7 +144,7 @@ namespace DoodleMail.Desktop {
 					if (content.BodyMarkup.IsEmpty)
 						continue;
 
-					var text = ExtractText (content, out bool shortened);
+					var text = ExtractText (content.BodyMarkup, content.IsPlainText, out bool shortened);
 
 					partial |= shortened;
 					bodies.Parts.Add ((bodies.Parts.Count, text));

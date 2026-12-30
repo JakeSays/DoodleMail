@@ -456,7 +456,7 @@
                   <ComboBoxItem>HTML</ComboBoxItem>
                   <ComboBoxItem Content="{x:Static loc:Composer.PlainText}"/>
                 </ComboBox>
-                <StackPanel x:Name="SendActions" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="SendActions" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button x:Name="SendButton" Classes="send" Click="OnSend" MinWidth="78" MinHeight="32" Padding="8,4" AutomationProperties.Name="{x:Static loc:Composer.Send}"
                           ToolTip.Tip="{x:Static loc:Composer.SendNow}">
                     <Button.Resources><CornerRadius x:Key="ButtonCorners">4,0,0,4</CornerRadius></Button.Resources>
@@ -481,6 +481,16 @@
                     </Button.ContextMenu>
                   </Button>
                 </StackPanel>
+                <Button x:Name="DraftWithScout" IsVisible="False" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        AutomationProperties.Name="{x:Static loc:Composer.DraftWithScout}" ToolTip.Tip="{x:Static loc:Composer.DraftWithScout}">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Image Source="/Assets/Icons/scout.png" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality">
+                      <Image.Clip><EllipseGeometry Rect="0,0,22,22"/></Image.Clip>
+                    </Image>
+                    <TextBlock Grid.Column="1" Text="{x:Static loc:Composer.DraftWithScout}" Margin="6,0,0,0"
+                               FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </Grid>
+                </Button>
               </DockPanel>
             </Border>
             <StackPanel DockPanel.Dock="Top" Margin="18,2,18,0">

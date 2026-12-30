@@ -276,6 +276,42 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
+		public async Task SuggestedReplyUsesTheBlankLinesAboveTheSignature ()
+		{
+			editor.SetResponse (Quote (new TextPart ("plain") { Text = "Original" }, ResponseKind.Reply));
+			editor.SetDefaultSignature (new MailSignature ("Work", "<b>Signature</b>"));
+
+			var original = await editor.GetTextAsync ();
+
+			editor.PrependReply ("Thank you!");
+			Assert.That (await editor.GetTextAsync (), Is.EqualTo ("Thank you!" + original));
+
+			editor.SetDefaultSignature (new MailSignature ("Home", "<i>New sender</i>"));
+			Assert.That (await editor.GetTextAsync (), Does.StartWith ("Thank you!").And.Contain ("New sender").And.Not.Contain ("Signature"));
+		}
+
+		[AvaloniaTest]
+		public async Task SuggestedReplyPreservesSelectedEditsSignatureAndQuote ()
+		{
+			editor.SetResponse (Quote (new TextPart ("html") { Text = "<p>Original</p>" }, ResponseKind.Reply));
+			editor.SetDefaultSignature (new MailSignature ("Work", "<b>Signature</b>"));
+			await editor.GetTextAsync ();
+			editor.FocusEditor ();
+			Type ("My edits");
+			SelectAll ();
+
+			var original = await HtmlAsync ();
+			var before = changes;
+
+			editor.PrependReply ("Hello <b>Ada</b>\r\nThanks!");
+
+			Assert.That (await editor.GetTextAsync (), Does.StartWith ("Hello <b>Ada</b>\nThanks!\n\nMy edits").And.Contain ("Signature").And.Contain ("Original"));
+			Assert.That (changes, Is.EqualTo (before + 1));
+			editor.ExecCommand ("undo");
+			Assert.That (await HtmlAsync (), Is.EqualTo (original));
+		}
+
+		[AvaloniaTest]
 		public async Task ReplyQuotesTheOriginalWithItsDesign ()
 		{
 			const string html = "<!DOCTYPE html><html><head><style>.box { background-color: rgb(1, 2, 3); color: rgb(250, 251, 252) } .hidden { display: none }</style></head>" +

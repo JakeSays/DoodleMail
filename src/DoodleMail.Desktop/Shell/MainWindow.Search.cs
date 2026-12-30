@@ -377,6 +377,7 @@ namespace DoodleMail.Desktop {
 			CoveragePanel.IsVisible = false;
 			searchRequest?.Cancel ();
 			search = null;
+			Body.SetEmptyPrompt (ReaderPrompt.SelectMessage);
 			ClearSearchText ();
 		}
 
@@ -612,11 +613,13 @@ namespace DoodleMail.Desktop {
 			BeginRefinements (text.Length != 0 && (query.CanMatch || semantic), sameSearch, area.Scope);
 			ShowModeRecovery (state);
 			UpdateSearchActivity ();
+			Body.SetEmptyPrompt (state.Text.Length == 0 ? ReaderPrompt.SelectMessage : ReaderPrompt.Searching);
 
 			if (!query.CanMatch) {
 				reading?.Cancel ();
 				Messages.ItemsSource = null;
 				Messages.SetSelectableResult (null);
+				Body.SetEmptyPrompt (ReaderPrompt.NoMatches);
 				Body.ShowEmpty ();
 				state.Busy = false;
 				UpdateSearchActivity ();
@@ -896,6 +899,13 @@ namespace DoodleMail.Desktop {
 					Messages.SetSearchFeedback (state.Count == 0 ? Localization.Shell.NoMatchesInThisFolder : null);
 				}
 			} finally {
+				if (first && search == state && state.Text.Length > 0) {
+					var result = state.Server ?? (state.Folder is LocalFolderSource ? state.Cached : null);
+					bool empty = !request.IsCancellationRequested && state.ServerError == null && result is { Count: 0, UnknownCount: 0 };
+
+					Body.SetEmptyPrompt (empty ? ReaderPrompt.NoMatches : ReaderPrompt.SelectMessage);
+				}
+
 				if (searchRequest == request)
 					searchRequest = null;
 

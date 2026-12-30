@@ -8,6 +8,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Web;
+using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using DoodleMail.Storage;
 using NUnit.Framework;
 
@@ -145,7 +147,11 @@ namespace DoodleMail.Desktop.Tests {
 					return new HttpResponseMessage (Fault == "offline" ? HttpStatusCode.BadGateway : HttpStatusCode.OK);
 				case "https://api.openai.com/v1/models":
 					Assert.That (request.Headers.Authorization!.ToString (), Is.EqualTo ("Bearer access-" + Client));
-					return Json ("""{"models":[{"visibility":"hide"},{"visibility":"list","slug":"z","display_name":"First"},{"visibility":"list","slug":"a","display_name":"Second"}]}""");
+					return Json ("""
+						{"models":[{"visibility":"hide"},
+							{"visibility":"list","slug":"z","display_name":"First","supported_reasoning_levels":[{"effort":"low"}]},
+							{"visibility":"list","slug":"a","display_name":"Second"}]}
+						""");
 				case "https://api.openai.com/v1/responses":
 					Assert.That (request.Method, Is.EqualTo (HttpMethod.Post));
 					Assert.That (request.Headers.Authorization!.ToString (), Is.EqualTo ("Bearer access-" + Client));
@@ -297,6 +303,35 @@ namespace DoodleMail.Desktop.Tests {
 			var item = new JsonObject { ["type"] = "function_call", ["namespace"] = "mail", ["name"] = name, ["call_id"] = name, ["arguments"] = args };
 
 			return "event: response.completed\r\ndata: {\"type\":\"response.completed\",\"response\":{\"output\":[" + item.ToJsonString () + "]}}\r\n\r\n";
+		}
+
+		/// <summary>
+		/// The completed response replaces provisional text, and ordinary chat keeps the model's default effort.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SummaryUsesCatalogEffortAndOnlyReturnsCompletedText ()
+		{
+			var id = await accounts.SignInAsync (Guid.Empty, stop.Token);
+			var client = new ChatGPTClient (accounts);
+			var models = await client.ListModelsAsync (id, stop.Token);
+			var selection = new ScoutConnection ("", models[0].Slug) { ChatGPTAccount = id, SupportsLowEffort = models[0].SupportsLowEffort };
+			var mail = new ScoutMail (["Gate 3"], false, false);
+			using var timing = ActionTiming.Start ("Scout.Test");
+			string? preview = null;
+			var progress = new ScoutSummaryProgress (timing, selection.SupportsLowEffort, text => preview = text);
+
+			server.Events.Enqueue ("data: {\"type\":\"response.output_text.delta\",\"delta\":\"Gate\"}\n\n" + Answer);
+			var answer = await client.CompleteAsync (selection, [], "Summarize", mail, null, stop.Token, progress);
+
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (preview, Is.EqualTo ("Gate"));
+			Assert.That (answer, Is.EqualTo ("Gate 3 [1]"));
+			Assert.That (server.Requests.Single ().GetProperty ("reasoning").GetProperty ("effort").GetString (), Is.EqualTo ("low"));
+			Assert.That (models[1].SupportsLowEffort, Is.False);
+
+			server.Events.Enqueue (Answer);
+			await client.CompleteAsync (selection, [], "Hello", null, null, stop.Token);
+			Assert.That (server.Requests.Last ().TryGetProperty ("reasoning", out _), Is.False);
 		}
 
 		[Test]

@@ -174,6 +174,8 @@ namespace DoodleMail.Desktop.Tests {
 
 			Assert.That (Cards[3], Is.SameAs (fourth));
 			Assert.That (Cards[1].Message, Is.SameAs (second));
+			Assert.That (ScoutMail.FromBody (reader.ReplyBody (rows[1]))!.Messages, Is.EqualTo (new[] { "Second" }));
+			Assert.That (ScoutMail.FromBody (reader.ReplyBody (null))!.Messages, Is.EqualTo (new[] { "Fourth" }));
 			Assert.That (second!.Body!.Viewer.Document, Is.Not.Null);
 			Assert.That (fourth.TranslatePoint (default, reader.Scroller)!.Value.Y, Is.EqualTo (top).Within (1));
 

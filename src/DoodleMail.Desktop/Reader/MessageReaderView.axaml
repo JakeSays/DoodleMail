@@ -74,9 +74,11 @@
   </DockPanel>
   <Border x:Name="EmptyState" CornerRadius="{DynamicResource ReaderCornerRadius}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">
-      <Image Source="/Assets/Icons/doodle-mail-256.png" Width="128" Height="128" HorizontalAlignment="Center"
+      <Image x:Name="StumpedDoodle" Source="/Assets/Icons/doodle-stumped.png" Width="152" Height="88" HorizontalAlignment="Center"
              RenderOptions.BitmapInterpolationMode="HighQuality"/>
-      <TextBlock Text="{x:Static loc:Reader.SelectAMessageToRead}" FontSize="14" FontWeight="SemiBold" Margin="0,18,0,0"
+      <Image x:Name="SearchingDoodle" Source="/Assets/Icons/doodle-search.png" Width="128" Height="128" IsVisible="False"
+             HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+      <TextBlock x:Name="EmptyPrompt" Text="{x:Static loc:Reader.SelectAMessageToRead}" FontSize="14" FontWeight="SemiBold" Margin="0,18,0,0"
                  TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
     </StackPanel>
   </Border>

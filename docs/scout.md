@@ -172,9 +172,15 @@ doesn't download models, send mail during setup or fall back to another server.
 ## Summarize this email
 
 Once you've saved a Scout provider and model, open an email and choose
-**Summarize this email** below the subject. Scout asks your selected provider
-for up to three bullet points, including requests and deadlines. Check the
-summary against the original before acting on it.
+**Summarize this email** below the subject. Opening the email alone never
+requests a summary. Scout asks your selected provider for up to three bullet
+points, including requests and deadlines. Points may appear while Scout is
+still working. **Ask Scout** becomes available only when the summary is
+complete. Check the summary against the original before acting on it.
+
+After a successful summary or reply suggestion, Scout can keep the GitHub
+Copilot runtime running for faster results. Each request uses a separate
+session, which Scout deletes before reusing the runtime.
 
 This sends up to 6,000 characters of the displayed email's plain text,
 including any quoted replies, but no headers, attachments, images, other
@@ -186,6 +192,27 @@ Switching emails or changing providers or models clears it. **Cancel** stops
 waiting but can't recall text already sent. **Ask Scout** opens a **This email**
 chat with the summary ready for follow-up questions. Scout asks before
 replacing an existing chat or unsent question.
+
+## Draft with Scout
+
+Choose **Reply** or **Reply all**, then **Draft with Scout** next to Send.
+Optionally describe what you want to say, such as “Politely decline and
+suggest next Tuesday.” Choose **Generate** to request a preview.
+
+Scout sends your instructions and up to 6,000 characters of the original
+email's plain text to the provider shown in the dialog. This uses the
+original email even if you selected only part of it to quote. Scout doesn't
+include headers, attachments, your draft or chat history. The option isn't
+available for encrypted messages.
+
+**Regenerate** starts over with your current instructions. **Make shorter**
+and **Change tone** also send the last completed suggestion for revision.
+**Cancel** closes the preview without changing your draft but can't recall
+text already sent to the provider.
+
+Check the suggestion, then choose **Insert** to add it above any existing
+text, signature and quote. You can edit it in the composer. Scout never
+sends the reply.
 
 ## Chat with Scout
 

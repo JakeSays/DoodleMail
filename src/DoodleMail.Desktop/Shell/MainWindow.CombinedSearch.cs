@@ -582,7 +582,7 @@ namespace DoodleMail.Desktop {
 
 						Messages.SetSearchFeedback ($"Partial results. {matches} {reason}", details: string.Join (Environment.NewLine, missing.Concat (failures)));
 					} else {
-						Messages.SetSearchFeedback (total == 0 ? "No matches in this scope." : null);
+						Messages.SetSearchFeedback (total == 0 ? Localization.Shell.NoMatchesInThisScope : null);
 					}
 
 					state.Timing.Mark ("query-complete", returned: total);
@@ -590,8 +590,13 @@ namespace DoodleMail.Desktop {
 					state.Timing.Mark ("canceled");
 				} finally {
 					state.Busy = false;
-					if (state == search)
+					if (state == search) {
+						bool empty = !token.IsCancellationRequested && !state.MissingAccounts && state.CompletedFolders == state.ListedFolders &&
+							(state.AllHits?.Length ?? state.FullResult?.Count) == 0;
+
+						Body.SetEmptyPrompt (empty ? ReaderPrompt.NoMatches : ReaderPrompt.SelectMessage);
 						UpdateSearchActivity ();
+					}
 
 					if (searchRequest == request) {
 						searchRequest = null;

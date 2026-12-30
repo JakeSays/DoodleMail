@@ -611,6 +611,9 @@ Existing messages will not be deleted.</value>
   <data name="InboxAlert" xml:space="preserve">
     <value>New mail has arrived in your Inbox.</value>
   </data>
+  <data name="AccountInboxAlert" xml:space="preserve">
+    <value>New mail for {0}</value>
+  </data>
   <data name="NoNotificationService" xml:space="preserve">
     <value>This desktop has no notification service for new mail alerts.</value>
   </data>
@@ -1013,6 +1016,9 @@ No messages were deleted.</value>
   </data>
   <data name="SearchingCachedMail" xml:space="preserve">
     <value>Searching cached mail...</value>
+  </data>
+  <data name="SearchingMail" xml:space="preserve">
+    <value>Searching mail...</value>
   </data>
   <data name="SearchingCachedMailLabel" xml:space="preserve">
     <value>Searching cached mail</value>

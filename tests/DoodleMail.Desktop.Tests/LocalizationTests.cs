@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using DoodleMail.Desktop.Localization;
+using DoodleMail.Storage;
 using NUnit.Framework;
 
 namespace DoodleMail.Desktop.Tests {
@@ -76,6 +77,23 @@ namespace DoodleMail.Desktop.Tests {
 			]);
 
 			Assert.That (families, Is.EquivalentTo (new[] { "Ani", "Mitra Mono", "Mukti Narrow", "মুক্তি  পাতনা", "さざなみゴシック", "À La Carte" }));
+		}
+
+		/// <summary>
+		/// Desktop alerts use the account's folder-tree label, not the login behind a custom label.
+		/// The sound preview must not identify any account.
+		/// </summary>
+		[Test]
+		[SetUICulture ("en")]
+		public void MailAlertIdentifiesOnlyTheReceivingAccount ()
+		{
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "login", "imap.example.org", 993) {
+				Description = " Work\r\nInbox ", EmailAddress = "work@example.org"
+			};
+
+			Assert.That (MailAlert.Body (account), Is.EqualTo ("New mail for Work Inbox"));
+			Assert.That (MailAlert.Body (account with { Description = "" }), Is.EqualTo ("New mail for work@example.org"));
+			Assert.That (MailAlert.Body (null), Is.EqualTo (Shell.InboxAlert));
 		}
 
 		/// <summary>

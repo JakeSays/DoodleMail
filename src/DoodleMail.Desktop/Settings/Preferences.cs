@@ -564,9 +564,22 @@ namespace DoodleMail.Desktop {
 		public Guid? ClaudeKeyId { get; init; }
 
 		/// <summary>
+		/// Gets whether the selected model advertised low effort for reader summaries.
+		/// Older selections keep the provider default until the next model refresh.
+		/// </summary>
+		[JsonIgnore (Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public bool SupportsLowEffort { get; init; }
+
+		/// <summary>
 		/// Gets whether Scout must use the explicitly selected cloud provider rather than a local endpoint.
 		/// </summary>
 		internal bool IsCloud => CopilotAccount != null || ChatGPTAccount != null || ClaudeKeyId != null;
+
+		/// <summary>
+		/// Gets the destination to show before sharing mail with Scout.
+		/// </summary>
+		internal string ProviderName => ClaudeKeyId != null ? "Claude" : ChatGPTAccount != null ? "ChatGPT" :
+			CopilotAccount != null ? "GitHub Copilot" : Endpoint;
 
 		/// <summary>
 		/// Validates a base URL before saving or connecting, without looking up any host names.

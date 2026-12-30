@@ -35,7 +35,8 @@ namespace DoodleMail.Desktop {
 
 		async Task ShowComposerAsync (IReadOnlyList<SendingIdentity> identities, MailAccount? preferred, MimeMessage? initial = null,
 			ReplyTarget? target = null, DraftRevision? revision = null, bool response = false,
-			bool? originalDraftUsesPgp = null, bool focusSubjectOnOpen = false, MimeMessage? replyTo = null, QuotedMessage? quoted = null)
+			bool? originalDraftUsesPgp = null, bool focusSubjectOnOpen = false, MimeMessage? replyTo = null,
+			QuotedMessage? quoted = null, ReadOnlyMemory<char> replyBody = default)
 		{
 			var composer = new ComposerWindow (archive!, identities, preferred, initial, target, revision, response, replyTo, quoted) {
 				ReviewFolders = async (account, owner) => await ShowAccountAsync (account, owner, true) is { } profiles
@@ -45,6 +46,9 @@ namespace DoodleMail.Desktop {
 				OriginalDraftUsesPgp = originalDraftUsesPgp,
 				FocusSubjectOnOpen = focusSubjectOnOpen
 			};
+
+			if (replyTo != null && !replyBody.IsEmpty)
+				Scout.AttachReply (composer, composer.DraftWithScout, replyBody, composer.InsertReply);
 
 			var closed = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
 			composer.Closed += (_, _) => closed.TrySetResult ();
@@ -387,7 +391,8 @@ namespace DoodleMail.Desktop {
 					preparing = preparingResponse = false;
 					UpdateResponseButtons ();
 
-					await ShowComposerAsync (identities, preferred, initial, target, response: true, replyTo: replying ? original : null, quoted: quoted);
+					await ShowComposerAsync (identities, preferred, initial, target, response: true, replyTo: replying ? original : null,
+						quoted: quoted, replyBody: replying ? Body.ReplyBody (card) : default);
 				}
 			} catch (OperationCanceledException) when (deliveryStop.IsCancellationRequested) {
 				return;

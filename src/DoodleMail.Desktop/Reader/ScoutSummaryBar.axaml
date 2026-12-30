@@ -29,7 +29,7 @@
         <SelectableTextBlock x:Name="Points" TextWrapping="Wrap" LineSpacing="5" AutomationProperties.LiveSetting="Polite"/>
         <TextBlock x:Name="Partial" Text="{x:Static loc:Shell.ScoutSummaryPartial}" TextWrapping="Wrap"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
-        <DockPanel>
+        <DockPanel x:Name="Footer">
           <Button x:Name="Ask" AutomationProperties.Name="{x:Static loc:Shell.AskScout}" FontSize="12" Padding="4,2"
                   Theme="{StaticResource EditorToolbarButton}">
             <StackPanel Orientation="Horizontal" Spacing="6">
