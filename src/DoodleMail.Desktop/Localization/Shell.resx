@@ -942,8 +942,17 @@ No messages were deleted.</value>
   <data name="ScoutSourceUnavailable" xml:space="preserve">
     <value>A source is no longer available. Start a new chat to search again.</value>
   </data>
+  <data name="ScoutSummarizeConversation" xml:space="preserve">
+    <value>Summarize this conversation...</value>
+  </data>
+  <data name="ScoutSummarizeConversationPrompt" xml:space="preserve">
+    <value>Summarize this conversation in one to three short bullet points. Focus on decisions, outstanding questions, requests and deadlines. Cite the supporting messages for each point by their position in the conversation array, starting with [1] for the oldest excerpt. Use one line per point, with no heading or links.</value>
+  </data>
+  <data name="ScoutSummarizeConversationTip" xml:space="preserve">
+    <value>Scout will send up to {0:N0} characters of cached text from this conversation to {1} for a summary.</value>
+  </data>
   <data name="ScoutSummarizeEmail" xml:space="preserve">
-    <value>Summarize this email</value>
+    <value>Summarize this message...</value>
   </data>
   <data name="ScoutSummarizePrompt" xml:space="preserve">
     <value>Summarize this email in one to three short bullet points. Lead with the main point and include any explicit requests and deadlines. Use one line per point, with no heading or other formatting.</value>
@@ -952,7 +961,10 @@ No messages were deleted.</value>
     <value>Scout will send up to {0:N0} characters of this email's text to {1} for a summary.</value>
   </data>
   <data name="ScoutSummarizing" xml:space="preserve">
-    <value>Summarizing this email...</value>
+    <value>Summarizing this message...</value>
+  </data>
+  <data name="ScoutSummarizingConversation" xml:space="preserve">
+    <value>Summarizing this conversation...</value>
   </data>
   <data name="ScoutSummary" xml:space="preserve">
     <value>Summary</value>

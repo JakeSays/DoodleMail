@@ -701,6 +701,69 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// The floating hint leaves the reply caret alone. Only the shortcut, hint or toolbar
+		/// opens instructions, and none of them sends anything to the provider.
+		/// </summary>
+		[AvaloniaTest]
+		public void ReplyHintLeavesSlashInTheBody ()
+		{
+			var original = ReadMessage (new TextPart ("plain") { Text = "Meet Friday?" });
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http);
+			var launcher = new Button ();
+			var suffix = "\nSignature\n\n> Meet Friday?".ReplaceLineEndings ();
+			var body = new TextBox { AcceptsReturn = true, Text = suffix };
+			var html = new HtmlEditor ();
+			var popup = new ScoutReplyPopup { PlacementTarget = body };
+			var editor = new DockPanel { Children = { launcher, popup, body } };
+			var window = new Window { Content = editor };
+
+			try {
+				popup.WatchEditors (body, html);
+				panel.AttachReply (window, launcher, popup, original.BodyMarkup);
+				window.AddHandler (InputElement.KeyDownEvent, (_, e) => popup.HandleKey (e, body.IsKeyboardFocusWithin), RoutingStrategies.Tunnel);
+				popup.Finished += _ => body.Focus ();
+				window.Show ();
+				body.Focus ();
+				body.CaretIndex = 0;
+				popup.ShowHint ();
+				Assert.That (popup.IsOpen, Is.False);
+
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				popup.ShowHint ();
+				Assert.That (popup.IsOpen, Is.True);
+				Assert.That (popup.Prompt.IsVisible, Is.False);
+				Assert.That (body.IsFocused, Is.True);
+				window.KeyPressQwerty (PhysicalKey.Escape, RawInputModifiers.None);
+				Assert.That (popup.IsOpen, Is.False);
+
+				popup.ShowHint ();
+				Assert.That (popup.IsOpen, Is.True);
+				window.KeyPressQwerty (PhysicalKey.Slash, RawInputModifiers.None);
+				Assert.That (popup.Prompt.IsVisible, Is.False);
+				window.KeyTextInput ("/");
+				Assert.That (popup.IsOpen, Is.False);
+				Assert.That (body.Text, Is.EqualTo ("/" + suffix));
+				window.KeyPressQwerty (PhysicalKey.Slash, RawInputModifiers.Control);
+				Assert.That (popup.IsOpen, Is.True);
+				Assert.That (popup.Instructions.IsFocused, Is.True);
+				popup.Instructions.RaiseEvent (new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+				Assert.That (popup.IsOpen, Is.False);
+				Assert.That (body.IsFocused, Is.True);
+				Click (launcher);
+				Assert.That (popup.Prompt.IsVisible, Is.True);
+				Assert.That (body.Text, Is.EqualTo ("/" + suffix));
+				editor.IsEnabled = false;
+				Assert.That (popup.IsOpen, Is.False);
+				Assert.That (server.Requests, Is.Empty);
+			} finally {
+				html.Close ();
+				window.Close ();
+			}
+		}
+
+		/// <summary>
 		/// The reply uses the original reader excerpt, never the draft, a later selection or chat.
 		/// Revisions use only the last completed suggestion and insertion preserves selected edits.
 		/// </summary>
@@ -715,13 +778,18 @@ namespace DoodleMail.Desktop.Tests {
 			using var http = new HttpClient (server);
 			var panel = new ScoutPanel (http) { CurrentMessage = () => ReadMessage (new TextPart ("plain") { Text = "Other email" }) };
 			var launcher = new Button ();
-			var window = new Window { Content = launcher };
+			var dialog = new ScoutReplyPopup { PlacementTarget = launcher };
+			var window = new Window { Content = new Grid { Children = { launcher, dialog } } };
 			var draft = "My edits\nSignature\n\n> Quote".ReplaceLineEndings ();
 			var body = new TextBox { AcceptsReturn = true, Text = draft };
 
 			try {
 				body.SelectAll ();
-				panel.AttachReply (window, launcher, original.BodyMarkup, reply => ComposerWindow.InsertPlainReply (body, reply));
+				dialog.Finished += reply => {
+					if (reply != null)
+						ComposerWindow.InsertPlainReply (body, reply);
+				};
+				panel.AttachReply (window, launcher, dialog, original.BodyMarkup);
 				window.Show ();
 				Assert.That (launcher.IsVisible, Is.False);
 				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
@@ -731,9 +799,12 @@ namespace DoodleMail.Desktop.Tests {
 				server.Requests.Clear ();
 				Click (launcher);
 
-				var dialog = window.OwnedWindows.OfType<ScoutReplyWindow> ().Single ();
-
+				Assert.That (dialog.IsOpen, Is.True);
 				Assert.That (server.Requests, Is.Empty);
+				dialog.Bubble.UpdateLayout ();
+				Assert.That (dialog.Generate.Bounds.Width, Is.Positive);
+				Assert.That (dialog.Actions.Bounds.Right, Is.EqualTo (dialog.Instructions.Bounds.Right).Within (1));
+				Assert.That (dialog.Actions.Bounds.Bottom, Is.EqualTo (dialog.Prompt.Bounds.Height).Within (1));
 				Assert.That (dialog.Insert.IsEnabled, Is.False);
 				Assert.That (dialog.Notice.Text, Does.Contain ("localhost:1234"));
 				dialog.Instructions.Text = "Suggest Tuesday";
@@ -762,6 +833,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (body.Text, Is.EqualTo (draft));
 				Click (dialog.Insert);
 				await Task.Yield ();
+				Assert.That (dialog.IsOpen, Is.False);
 				Assert.That (body.Text, Is.EqualTo ("An answer\n\n".ReplaceLineEndings () + draft));
 				Assert.That (panel.Transcript.Children, Has.Count.EqualTo (2));
 			} finally {
@@ -778,7 +850,8 @@ namespace DoodleMail.Desktop.Tests {
 			var original = ReadMessage (new TextPart ("plain") { Text = new string ('x', ScoutMail.MaxText + 1) });
 			var panel = new ScoutPanel ();
 			var launcher = new Button ();
-			var window = new Window { Content = launcher };
+			var dialog = new ScoutReplyPopup { PlacementTarget = launcher };
+			var window = new Window { Content = new Grid { Children = { launcher, dialog } } };
 			var pending = new TaskCompletionSource<string> ();
 			CancellationToken token = default;
 			string? inserted = null;
@@ -793,13 +866,13 @@ namespace DoodleMail.Desktop.Tests {
 					progress!.Report ("Provisional");
 					return pending.Task;
 				};
-				panel.AttachReply (window, launcher, original.BodyMarkup, reply => inserted = reply);
+				dialog.Finished += reply => inserted = reply;
+				panel.AttachReply (window, launcher, dialog, original.BodyMarkup);
 				window.Show ();
 				Click (launcher);
 
-				var dialog = window.OwnedWindows.OfType<ScoutReplyWindow> ().Single ();
-
 				Assert.That (dialog.Partial.IsVisible, Is.True);
+				dialog.Instructions.Text = "Private instructions";
 				Click (dialog.Generate);
 				Dispatcher.UIThread.RunJobs ();
 				Assert.That (dialog.Preview.Text, Is.EqualTo ("Provisional"));
@@ -822,12 +895,13 @@ namespace DoodleMail.Desktop.Tests {
 
 				pending = new TaskCompletionSource<string> ();
 				Click (launcher);
-				dialog = window.OwnedWindows.OfType<ScoutReplyWindow> ().Single ();
+				Assert.That (dialog.Instructions.Text, Is.Null.Or.Empty);
+				Assert.That (dialog.Instructions.CanUndo, Is.False);
 				Click (dialog.Generate);
 				panel.ShowConnection (null);
 				Assert.That (token.IsCancellationRequested, Is.True);
 				Assert.That (launcher.IsVisible, Is.False);
-				Assert.That (window.OwnedWindows, Is.Empty);
+				Assert.That (dialog.IsOpen, Is.False);
 				pending.SetResult ("Stale");
 				await Task.Yield ();
 				Assert.That (inserted, Is.Null);
@@ -898,6 +972,112 @@ namespace DoodleMail.Desktop.Tests {
 			} finally {
 				window.Close ();
 			}
+		}
+
+		/// <summary>
+		/// Summaries follow the selected branch, not its active card. Source numbers follow
+		/// the shared excerpts even when a reply in the middle is missing from the cache.
+		/// </summary>
+		[AvaloniaTest]
+		public void ConversationSummaryLinksOnlyIncludedMessagesAndReusesThemForChat ()
+		{
+			var email = ReadMessage (new TextPart ("plain") { Text = "Single email" });
+			IFolderEntry[] members = [Member (3), Member (2), Member (1)];
+			IFolderEntry[]? selected = null;
+			IFolderEntry? opened = null;
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http) { CurrentMessage = () => email, CurrentConversation = () => selected };
+			var bar = new ScoutSummaryBar ();
+			var launcher = new ToggleButton ();
+			var window = new Window { Content = new StackPanel { Children = { launcher, bar, panel } }, Width = 460, Height = 640 };
+			int reads = 0;
+
+			try {
+				panel.ReadConversationAsync = (rows, token) => {
+					reads++;
+					return Task.FromResult (ScoutMail.FromConversation (rows, member => member == members[1] ? throw new FileNotFoundException () :
+						MessageStream (new TextPart ("plain") { Text = member == members[0] ? "Approved." : "Proposal" }), token));
+				};
+				bar.SourceOpened += (rows, index) => opened = rows[index];
+				panel.Attach (launcher);
+				panel.AttachSummary (bar, launcher);
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				window.Show ();
+				Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeEmail));
+				selected = members;
+				panel.RefreshMessage ();
+				Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeConversation));
+				Assert.That (reads, Is.Zero);
+				Click (bar.Summarize);
+
+				var first = server.Requests.Single ();
+				using var input = JsonDocument.Parse (first[1].Content);
+
+				Assert.That (input.RootElement.GetProperty ("question").GetString (), Is.EqualTo (Localization.Shell.ScoutSummarizeConversationPrompt));
+				Assert.That (input.RootElement.GetProperty ("conversation").EnumerateArray ().Select (item => item.GetString ()),
+					Is.EqualTo (new[] { "Proposal", "Approved." }));
+				Assert.That (first[1].Content, Does.Not.Contain ("Private sender").And.Not.Contain ("Single email"));
+				Assert.That (bar.Partial.Text, Is.EqualTo (string.Format (Localization.Shell.ScoutConversationPartial, 2, 3)));
+				Assert.That (bar.SourceLinks.Children, Has.Count.EqualTo (2));
+				Click ((Button) bar.SourceLinks.Children[0]);
+				Assert.That (opened, Is.SameAs (members[2]));
+				email = email with { };
+				panel.RefreshMessage ();
+				Click ((Button) bar.SourceLinks.Children[1]);
+				Assert.That (opened, Is.SameAs (members[0]));
+				Click (bar.Ask);
+				Assert.That (panel.ThisConversation.IsChecked, Is.True);
+				panel.Prompt.Text = "What was decided?";
+				Click (panel.Send);
+				Assert.That (reads, Is.EqualTo (1));
+				Assert.That (server.Requests.Last (), Is.EqualTo (new[] { first[0], first[1], ("assistant", "An answer"), ("user", "What was decided?") }));
+
+				selected = [members[0]];
+				panel.RefreshMessage ();
+				Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeEmail));
+				Assert.That (bar.SourceLinks.Children, Is.Empty);
+				Assert.That (bar.Reply, Is.Null);
+				Assert.That (panel.Transcript.Children, Is.Empty);
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
+		/// Switching branches while reading cached mail must not share the old excerpts
+		/// or fall back to the visible email when the new branch has no readable messages.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task ConversationSummaryRechecksSelectionBeforeSending ()
+		{
+			var email = ReadMessage (new TextPart ("plain") { Text = "Visible message" });
+			IFolderEntry[] members = [Member (1), Member (2)];
+			var pending = new TaskCompletionSource<ScoutMail?> ();
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http) { CurrentMessage = () => email, CurrentConversation = () => members };
+			var bar = new ScoutSummaryBar ();
+			CancellationToken read = default;
+
+			panel.ReadConversationAsync = (_, token) => {
+				read = token;
+				return pending.Task;
+			};
+			panel.AttachSummary (bar, new ToggleButton ());
+			panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+			Click (bar.Summarize);
+			Assert.That (bar.Cancel.IsVisible, Is.True);
+			members = [Member (3), Member (4)];
+			panel.RefreshMessage ();
+			Assert.That (read.IsCancellationRequested, Is.True);
+			pending.SetResult (new ScoutMail (["Stale reply"], true, true));
+			await Task.Yield ();
+			panel.ReadConversationAsync = (_, _) => Task.FromResult<ScoutMail?> (null);
+			Click (bar.Summarize);
+			Assert.That (server.Requests, Is.Empty);
+			Assert.That (bar.Error.Text, Is.EqualTo (Localization.Shell.ScoutNoThreadText));
+			Assert.That (bar.Title.Text, Is.EqualTo (Localization.Shell.ScoutSummarizeConversation));
 		}
 
 		/// <summary>

@@ -247,6 +247,41 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (visible, Is.Null);
 		}
 
+		/// <summary>
+		/// A source of a summary opens like any other card. The active message unfolds and returns to the top without loading again.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task SummarySourceOpensItsCardOrReturnsToTheActiveOne ()
+		{
+			var rows = Enumerable.Range (1, 3).Select (i => Row (i, "Message " + i)).ToArray ();
+
+			await ShowConversationAsync (rows, 1, Html ("Message 2", "<div style='height:900px'>Second</div>"));
+
+			var card = Cards[1];
+			var message = card.Message;
+
+			reader.Scroller.Offset = new Vector (0, reader.Scroller.Offset.Y + 300);
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (card.TranslatePoint (default, reader.Scroller)!.Value.Y, Is.EqualTo (-300).Within (0.5));
+			reader.RevealConversationCard (rows[1]);
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (card.TranslatePoint (default, reader.Scroller)!.Value.Y, Is.EqualTo (0).Within (0.5));
+
+			Click (card.Face);
+			Assert.That (reader.VisibleMessage, Is.Null);
+			reader.RevealConversationCard (rows[1]);
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (card.TranslatePoint (default, reader.Scroller)!.Value.Y, Is.EqualTo (0).Within (0.5));
+			Assert.That (card.Body!.IsVisible, Is.True);
+			Assert.That (card.Message, Is.SameAs (message));
+			Assert.That (reader.VisibleMessage, Is.Not.Null);
+			Assert.That (reader.CardSource (rows[1]), Is.Not.Null);
+			Assert.That (events, Is.EqualTo (new[] { "shown" }));
+
+			reader.RevealConversationCard (rows[2]);
+			Assert.That (events.Last (), Is.EqualTo ("open Message 3"));
+		}
+
 		[AvaloniaTest]
 		public void StylesAndPicturesDoNotShortenTheTextForScout ()
 		{
@@ -303,7 +338,7 @@ namespace DoodleMail.Desktop.Tests {
 			var connection = new ScoutConnection ("http://localhost:1234/v1", "tiny-chat");
 			var reply = string.Join ('\n', Enumerable.Range (1, 100).Select (i => "Point " + i));
 
-			reader.VisibleMessageChanged += () => reader.Summary.Reset (reader.VisibleMessage == null ? null : connection);
+			reader.VisibleMessageChanged += () => reader.Summary.Reset (reader.VisibleMessage == null ? null : connection, false);
 			reader.SetConversation (null, null, null, Row (1, "First"));
 			await ShowAsync (Html ("First", "<div style='height:900px'>First</div>"));
 			window.UpdateLayout ();
@@ -313,7 +348,7 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (reader.Summary.IsVisible, Is.True);
 			Assert.That (reader.Summary.TranslatePoint (default, reader)!.Value.Y, Is.GreaterThan (reader.Subject.TranslatePoint (default, reader)!.Value.Y));
 
-			reader.Summary.ShowReply (reply, false);
+			reader.Summary.ShowReply (reply, new ScoutMail (["First"], false, false), null);
 			window.UpdateLayout ();
 
 			double top = reader.Scroller.TranslatePoint (default, reader)!.Value.Y;

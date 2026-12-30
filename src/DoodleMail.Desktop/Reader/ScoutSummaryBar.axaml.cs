@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using DoodleMail.Storage;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -10,6 +12,8 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	internal partial class ScoutSummaryBar : UserControl
 	{
+		bool conversation;
+
 		/// <summary>
 		/// Creates a hidden summary bar without requesting any mail or model output.
 		/// </summary>
@@ -24,13 +28,21 @@ namespace DoodleMail.Desktop {
 		internal string? Reply { get; private set; }
 
 		/// <summary>
-		/// Discards the previous result and offers a new request only for a shareable email.
+		/// Requests the original message at a position in the summarized branch, not a folder index.
 		/// </summary>
-		internal void Reset (ScoutConnection? selection, string? error = null)
+		internal event Action<IFolderEntry[], int>? SourceOpened;
+
+		/// <summary>
+		/// Discards the previous result and offers a summary for the current reader selection.
+		/// </summary>
+		internal void Reset (ScoutConnection? selection, bool conversation, string? error = null)
 		{
+			this.conversation = conversation;
 			Reply = null;
 			Points.Text = null;
 			Error.Text = error;
+			SourceLinks.Children.Clear ();
+			Sources.IsVisible = false;
 			Cancel.IsVisible = Details.IsVisible = Chevron.IsVisible = false;
 			Summarize.IsEnabled = true;
 			IsVisible = selection != null;
@@ -38,9 +50,10 @@ namespace DoodleMail.Desktop {
 			if (selection == null)
 				return;
 
-			var tip = string.Format (Localization.Shell.ScoutSummarizeTip, ScoutMail.MaxText, selection.ProviderName);
+			var format = conversation ? Localization.Shell.ScoutSummarizeConversationTip : Localization.Shell.ScoutSummarizeTip;
+			var tip = string.Format (format, ScoutMail.MaxText, selection.ProviderName);
 
-			SetTitle (Localization.Shell.ScoutSummarizeEmail);
+			SetTitle (conversation ? Localization.Shell.ScoutSummarizeConversation : Localization.Shell.ScoutSummarizeEmail);
 			ToolTip.SetTip (Summarize, tip);
 			AutomationProperties.SetHelpText (Summarize, tip);
 		}
@@ -60,7 +73,7 @@ namespace DoodleMail.Desktop {
 			Partial.IsVisible = Footer.IsVisible = false;
 			Cancel.IsVisible = true;
 			Summarize.IsEnabled = false;
-			SetTitle (Localization.Shell.ScoutSummarizing);
+			SetTitle (conversation ? Localization.Shell.ScoutSummarizingConversation : Localization.Shell.ScoutSummarizing);
 		}
 
 		/// <summary>
@@ -78,11 +91,30 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Replaces any provisional output with the provider's completed reply.
 		/// </summary>
-		internal void ShowReply (string reply, bool partial)
+		internal void ShowReply (string reply, ScoutMail context, IFolderEntry[]? members)
 		{
 			Reply = reply;
 			ShowPreview (reply);
-			Partial.IsVisible = partial;
+			Partial.IsVisible = context.Partial;
+			Partial.Text = members == null ? Localization.Shell.ScoutSummaryPartial :
+				string.Format (Localization.Shell.ScoutConversationPartial, context.Messages.Length, members.Length);
+
+			if (members != null) {
+				foreach (int position in context.ConversationPositions) {
+					var entry = members[position];
+					var label = $"[{SourceLinks.Children.Count + 1}]";
+					var button = new Button { Content = label, Padding = new Thickness (6, 3), Margin = new Thickness (0, 0, 4, 4) };
+					var details = $"{entry.Sender}  {((IMessageListItem) entry).Received:g}\n{entry.Subject}";
+
+					AutomationProperties.SetName (button, $"{label} {details}");
+					ToolTip.SetTip (button, details);
+					button.Click += (_, _) => SourceOpened?.Invoke (members, position);
+					SourceLinks.Children.Add (button);
+				}
+
+				Sources.IsVisible = SourceLinks.Children.Count > 0;
+			}
+
 			Cancel.IsVisible = false;
 			Summarize.IsEnabled = Chevron.IsVisible = Footer.IsVisible = true;
 			Chevron.RenderTransform = null;

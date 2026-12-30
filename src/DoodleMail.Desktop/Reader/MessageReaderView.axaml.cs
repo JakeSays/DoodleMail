@@ -278,6 +278,23 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Opens a summary source or scrolls the active card back into view without reloading it.
+		/// </summary>
+		/// <param name="entry">The member of the conversation from which the summary quotes.</param>
+		internal void RevealConversationCard (IFolderEntry entry)
+		{
+			if (VisibleCard is not { } visible || Key (visible) != Key (entry)) {
+				CardOpened?.Invoke (entry);
+				return;
+			}
+
+			if (!expanded)
+				OnCardToggled (shown[Key (entry)]);
+
+			ShowCards (0);
+		}
+
+		/// <summary>
 		/// Shows summary cards around the active message; passing no subject restores single-message mode.
 		/// </summary>
 		/// <remarks>

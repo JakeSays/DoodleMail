@@ -26,6 +26,8 @@ namespace DoodleMail.Desktop {
 		CancellationTokenSource? request;
 		ScoutSummaryBar? summary;
 		MessageContent? summaryMessage;
+		IFolderEntry[]? summaryConversation;
+		ScoutMail? summaryContext;
 		CancellationTokenSource? summarizing;
 		MessageContent? chatMessage;
 		IFolderEntry[]? chatConversation;
@@ -48,7 +50,7 @@ namespace DoodleMail.Desktop {
 		internal Func<IFolderEntry[]?>? CurrentConversation { get; set; }
 
 		/// <summary>
-		/// Gets or sets the cache-only reader invoked on the first question about a thread.
+		/// Gets or sets the cache-only reader invoked for a summary or the first question about a thread.
 		/// </summary>
 		/// <value>A callback returning the available excerpts, or null when none can be read.</value>
 		internal Func<IFolderEntry[], CancellationToken, Task<ScoutMail?>>? ReadConversationAsync { get; set; }
@@ -187,7 +189,7 @@ namespace DoodleMail.Desktop {
 			if (connection == selection)
 				return;
 
-			ResetSummary (null);
+			ResetSummary (null, null);
 			StopSummaryRuntime ();
 			connection = selection;
 			ConnectionChanged?.Invoke ();
@@ -395,13 +397,16 @@ namespace DoodleMail.Desktop {
 		void UpdateContexts ()
 		{
 			var email = connection != null ? ShareableMessage () : null;
+			var thread = connection != null ? SelectedConversation () : null;
+			var single = thread == null ? email : null;
 
-			if (summary != null && !ReferenceEquals (summaryMessage, email))
-				ResetSummary (email);
+			if (summary != null && (!ReferenceEquals (summaryMessage, single) || !ReferenceEquals (summaryConversation, thread)))
+				ResetSummary (single, thread);
 
 			ThisEmail.IsEnabled = email != null;
-			ThisConversation.IsEnabled = connection != null && SelectedConversation () != null;
+			ThisConversation.IsEnabled = thread != null;
 			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
+
 			if (connection?.IsCloud == true && CreateMailTools == null)
 				MyMail.IsEnabled = false;
 		}
@@ -410,32 +415,19 @@ namespace DoodleMail.Desktop {
 		/// Offers suggestions for one reply until its composer closes. Changing the provider
 		/// closes any preview so neither instructions nor suggestions cross accounts.
 		/// </summary>
-		internal void AttachReply (Window owner, Button launcher, ReadOnlyMemory<char> body, Action<string> insert)
+		internal void AttachReply (Window owner, Button launcher, ScoutReplyPopup popup, ReadOnlyMemory<char> body)
 		{
-			ScoutReplyWindow? dialog = null;
 			Action refresh = () => {
 				launcher.IsVisible = connection != null && !body.IsEmpty;
-				dialog?.Close ();
+				popup.Configure (this, connection, body);
 			};
 
 			refresh ();
 			ConnectionChanged += refresh;
+			launcher.Click += (_, _) => popup.ShowPrompt ();
 			owner.Closed += (_, _) => {
 				ConnectionChanged -= refresh;
-				if (dialog?.IsVisible == true)
-					dialog.Close ();
-			};
-			launcher.Click += async (_, _) => {
-				if (dialog != null || connection is not { } selection || body.IsEmpty)
-					return;
-
-				dialog = new ScoutReplyWindow (this, selection, ScoutMail.FromBody (body));
-
-				var reply = await dialog.ShowDialog<string?> (owner);
-
-				dialog = null;
-				if (reply != null && owner.IsVisible && connection == selection)
-					insert (reply);
+				popup.IsOpen = false;
 			};
 		}
 
@@ -463,29 +455,37 @@ namespace DoodleMail.Desktop {
 		{
 			summary = bar;
 			bar.Summarize.Click += async (_, _) => await SummarizeAsync (bar);
-			bar.Cancel.Click += (_, _) => ResetSummary (ShareableMessage ());
+			bar.Cancel.Click += (_, _) => ResetSummary (summaryMessage, summaryConversation);
 			bar.Ask.Click += async (_, _) => await FollowUpAsync (bar, launcher);
-			bar.Unloaded += (_, _) => ResetSummary (null);
+			bar.Unloaded += (_, _) => ResetSummary (null, null);
 			bar.Loaded += (_, _) => RefreshMessage ();
-			ResetSummary (connection == null ? null : ShareableMessage ());
+			UpdateContexts ();
 		}
 
-		void ResetSummary (MessageContent? email, string? error = null)
+		void ResetSummary (MessageContent? email, IFolderEntry[]? thread)
 		{
 			var previous = summarizing;
 
 			summarizing = null;
 			previous?.Cancel ();
 			summaryMessage = email;
-			summary?.Reset (email == null ? null : connection, error);
+			summaryConversation = thread;
+			summaryContext = null;
+			summary?.Reset (email != null || thread != null ? connection : null, thread != null);
+		}
+
+		bool SummaryIsCurrent ()
+		{
+			return ReferenceEquals (summaryConversation, SelectedConversation ()) &&
+				(summaryConversation != null || (summaryMessage != null && ReferenceEquals (summaryMessage, ShareableMessage ())));
 		}
 
 		async Task SummarizeAsync (ScoutSummaryBar bar)
 		{
-			if (summarizing != null || connection is not { } selection || summaryMessage is not { } email)
+			if (summarizing != null || connection is not { } selection)
 				return;
 
-			if (!ReferenceEquals (email, ShareableMessage ())) {
+			if (!SummaryIsCurrent ()) {
 				RefreshMessage ();
 				return;
 			}
@@ -496,26 +496,43 @@ namespace DoodleMail.Desktop {
 			}
 
 			using var timing = ActionTiming.Start ("Scout.Summarize");
-
-			if (ScoutMail.FromMessage (email) is not { } context) {
-				timing.Mark ("no-text");
-				ResetSummary (email, Localization.Shell.ScoutNoText);
-				return;
-			}
-
 			using var stop = new CancellationTokenSource ();
+			var thread = summaryConversation;
 			var progress = new ScoutSummaryProgress (timing, selection.SupportsLowEffort, text => {
-				if (summarizing == stop && ReferenceEquals (email, ShareableMessage ()))
+				if (summarizing == stop && SummaryIsCurrent ())
 					bar.ShowPreview (text);
 			});
+			ScoutMail? context = null;
 			string? reply = null, error = null;
 
-			timing.Mark ("body-ready");
 			summarizing = stop;
 			bar.ShowProgress ();
 
 			try {
-				reply = await AskAsync (selection, [], Localization.Shell.ScoutSummarizePrompt, context, null, stop.Token, progress);
+				if (thread != null && ReadConversationAsync is { } read)
+					context = await read (thread, stop.Token);
+				else if (summaryMessage != null)
+					context = ScoutMail.FromMessage (summaryMessage);
+
+				if (summarizing != stop)
+					return;
+
+				if (!SummaryIsCurrent ()) {
+					RefreshMessage ();
+					return;
+				}
+
+				if (context == null) {
+					timing.Mark ("no-text");
+					error = thread != null ? Localization.Shell.ScoutNoThreadText : Localization.Shell.ScoutNoText;
+				} else {
+					var prompt = thread != null ? Localization.Shell.ScoutSummarizeConversationPrompt : Localization.Shell.ScoutSummarizePrompt;
+
+					timing.Mark ("body-ready");
+					reply = await AskAsync (selection, [], prompt, context, null, stop.Token, progress);
+				}
+			} catch (Exception ex) when (thread != null && context == null && MainWindow.IsConnectionError (ex)) {
+				error = Localization.Shell.ScoutConversationError;
 			} catch (Exception ex) when (RequestError (selection, ex) is { } message) {
 				error = message;
 			}
@@ -528,20 +545,24 @@ namespace DoodleMail.Desktop {
 			summarizing = null;
 			timing.Mark (reply == null ? "failed" : "completed");
 
-			if (!ReferenceEquals (email, ShareableMessage ()))
+			if (!SummaryIsCurrent ()) {
 				RefreshMessage ();
-			else if (reply == null)
-				bar.Reset (selection, error);
-			else
-				bar.ShowReply (reply, context.Partial);
+			} else if (reply == null || context == null) {
+				bar.Reset (selection, thread != null, error);
+			} else {
+				summaryContext = context;
+				bar.ShowReply (reply, context, thread);
+			}
 		}
 
 		async Task FollowUpAsync (ScoutSummaryBar bar, ToggleButton launcher)
 		{
-			if (bar.Reply is not { } reply || summaryMessage is not { } email || !ReferenceEquals (email, ShareableMessage ()))
+			if (bar.Reply is not { } reply || summaryContext is not { } context || !SummaryIsCurrent ())
 				return;
 
-			if (ReferenceEquals (chatMessage, email) && history.Count > 0 && history[0] == (Localization.Shell.ScoutSummarizePrompt, reply)) {
+			var prompt = context.IsConversation ? Localization.Shell.ScoutSummarizeConversationPrompt : Localization.Shell.ScoutSummarizePrompt;
+
+			if (ReferenceEquals (mail, context) && history.Count > 0 && history[0] == (prompt, reply)) {
 				launcher.IsChecked = true;
 				Prompt.Focus ();
 				return;
@@ -553,16 +574,18 @@ namespace DoodleMail.Desktop {
 					return;
 			}
 
-			if (bar.Reply != reply || !ReferenceEquals (email, ShareableMessage ()))
+			if (!ReferenceEquals (summaryContext, context) || !SummaryIsCurrent ())
 				return;
 
 			launcher.IsChecked = true;
 			ClearChat ();
-			ThisEmail.IsChecked = true;
-			if (!ReferenceEquals (chatMessage, email) || mail == null)
+			(context.IsConversation ? ThisConversation : ThisEmail).IsChecked = true;
+
+			if (!ReferenceEquals (chatMessage, summaryMessage) || !ReferenceEquals (chatConversation, summaryConversation))
 				return;
 
-			history.Add ((Localization.Shell.ScoutSummarizePrompt, reply));
+			mail = context;
+			history.Add ((prompt, reply));
 			AddMessage (Localization.Settings.Scout, reply);
 			UpdateChat ();
 			Prompt.Focus ();
@@ -625,6 +648,7 @@ namespace DoodleMail.Desktop {
 
 			OpeningSource = citation;
 			button.IsEnabled = false;
+
 			try {
 				opened = await OpenSourceAsync (citation);
 			} catch (Exception ex) when (MainWindow.IsConnectionError (ex) || ex is MailKit.FolderNotFoundException) {
@@ -635,6 +659,7 @@ namespace DoodleMail.Desktop {
 
 			if (ReferenceEquals (OpeningSource, citation)) {
 				OpeningSource = null;
+
 				if (!opened)
 					Status.Text = Localization.Shell.ScoutSourceUnavailable;
 				else if (Status.Text == Localization.Shell.ScoutSourceUnavailable)
