@@ -95,9 +95,13 @@ namespace DoodleMail.Desktop {
 			/// </summary>
 			internal bool AwaitingAutomaticDownload = true;
 			/// <summary>
-			/// Requested records one-time user approval. QueueAll defers that request until an active batch finishes.
+			/// Records one-time user approval for this message.
 			/// </summary>
-			internal bool Requested, QueueAll;
+			internal bool Requested;
+			/// <summary>
+			/// After the active batch, download all remaining images (true), recheck permissions (false), or do nothing (null).
+			/// </summary>
+			internal bool? QueuedDownload;
 			/// <summary>
 			/// Total bytes of retained remote images counted against this message's download limit, excluding embedded images.
 			/// </summary>
@@ -135,7 +139,7 @@ namespace DoodleMail.Desktop {
 				bool automatic = AwaitingAutomaticDownload || Loading != null;
 
 				return !Requested && Content.RemoteImages.Any (image => !Images.ContainsKey (image.Key) &&
-					(!automatic || !trusted.Contains (image.Value.IdnHost)));
+					(!automatic || !ImageDomains.IsTrusted (trusted, image.Value.IdnHost)));
 			}
 		}
 
@@ -451,7 +455,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			bool pending = state.CanDownloadImages (trusted);
-			var hosts = state.Content.RemoteImages.Values.Select (uri => uri.IdnHost).Distinct (StringComparer.OrdinalIgnoreCase).Order ();
+			var hosts = ImageDomains.PermissionOptions (state.Content.RemoteImages.Values, trusted);
 			var options = string.Join (",", hosts.Select (host => $"[{ScriptJson.Quote (host)},{ScriptJson.Value (trusted.Contains (host))}]"));
 
 			browser!.ExecuteScript ($"window.pictureBanner({ScriptJson.Quote (token)},{ScriptJson.Value (pending)},{ScriptJson.Quote (state.Status)},[{options}]);");
@@ -1272,10 +1276,10 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Applies saved exact-host permissions to reader menus and future requests, including redirects.
+		/// Applies saved host and wildcard permissions to reader menus and future requests, including redirects.
 		/// Images already displayed and explicit one-message downloads are unaffected.
 		/// </summary>
-		/// <param name="hosts">Complete set of permitted ASCII host names, matched without regard to case.</param>
+		/// <param name="hosts">Complete set of permitted ASCII hosts and patterns, matched without regard to case.</param>
 		internal void SetTrustedImageHosts (string[] hosts)
 		{
 			trusted = hosts.ToFrozenSet (StringComparer.OrdinalIgnoreCase);
@@ -1288,7 +1292,7 @@ namespace DoodleMail.Desktop {
 
 		async void ChangePicturePermission (PictureState state, string host)
 		{
-			if (!state.Content.RemoteImages.Values.Any (uri => uri.IdnHost.Equals (host, StringComparison.OrdinalIgnoreCase)))
+			if (!ImageDomains.PermissionOptions (state.Content.RemoteImages.Values, trusted).Contains (host, StringComparer.Ordinal))
 				return;
 
 			bool allow = !trusted.Contains (host);
@@ -1336,7 +1340,7 @@ namespace DoodleMail.Desktop {
 		async Task LoadImagesAsync (PictureState state, bool once)
 		{
 			if (state.Loading != null) {
-				state.QueueAll |= once;
+				state.QueuedDownload = once || state.QueuedDownload == true;
 				state.Requested |= once;
 				RefreshPictureState (state);
 				return;
@@ -1344,13 +1348,13 @@ namespace DoodleMail.Desktop {
 
 			state.AwaitingAutomaticDownload = false;
 
-			var pending = state.Content.RemoteImages.Where (image => !state.Images.ContainsKey (image.Key) && (once || trusted.Contains (image.Value.IdnHost))).ToArray ();
+			Func<string, bool>? isTrusted = once ? null : host => ImageDomains.IsTrusted (trusted, host);
+			var pending = state.Content.RemoteImages.Where (image => !state.Images.ContainsKey (image.Key) && (isTrusted == null || isTrusted (image.Value.IdnHost))).ToArray ();
 
 			if (pending.Length == 0)
 				return;
 
 			using var stop = new CancellationTokenSource ();
-			Func<string, bool>? isTrusted = once ? null : host => trusted.Contains (host);
 			var reasons = new HashSet<string> (StringComparer.Ordinal);
 			const string messageLimit = "24 MiB per-message image limit reached";
 			int failed = 0, loaded = 0;
@@ -1420,9 +1424,9 @@ namespace DoodleMail.Desktop {
 				RefreshPictureState (state);
 			}
 
-			if (state.QueueAll && !stop.IsCancellationRequested) {
-				state.QueueAll = false;
-				await LoadImagesAsync (state, true);
+			if (state.QueuedDownload is { } downloadAll && !stop.IsCancellationRequested) {
+				state.QueuedDownload = null;
+				await LoadImagesAsync (state, downloadAll);
 			}
 		}
 

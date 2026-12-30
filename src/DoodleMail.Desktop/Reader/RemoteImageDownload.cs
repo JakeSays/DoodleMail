@@ -123,12 +123,12 @@ namespace DoodleMail.Desktop {
 		/// Downloads a reader image from an eligible remote URL.
 		/// </summary>
 		/// <remarks>
-		/// Permission for the original host covers eligible redirects to other domains for this download only.
+		/// Automatic downloads require permission for the original host and every redirect destination.
 		/// HTTPS cannot downgrade to HTTP, even for an explicit download.
 		/// The response must fit the buffer limit and declare a supported image media type; the bytes are not decoded here.
 		/// </remarks>
 		/// <param name="uri">Address of the requested external image.</param>
-		/// <param name="isTrusted">Checks permission for the original DNS host before each request, or null for a user-requested download.</param>
+		/// <param name="isTrusted">Checks each DNS host before contact, or null for a user-requested download.</param>
 		/// <param name="cancellationToken">Cancellation token for the HTTP request.</param>
 		/// <returns>A task yielding the declared image type and response bytes.</returns>
 		/// <exception cref="HttpRequestException">
@@ -150,12 +150,12 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <remarks>
 		/// The transport must disable automatic redirects, credentials, proxies and cookies and connect only to checked public addresses.
-		/// Each redirect must be eligible and the original host must still be trusted for an automatic download.
+		/// Each redirect must be eligible. Automatic downloads recheck the original host and check the next host.
 		/// The entire chain shares one timeout. Redirect bodies are discarded without buffering.
 		/// </remarks>
 		/// <param name="http">The HTTP client, which remains owned by the caller.</param>
 		/// <param name="uri">Starting image URL.</param>
-		/// <param name="isTrusted">Checks permission for the original DNS host before each request, or null for a user-requested download.</param>
+		/// <param name="isTrusted">Checks each DNS host before contact, or null for a user-requested download.</param>
 		/// <param name="cancellationToken">Cancels the entire download.</param>
 		/// <returns>A task yielding the final image's declared media type and encoded bytes.</returns>
 		/// <exception cref="HttpRequestException">
@@ -187,7 +187,8 @@ namespace DoodleMail.Desktop {
 					}
 
 					if (response.Headers.Location is not { } location || !Uri.TryCreate (current, location, out var next) || !IsEligible (next) ||
-						(current.Scheme == "https" && next.Scheme != "https") || (isTrusted != null && !isTrusted (uri.IdnHost)))
+						(current.Scheme == "https" && next.Scheme != "https") ||
+						(isTrusted != null && (!isTrusted (uri.IdnHost) || !isTrusted (next.IdnHost))))
 						throw new HttpRequestException ("Image redirect not followed.", null, response.StatusCode);
 
 					current = next;

@@ -769,7 +769,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Gets the exact image hosts that may be contacted automatically, in display order.
+		/// Gets the exact hosts and subdomain patterns allowed for automatic image downloads, in display order.
 		/// </summary>
 		/// <remarks>
 		/// Use <see cref="ChangeTrustedImageHosts"/> to persist edits. Changing the returned array only affects that snapshot.

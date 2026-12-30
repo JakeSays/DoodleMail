@@ -60,5 +60,76 @@ namespace DoodleMail.Desktop {
 				name = name[(dot + 1)..];
 			}
 		}
+
+		/// <summary>
+		/// Normalizes an exact image host or a leading wildcard below a registrable domain.
+		/// </summary>
+		internal static string? ParsePermission (string input)
+		{
+			var text = input.Trim ();
+
+			if (!text.StartsWith ("*.", StringComparison.Ordinal))
+				return RemoteImageDownload.ParseHost (text);
+
+			var suffix = text[2..];
+
+			if (suffix != suffix.Trim () || RemoteImageDownload.ParseHost (suffix) is not { } host || host.EndsWith ('.'))
+				return null;
+
+			return RegistrableDomain (host) != null ? "*." + host : null;
+		}
+
+		static IEnumerable<string> Wildcards (string host)
+		{
+			if (RegistrableDomain (host) is not { } domain)
+				yield break;
+
+			var name = host.TrimEnd ('.');
+
+			while (name.Length > domain.Length) {
+				name = name[(name.IndexOf ('.') + 1)..];
+				yield return "*." + name;
+			}
+		}
+
+		/// <summary>
+		/// Checks a normalized host against exact and subdomain-only permissions on DNS label boundaries.
+		/// </summary>
+		internal static bool IsTrusted (IReadOnlySet<string> trusted, string host)
+		{
+			return trusted.Contains (host) || (trusted.Count != 0 && Wildcards (host).Any (trusted.Contains));
+		}
+
+		/// <summary>
+		/// Lists the permissions the current message can toggle, without offering redundant grants
+		/// for hosts already covered by a wildcard.
+		/// </summary>
+		internal static IEnumerable<string> PermissionOptions (IEnumerable<Uri> images, IReadOnlySet<string> trusted)
+		{
+			var exact = new SortedSet<string> (StringComparer.OrdinalIgnoreCase);
+			var patterns = new SortedSet<string> (StringComparer.OrdinalIgnoreCase);
+
+			foreach (var host in images.Select (uri => uri.IdnHost).Distinct (StringComparer.OrdinalIgnoreCase)) {
+				string? broadest = null;
+				bool covered = false;
+
+				foreach (var wildcard in Wildcards (host)) {
+					broadest = wildcard;
+
+					if (trusted.Contains (wildcard)) {
+						patterns.Add (wildcard);
+						covered = true;
+					}
+				}
+
+				if (!covered || trusted.Contains (host))
+					exact.Add (host);
+
+				if (!covered && broadest != null)
+					patterns.Add (broadest);
+			}
+
+			return exact.Concat (patterns);
+		}
 	}
 }

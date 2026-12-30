@@ -376,7 +376,7 @@ namespace DoodleMail.Desktop {
 					menu.id = 'picture-permissions-' + token; menu.popover = 'auto'; arrow.popoverTargetElement = menu;
 					for (const [host,allowed] of hosts) {
 						const option = document.createElement('button');
-						option.textContent = (allowed ? 'Stop allowing ' : 'Always allow ') + host;
+						option.textContent = (allowed ? 'Stop allowing images from ' : 'Always allow images from ') + host;
 						option.dataset.pictures = token; option.dataset.host = host; menu.append(option);
 					}
 					split.append(download,arrow,menu); banner.append(split);

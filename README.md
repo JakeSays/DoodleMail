@@ -1412,11 +1412,19 @@ stay visible during refresh and after temporary failures, which are retried
 after an hour. Saving changed permissions cancels pending requests and
 refreshes visible badges using only the enabled sources.
 
-On the same page, **Remote images** controls which domains may load images
-automatically in message bodies. The original image URL must match a listed
-domain exactly. Downloads may follow redirects to other sites without adding
-them to the list. Those sites can also learn when you open a message.
-This permission is independent of sender photos.
+On the same page, **Remote images** controls automatic downloads in message
+bodies, independently of sender photos. Allowing `static.example.com` does
+not allow `tracker.example.com`. Choose **Always allow images from \*.example.com**
+in the **Download images** menu to allow all subdomains, including nested
+ones, but not `example.com` itself. Automatic downloads require permission
+for every redirect destination. A one-time download can contact other sites
+without saving permission. Those sites can learn when you open a message.
+
+Favicon fallback and image permissions use the bundled
+[Public Suffix List](https://publicsuffix.org/list/) (MPL 2.0), including
+private hosting services. To update it, replace
+`src\DoodleMail.Desktop\Assets\public_suffix_list.dat` with the
+[official list](https://publicsuffix.org/list/public_suffix_list.dat).
 
 The list and reader first check for an imported photo in **Local Contacts** by exact email
 address. That lookup works offline, even with Gravatar off. For a Microsoft or Google
