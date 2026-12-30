@@ -130,7 +130,16 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (card.Notices!.IsVisible || card.CanToggle, Is.False);
 			Assert.That (events, Is.EqualTo (new[] { "shown" }));
 
-			Click (card.Face);
+			// Measure the pressed state directly rather than waiting for the theme's transition.
+			card.Face.Transitions = null;
+			var point = card.Face.TranslatePoint (new Point (4, 10), window)!.Value;
+			var origin = card.Header.TranslatePoint (default, window);
+
+			window.MouseMove (point);
+			window.MouseDown (point, MouseButton.Left);
+			Assert.That (card.Face.IsPressed, Is.True);
+			Assert.That (card.Header.TranslatePoint (default, window), Is.EqualTo (origin));
+			window.MouseUp (point, MouseButton.Left);
 			Assert.That (card.Body!.IsVisible, Is.True);
 			Assert.That (events, Has.Count.EqualTo (1));
 		}
