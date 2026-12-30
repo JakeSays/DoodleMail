@@ -1649,7 +1649,7 @@ Esc: Dismiss suggestions if open. Otherwise, clear the search.</value>
     <value>Sends a hash of the email address to Gravatar.</value>
   </data>
   <data name="SendsTheSendersEmailDomainToGoogleNot" xml:space="preserve">
-    <value>Sends the sender's email domain to Google, not the full address. Google can learn which domains send you mail.</value>
+    <value>Sends the sender's email domain to Google, not the full address. If no icon is found, also tries the parent domain. Google can learn which domains send you mail.</value>
   </data>
   <data name="SetDefaultForNewMessages" xml:space="preserve">
     <value>Set default for new messages</value>

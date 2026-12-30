@@ -398,10 +398,13 @@ namespace DoodleMail.Desktop {
 			};
 			window.showBadge = (token,src,title) => {
 				const avatar = document.querySelector(`button[data-card="${token}"] .avatar`);
-				if (!avatar || avatar.querySelector('img')) return;
-				const img = document.createElement('img'); img.src = src; img.title = title; img.alt = '';
+				if (!avatar) return;
+				const previous = avatar.querySelector('img');
+				if (!src) { previous?.remove(); return; }
+				const img = previous ?? document.createElement('img');
+				img.src = src; img.title = title; img.alt = '';
 				img.onerror = () => img.remove();
-				avatar.append(img);
+				if (!previous) avatar.append(img);
 			};
 			let toggle;
 			window.markCardLoading = token => {

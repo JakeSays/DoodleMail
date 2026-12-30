@@ -470,14 +470,29 @@ namespace DoodleMail.Desktop {
 
 			var page = address;
 			Func<bool> current = () => PageVisible && page == address && cardEntries.GetValueOrDefault (token) == entry;
-			var photo = await App.Current.ReadBadgeAsync (key, current);
+			Bitmap? shown = null;
+			var photo = await App.Current.ReadBadgeAsync (key, current, preview => {
+				if (preview.Source != null && preview.Source != shown) {
+					shown = preview.Source;
+					SetCardPhoto (token, shown, preview.Status);
+				}
+			});
 
-			if (photo?.Source == null || !current ())
+			if (photo == null || !current () || photo.Source == shown)
 				return;
 
+			if (photo.Source != null)
+				SetCardPhoto (token, photo.Source, photo.Status);
+			else
+				browser!.ExecuteScript ($"window.showBadge({ScriptJson.Quote (token)},null);");
+		}
+
+		void SetCardPhoto (string token, Bitmap source, string status)
+		{
 			using var stream = new MemoryStream ();
-			photo.Source.Save (stream, PngBitmapEncoderOptions.Default);
-			browser!.ExecuteScript ($"window.showBadge({ScriptJson.Quote (token)},'data:image/png;base64,{Convert.ToBase64String (stream.ToArray ())}',{ScriptJson.Quote (photo.Status)});");
+
+			source.Save (stream, PngBitmapEncoderOptions.Default);
+			browser!.ExecuteScript ($"window.showBadge({ScriptJson.Quote (token)},'data:image/png;base64,{Convert.ToBase64String (stream.ToArray ())}',{ScriptJson.Quote (status)});");
 		}
 
 		/// <summary>
