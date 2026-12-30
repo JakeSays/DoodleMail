@@ -1,0 +1,65 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<Popup x:Class="DoodleMail.Desktop.ScoutReplyPopup" x:ClassModifier="internal"
+       xmlns="https://github.com/avaloniaui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       xmlns:loc="using:DoodleMail.Desktop.Localization"
+       Placement="AnchorAndGravity" PlacementAnchor="TopLeft" PlacementGravity="BottomRight"
+       HorizontalOffset="12" VerticalOffset="2" Focusable="False">
+  <Border x:Name="Bubble" Margin="8" Background="{DynamicResource ApplicationBackgroundBrush}" CornerRadius="12"
+          BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1" BoxShadow="0 2 8 0 #30000000">
+    <StackPanel>
+      <DockPanel Margin="5,4">
+        <Button x:Name="Cancel" DockPanel.Dock="Right" Theme="{StaticResource EditorToolbarButton}" Padding="6"
+                ToolTip.Tip="{x:Static loc:Common.Cancel}" AutomationProperties.Name="{x:Static loc:Common.Cancel}" Click="OnCancel">
+          <Path Data="{StaticResource CloseGlyph}" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Width="16" Height="16"/>
+        </Button>
+        <Button x:Name="Hint" Theme="{StaticResource EditorToolbarButton}" HorizontalAlignment="Left" Padding="6,3"
+                Click="OnHint" AutomationProperties.Name="{x:Static loc:Composer.DraftWithScoutShortcut}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Image Source="/Assets/Icons/scout.png" Width="24" Height="24" RenderOptions.BitmapInterpolationMode="HighQuality">
+              <Image.Clip><EllipseGeometry Rect="0,0,24,24"/></Image.Clip>
+            </Image>
+            <TextBlock Text="{x:Static loc:Composer.HelpMeReply}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            <TextBlock Text="Ctrl+/" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       IsVisible="{Binding !#Prompt.IsVisible}"/>
+          </StackPanel>
+        </Button>
+      </DockPanel>
+      <StackPanel x:Name="Prompt" IsVisible="False" Margin="12,0,12,8" Width="380" Spacing="6">
+        <TextBlock x:Name="Notice" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <TextBox x:Name="Instructions" PlaceholderText="{x:Static loc:Composer.ReplyInstructions}"
+                 AutomationProperties.Name="{x:Static loc:Composer.ReplyInstructions}" TextWrapping="Wrap"
+                 AcceptsReturn="True" MinHeight="58" MaxHeight="90" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+        <WrapPanel x:Name="Actions" HorizontalAlignment="Right">
+          <Button x:Name="Generate" Content="{x:Static loc:Composer.GenerateReply}" Theme="{StaticResource AccentActionButton}" Click="OnGenerate"/>
+          <Button x:Name="Shorten" Content="{x:Static loc:Composer.MakeShorter}" Click="OnShorten" Margin="8,0,0,0" IsVisible="False"/>
+          <Button x:Name="Tone" Content="{x:Static loc:Composer.ChangeTone}" Margin="8,0,0,0" IsVisible="False">
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{x:Static loc:Composer.FriendlyTone}" Click="OnTone"/>
+                <MenuItem Header="{x:Static loc:Composer.ProfessionalTone}" Click="OnTone"/>
+                <MenuItem Header="{x:Static loc:Composer.DirectTone}" Click="OnTone"/>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </WrapPanel>
+        <Border x:Name="Result" IsVisible="False" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
+          <Grid>
+            <ScrollViewer x:Name="Scroller" Padding="12" MinHeight="44" MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
+              <SelectableTextBlock x:Name="Preview" TextWrapping="Wrap"/>
+            </ScrollViewer>
+            <ProgressBar Height="2" MinHeight="2" VerticalAlignment="Top" IsIndeterminate="True" IsVisible="{Binding !#Actions.IsEnabled}"/>
+          </Grid>
+        </Border>
+        <TextBlock x:Name="Partial" Text="{x:Static loc:Shell.ScoutSummaryPartial}" FontSize="12"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+        <DockPanel IsVisible="{Binding #Status.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <Button x:Name="Insert" DockPanel.Dock="Right" Content="{x:Static loc:Composer.InsertReply}" Margin="8,0,0,0"
+                  Theme="{StaticResource AccentActionButton}" IsVisible="{Binding #Shorten.IsVisible}" IsEnabled="False" Click="OnInsert"/>
+          <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Popup>

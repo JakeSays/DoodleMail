@@ -47,7 +47,7 @@ namespace DoodleMail.Desktop {
 			};
 
 			if (replyTo != null && !replyBody.IsEmpty)
-				Scout.AttachReply (composer, composer.DraftWithScout, replyBody, composer.InsertReply);
+				Scout.AttachReply (composer, composer.DraftWithScout, composer.ReplyPopup, replyBody);
 
 			var closed = new TaskCompletionSource (TaskCreationOptions.RunContinuationsAsynchronously);
 			composer.Closed += (_, _) => closed.TrySetResult ();

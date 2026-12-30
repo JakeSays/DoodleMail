@@ -263,6 +263,14 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Routes Ctrl+/ to the composer only while Scout is available for this reply.
+		/// </summary>
+		internal void SetReplyShortcut (bool enabled)
+		{
+			Run (enabled ? "editor.replyShortcut = true;" : "editor.replyShortcut = false;");
+		}
+
+		/// <summary>
 		/// Replaces the document with sanitized HTML and places the caret at the start.
 		/// </summary>
 		/// <param name="html">A fragment or complete document. Scripts, frames, forms and unsupported attributes are removed.</param>
@@ -786,6 +794,7 @@ namespace DoodleMail.Desktop {
 				// Key presses in a native child need not tunnel through its Avalonia window.
 				var (key, modifiers) = message.GetProperty ("key").GetString () switch {
 					"save" => (Key.S, KeyModifiers.Control),
+					"reply" => (Key.OemQuestion, KeyModifiers.Control),
 					"link" => (Key.K, KeyModifiers.Control),
 					"attach" => (Key.A, KeyModifiers.Alt),
 					"insertLink" => (Key.L, KeyModifiers.Alt),

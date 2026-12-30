@@ -195,19 +195,24 @@ replacing an existing chat or unsent question.
 
 ## Draft with Scout
 
-Choose **Reply** or **Reply all**, then **Draft with Scout** next to Send.
+Choose **Reply** or **Reply all**, then select **Help me reply** in the
+floating bubble. Typing in the message or pressing **Escape** dismisses
+the bubble. To reopen it, press **Ctrl+/** in the body or select the Scout
+button to the right of the formatting toolbar. Typing `/` by itself
+inserts a slash.
+
 Optionally describe what you want to say, such as “Politely decline and
-suggest next Tuesday.” Choose **Generate** to request a preview.
+suggest next Tuesday.” Only **Generate** requests the first preview.
 
 Scout sends your instructions and up to 6,000 characters of the original
-email's plain text to the provider shown in the dialog. This uses the
+email's plain text to the provider shown in the bubble. This uses the
 original email even if you selected only part of it to quote. Scout doesn't
 include headers, attachments, your draft or chat history. The option isn't
 available for encrypted messages.
 
 **Regenerate** starts over with your current instructions. **Make shorter**
 and **Change tone** also send the last completed suggestion for revision.
-**Cancel** closes the preview without changing your draft but can't recall
+Closing the bubble discards the preview without changing your draft but can't recall
 text already sent to the provider.
 
 Check the suggestion, then choose **Insert** to add it above any existing

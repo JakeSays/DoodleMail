@@ -469,9 +469,12 @@
 	root.addEventListener ("keydown", event => {
 		const key = event.key.toLowerCase ();
 		let shortcut;
-		if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey)
-			shortcut = key === "k" ? "link" : composer && key === "s" ? "save" : null;
-		else if (composer && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey)
+		if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+			if (composer && key === "/" && window.editor.replyShortcut)
+				shortcut = "reply";
+			else
+				shortcut = key === "k" ? "link" : composer && key === "s" ? "save" : null;
+		} else if (composer && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey)
 			shortcut = { a: "attach", l: "insertLink", p: "picture" }[key];
 		else if (composer && !event.ctrlKey && !event.metaKey && !event.altKey) {
 			if (key === "tab")

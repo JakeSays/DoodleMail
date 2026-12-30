@@ -701,6 +701,69 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// The floating hint leaves the reply caret alone. Only the shortcut, hint or toolbar
+		/// opens instructions, and none of them sends anything to the provider.
+		/// </summary>
+		[AvaloniaTest]
+		public void ReplyHintLeavesSlashInTheBody ()
+		{
+			var original = ReadMessage (new TextPart ("plain") { Text = "Meet Friday?" });
+			var server = new ChatServer ();
+			using var http = new HttpClient (server);
+			var panel = new ScoutPanel (http);
+			var launcher = new Button ();
+			var suffix = "\nSignature\n\n> Meet Friday?".ReplaceLineEndings ();
+			var body = new TextBox { AcceptsReturn = true, Text = suffix };
+			var html = new HtmlEditor ();
+			var popup = new ScoutReplyPopup { PlacementTarget = body };
+			var editor = new DockPanel { Children = { launcher, popup, body } };
+			var window = new Window { Content = editor };
+
+			try {
+				popup.WatchEditors (body, html);
+				panel.AttachReply (window, launcher, popup, original.BodyMarkup);
+				window.AddHandler (InputElement.KeyDownEvent, (_, e) => popup.HandleKey (e, body.IsKeyboardFocusWithin), RoutingStrategies.Tunnel);
+				popup.Finished += _ => body.Focus ();
+				window.Show ();
+				body.Focus ();
+				body.CaretIndex = 0;
+				popup.ShowHint ();
+				Assert.That (popup.IsOpen, Is.False);
+
+				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
+				popup.ShowHint ();
+				Assert.That (popup.IsOpen, Is.True);
+				Assert.That (popup.Prompt.IsVisible, Is.False);
+				Assert.That (body.IsFocused, Is.True);
+				window.KeyPressQwerty (PhysicalKey.Escape, RawInputModifiers.None);
+				Assert.That (popup.IsOpen, Is.False);
+
+				popup.ShowHint ();
+				Assert.That (popup.IsOpen, Is.True);
+				window.KeyPressQwerty (PhysicalKey.Slash, RawInputModifiers.None);
+				Assert.That (popup.Prompt.IsVisible, Is.False);
+				window.KeyTextInput ("/");
+				Assert.That (popup.IsOpen, Is.False);
+				Assert.That (body.Text, Is.EqualTo ("/" + suffix));
+				window.KeyPressQwerty (PhysicalKey.Slash, RawInputModifiers.Control);
+				Assert.That (popup.IsOpen, Is.True);
+				Assert.That (popup.Instructions.IsFocused, Is.True);
+				popup.Instructions.RaiseEvent (new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+				Assert.That (popup.IsOpen, Is.False);
+				Assert.That (body.IsFocused, Is.True);
+				Click (launcher);
+				Assert.That (popup.Prompt.IsVisible, Is.True);
+				Assert.That (body.Text, Is.EqualTo ("/" + suffix));
+				editor.IsEnabled = false;
+				Assert.That (popup.IsOpen, Is.False);
+				Assert.That (server.Requests, Is.Empty);
+			} finally {
+				html.Close ();
+				window.Close ();
+			}
+		}
+
+		/// <summary>
 		/// The reply uses the original reader excerpt, never the draft, a later selection or chat.
 		/// Revisions use only the last completed suggestion and insertion preserves selected edits.
 		/// </summary>
@@ -715,13 +778,18 @@ namespace DoodleMail.Desktop.Tests {
 			using var http = new HttpClient (server);
 			var panel = new ScoutPanel (http) { CurrentMessage = () => ReadMessage (new TextPart ("plain") { Text = "Other email" }) };
 			var launcher = new Button ();
-			var window = new Window { Content = launcher };
+			var dialog = new ScoutReplyPopup { PlacementTarget = launcher };
+			var window = new Window { Content = new Grid { Children = { launcher, dialog } } };
 			var draft = "My edits\nSignature\n\n> Quote".ReplaceLineEndings ();
 			var body = new TextBox { AcceptsReturn = true, Text = draft };
 
 			try {
 				body.SelectAll ();
-				panel.AttachReply (window, launcher, original.BodyMarkup, reply => ComposerWindow.InsertPlainReply (body, reply));
+				dialog.Finished += reply => {
+					if (reply != null)
+						ComposerWindow.InsertPlainReply (body, reply);
+				};
+				panel.AttachReply (window, launcher, dialog, original.BodyMarkup);
 				window.Show ();
 				Assert.That (launcher.IsVisible, Is.False);
 				panel.ShowConnection (new ScoutConnection ("http://localhost:1234/v1", "tiny-chat"));
@@ -731,9 +799,12 @@ namespace DoodleMail.Desktop.Tests {
 				server.Requests.Clear ();
 				Click (launcher);
 
-				var dialog = window.OwnedWindows.OfType<ScoutReplyWindow> ().Single ();
-
+				Assert.That (dialog.IsOpen, Is.True);
 				Assert.That (server.Requests, Is.Empty);
+				dialog.Bubble.UpdateLayout ();
+				Assert.That (dialog.Generate.Bounds.Width, Is.Positive);
+				Assert.That (dialog.Actions.Bounds.Right, Is.EqualTo (dialog.Instructions.Bounds.Right).Within (1));
+				Assert.That (dialog.Actions.Bounds.Bottom, Is.EqualTo (dialog.Prompt.Bounds.Height).Within (1));
 				Assert.That (dialog.Insert.IsEnabled, Is.False);
 				Assert.That (dialog.Notice.Text, Does.Contain ("localhost:1234"));
 				dialog.Instructions.Text = "Suggest Tuesday";
@@ -762,6 +833,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (body.Text, Is.EqualTo (draft));
 				Click (dialog.Insert);
 				await Task.Yield ();
+				Assert.That (dialog.IsOpen, Is.False);
 				Assert.That (body.Text, Is.EqualTo ("An answer\n\n".ReplaceLineEndings () + draft));
 				Assert.That (panel.Transcript.Children, Has.Count.EqualTo (2));
 			} finally {
@@ -778,7 +850,8 @@ namespace DoodleMail.Desktop.Tests {
 			var original = ReadMessage (new TextPart ("plain") { Text = new string ('x', ScoutMail.MaxText + 1) });
 			var panel = new ScoutPanel ();
 			var launcher = new Button ();
-			var window = new Window { Content = launcher };
+			var dialog = new ScoutReplyPopup { PlacementTarget = launcher };
+			var window = new Window { Content = new Grid { Children = { launcher, dialog } } };
 			var pending = new TaskCompletionSource<string> ();
 			CancellationToken token = default;
 			string? inserted = null;
@@ -793,13 +866,13 @@ namespace DoodleMail.Desktop.Tests {
 					progress!.Report ("Provisional");
 					return pending.Task;
 				};
-				panel.AttachReply (window, launcher, original.BodyMarkup, reply => inserted = reply);
+				dialog.Finished += reply => inserted = reply;
+				panel.AttachReply (window, launcher, dialog, original.BodyMarkup);
 				window.Show ();
 				Click (launcher);
 
-				var dialog = window.OwnedWindows.OfType<ScoutReplyWindow> ().Single ();
-
 				Assert.That (dialog.Partial.IsVisible, Is.True);
+				dialog.Instructions.Text = "Private instructions";
 				Click (dialog.Generate);
 				Dispatcher.UIThread.RunJobs ();
 				Assert.That (dialog.Preview.Text, Is.EqualTo ("Provisional"));
@@ -822,12 +895,13 @@ namespace DoodleMail.Desktop.Tests {
 
 				pending = new TaskCompletionSource<string> ();
 				Click (launcher);
-				dialog = window.OwnedWindows.OfType<ScoutReplyWindow> ().Single ();
+				Assert.That (dialog.Instructions.Text, Is.Null.Or.Empty);
+				Assert.That (dialog.Instructions.CanUndo, Is.False);
 				Click (dialog.Generate);
 				panel.ShowConnection (null);
 				Assert.That (token.IsCancellationRequested, Is.True);
 				Assert.That (launcher.IsVisible, Is.False);
-				Assert.That (window.OwnedWindows, Is.Empty);
+				Assert.That (dialog.IsOpen, Is.False);
 				pending.SetResult ("Stale");
 				await Task.Yield ();
 				Assert.That (inserted, Is.Null);

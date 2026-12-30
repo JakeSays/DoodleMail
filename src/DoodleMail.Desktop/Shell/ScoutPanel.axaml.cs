@@ -402,6 +402,7 @@ namespace DoodleMail.Desktop {
 			ThisEmail.IsEnabled = email != null;
 			ThisConversation.IsEnabled = connection != null && SelectedConversation () != null;
 			MyMail.IsEnabled = connection != null && ReadSourcesAsync != null && OpenSourceAsync != null;
+
 			if (connection?.IsCloud == true && CreateMailTools == null)
 				MyMail.IsEnabled = false;
 		}
@@ -410,32 +411,19 @@ namespace DoodleMail.Desktop {
 		/// Offers suggestions for one reply until its composer closes. Changing the provider
 		/// closes any preview so neither instructions nor suggestions cross accounts.
 		/// </summary>
-		internal void AttachReply (Window owner, Button launcher, ReadOnlyMemory<char> body, Action<string> insert)
+		internal void AttachReply (Window owner, Button launcher, ScoutReplyPopup popup, ReadOnlyMemory<char> body)
 		{
-			ScoutReplyWindow? dialog = null;
 			Action refresh = () => {
 				launcher.IsVisible = connection != null && !body.IsEmpty;
-				dialog?.Close ();
+				popup.Configure (this, connection, body);
 			};
 
 			refresh ();
 			ConnectionChanged += refresh;
+			launcher.Click += (_, _) => popup.ShowPrompt ();
 			owner.Closed += (_, _) => {
 				ConnectionChanged -= refresh;
-				if (dialog?.IsVisible == true)
-					dialog.Close ();
-			};
-			launcher.Click += async (_, _) => {
-				if (dialog != null || connection is not { } selection || body.IsEmpty)
-					return;
-
-				dialog = new ScoutReplyWindow (this, selection, ScoutMail.FromBody (body));
-
-				var reply = await dialog.ShowDialog<string?> (owner);
-
-				dialog = null;
-				if (reply != null && owner.IsVisible && connection == selection)
-					insert (reply);
+				popup.IsOpen = false;
 			};
 		}
 
@@ -559,6 +547,7 @@ namespace DoodleMail.Desktop {
 			launcher.IsChecked = true;
 			ClearChat ();
 			ThisEmail.IsChecked = true;
+
 			if (!ReferenceEquals (chatMessage, email) || mail == null)
 				return;
 
@@ -625,6 +614,7 @@ namespace DoodleMail.Desktop {
 
 			OpeningSource = citation;
 			button.IsEnabled = false;
+
 			try {
 				opened = await OpenSourceAsync (citation);
 			} catch (Exception ex) when (MainWindow.IsConnectionError (ex) || ex is MailKit.FolderNotFoundException) {
@@ -635,6 +625,7 @@ namespace DoodleMail.Desktop {
 
 			if (ReferenceEquals (OpeningSource, citation)) {
 				OpeningSource = null;
+
 				if (!opened)
 					Status.Text = Localization.Shell.ScoutSourceUnavailable;
 				else if (Status.Text == Localization.Shell.ScoutSourceUnavailable)
