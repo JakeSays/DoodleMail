@@ -12,7 +12,7 @@ namespace DoodleMail.Desktop {
 	/// <param name="Header">HTML above the body with the addresses and the subject.</param>
 	/// <param name="HasSelection">Whether the user has selected a part of the body and can print only this part.</param>
 	/// <param name="Paginate">Lays out the body in pages. The result does not have any pages if the body is no longer available.</param>
-	internal sealed record PrintJob (string Title, string Header, bool HasSelection, Func<PrintOptions, CancellationToken, Task<PaginatedMessage>> Paginate)
+	internal sealed record PrintJob (string Title, string Header, bool HasSelection, Func<PrintOptions, CancellationToken, Task<PaginatedDocument>> Paginate)
 	{
 		const string HeaderStyle = "<!doctype html><style>body{margin:0 8px 12px;font:13px 'Segoe UI',sans-serif;overflow-wrap:break-word}h1{margin:0 0 6px;font-size:18px}</style>";
 

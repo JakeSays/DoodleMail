@@ -57,7 +57,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="title">The title of the document.</param>
 		/// <param name="cancellationToken">Cancels writing and deletes the file.</param>
 		/// <returns>The path of a file that only the current user can read. The caller deletes it.</returns>
-		protected static string WriteTemporaryPdf (PaginatedMessage pages, string title, CancellationToken cancellationToken)
+		protected static string WriteTemporaryPdf (PaginatedDocument pages, string title, CancellationToken cancellationToken)
 		{
 			var path = Path.GetTempFileName ();
 

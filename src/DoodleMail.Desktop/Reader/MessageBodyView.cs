@@ -6,7 +6,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
-using Std.Html.Controls.Messages;
+using Std.Html.Controls.Html;
 using Std.Html.Controls.Viewer;
 
 namespace DoodleMail.Desktop {
@@ -61,7 +61,7 @@ namespace DoodleMail.Desktop {
 					LinkActivated?.Invoke (destination);
 			};
 			viewer.PropertyChanged += (_, e) => {
-				if (e.Property == MessageControl.HoveredLinkProperty)
+				if (e.Property == HtmlControl.HoveredLinkProperty)
 					ShowLinkTip (ReaderLink.Destination (viewer.HoveredLink));
 			};
 
@@ -108,7 +108,7 @@ namespace DoodleMail.Desktop {
 
 			var ready = new TaskCompletionSource ();
 			EventHandler<AvaloniaPropertyChangedEventArgs> report = (_, e) => {
-				if (e.Property == MessageControl.IsLoadingResourcesProperty && !viewer.IsLoadingResources)
+				if (e.Property == HtmlControl.IsLoadingResourcesProperty && !viewer.IsLoadingResources)
 					ready.TrySetResult ();
 			};
 

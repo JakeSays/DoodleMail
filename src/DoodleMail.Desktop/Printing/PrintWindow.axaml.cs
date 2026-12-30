@@ -5,7 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Std.Html.Controls.Messages;
+using Std.Html.Controls.Html;
 using Std.Html.Controls.Printing;
 using Texts = DoodleMail.Desktop.Localization.Printing;
 
@@ -157,7 +157,7 @@ namespace DoodleMail.Desktop {
 			if (closed)
 				return;
 
-			Preview.Message = pages;
+			Preview.Document = pages;
 			UpdateStatus ();
 			UpdateZoom ();
 			UpdatePageNumber ();
@@ -166,7 +166,7 @@ namespace DoodleMail.Desktop {
 
 		void UpdateStatus ()
 		{
-			if (Preview.Message is not { } pages || preparing != null)
+			if (Preview.Document is not { } pages || preparing != null)
 				return;
 
 			if (pages.PageSizes.IsEmpty)
@@ -179,7 +179,7 @@ namespace DoodleMail.Desktop {
 
 		void UpdateButtons ()
 		{
-			bool ready = preparing == null && printing == null && Preview.Message is { PageSizes.IsEmpty: false };
+			bool ready = preparing == null && printing == null && Preview.Document is { PageSizes.IsEmpty: false };
 
 			PrintButton.IsEnabled = ready && printer != null;
 			SaveButton.IsEnabled = ready;
@@ -197,7 +197,7 @@ namespace DoodleMail.Desktop {
 
 		void UpdatePageNumber ()
 		{
-			PageNumber.Text = Preview.Message is { PageSizes.IsEmpty: false } pages ? string.Format (Texts.PageOf, Preview.CurrentPage + 1, pages.PageSizes.Length) : string.Empty;
+			PageNumber.Text = Preview.Document is { PageSizes.IsEmpty: false } pages ? string.Format (Texts.PageOf, Preview.CurrentPage + 1, pages.PageSizes.Length) : string.Empty;
 		}
 
 		async void OnPrint (object? sender, RoutedEventArgs e)
@@ -234,12 +234,12 @@ namespace DoodleMail.Desktop {
 				UpdateButtons ();
 		}
 
-		async Task<PaginatedMessage> LayOutAsync (PaperSetup? paper, CancellationToken cancellationToken)
+		async Task<PaginatedDocument> LayOutAsync (PaperSetup? paper, CancellationToken cancellationToken)
 		{
 			Status.Text = Texts.SendingToPrinter;
 
 			// The preview already shows the pages for its own options.
-			var pages = paper == null && Preview.Message is { } shown ? shown : await job.Paginate (CreateOptions (paper), cancellationToken);
+			var pages = paper == null && Preview.Document is { } shown ? shown : await job.Paginate (CreateOptions (paper), cancellationToken);
 
 			cancellationToken.ThrowIfCancellationRequested ();
 			return pages.PageSizes.IsEmpty ? throw new IOException (Texts.NothingToPrint) : pages;
@@ -247,7 +247,7 @@ namespace DoodleMail.Desktop {
 
 		async void OnSavePdf (object? sender, RoutedEventArgs e)
 		{
-			if (Preview.Message is not { } pages)
+			if (Preview.Document is not { } pages)
 				return;
 
 			var file = await StorageProvider.SaveFilePickerAsync (new FilePickerSaveOptions {
@@ -280,7 +280,7 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="UnauthorizedAccessException">
 		/// The user cannot write to the folder or the file.
 		/// </exception>
-		internal static void SavePdf (PaginatedMessage pages, string title, string path)
+		internal static void SavePdf (PaginatedDocument pages, string title, string path)
 		{
 			var temp = Path.Combine (Path.GetDirectoryName (path)!, Path.GetRandomFileName ());
 

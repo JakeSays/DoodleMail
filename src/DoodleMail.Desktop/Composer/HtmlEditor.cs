@@ -19,8 +19,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Std.Html.Controls.Clipboard;
 using Std.Html.Controls.Editor;
+using Std.Html.Controls.Email;
+using Std.Html.Controls.Html;
 using Std.Html.Controls.Menus;
-using Std.Html.Controls.Messages;
 using Std.Html.Controls.Printing;
 using Std.Html.Editing.Cleaning;
 using Std.Html.Editing.Commands;
@@ -30,7 +31,6 @@ using Std.Html.Editing.Paragraphs;
 using Std.Html.Editing.State;
 using Std.Html.Editing.Typing;
 using DrawingColor = System.Drawing.Color;
-using MessageEditor = Std.Html.Controls.Editor.HtmlEditor;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -115,7 +115,7 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The editing itself is the work of a <see cref="MessageEditor"/>, which neither runs scripts nor opens connections.
+	/// The editing itself is the work of an <see cref="EmailEditor"/>, which neither runs scripts nor opens connections.
 	/// Pictures come from memory, so remote images never load. Each picture has a separate MIME identity; only its
 	/// <c>cid:</c> reference is serialized.
 	/// </para>
@@ -138,9 +138,9 @@ namespace DoodleMail.Desktop {
 		static readonly Regex styleAddress = new Regex (@"url\(\s*(?:""(?<address>[^""]*)""|'(?<address>[^']*)'|(?<address>[^""'()\s]*))\s*\)",
 			RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-		readonly MessageEditor view = new MessageEditor {
+		readonly EmailEditor view = new EmailEditor {
 			AcceptsTab = false,
-			Limits = new MessageLimits (maximumPasteSize: ComposerPicture.MaxBytes),
+			Limits = new HtmlLimits (maximumPasteSize: ComposerPicture.MaxBytes),
 			PersonalDictionaryPath = Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail", "PersonalDictionary.txt"),
 			UnsupportedDarkMode = UnsupportedDarkMode.Recolor
 		};
@@ -173,7 +173,7 @@ namespace DoodleMail.Desktop {
 			view.TextTyped += OnTextTyped;
 			view.LostFocus += (_, _) => CloseEmojiQuery ();
 			view.MenuOpening += OnMenuOpening;
-			view.AttachmentRequested += (_, e) => AttachmentRequested?.Invoke (this, e);
+			view.FilesReceived += (_, e) => AttachmentRequested?.Invoke (this, e);
 			view.AddHandler (KeyDownEvent, OnViewKeyDown, RoutingStrategies.Tunnel);
 			scroller.ScrollChanged += (_, _) => CloseEmojiQuery ();
 			PropertyChanged += (_, e) => {
@@ -185,7 +185,7 @@ namespace DoodleMail.Desktop {
 
 			Child = scroller;
 			ApplyDefaults ();
-			Run (view.StartMessage);
+			Run (view.StartDocument);
 		}
 
 		/// <summary>
@@ -219,7 +219,7 @@ namespace DoodleMail.Desktop {
 		/// <summary>
 		/// Raised when the user drops or pastes files that are not pictures, so that the owner can attach them.
 		/// </summary>
-		internal event EventHandler<AttachmentEventArgs>? AttachmentRequested;
+		internal event EventHandler<FilesReceivedEventArgs>? AttachmentRequested;
 
 		/// <summary>
 		/// Gets the formatting at the caret or selection.
@@ -285,7 +285,7 @@ namespace DoodleMail.Desktop {
 		internal void SetHtml (string html, IEnumerable<ComposerPicture>? pictures = null)
 		{
 			this.pictures.Add (pictures);
-			Run (() => string.IsNullOrWhiteSpace (html) ? view.StartMessage () : view.LoadDraft (html));
+			Run (() => string.IsNullOrWhiteSpace (html) ? view.StartDocument () : view.Load (html));
 		}
 
 		/// <summary>
@@ -651,7 +651,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="options">The options from the print window.</param>
 		/// <param name="cancellationToken">Cancels the layout. The result does not have any pages in this case.</param>
 		/// <returns>A task yielding the pages, after a body that is still loading has arrived.</returns>
-		internal async Task<PaginatedMessage> PaginateAsync (PrintOptions options, CancellationToken cancellationToken)
+		internal async Task<PaginatedDocument> PaginateAsync (PrintOptions options, CancellationToken cancellationToken)
 		{
 			await pending;
 

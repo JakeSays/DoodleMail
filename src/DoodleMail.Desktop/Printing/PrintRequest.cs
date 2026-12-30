@@ -14,5 +14,5 @@ namespace DoodleMail.Desktop {
 	/// <param name="LayOut">Creates the pages for the chosen paper, or for the options of the print window if the paper is null.</param>
 	/// <param name="Printer">One of <see cref="SystemPrinter.Names"/>, or null if the system has its own dialog.</param>
 	/// <param name="Copies">The number of copies if the system does not have its own dialog.</param>
-	internal sealed record PrintRequest (string Title, PrintOptions Options, Func<PaperSetup?, CancellationToken, Task<PaginatedMessage>> LayOut, string? Printer = null, int Copies = 1);
+	internal sealed record PrintRequest (string Title, PrintOptions Options, Func<PaperSetup?, CancellationToken, Task<PaginatedDocument>> LayOut, string? Printer = null, int Copies = 1);
 }

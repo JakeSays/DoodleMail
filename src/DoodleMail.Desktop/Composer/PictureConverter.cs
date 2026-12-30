@@ -4,7 +4,7 @@ using System.IO;
 using System.Xml;
 using System.Xml.Linq;
 using SkiaSharp;
-using Std.Html.Controls.Messages;
+using Std.Html.Controls.Html;
 using Std.Html.Controls.Resources;
 using Svg.Skia;
 
@@ -23,7 +23,7 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		const float DrawingScale = 2;
 
-		static readonly MessageLimits limits = new MessageLimits (maximumImagePixelCount: MaxPixels);
+		static readonly HtmlLimits limits = new HtmlLimits (maximumImagePixelCount: MaxPixels);
 
 		/// <summary>
 		/// Decodes a bitmap file and saves it as PNG.

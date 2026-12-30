@@ -13,7 +13,7 @@ using Avalonia.VisualTree;
 using DoodleMail.Storage;
 using MimeKit;
 using NUnit.Framework;
-using Std.Html.Controls.Messages;
+using Std.Html.Controls.Html;
 using Std.Html.Controls.Printing;
 using Std.Html.Parsing;
 

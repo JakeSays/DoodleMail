@@ -21,11 +21,11 @@ namespace DoodleMail.Desktop {
 				return new PrintJob (title, header, HtmlField.HasSelection, HtmlField.PaginateAsync);
 
 			var text = BodyField.Text ?? string.Empty;
-			var message = new PrintableMessage ("<!doctype html><div style=\"white-space:pre-wrap\">" + WebUtility.HtmlEncode (text) + "</div>") {
+			var message = new PrintableDocument ("<!doctype html><div style=\"white-space:pre-wrap\">" + WebUtility.HtmlEncode (text) + "</div>") {
 				UserStyleSheet = "body{overflow-wrap:break-word;" + Preferences.User.Typography.ReaderCss (false) + "}"
 			};
 
-			return new PrintJob (title, header, false, (options, token) => PaginatedMessage.Create (message, options, token));
+			return new PrintJob (title, header, false, (options, token) => PaginatedDocument.Create (message, options, token));
 		}
 
 		async void OnPrintDraft (object? sender, RoutedEventArgs e)

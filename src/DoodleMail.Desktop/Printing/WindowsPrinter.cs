@@ -85,7 +85,7 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// Printing was canceled through the token.
 		/// </exception>
-		internal static void PrintPages (IntPtr device, PaginatedMessage pages, IReadOnlyList<(int First, int Last)> ranges, string title, string? output, CancellationToken cancellationToken)
+		internal static void PrintPages (IntPtr device, PaginatedDocument pages, IReadOnlyList<(int First, int Last)> ranges, string title, string? output, CancellationToken cancellationToken)
 		{
 			var document = new DocumentInfo { Size = Marshal.SizeOf<DocumentInfo> (), Name = title, Output = output };
 
@@ -119,7 +119,7 @@ namespace DoodleMail.Desktop {
 			return ranges.SelectMany (range => Enumerable.Range (1, count).Where (number => number >= range.First && number <= range.Last)).Select (number => number - 1);
 		}
 
-		static void DrawPage (IntPtr device, PaginatedMessage pages, int page, CancellationToken cancellationToken)
+		static void DrawPage (IntPtr device, PaginatedDocument pages, int page, CancellationToken cancellationToken)
 		{
 			int resolution = GetDeviceCaps (device, LogicalPixelsX);
 			int dotsPerInch = Math.Min (resolution, MaxDotsPerInch);

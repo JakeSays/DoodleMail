@@ -22,7 +22,7 @@ namespace DoodleMail.Desktop.Tests {
 			internal Exception? Error { get; init; }
 			internal bool IsCanceled { get; init; }
 			internal PrintRequest? Request { get; private set; }
-			internal PaginatedMessage? Pages { get; private set; }
+			internal PaginatedDocument? Pages { get; private set; }
 			internal bool IsDisposed { get; private set; }
 
 			internal override IReadOnlyList<string> Names {
@@ -51,9 +51,9 @@ namespace DoodleMail.Desktop.Tests {
 
 		static PrintJob Job (string html, bool hasSelection = false)
 		{
-			var message = new PrintableMessage (html);
+			var message = new PrintableDocument (html);
 
-			return new PrintJob ("Subject", PrintJob.CreateHeader ("Subject", [("To", "me@example.test")]), hasSelection, (options, token) => PaginatedMessage.Create (message, options, token));
+			return new PrintJob ("Subject", PrintJob.CreateHeader ("Subject", [("To", "me@example.test")]), hasSelection, (options, token) => PaginatedDocument.Create (message, options, token));
 		}
 
 		static async Task<PrintWindow> ShowAsync (PrintJob job, SystemPrinter? printer)
@@ -99,9 +99,9 @@ namespace DoodleMail.Desktop.Tests {
 
 			window.PaperList.SelectedIndex = PaperNames.IndexOf (PaperSize.A5);
 			window.OrientationList.SelectedIndex = 1;
-			await WaitAsync (() => window.SaveButton.IsEnabled && window.Preview.Message!.PageSizes[0].Width > 700);
-			Assert.That (window.Preview.Message!.PageSizes.Single ().Width, Is.EqualTo (PaperSize.A5.Height).Within (0.1));
-			Assert.That (window.Preview.Message.PageSizes.Single ().Height, Is.EqualTo (PaperSize.A5.Width).Within (0.1));
+			await WaitAsync (() => window.SaveButton.IsEnabled && window.Preview.Document!.PageSizes[0].Width > 700);
+			Assert.That (window.Preview.Document!.PageSizes.Single ().Width, Is.EqualTo (PaperSize.A5.Height).Within (0.1));
+			Assert.That (window.Preview.Document.PageSizes.Single ().Height, Is.EqualTo (PaperSize.A5.Width).Within (0.1));
 
 			Click (window.PrintButton);
 			await WaitAsync (() => closed);
@@ -127,7 +127,7 @@ namespace DoodleMail.Desktop.Tests {
 			window.PrinterList.SelectedIndex = 1;
 			window.CopyCount.Value = 3;
 
-			var preview = window.Preview.Message;
+			var preview = window.Preview.Document;
 
 			Click (window.PrintButton);
 			await WaitAsync (() => closed);
@@ -164,7 +164,7 @@ namespace DoodleMail.Desktop.Tests {
 				Assert.That (window.PrintButton.IsEnabled, Is.False);
 				Assert.That (window.Status.Text, Is.EqualTo (Texts.NoPrinter));
 				File.WriteAllText (path, "old");
-				PrintWindow.SavePdf (window.Preview.Message!, "Subject", path);
+				PrintWindow.SavePdf (window.Preview.Document!, "Subject", path);
 				Assert.That (File.ReadAllBytes (path).AsSpan (0, 5).SequenceEqual ("%PDF-"u8), Is.True);
 				Assert.That (folder.GetFiles (), Has.Length.EqualTo (1));
 			} finally {
