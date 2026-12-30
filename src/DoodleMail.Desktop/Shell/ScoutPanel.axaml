@@ -49,11 +49,18 @@
                                      Padding="8,2" IsVisible="{Binding #MyMail.IsChecked}" AreaChanged="OnScopeChanged"/>
           </Grid>
         </StackPanel>
-        <Grid x:Name="Activity" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="4,0,4,6"
-              IsVisible="{Binding #Cancel.IsVisible}">
-          <Image Source="/Assets/Icons/scout.png" Width="32" Height="32"
-                 RenderOptions.BitmapInterpolationMode="HighQuality"/>
-          <StackPanel Grid.Column="1" Spacing="4">
+        <Grid x:Name="Activity" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" Margin="4,0,4,6"
+              IsVisible="{Binding #Cancel.IsVisible}" Classes.searching="{Binding #SearchingDoodle.IsVisible}">
+          <Grid.Styles>
+            <Style Selector="Grid.searching > StackPanel > TextBlock">
+              <Setter Property="TextAlignment" Value="Center"/>
+            </Style>
+          </Grid.Styles>
+          <Image x:Name="SearchingDoodle" Grid.ColumnSpan="2" Source="/Assets/Icons/doodle-search.png" Width="128" Height="128"
+                 HorizontalAlignment="Center" Margin="0,0,0,6" IsVisible="False" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <Image Grid.Row="1" Source="/Assets/Icons/scout.png" Width="32" Height="32" Margin="0,0,10,0"
+                 IsVisible="{Binding !#SearchingDoodle.IsVisible}" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
             <TextBlock x:Name="ActivityText" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock x:Name="SearchCount" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

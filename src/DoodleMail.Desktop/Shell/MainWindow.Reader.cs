@@ -230,20 +230,20 @@ namespace DoodleMail.Desktop {
 
 		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSource[] previous, IProgress<ScoutSearchProgress>? progress, CancellationToken cancellationToken)
 		{
-			return ReadScoutSourcesAsync (question, ScoutSearchMode.Hybrid, previous, progress, null, cancellationToken);
+			return ReadScoutSourcesAsync (question, ScoutSearchMode.Hybrid, ScoutSearch.SortFor (question), previous, progress, null, cancellationToken);
 		}
 
-		ScoutMailTools CreateScoutMailTools (IProgress<ScoutSearchProgress>? progress)
+		ScoutMailTools CreateScoutMailTools (ScoutSearchSort defaultSort, IProgress<ScoutSearchProgress>? progress)
 		{
 			var scope = ScoutFolders ().Select (folder => folder.Target).ToHashSet ();
 
-			return new ScoutMailTools (async (question, mode, previous, token) => {
+			return new ScoutMailTools (async (question, mode, sort, previous, token) => {
 				token.ThrowIfCancellationRequested ();
-				return await Dispatcher.UIThread.InvokeAsync (() => ReadScoutSourcesAsync (question, mode, previous, progress, scope, token));
-			});
+				return await Dispatcher.UIThread.InvokeAsync (() => ReadScoutSourcesAsync (question, mode, sort, previous, progress, scope, token));
+			}, defaultSort);
 		}
 
-		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSearchMode mode, ScoutSource[] previous,
+		Task<ScoutSource[]> ReadScoutSourcesAsync (string question, ScoutSearchMode mode, ScoutSearchSort sort, ScoutSource[] previous,
 			IProgress<ScoutSearchProgress>? progress, HashSet<Location>? scope, CancellationToken cancellationToken)
 		{
 			return QueueScoutReadAsync (async token => {
@@ -261,7 +261,7 @@ namespace DoodleMail.Desktop {
 						if (mode == ScoutSearchMode.Semantic && encoder == null)
 							return Array.Empty<ScoutSource> ();
 
-						return await searcher.FindAsync (question, folders, encoder, mode, token);
+						return await searcher.FindAsync (question, folders, encoder, mode, sort, token);
 					}
 
 					foreach (var citation in previous) {
