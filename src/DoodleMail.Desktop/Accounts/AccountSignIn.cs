@@ -680,6 +680,9 @@ namespace DoodleMail.Desktop {
 			try {
 				using (ActionTiming.Measure ("mail.connect"))
 					await client.ConnectAsync (host, port, SocketOptions (account.Security), cancellationToken).ConfigureAwait (false);
+			} catch (SslHandshakeException ex) when (cancellationToken.IsCancellationRequested && ex.InnerException is OperationCanceledException) {
+				// MailKit wraps cancellation during TLS, including when a foreground read interrupts a poll.
+				throw new OperationCanceledException (null, ex, cancellationToken);
 			} catch (Exception ex) when (client is ImapClient && port == 993 && account.Security != ConnectionSecurity.SslTls &&
 				!cancellationToken.IsCancellationRequested && IsGreetingFailure (ex)) {
 				throw new ImapSecurityMismatchException ("No IMAP greeting was received. Port 993 normally requires SSL/TLS; select SSL/TLS and try again.", ex);
