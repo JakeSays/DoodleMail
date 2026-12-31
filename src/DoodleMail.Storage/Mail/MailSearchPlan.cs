@@ -766,7 +766,7 @@ namespace DoodleMail.Storage {
 		/// for that identifier in either References or In-Reply-To, not the message's own ID.
 		/// Both dialects accept <c>listid:</c>, which matches a complete bracketed identifier
 		/// in the List-Id header rather than searching its display name.
-		/// Both also support <c>filename:</c> for attachment name substrings or whole-name
+		/// Both also support <c>filename:</c> or <c>attachment:</c> for attachment name substrings or whole-name
 		/// patterns containing asterisks, <c>ext:</c> for final extensions and <c>mimetype:</c>
 		/// for body parts including inline parts, such as <c>image/*</c>.
 		/// Answered and draft searches check membership state. Forwarded searches check
@@ -1476,10 +1476,10 @@ namespace DoodleMail.Storage {
 
 				var without = SamePredicate (result.WithAttachments, result.WithoutAttachments) ? result.WithAttachments : result.WithoutAttachments;
 
-				// Gmail's filename tokenization differs from our substring matching. Only
-				// defer plain filename terms to Gmail as part of a native-only expression.
-				bool native = syntax == SearchSyntax.Gmail && !gmailExtension &&
-					!MimeSearchQuery.ContainsFilter (result.WithAttachments) && !MimeSearchQuery.ContainsFilter (without);
+				// Gmail's attachment rules and filename tokenization differ from ours.
+				// Only defer attachment checks as part of a native-only expression.
+				bool native = syntax == SearchSyntax.Gmail && !gmailExtension && result.WithAttachments == without &&
+					!MimeSearchQuery.ContainsFilter (result.WithAttachments);
 
 				return new MailSearchPlan (result.WithAttachments, without, true, native && translated == null, native ? translated ?? text : null);
 			}
@@ -1601,6 +1601,12 @@ namespace DoodleMail.Storage {
 						throw new FormatException ($"An explicit {token.Value}: field cannot appear within a {scope}: group.");
 
 					var field = MailSearchOperator.Find (token.Value);
+
+					if (!capture && syntax == SearchSyntax.Gmail && token.Value == "attachment") {
+						gmailText ??= new StringBuilder (text.Length);
+						gmailText.Append (text, gmailOffset, token.Start - gmailOffset).Append ("filename");
+						gmailOffset = token.Start + token.Value.Length;
+					}
 
 					if (inFuzzyGroup && field?.SupportsFuzzy != true)
 						throw new FormatException ($"Only text criteria are supported within fuzzy: groups, not {token.Value}:.");

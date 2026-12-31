@@ -117,7 +117,7 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal static string[] CachedTypes (IMessageSummary summary)
 		{
-			return summary.Body == null ? Unknown : AttachmentTypes (summary.Attachments.Select (part => part.FileName));
+			return summary.Body == null ? Unknown : AttachmentTypes (VisibleAttachments.Names (summary.Body));
 		}
 
 		/// <summary>

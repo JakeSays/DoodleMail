@@ -111,24 +111,17 @@ namespace DoodleMail.Storage {
 
 			var names = new List<string> ();
 			var types = new HashSet<string> (StringComparer.OrdinalIgnoreCase);
-			bool attached = false;
 
 			foreach (var part in message.BodyParts) {
 				cancellationToken.ThrowIfCancellationRequested ();
-
 				types.Add (part.ContentType.MimeType);
-				if (!part.IsAttachment)
-					continue;
-
-				attached = true;
-				var name = part.ContentDisposition?.FileName ?? part.ContentType.Name;
-
-				if (!string.IsNullOrEmpty (name))
-					names.Add (name.Normalize ());
 			}
 
+			foreach (var attachment in VisibleAttachments.Enumerate (message, cancellationToken))
+				names.Add (attachment.FileName?.Normalize () ?? string.Empty);
+
 			return metadata with {
-				HasAttachments = attached,
+				HasAttachments = names.Count != 0,
 				AttachmentNames = JsonSerializer.Serialize (names.ToArray (), StorageJson.Default.StringArray),
 				MimeTypes = JsonSerializer.Serialize (types.ToArray (), StorageJson.Default.StringArray)
 			};

@@ -3,8 +3,12 @@
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DoodleMail.Storage;
 using MailKit;
 using MailKit.Net.Imap;
@@ -140,6 +144,53 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// Hovering replaces the paperclip without moving the flag or shifting actions between rows.
+		/// </summary>
+		[AvaloniaTest]
+		public void AttachmentIndicatorsYieldToQuickActions ()
+		{
+			var list = new MessageListView ();
+			var window = new Window { Content = list, Width = 940, Height = 420 };
+			var attached = new ArchiveRow (1, Guid.NewGuid (), "Report", "Pat") { HasAttachments = true, Flagged = true };
+			var plain = new ArchiveRow (2, Guid.NewGuid (), "Update", "Pat");
+
+			try {
+				list.Resources["ShowFlagQuickAction"] = true;
+				list.Resources["DeleteQuickActionVisible"] = true;
+				list.Resources["ArchiveQuickActionVisible"] = true;
+				list.ItemsSource = new[] { attached, plain };
+				window.Show ();
+
+				foreach (bool table in new[] { false, true }) {
+					list.SetLayout (table);
+					window.UpdateLayout ();
+					window.MouseMove (new Point (20, 400));
+					window.UpdateLayout ();
+
+					var first = list.Messages.ContainerFromIndex (0)!;
+					var second = list.Messages.ContainerFromIndex (1)!;
+					var clip = first.GetVisualDescendants ().OfType<Avalonia.Controls.Shapes.Path> ().Single (path => path.Classes.Contains ("paperclip"));
+					var flag = first.GetVisualDescendants ().OfType<Button> ().Single (button => button.Classes.Contains ("flag"));
+					var otherFlag = second.GetVisualDescendants ().OfType<Button> ().Single (button => button.Classes.Contains ("flag"));
+					var x = flag.TranslatePoint (default, window)!.Value.X;
+
+					Assert.That (clip.IsVisible, Is.True, $"Table: {table}, row: {first.Classes}");
+					window.MouseMove (first.TranslatePoint (new Rect (first.Bounds.Size).Center, window)!.Value);
+					window.UpdateLayout ();
+					Assert.That (clip.IsVisible, Is.False);
+					Assert.That (flag.TranslatePoint (default, window)!.Value.X, Is.EqualTo (x));
+
+					window.MouseMove (second.TranslatePoint (new Rect (second.Bounds.Size).Center, window)!.Value);
+					window.UpdateLayout ();
+					Assert.That (clip.IsVisible, Is.True);
+					Assert.That (otherFlag.TranslatePoint (default, window)!.Value.X, Is.EqualTo (x));
+				}
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
 		/// A fresh copy of a summary updates bindings without replacing the selected row.
 		/// </summary>
 		[AvaloniaTest]
@@ -158,12 +209,14 @@ namespace DoodleMail.Desktop.Tests {
 			rows.CollectionChanged += (_, _) => Assert.Fail ("The existing row was replaced.");
 			fresh.SetUnread (false);
 			fresh.Flagged = true;
+			fresh.HasAttachments = true;
 			fresh.ApplyExtras (("New preview", null, true));
 			list.UpdateVisibleRows (rows, [fresh]);
 
 			Assert.That (list.Messages.SelectedItem, Is.SameAs (selected));
 			Assert.That (original.Unread, Is.False);
 			Assert.That (original.Flagged, Is.True);
+			Assert.That (ConversationRow.StatusOf (original).HasFlag (ConversationStatus.Attached), Is.True);
 			Assert.That (original.Preview, Is.EqualTo ("New preview"));
 		}
 

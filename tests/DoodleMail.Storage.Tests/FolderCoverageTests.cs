@@ -181,20 +181,61 @@ namespace DoodleMail.Storage.Tests
 		}
 
 		[Test]
-		public void AttachmentExplanationsUseCachedStructureAndExcludeInlineNames ()
+		public void AttachmentExplanationsIncludeNamedInlineFilesButNotRelatedResources ()
 		{
-			var matches = ImapAttachmentMatches.Create (MailSearchPlan.Parse ("filename:*.pdf", SearchSyntax.Gmail))!;
+			var matches = ImapAttachmentMatches.Create (MailSearchPlan.Parse ("attachment:*.pdf", SearchSyntax.Gmail))!;
 			var part = new BodyPartBasic (new ContentType ("application", "pdf"), "1") {
 				ContentDisposition = new ContentDisposition ("attachment") { FileName = "report.PDF" }
 			};
 			var summary = new MessageSummary (0) { Body = part };
 
-			Assert.That (matches.Find (summary), Is.EqualTo ("report.PDF"));
-			Assert.That (matches.FindCached (part.ToString ()), Is.EqualTo ("report.PDF"));
+			Assert.That (ImapAttachmentMatches.Find (summary, matches).Name, Is.EqualTo ("report.PDF"));
+			Assert.That (ImapAttachmentMatches.FindCached (part.ToString (), matches).Name, Is.EqualTo ("report.PDF"));
 
 			part.ContentDisposition.Disposition = "inline";
-			Assert.That (matches.FindCached (part.ToString ()), Is.Null);
-			Assert.That (matches.FindCached (null), Is.Null);
+			Assert.That (ImapAttachmentMatches.FindCached (part.ToString (), matches).Name, Is.EqualTo ("report.PDF"));
+			Assert.That (SearchRefinement.CachedTypes (summary), Is.EqualTo (new[] { "PDF" }));
+
+			var related = new BodyPartMultipart (new ContentType ("multipart", "related"), string.Empty);
+			related.ContentType.Parameters["start"] = "<root@example.org>";
+			part.ContentDisposition.Disposition = "attachment";
+			related.BodyParts.Add (part);
+			related.BodyParts.Add (new BodyPartText (new ContentType ("text", "html"), "2") { ContentId = "root@example.org" });
+			summary.Body = related;
+
+			Assert.That (ImapAttachmentMatches.Find (summary, matches).Name, Is.Null);
+			Assert.That (SearchRefinement.CachedTypes (summary), Is.EqualTo (new[] { "No attachments" }));
+			Assert.That (ImapAttachmentMatches.FindCached (related.ToString (), matches).Attached, Is.False);
+			Assert.That (ImapAttachmentMatches.FindCached (null, matches).Attached, Is.Null);
+		}
+
+		/// <summary>
+		/// Structural exclusions apply even to explicit attachments, without hiding their media types.
+		/// </summary>
+		[Test]
+		public void StructureSeparatesFilesFromSignaturesEncryptionAndAttachedMessageContents ()
+		{
+			var mixed = new BodyPartMultipart (new ContentType ("multipart", "mixed"), string.Empty);
+			var signed = new BodyPartMultipart (new ContentType ("multipart", "signed"), "1");
+			var encrypted = new BodyPartMultipart (new ContentType ("multipart", "encrypted"), "2");
+			var file = new BodyPartBasic (new ContentType ("application", "pgp-signature"), "1.2") {
+				ContentDisposition = new ContentDisposition ("attachment") { FileName = "signature.asc" }
+			};
+			var summary = new MessageSummary (0) { Body = mixed };
+
+			signed.BodyParts.Add (new BodyPartText (new ContentType ("text", "plain") { Name = "body.txt" }, "1.1"));
+			signed.BodyParts.Add (file);
+			encrypted.BodyParts.Add (new BodyPartBasic (new ContentType ("application", "pgp-encrypted"), "2.1"));
+			encrypted.BodyParts.Add (new BodyPartBasic (new ContentType ("application", "octet-stream") { Name = "encrypted.asc" }, "2.2"));
+			mixed.BodyParts.Add (signed);
+			mixed.BodyParts.Add (encrypted);
+			mixed.BodyParts.Add (new BodyPartMessage (new ContentType ("message", "rfc822"), "3") { Body = file });
+			mixed.BodyParts.Add (new BodyPartBasic (new ContentType ("application", "zip"), "4"));
+
+			Assert.That (VisibleAttachments.Names (mixed), Is.EqualTo (new string?[] { null, null }));
+			Assert.That (SearchRefinement.CachedTypes (summary), Is.EqualTo (new[] { "Other" }));
+			var mime = (MimeSearchQuery) MailSearchPlan.Parse ("mimetype:application/pgp-signature", SearchSyntax.Gmail).WithAttachments!;
+			Assert.That (mime.MatchesStructure (summary), Is.True);
 		}
 
 		[Test]
@@ -452,6 +493,7 @@ namespace DoodleMail.Storage.Tests
 		[TestCase ("-has:attachment", new uint[] { 2 })]
 		[TestCase ("subject:known OR has:attachment", new uint[] { 2, 1 })]
 		[TestCase ("filename:\"annual report\"", new uint[] { 1 }, false, "Annual Report.PDF")]
+		[TestCase ("attachment:*.pdf", new uint[] { 1 }, false, "Annual Report.PDF")]
 		[TestCase ("""regex:(filename:"^annual.*\.pdf$" ext:^pdf$)""", new uint[] { 1 }, false, "Annual Report.PDF")]
 		[TestCase ("regex:(mimetype:^image/)", new uint[] { 2 })]
 		[TestCase ("ext:(pdf OR docx)", new uint[] { 1 }, false, "Annual Report.PDF")]
@@ -526,8 +568,12 @@ namespace DoodleMail.Storage.Tests
 				var rows = snapshot.GetCachedPage (cache, 0, ids.Length, stop.Token).Rows;
 
 				Assert.That (matches.Select (uid => uid.Id), Is.EqualTo (expected));
-				Assert.That (attachments?.Find (rows.Single (r => r.Summary.UniqueId.Id == 1).Summary), Is.EqualTo (expectedName));
-				Assert.That (attachments?.Find (rows.Single (r => r.Summary.UniqueId.Id == 2).Summary), Is.Null);
+				var first = ImapAttachmentMatches.Find (rows.Single (r => r.Summary.UniqueId.Id == 1).Summary, attachments);
+				var second = ImapAttachmentMatches.Find (rows.Single (r => r.Summary.UniqueId.Id == 2).Summary, attachments);
+
+				Assert.That (first.Name, Is.EqualTo (expectedName));
+				Assert.That (second.Name, Is.Null);
+				Assert.That (second.Attached, Is.False);
 				if (text == "has:attachment")
 					Assert.That (attachments?.FetchedTypes (new UniqueId (17, 1)), Is.EqualTo (new[] { "PDF" }));
 				if (text == "is:signed")
@@ -2373,8 +2419,8 @@ namespace DoodleMail.Storage.Tests
 			const string previewBody = "<html><body>Invoice &amp; receipt</body></html>";
 			const string signed = "((\"TEXT\" \"PLAIN\" NIL NIL NIL \"7BIT\" 12 1)(\"APPLICATION\" \"PGP-SIGNATURE\" NIL NIL NIL \"7BIT\" 12) \"SIGNED\" (\"PROTOCOL\" \"application/pgp-signature\"))";
 			const string encrypted = "(\"APPLICATION\" \"PKCS7-MIME\" (\"SMIME-TYPE\" \"enveloped-data\") NIL NIL \"BASE64\" 12)";
-			const string attachment = "(\"APPLICATION\" \"PDF\" NIL NIL NIL \"BASE64\" 12 NIL (\"ATTACHMENT\" (\"FILENAME\" \"Annual Report.PDF\")))";
-			const string image = "(\"IMAGE\" \"PNG\" NIL NIL NIL \"BASE64\" 12 NIL (\"INLINE\" NIL))";
+			const string attachment = "(\"APPLICATION\" \"PDF\" NIL NIL NIL \"BASE64\" 12 NIL (\"INLINE\" (\"FILENAME\" \"Annual Report.PDF\")))";
+			const string image = "((\"TEXT\" \"HTML\" NIL NIL NIL \"7BIT\" 12 1)(\"IMAGE\" \"PNG\" NIL NIL NIL \"BASE64\" 12 NIL (\"ATTACHMENT\" (\"FILENAME\" \"logo.pdf\"))) \"RELATED\")";
 			var secondBody = protectedMail ? encrypted : image;
 			using var socket = await listener.AcceptTcpClientAsync (cancellationToken);
 			using var stream = socket.GetStream ();

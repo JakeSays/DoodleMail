@@ -666,9 +666,22 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// A native-only expression uses Gmail's filename spelling without rewriting quoted text.
+		/// </summary>
+		[Test]
+		public void GmailOnlySearchTranslatesTheAttachmentAlias ()
+		{
+			var plan = MailSearchPlan.Parse ("label:work attachment:\"attachment:notes\"", SearchSyntax.Gmail);
+
+			Assert.That (((TextSearchQuery) plan.WithAttachments!).Text, Is.EqualTo ("label:work filename:\"attachment:notes\""));
+		}
+
+		/// <summary>
 		/// Both dialects match a single decoded filename or MIME type, not a concatenation of parts.
 		/// </summary>
 		[TestCase ("filename:\"family photo\"", "My Family Photo.jpg", true)]
+		[TestCase ("attachment:\"family photo\"", "My Family Photo.jpg", true)]
+		[TestCase ("attachment:*.pdf", "report.PDF", true)]
 		[TestCase ("filename:gcc-*.tar.*", "gcc-15.2.TAR.xz", true)]
 		[TestCase ("filename:gcc-*.tar.*", "old-gcc-15.2.tar.xz", false)]
 		[TestCase ("filename:*.patch", "gcc.patch.txt", false)]
@@ -694,7 +707,7 @@ namespace DoodleMail.Storage.Tests {
 		/// <summary>
 		/// The original text can go to Gmail only when it is structured, native Gmail syntax.
 		/// </summary>
-		[TestCase (SearchSyntax.Gmail, "subject:(release notes) -has:attachment", true)]
+		[TestCase (SearchSyntax.Gmail, "subject:(release notes) -has:attachment", false)]
 		[TestCase (SearchSyntax.Gmail, "from:ann OR (subject:x listid:staff.example)", false)]
 		[TestCase (SearchSyntax.Gmail, "recipient:amy", false)]
 		[TestCase (SearchSyntax.Gmail, "messageid:abc@example.org", false)]

@@ -249,7 +249,7 @@ namespace DoodleMail.Storage {
 				return Matches (GetProtection (summary.Body.ContentType));
 
 			return IsMimeType ? summary.BodyParts.Any (part => Matches (part.ContentType.MimeType)) :
-				summary.Attachments.Any (part => Matches (part.FileName));
+				VisibleAttachments.Names (summary.Body).Any (Matches);
 		}
 
 		/// <summary>

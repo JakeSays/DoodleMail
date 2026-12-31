@@ -203,9 +203,14 @@ namespace DoodleMail.Desktop {
 		Answered = 4,
 
 		/// <summary>
+		/// At least one represented message has a visible attachment.
+		/// </summary>
+		Attached = 8,
+
+		/// <summary>
 		/// All display indicators are present, so inspecting more replies cannot change the result.
 		/// </summary>
-		All = Unread | Flagged | Answered
+		All = Unread | Flagged | Answered | Attached
 	}
 
 	/// <summary>

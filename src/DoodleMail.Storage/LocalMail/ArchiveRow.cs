@@ -93,6 +93,11 @@ namespace DoodleMail.Storage {
 		public bool Answered { get; init; }
 
 		/// <summary>
+		/// Gets whether the archive index has confirmed a visible attachment.
+		/// </summary>
+		public bool HasAttachments { get; init; }
+
+		/// <summary>
 		/// Gets the last submission error, only on a held Outbox entry.
 		/// </summary>
 		/// <remarks>
@@ -146,7 +151,7 @@ namespace DoodleMail.Storage {
 			return other is not null &&
 				Uid == other.Uid && EmailId == other.EmailId && Subject == other.Subject && Sender == other.Sender &&
 				Received == other.Received && Unread == other.Unread && Flagged == other.Flagged && Answered == other.Answered &&
-				Preview == other.Preview && MatchingAttachment == other.MatchingAttachment &&
+				Preview == other.Preview && HasAttachments == other.HasAttachments && MatchingAttachment == other.MatchingAttachment &&
 				DeliveryError == other.DeliveryError && MessageId == other.MessageId &&
 				ThreadReferences.AsSpan ().SequenceEqual (other.ThreadReferences);
 		}

@@ -446,10 +446,16 @@ or `references:abc@example.org` to find replies that list the identifier in
 References or In-Reply-To. Doodle Mail translates `messageid:` to Gmail's
 native `rfc822msgid:` when available. Gmail-style syntax accepts either spelling.
 
-In either syntax, `filename:"quarterly report"` finds that phrase anywhere
-in a decoded attachment name. With `*`, the pattern matches the whole name:
+In either syntax, `filename:"quarterly report"` and `attachment:"quarterly report"`
+find that phrase anywhere in a decoded attachment name. With `*`, the pattern
+matches the whole name:
 `filename:*.pdf` or `filename:gcc-*.tar.*`. Use `ext:(pdf OR docx)` to
 match just the final extension, so `report.pdf.zip` won't match `ext:pdf`.
+These searches and the message list's paperclip use the reader's attachment
+list. Named files can count even when marked inline. Body alternatives, embedded
+resources in `multipart/related`, detached signatures and encryption control
+parts don't count. An unnamed attached message matches `has:attachment` and
+`mimetype:message/rfc822`, but not `ext:eml` or `filename:*.eml`.
 `mimetype:application/pdf` and `mimetype:image/*` check the declared type of
 any leaf part, including inline images and parts without filenames.
 

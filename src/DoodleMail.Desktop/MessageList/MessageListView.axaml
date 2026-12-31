@@ -44,7 +44,7 @@
     </ControlTheme>
 
     <!-- Message row container. The code-behind sets Tag to the message and the row classes
-         unread, flagged, answered, struck and real (a loaded message rather than a placeholder). -->
+         unread, flagged, answered, attached, struck and real (a loaded message rather than a placeholder). -->
     <ControlTheme x:Key="MessageRow" TargetType="ListBoxItem" BasedOn="{StaticResource MailListRow}">
       <Style Selector="^.pendingMove">
         <Setter Property="Opacity" Value="0.5"/>
@@ -101,9 +101,14 @@
             </Canvas>
           </Viewbox>
         </Button>
-        <Button Classes="flag" Theme="{StaticResource RowGlyphButton}">
-          <Path Classes="glyph" Data="{DynamicResource Flag}" Fill="{DynamicResource TextFillColorSecondaryBrush}" Width="14" Height="14" Stretch="Uniform"/>
-        </Button>
+        <Grid ColumnDefinitions="Auto,Auto">
+          <Path Classes="paperclip" Data="{DynamicResource AttachGlyph}" Stroke="{DynamicResource TextFillColorSecondaryBrush}"
+                StrokeThickness="1.25" StrokeLineCap="Round" Width="16" Height="16" Margin="3,0" VerticalAlignment="Center"
+                ToolTip.Tip="{x:Static loc:Folders.HasAttachments}" AutomationProperties.Name="{x:Static loc:Folders.HasAttachments}"/>
+          <Button Grid.Column="1" Classes="flag" Theme="{StaticResource RowGlyphButton}">
+            <Path Classes="glyph" Data="{DynamicResource Flag}" Fill="{DynamicResource TextFillColorSecondaryBrush}" Width="14" Height="14" Stretch="Uniform"/>
+          </Button>
+        </Grid>
         <Button Classes="quick archive" Theme="{StaticResource RowGlyphButton}">
           <Viewbox Width="14" Height="14">
             <Canvas Width="16" Height="16">
@@ -445,6 +450,17 @@
     <Style Selector="ListBoxItem.flagged Button.flag Path.glyph, Button.flag:pointerover Path.glyph">
       <Setter Property="Data" Value="{StaticResource FilledFlag}"/>
       <Setter Property="Fill" Value="#BA1325"/>
+    </Style>
+
+    <!-- Share the flag slot unless a persistent flag is already using it. -->
+    <Style Selector="Path.paperclip">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ListBoxItem.attached:not(:pointerover) Path.paperclip">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="ListBoxItem:not(.flagged) Path.paperclip">
+      <Setter Property="Grid.Column" Value="1"/>
     </Style>
 
     <!-- Replied indicator keeps its space so the quick actions don't shift. -->

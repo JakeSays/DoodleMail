@@ -60,7 +60,7 @@ namespace DoodleMail.Storage {
 			case RuleCondition.HasFlag { Flag: MessageFlags.Seen or MessageFlags.Flagged or MessageFlags.Answered } flag:
 				return matcher => (matcher.input.Flags & flag.Flag) != 0;
 			case RuleCondition.HasAttachments:
-				return matcher => matcher.MatchesPart (part => part.IsAttachment);
+				return matcher => matcher.MatchesAttachment (_ => true);
 			case RuleCondition.Signed:
 				return matcher => matcher.Protection?.StartsWith ("signed", StringComparison.Ordinal);
 			case RuleCondition.Encrypted:
@@ -166,7 +166,7 @@ namespace DoodleMail.Storage {
 
 			return text.Field switch {
 				RuleField.MimeType => matcher => matcher.MatchesPart (part => matches (part.ContentType.MimeType)),
-				RuleField.AttachmentName or RuleField.Extension => matcher => matcher.MatchesPart (part => MatchesName (part, text.Field, matches)),
+				RuleField.AttachmentName or RuleField.Extension => matcher => matcher.MatchesAttachment (name => MatchesName (name, text.Field, matches)),
 				_ => matcher => matcher.MatchesText (text, matches)
 			};
 		}
@@ -261,11 +261,17 @@ namespace DoodleMail.Storage {
 			return false;
 		}
 
-		static bool MatchesName (MimeEntity part, RuleField field, Func<string, bool> matches)
+		bool? MatchesAttachment (Func<string?, bool> matches)
 		{
-			var name = part.ContentDisposition?.FileName ?? part.ContentType.Name;
+			if (OpaqueContent ())
+				return null;
 
-			if (!part.IsAttachment || string.IsNullOrWhiteSpace (name))
+			return VisibleAttachments.Enumerate (message, cancellationToken).Any (attachment => matches (attachment.FileName));
+		}
+
+		static bool MatchesName (string? name, RuleField field, Func<string, bool> matches)
+		{
+			if (string.IsNullOrWhiteSpace (name))
 				return false;
 
 			name = name.Trim ().Normalize ();

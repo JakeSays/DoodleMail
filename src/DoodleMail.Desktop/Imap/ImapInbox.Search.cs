@@ -127,20 +127,9 @@ namespace DoodleMail.Desktop {
 				!BodyPart.TryParse (structure, out root) || root == null))
 				return null;
 
-			using var sections = new BodyPartIterator (root);
 			bool complete = true;
 
-			while (sections.MoveNext ()) {
-				cancellationToken.ThrowIfCancellationRequested ();
-
-				if (sections.Current is BodyPartMessage or BodyPartMultipart { ContentDisposition.IsAttachment: true }) {
-					sections.SkipChildren ();
-					continue;
-				}
-
-				if (sections.Current is not BodyPartText { IsAttachment: false } part)
-					continue;
-
+			foreach (var part in VisibleAttachments.BodyText (root, cancellationToken)) {
 				using var entity = await cache.GetCachedSearchTextAsync (key, part, cancellationToken).ConfigureAwait (false);
 
 				if (entity is not TextPart { IsAttachment: false } text)

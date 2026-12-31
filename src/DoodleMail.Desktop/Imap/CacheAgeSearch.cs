@@ -15,8 +15,6 @@ namespace DoodleMail.Desktop {
 	/// </remarks>
 	internal static class CacheAgeSearch
 	{
-		readonly record struct Evidence (Guid Key, OfflineImapMessageSummary? Summary, IReadOnlyList<string>? Names);
-
 		static bool NeedsLocalCheck (SearchQuery query)
 		{
 			return query switch {
@@ -27,7 +25,7 @@ namespace DoodleMail.Desktop {
 			};
 		}
 
-		static Func<Evidence, bool> Confirmed (OfflineImapAccount cache, Guid folder, SearchQuery? query,
+		static Func<OfflineImapMessageSummary, bool> Confirmed (OfflineImapAccount cache, Guid folder, SearchQuery? query,
 			bool negate, DateTimeOffset? reference, CancellationToken cancellationToken,
 			IReadOnlyDictionary<MailSearchPlan.ThreadQuery, HashSet<Guid>>? threads)
 		{
@@ -41,10 +39,10 @@ namespace DoodleMail.Desktop {
 			}
 
 			if (query is MimeSearchQuery mime)
-				return row => (row.Names != null ? row.Names.Any (mime.Matches) : mime.MatchesStructure (row.Summary)) == !negate;
+				return row => mime.MatchesStructure (row) == !negate;
 
 			if (query is FieldSearchQuery field)
-				return row => MatchesField (cache, row.Summary!, field, cancellationToken) == !negate;
+				return row => MatchesField (cache, row, field, cancellationToken) == !negate;
 
 			if (query is MailSearchPlan.ThreadQuery thread) {
 				var matches = threads![thread];
@@ -53,7 +51,7 @@ namespace DoodleMail.Desktop {
 			}
 
 			if (query is NumericSearchQuery age && reference is { } clock)
-				return row => row.Summary?.InternalDate is { } date && MailSearchPlan.MatchesAge (age, clock, date) != negate;
+				return row => row.InternalDate is { } date && MailSearchPlan.MatchesAge (age, clock, date) != negate;
 
 			if (query is UnarySearchQuery { Term: SearchTerm.Not } not)
 				return Confirmed (cache, folder, not.Operand, !negate, reference, cancellationToken, threads);
@@ -110,8 +108,8 @@ namespace DoodleMail.Desktop {
 		/// Publishes only definite matches. A missing internal date or body structure cannot prove a negated condition.
 		/// </summary>
 		/// <remarks>
-		/// Filename-only filters use the decoded index without materializing each summary. Dates, MIME
-		/// types and attachment presence need summaries. Negation is evaluated before collecting hits
+		/// Filename filters need structure because the offline filename index only includes
+		/// explicit attachment dispositions. Negation is evaluated before collecting hits
 		/// from the folder: a message with unknown metadata may satisfy neither test conclusively.
 		/// </remarks>
 		/// <param name="cache">Offline account whose summaries and index are consulted without network I/O.</param>
@@ -136,26 +134,6 @@ namespace DoodleMail.Desktop {
 			var yes = Confirmed (cache, folder, with, false, reference, cancellationToken, threads);
 			var no = with == without ? yes : Confirmed (cache, folder, without, false, reference, cancellationToken, threads);
 
-			if (with == without && !reference.HasValue && threads == null && !MimeSearchQuery.ContainsFilter (with, typesOnly: true) &&
-				!ImapSearchCriteria.FieldTerms (with).Any ()) {
-				var batch = new List<Guid> ();
-				int examined = 0;
-
-				foreach (var (key, names) in cache.EnumerateCachedAttachmentNames (folder, cancellationToken)) {
-					if (yes (new Evidence (key, null, names)))
-						batch.Add (key);
-
-					if (++examined % batchSize == 0) {
-						progress (examined, batch);
-						batch = new List<Guid> ();
-					}
-				}
-
-				if (examined % batchSize != 0)
-					progress (examined, batch);
-				return;
-			}
-
 			for (int offset = 0; ; offset += batchSize) {
 				cancellationToken.ThrowIfCancellationRequested ();
 
@@ -163,11 +141,10 @@ namespace DoodleMail.Desktop {
 				var hits = new List<Guid> ();
 
 				foreach (var row in rows) {
-					var evidence = new Evidence (row.Key, row, null);
-					bool present = yes (evidence);
-					bool absent = with == without ? present : no (evidence);
+					bool present = yes (row);
+					bool absent = with == without ? present : no (row);
 
-					if (present == absent ? present : row.Body != null && row.Attachments.Any () == present)
+					if (present == absent ? present : row.Body != null && VisibleAttachments.Names (row.Body).Any () == present)
 						hits.Add (row.Key);
 				}
 

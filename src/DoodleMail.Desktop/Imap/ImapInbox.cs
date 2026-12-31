@@ -138,6 +138,11 @@ namespace DoodleMail.Desktop {
 		public string? Preview { get; private set; } = Preview;
 
 		/// <summary>
+		/// Gets whether the MIME structure contains a visible attachment, or null until known.
+		/// </summary>
+		internal bool? HasAttachments { get; set; }
+
+		/// <summary>
 		/// Gets the matching attachment name for this result, independent of the cached body preview.
 		/// </summary>
 		internal string? MatchingAttachment { get; init; }
@@ -201,6 +206,12 @@ namespace DoodleMail.Desktop {
 			Deleted = row.Deleted;
 			Flagged = row.Flagged;
 			Answered = row.Answered;
+
+			if (row.HasAttachments.HasValue && HasAttachments != row.HasAttachments) {
+				HasAttachments = row.HasAttachments;
+				PropertyChanged?.Invoke (this, new PropertyChangedEventArgs (nameof (HasAttachments)));
+			}
+
 			ApplyExtras ((row.Preview, row.ListIdHeader, row.ExtrasLoaded));
 		}
 
@@ -333,7 +344,7 @@ namespace DoodleMail.Desktop {
 
 			return ImapCacheLease.Acquire (DirectoryFor (account), account.Id.ToString ("N"), new OfflineImapSummaryPolicy (
 				MessageSummaryItems.Envelope | MessageSummaryItems.InternalDate | MessageSummaryItems.References | MessageSummaryItems.Size |
-				MessageSummaryItems.EmailId | MessageSummaryItems.ThreadId,
+				MessageSummaryItems.EmailId | MessageSummaryItems.ThreadId | MessageSummaryItems.BodyStructure,
 				previews == true, baseOnly ? null : new HeaderSet (CachedHeaders)), previews.HasValue || baseOnly, cancellationToken);
 		}
 
@@ -531,13 +542,16 @@ namespace DoodleMail.Desktop {
 
 		static InboxRow Row (MailAccount account, OfflineImapMessageSummary summary, ImapAttachmentMatches? attachments = null)
 		{
+			var (attached, nameMatch) = ImapAttachmentMatches.Find (summary, attachments);
+
 			return new InboxRow (summary.Key, summary.UniqueId, MessageHeaders.FromEnvelope (summary.Envelope) with { AccountId = account.Id },
 				summary.InternalDate?.ToLocalTime (), summary.IsSeen == false, summary.PreviewText) {
 				Deleted = (summary.Flags & MessageFlags.Deleted) == MessageFlags.Deleted,
 				Flagged = (summary.Flags & MessageFlags.Flagged) == MessageFlags.Flagged,
 				Answered = (summary.Flags & MessageFlags.Answered) == MessageFlags.Answered,
 				ExtrasLoaded = HasExtras (summary),
-				MatchingAttachment = attachments?.Find (summary),
+				HasAttachments = attached,
+				MatchingAttachment = nameMatch,
 				FetchedTypes = attachments?.FetchedTypes (summary.UniqueId),
 				FetchedProtection = attachments?.FetchedProtection (summary.UniqueId),
 				ListIdHeader = CachedListIdHeader (summary),
@@ -1296,13 +1310,15 @@ namespace DoodleMail.Desktop {
 					continue;
 
 				var envelope = offlineMessage.Envelope != null && Envelope.TryParse (offlineMessage.Envelope, out var env) ? env : null;
+				var (attached, nameMatch) = ImapAttachmentMatches.FindCached (offlineMessage.BodyStructure, attachments);
 
 				rows.Add (new InboxRow (offlineMessage.Key, offlineMessage.Uid == 0 ? UniqueId.Invalid : new UniqueId (folder.UidValidity, offlineMessage.Uid), MessageHeaders.FromEnvelope (envelope) with { AccountId = account.Id },
 					offlineMessage.InternalDate?.ToLocalTime (), offlineMessage.IsSeen == false, offlineMessage.PreviewText) {
 					Deleted = (offlineMessage.Flags & MessageFlags.Deleted) != 0,
 					Flagged = (offlineMessage.Flags & MessageFlags.Flagged) == MessageFlags.Flagged,
 					Answered = (offlineMessage.Flags & MessageFlags.Answered) == MessageFlags.Answered,
-					MatchingAttachment = attachments?.FindCached (offlineMessage.BodyStructure),
+					HasAttachments = attached,
+					MatchingAttachment = nameMatch,
 					ListIdHeader = offlineMessage.HeaderValues?.TryGetValue ("LIST-ID", out var lists) == true ? lists.FirstOrDefault () ?? "" : null,
 					Size = offlineMessage.Size, MessageId = envelope?.MessageId, ThreadId = offlineMessage.ThreadId,
 					ThreadReferences = References (offlineMessage.References, envelope)

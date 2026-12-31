@@ -64,7 +64,7 @@ namespace DoodleMail.Storage {
 
 			if (version == 0) {
 				CreateArchive (cmd);
-			} else if (version is < 1 or > 11) {
+			} else if (version is < 1 or > 12) {
 				throw new NotSupportedException ($"Unsupported Doodle Mail archive version {version}. Preserve the archive and use a new directory.");
 			} else {
 				cmd.CommandText = "PRAGMA application_id";
@@ -137,12 +137,6 @@ namespace DoodleMail.Storage {
 
 			if (version < 9)
 				CreateSearchIndex (cmd);
-			else if (version == 9) {
-				// Existing trigrams omit visible HTML and individual decoded mailboxes.
-				ResetSearchIndex (cmd);
-				cmd.CommandText = "PRAGMA user_version=10";
-				cmd.ExecuteNonQuery ();
-			}
 
 			if (version < 11) {
 				// Older receipts still prevent duplicates, but cannot identify an archived message.
@@ -151,6 +145,19 @@ namespace DoodleMail.Storage {
 					CREATE UNIQUE INDEX pop_email ON pop_receipts(email) WHERE email IS NOT NULL;
 					CREATE TABLE mail_rules (id INTEGER PRIMARY KEY CHECK(id=1), definitions TEXT NOT NULL);
 					PRAGMA user_version=11;
+					""";
+				cmd.ExecuteNonQuery ();
+			}
+
+			if (version < 12) {
+				// Disposition-only names and their trigrams cannot rule out visible files.
+				// Reclassify on demand or when the background indexer next reads the original.
+				if (version >= 9)
+					ResetSearchIndex (cmd);
+
+				cmd.CommandText = """
+					UPDATE emails SET has_attachments=NULL, attachment_names=NULL;
+					PRAGMA user_version=12;
 					""";
 				cmd.ExecuteNonQuery ();
 			}
@@ -1108,6 +1115,7 @@ namespace DoodleMail.Storage {
 				paths.Add (path);
 
 				return new ArchiveRow (uid, id, subject, sender) {
+					HasAttachments = metadata.HasAttachments == true,
 					To = recipients,
 					Cc = metadata.Cc,
 					ListIdHeaders = metadata.ListIds,
@@ -1152,7 +1160,7 @@ namespace DoodleMail.Storage {
 			SELECT uid,id,subject,sender,unread,message_id,thread_refs,internal_ticks,
 				CASE WHEN mailbox={LocalMailbox.Outbox} THEN (SELECT error FROM submissions WHERE submissions.email=emails.id) END, flagged,answered,
 				COALESCE(recipients, CASE WHEN mailbox IN ({LocalMailbox.Sent},{LocalMailbox.Outbox},{LocalMailbox.Drafts}) THEN archive_to(id) ELSE '' END),
-				size,importance,cc_headers,list_id_headers{(filenames ? ",attachment_names" : "")}
+				size,importance,cc_headers,list_id_headers,has_attachments{(filenames ? ",attachment_names" : "")}
 			FROM memberships JOIN emails ON email=id
 			WHERE mailbox=$mailbox
 			""";
@@ -1161,14 +1169,15 @@ namespace DoodleMail.Storage {
 		{
 			string? attachment = null;
 
-			if (highlights is { HasFilenameTerms: true } && !reader.IsDBNull (16)) {
-				var json = reader.GetString (16);
+			if (highlights is { HasFilenameTerms: true } && !reader.IsDBNull (17)) {
+				var json = reader.GetString (17);
 
 				if (json != "[]")
 					attachment = highlights.MatchingAttachment (JsonSerializer.Deserialize (json, StorageJson.Default.StringArray)!);
 			}
 
 			return new ArchiveRow (reader.GetInt64 (0), Guid.ParseExact (reader.GetString (1), "N"), reader.GetString (2), reader.GetString (3)) {
+				HasAttachments = !reader.IsDBNull (16) && reader.GetBoolean (16),
 				MatchingAttachment = attachment,
 				To = reader.GetString (11),
 				Cc = reader.IsDBNull (14) ? string.Empty : reader.GetString (14),
@@ -1641,16 +1650,7 @@ namespace DoodleMail.Storage {
 		/// </summary>
 		internal static IEnumerable<TextPart> SearchableBodyParts (MimeMessage message, CancellationToken cancellationToken)
 		{
-			using var iter = new MimeIterator (message);
-
-			while (iter.MoveNext ()) {
-				cancellationToken.ThrowIfCancellationRequested ();
-
-				if (iter.Current.IsAttachment || iter.Current is MessagePart)
-					iter.SkipChildren ();
-				else if (iter.Current is TextPart part)
-					yield return part;
-			}
+			return VisibleAttachments.BodyText (message, cancellationToken);
 		}
 
 		/// <summary>
