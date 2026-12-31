@@ -503,6 +503,12 @@
   <data name="DraftWithScout" xml:space="preserve">
     <value>Draft with Scout</value>
   </data>
+  <data name="DraftWithScoutShortcut" xml:space="preserve">
+    <value>Draft with Scout (Ctrl+/)</value>
+  </data>
+  <data name="HelpMeReply" xml:space="preserve">
+    <value>Help me reply</value>
+  </data>
   <data name="ReplyNotice" xml:space="preserve">
     <value>Scout sends {1} your instructions and up to {0:N0} characters of the original email, not your draft or attachments. Revisions include the current suggestion.</value>
   </data>

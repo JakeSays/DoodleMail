@@ -40,6 +40,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DoodleMail.Desktop.Tests" />
+    <EmbeddedResource Include="Assets\public_suffix_list.dat" LogicalName="public_suffix_list.dat" />
     <AvaloniaResource Include="Assets\Icons\DoodleMail.ico" />
     <AvaloniaResource Include="Assets\Icons\doodle-mail-64.png" />
     <AvaloniaResource Include="Assets\Icons\doodle-search.png" />

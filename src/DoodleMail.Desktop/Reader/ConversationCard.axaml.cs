@@ -29,19 +29,19 @@ namespace DoodleMail.Desktop {
 		static readonly SenderBadge badge = new SenderBadge ();
 		static readonly Geometry detailsIcon = Geometry.Parse ("M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 Z M10,9 V14 M10,6 V7");
 
-		readonly Func<string, bool> isTrusted;
+		readonly Func<IReadOnlySet<string>> trustedHosts;
 
 		/// <summary>
 		/// Creates a folded card.
 		/// </summary>
 		/// <param name="entry">The message to summarize.</param>
 		/// <param name="label">Search match or context label with the source folder, or null for an ordinary card.</param>
-		/// <param name="isTrusted">Checks whether pictures from an ASCII host name may load automatically.</param>
-		internal ConversationCard (IFolderEntry entry, string? label, Func<string, bool> isTrusted)
+		/// <param name="trustedHosts">Gets the current exact and wildcard image permissions.</param>
+		internal ConversationCard (IFolderEntry entry, string? label, Func<IReadOnlySet<string>> trustedHosts)
 		{
 			InitializeComponent ();
 
-			this.isTrusted = isTrusted;
+			this.trustedHosts = trustedHosts;
 			Entry = entry;
 			Update (entry, label);
 			ShowSummary ();
@@ -376,7 +376,7 @@ namespace DoodleMail.Desktop {
 
 		void AddNotices (OpenedMessage message)
 		{
-			Notices = new MessageNotices (message, isTrusted);
+			Notices = new MessageNotices (message, trustedHosts);
 			Notices.UnlockRequested += () => UnlockRequested?.Invoke ();
 			Notices.AttachmentSaveRequested += attachment => AttachmentSaveRequested?.Invoke (message, attachment);
 			Notices.PicturePermissionRequested += host => PicturePermissionRequested?.Invoke (message, host);

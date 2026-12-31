@@ -227,8 +227,10 @@ namespace DoodleMail.Desktop {
 			string prompt, ScoutMail? mail, ScoutMailTools? tools, CancellationToken cancellationToken,
 			ScoutSummaryProgress? progress = null, Runtime? runtime = null)
 		{
-			if ((runtime == null) != (progress == null) ||
-				(progress != null && (tools != null || history.Count != 0 || mail is not { IsConversation: false, Sources: null, Messages.Length: 1 })))
+			bool canStream = mail is { Sources: null, IsConversation: false, Messages.Length: 1 } or
+				{ Sources: null, IsConversation: true, DraftingReply: false, Messages.Length: > 0 };
+
+			if ((runtime == null) != (progress == null) || (progress != null && (tools != null || history.Count != 0 || !canStream)))
 				throw new InvalidOperationException ();
 
 			var messages = OpenAIChatClient.Messages (history, prompt, mail);

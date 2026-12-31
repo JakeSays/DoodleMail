@@ -29,6 +29,24 @@ namespace DoodleMail.Desktop {
 		Color searchHighlightColor;
 
 		/// <summary>
+		/// Creates the desktop client with the local thumbnail cache and no photo permissions until preferences load.
+		/// </summary>
+		public App () : this (new SenderImageCache (Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail")),
+			new SemaphoreSlim (4), default)
+		{
+		}
+
+		/// <summary>
+		/// Creates a client with an isolated thumbnail cache, lookup limit and initial sender photo permissions.
+		/// </summary>
+		internal App (SenderImageCache senderImages, SemaphoreSlim photoSlots, (bool Bimi, bool Gravatar, bool Favicons) photoOptions)
+		{
+			this.senderImages = senderImages;
+			this.photoSlots = photoSlots;
+			this.photoOptions = photoOptions;
+		}
+
+		/// <summary>
 		/// Gets the running application.
 		/// </summary>
 		/// <value>The Doodle Mail instance registered with Avalonia during startup.</value>

@@ -60,7 +60,8 @@ namespace DoodleMail.Desktop {
 			string photoNotice = target.Account?.Provider == MailHost.Microsoft365
 				? " " + Localization.Contacts.MicrosoftPictureNotice : string.Empty;
 			int request = version, saved = 0, skipped = 0;
-			bool writing = false, updatingLists = false, uploading = false, photosChanged = false, canceled = false;
+			bool writing = false, updatingLists = false, uploading = false, canceled = false;
+			var photosChanged = new HashSet<string> ();
 			using var stop = new CancellationTokenSource ();
 			EventHandler closed = (_, _) => stop.Cancel ();
 
@@ -145,6 +146,13 @@ namespace DoodleMail.Desktop {
 					saved++;
 					index.Put (confirmed);
 
+					if (details.Photo != null || reviewed != null) {
+						SenderImageCache.AddContactKeys (photosChanged, confirmed.Id, confirmed.Addresses.Select (item => item.Address));
+
+						if (reviewed != null)
+							SenderImageCache.AddContactKeys (photosChanged, reviewed.Fields.Id, reviewed.Fields.Addresses.Select (item => item.Address));
+					}
+
 					if (target.Account != null && removedLists.Length > 0) {
 						updatingLists = true;
 						await Task.Run (() => AddressSuggestions.RemoveFromListsAsync (store, target.Account, confirmed, removedLists));
@@ -159,14 +167,13 @@ namespace DoodleMail.Desktop {
 						await AddressSuggestions.UploadContactPhotoAsync (target.Account, writeToken!, confirmed.Id, details.Photo, CancellationToken.None);
 						uploading = false;
 					}
-
-					photosChanged = true;
 				}
 
-				if (version == request && owner.IsVisible)
+				if (version == request && owner.IsVisible) {
 					ShowNotice ((canceled ? Localization.Contacts.CopyCanceled + " " : string.Empty) +
 						Plural.Format (nameof (Localization.Counts.CopiedContactsOther), contacts.Length, saved, destination) +
 						(skipped > 0 ? " " + string.Format (Localization.Contacts.Skipped, skipped) : string.Empty));
+				}
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				// Closing the owner stops new copies, never replays an in-flight write.
 			} catch (Exception ex) when (AddressSuggestions.IsSyncError (ex)) {
@@ -187,8 +194,8 @@ namespace DoodleMail.Desktop {
 				IsEnabled = true;
 				CheckedStatus.Text = string.Empty;
 
-				if (photosChanged)
-					App.Current.RestartPhotos ();
+				if (photosChanged.Count > 0)
+					await App.Current.InvalidateContactPhotosAsync (target.Account?.Id, photosChanged);
 			}
 		}
 

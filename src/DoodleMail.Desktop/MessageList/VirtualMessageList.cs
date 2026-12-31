@@ -97,10 +97,10 @@ namespace DoodleMail.Desktop {
 		readonly Dictionary<int, object> rows;
 		readonly List<int> evictions = new List<int> ();
 		readonly ViewportDemand demand = new ViewportDemand ();
-		readonly Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>>? readCached;
+		Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>>? readCached;
 		readonly Dispatcher dispatcher;
-		readonly Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>> loadRange;
-		readonly Action<Exception> reportError;
+		Func<int, int, CancellationToken, Task<IReadOnlyDictionary<int, object>>> loadRange;
+		Action<Exception> reportError;
 		readonly Func<HashSet<object>> selectedRows;
 		Action? firstPage;
 		CancellationTokenSource? active;
@@ -155,6 +155,61 @@ namespace DoodleMail.Desktop {
 
 			Count = count;
 			rows = initialRows == null ? new Dictionary<int, object> () : new Dictionary<int, object> (initialRows);
+		}
+
+		/// <summary>
+		/// Adopts a refreshed flat IMAP snapshot without rebinding unchanged visible rows.
+		/// </summary>
+		/// <remarks>
+		/// Positions alone never establish identity. Discard unverified lookahead and cancel reads
+		/// against the previous snapshot before filling any gaps from the new readers.
+		/// </remarks>
+		/// <param name="result">New snapshot with the serialized foreground reader.</param>
+		/// <param name="seed">Summaries verified at their positions in the new snapshot.</param>
+		/// <param name="error">Error handler for the new snapshot.</param>
+		/// <returns>False without modifying the list if a visible or selected row needs rebinding.</returns>
+		internal bool TryRefreshInbox (FolderResult result, IReadOnlyDictionary<int, object> seed, Action<Exception> error)
+		{
+			if (disposed || Count != result.Count || seed.Count == 0 || rows.Count == 0)
+				return false;
+
+			var pinned = selectedRows ();
+			var discard = new List<int> ();
+
+			foreach (var (index, item) in rows) {
+				if (item is InboxRow row && seed.GetValueOrDefault (index) is InboxRow fresh && row.CanUpdateFrom (fresh))
+					continue;
+
+				if (index >= visibleStart && index < visibleEnd || pinned.Contains (item))
+					return false;
+
+				discard.Add (index);
+			}
+
+			active?.Cancel ();
+			retryWait?.Cancel ();
+			firstPage = null;
+			readCached = result.ReadCachedRangeAsync;
+			loadRange = result.ReadRangeAsync;
+			reportError = error;
+			retrySeconds = 2;
+			fastFetch = false;
+
+			foreach (int index in discard)
+				Replace (index, null);
+
+			foreach (var (index, item) in seed) {
+				if (rows.TryGetValue (index, out var existing))
+					((InboxRow) existing).UpdateFrom ((InboxRow) item);
+				else
+					Replace (index, item);
+			}
+
+			if (readCached != null)
+				(start, end) = ViewportDemand.Window (visibleStart, visibleEnd, Count, upwards);
+
+			QueueViewport ();
+			return true;
 		}
 
 		/// <summary>

@@ -572,7 +572,7 @@ namespace DoodleMail.Desktop {
 
 		void AddImageHost ()
 		{
-			var host = RemoteImageDownload.ParseHost (ImageHostName.Text ?? "");
+			var host = ImageDomains.ParsePermission (ImageHostName.Text ?? string.Empty);
 			var hosts = (string[]) ImageHosts.ItemsSource!;
 			var comparer = StringComparer.OrdinalIgnoreCase;
 

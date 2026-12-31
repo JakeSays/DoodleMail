@@ -17,11 +17,11 @@ namespace DoodleMail.Desktop {
 	internal sealed record ScoutSource (SearchHit Hit, string Passage, FolderQuery Query, DateOnly? Sent = null);
 
 	/// <summary>
-	/// Describes the local filters, ranking inputs and cumulative message count for one search.
+	/// Describes the local filters, source order, ranking inputs and cumulative message count for one search.
 	/// Semantic queries include the context variants actually passed to the encoder.
 	/// </summary>
 	internal readonly record struct ScoutSearchProgress (string Filters, string[] Keywords, IReadOnlyList<string> SemanticQueries,
-		int FolderCount, int Examined);
+		int FolderCount, int Examined, ScoutSearchSort Sort);
 
 	/// <summary>
 	/// Selects how Scout interprets and ranks a cached body search.
@@ -50,6 +50,27 @@ namespace DoodleMail.Desktop {
 	}
 
 	/// <summary>
+	/// Orders matching Scout sources by relevance or by mailbox arrival time.
+	/// </summary>
+	internal enum ScoutSearchSort
+	{
+		/// <summary>
+		/// Show the strongest matches first, using arrival time to break ties.
+		/// </summary>
+		Relevance,
+
+		/// <summary>
+		/// Show the most recently received matches first, with undated messages last.
+		/// </summary>
+		Newest,
+
+		/// <summary>
+		/// Show the earliest received matches first, with undated messages last.
+		/// </summary>
+		Oldest
+	}
+
+	/// <summary>
 	/// Finds evidence in cached bodies without consulting a mail server or changing the message list.
 	/// </summary>
 	internal sealed class ScoutSearch
@@ -64,8 +85,10 @@ namespace DoodleMail.Desktop {
 
 		// Up to 32 distinct words and 31 adjacent pairs fit in one mask. Overlapping
 		// passages and MIME alternatives count only once for document frequency.
-		sealed record Candidate (SearchMembership Message, string Passage, ulong Matches, float Semantic);
+		sealed record Candidate (SearchMembership Message, string Passage, ulong Matches, float Semantic, long? DateRank);
 		sealed record Evidence (Candidate Candidate, float Lexical, float Confidence);
+
+		static readonly Regex dateOrder = new Regex (@"\b(most\s+recent|newest|latest|oldest|earliest)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 		static readonly HashSet<string> stopWords = new HashSet<string> (StringComparer.OrdinalIgnoreCase) {
 			"a", "about", "an", "and", "are", "at", "can", "could", "did", "do", "does", "email", "emails", "find",
@@ -110,6 +133,28 @@ namespace DoodleMail.Desktop {
 				"exact" => ScoutSearchMode.Exact,
 				"keyword" => ScoutSearchMode.Keyword,
 				"semantic" => ScoutSearchMode.Semantic,
+				_ => null
+			};
+		}
+
+		/// <summary>
+		/// Infers the default order before a provider shortens the question to search terms.
+		/// </summary>
+		internal static ScoutSearchSort SortFor (string question)
+		{
+			return dateOrder.Match (question).Value.ToLowerInvariant () switch {
+				"" => ScoutSearchSort.Relevance,
+				"oldest" or "earliest" => ScoutSearchSort.Oldest,
+				_ => ScoutSearchSort.Newest
+			};
+		}
+
+		// Higher ranks come first. Missing arrival dates sort last in either direction.
+		static long? DateRank (SearchMembership message, ScoutSearchSort sort)
+		{
+			return sort switch {
+				ScoutSearchSort.Newest => message.Received?.UtcTicks,
+				ScoutSearchSort.Oldest => -message.Received?.UtcTicks,
 				_ => null
 			};
 		}
@@ -201,7 +246,7 @@ namespace DoodleMail.Desktop {
 		internal Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
 			ISemanticEncoder? encoder, CancellationToken cancellationToken)
 		{
-			return FindAsync (question, folders, encoder, ScoutSearchMode.Hybrid, cancellationToken);
+			return FindAsync (question, folders, encoder, ScoutSearchMode.Hybrid, SortFor (question), cancellationToken);
 		}
 
 		/// <summary>
@@ -214,7 +259,16 @@ namespace DoodleMail.Desktop {
 		internal Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
 			ISemanticEncoder? encoder, ScoutSearchMode mode, CancellationToken cancellationToken)
 		{
-			return FindAsync (question, folders, encoder, mode, Preferences.User.SearchSyntax, MaxSources, cancellationToken);
+			return FindAsync (question, folders, encoder, mode, ScoutSearchSort.Relevance, cancellationToken);
+		}
+
+		/// <summary>
+		/// Applies the requested source order before limiting the search to Scout's five results.
+		/// </summary>
+		internal Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
+			ISemanticEncoder? encoder, ScoutSearchMode mode, ScoutSearchSort sort, CancellationToken cancellationToken)
+		{
+			return FindAsync (question, folders, encoder, mode, sort, Preferences.User.SearchSyntax, MaxSources, cancellationToken);
 		}
 
 		/// <summary>
@@ -225,7 +279,7 @@ namespace DoodleMail.Desktop {
 		/// without changing the five-source budget used to build Scout prompts.
 		/// </remarks>
 		internal async Task<ScoutSource[]> FindAsync (string question, (Location Target, string Path)[] folders,
-			ISemanticEncoder? encoder, ScoutSearchMode mode, SearchSyntax syntax, int limit, CancellationToken cancellationToken)
+			ISemanticEncoder? encoder, ScoutSearchMode mode, ScoutSearchSort sort, SearchSyntax syntax, int limit, CancellationToken cancellationToken)
 		{
 			var description = question.Trim ();
 			int shortlistLimit = Math.Max (SemanticSearch.Limit, limit);
@@ -236,6 +290,9 @@ namespace DoodleMail.Desktop {
 
 			if (mode == ScoutSearchMode.Hybrid)
 				description = description.TrimEnd ('?').TrimEnd ();
+
+			if (sort != ScoutSearchSort.Relevance && mode is ScoutSearchMode.Hybrid or ScoutSearchMode.Keyword)
+				description = Normalize (dateOrder.Replace (description, " "));
 
 			if (description.Length == 0)
 				return [];
@@ -275,8 +332,12 @@ namespace DoodleMail.Desktop {
 				}
 			}
 
-			var progress = new ScoutSearchProgress (query.Text, terms, queries, folders.Length, 0);
-			var pairs = WordPairs (topic, terms);
+			var progress = new ScoutSearchProgress (query.Text, terms, queries, folders.Length, 0, sort);
+
+			// For date questions, all topic words suffice regardless of their order in a message.
+			// A partial match still needs to qualify on relevance, not just on its arrival date.
+			var pairs = sort == ScoutSearchSort.Relevance ? WordPairs (topic, terms) : [];
+			ulong allWords = (1UL << terms.Length) - 1;
 			var frequencies = new int[terms.Length + pairs.Length];
 			var keywords = frequencies.Select (_ => new List<Candidate> ()).ToArray ();
 			var semantic = new List<Candidate> ();
@@ -372,7 +433,8 @@ namespace DoodleMail.Desktop {
 						if (matches == 0 && score < MinimumSemantic)
 							return;
 
-						var candidate = new Candidate (page[position], Normalize (text), matches, score);
+						var message = page[position];
+						var candidate = new Candidate (message, Normalize (text), matches, score, DateRank (message, sort));
 
 						// Rarity isn't known until the last folder. Reserve space for each
 						// keyword so common terms cannot crowd out a rare name on an early page.
@@ -402,7 +464,7 @@ namespace DoodleMail.Desktop {
 
 			var ranking = new Ranking (frequencies, documents, terms.Length, identifiers);
 			var candidates = keywords.SelectMany (list => list).Concat (semantic).Distinct ();
-			var best = Ranked (candidates.Select (ranking.Score).OfType<Evidence> ())
+			var best = Ranked (candidates.Select (ranking.Score).OfType<Evidence> (), allWords)
 				.Take (shortlistLimit).ToArray ();
 			var verified = new List<Evidence> ();
 			var hits = new Dictionary<SearchMembership, (SearchHit Hit, DateOnly? Sent)> ();
@@ -423,7 +485,9 @@ namespace DoodleMail.Desktop {
 				else
 					alternatives.Parts.Add ((i, current.Body));
 
-				if (verified.Count == limit)
+				// Partial and vector-only matches are still in relevance order. Check the
+				// remaining shortlist before choosing the earliest or latest of those.
+				if (verified.Count == limit && (sort == ScoutSearchSort.Relevance || allWords != 0 && candidate.Matches == allWords))
 					break;
 			}
 
@@ -434,7 +498,8 @@ namespace DoodleMail.Desktop {
 
 				ScanPassages (alternatives.Passages (split, cancellationToken), encoder, prompt, null, cancellationToken, (position, text, similarity) => {
 					ulong matches = MatchTerms (text, terms, identifiers, pairs, mode);
-					var candidate = new Candidate (best[position].Candidate.Message, Normalize (text), matches, similarity);
+					var message = best[position].Candidate.Message;
+					var candidate = new Candidate (message, Normalize (text), matches, similarity, DateRank (message, sort));
 					var replacement = ranking.Score (candidate);
 
 					if (replacement == null || (replacements.TryGetValue (position, out var previous) && previous.Confidence >= replacement.Confidence))
@@ -454,7 +519,12 @@ namespace DoodleMail.Desktop {
 			// Only evidence the reader can verify sets the bar for the other sources.
 			float cutoff = verified.Max (item => item.Confidence) * RelativeCutoff;
 
-			return Ranked (verified.Where (item => item.Confidence >= cutoff)).Take (limit).Select (item => {
+			var results = Ranked (verified.Where (item => item.Confidence >= cutoff), allWords);
+
+			if (sort != ScoutSearchSort.Relevance)
+				results = results.OrderByDescending (item => item.Candidate.DateRank);
+
+			return results.Take (limit).Select (item => {
 				var (hit, sent) = hits[item.Candidate.Message];
 
 				return new ScoutSource (hit, item.Candidate.Passage, query, sent);
@@ -591,6 +661,7 @@ namespace DoodleMail.Desktop {
 				return;
 
 			var best = candidates.OrderByDescending (item => byMeaning ? item.Semantic : BitOperations.PopCount (item.Matches))
+				.ThenByDescending (item => item.DateRank)
 				.ThenByDescending (item => item.Semantic).ThenByDescending (item => item.Message.Received)
 				.DistinctBy (item => item.Message).DistinctBy (item => item.Passage).Take (limit).ToArray ();
 
@@ -678,7 +749,7 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
-		static IEnumerable<Evidence> Ranked (IEnumerable<Evidence> candidates)
+		static IEnumerable<Evidence> Ranked (IEnumerable<Evidence> candidates, ulong allWords)
 		{
 			var items = candidates.ToArray ();
 			var fused = new Dictionary<Evidence, float> ();
@@ -686,7 +757,9 @@ namespace DoodleMail.Desktop {
 			AddRanks (items, item => item.Lexical, fused);
 			AddRanks (items, item => item.Candidate.Semantic >= MinimumSemantic ? item.Candidate.Semantic : 0, fused);
 
-			return items.OrderByDescending (item => fused[item]).ThenByDescending (item => item.Confidence)
+			return items.OrderByDescending (item => allWords != 0 && item.Candidate.Matches == allWords ? item.Candidate.DateRank : null)
+				.ThenByDescending (item => fused[item]).ThenByDescending (item => item.Confidence)
+				.ThenByDescending (item => item.Candidate.DateRank)
 				.ThenByDescending (item => item.Candidate.Message.Received)
 				.DistinctBy (item => item.Candidate.Message).DistinctBy (item => item.Candidate.Passage);
 		}

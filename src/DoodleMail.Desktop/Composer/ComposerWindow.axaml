@@ -196,187 +196,192 @@
             </MenuItem>
           </MenuItem>
         </Menu>
-        <Border Classes="EditorToolbarSurface" Background="{DynamicResource ComposeSurface}" BoxShadow="0 1 3 0 #18000000">
-          <local:ResponsiveToolbar Classes.plain="{Binding !#HtmlField.IsVisible}" AutomationProperties.Name="{x:Static loc:Composer.MessageActions}">
-            <Button x:Name="DraftButton" Click="OnDraft" Padding="4,5" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.SaveDraftCtrlS}" AutomationProperties.Name="{x:Static loc:Composer.SaveDraftLabel}">
-              <PathIcon Data="{StaticResource Save}" Width="16" Height="16"/>
-            </Button>
-            <StackPanel Orientation="Horizontal">
-              <Button Classes="split-primary" Click="OnUndo" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.UndoCtrlZ}" AutomationProperties.Name="{x:Static loc:Composer.Undo}">
-                <Path Classes="glyph" Data="{StaticResource UndoGlyph}"/>
+        <Grid ColumnDefinitions="*,Auto">
+          <Border Classes="EditorToolbarSurface" Background="{DynamicResource ComposeSurface}" BoxShadow="0 1 3 0 #18000000">
+            <local:ResponsiveToolbar Classes.plain="{Binding !#HtmlField.IsVisible}" AutomationProperties.Name="{x:Static loc:Composer.MessageActions}">
+              <Button x:Name="DraftButton" Click="OnDraft" Padding="4,5" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.SaveDraftCtrlS}" AutomationProperties.Name="{x:Static loc:Composer.SaveDraftLabel}">
+                <PathIcon Data="{StaticResource Save}" Width="16" Height="16"/>
               </Button>
-              <Button Classes="split-options" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.UndoOptions}" AutomationProperties.Name="{x:Static loc:Composer.UndoOptions}">
-                <Path Classes="caret" Margin="0"/>
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="split-primary" Click="OnUndo" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.UndoCtrlZ}" AutomationProperties.Name="{x:Static loc:Composer.Undo}">
+                  <Path Classes="glyph" Data="{StaticResource UndoGlyph}"/>
+                </Button>
+                <Button Classes="split-options" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.UndoOptions}" AutomationProperties.Name="{x:Static loc:Composer.UndoOptions}">
+                  <Path Classes="caret" Margin="0"/>
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{x:Static loc:Common.Undo}" InputGesture="Ctrl+Z" Click="OnUndo">
+                        <MenuItem.Icon><Path Classes="glyph" Data="{StaticResource UndoGlyph}"/></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="{x:Static loc:Common.Redo}" InputGesture="Ctrl+Y" Click="OnRedo">
+                        <MenuItem.Icon><Path Classes="glyph" Data="{StaticResource RedoGlyph}"/></MenuItem.Icon>
+                      </MenuItem>
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="gold-tool" Padding="4,5,2,5" Click="OnPaste" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.PasteCtrlV}" AutomationProperties.Name="{x:Static loc:Composer.Paste}">
+                  <Path Classes="glyph" Data="{StaticResource PasteGlyph}"/>
+                </Button>
+                <Button Classes="split-options" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.PasteOptions}" AutomationProperties.Name="{x:Static loc:Composer.PasteOptions}">
+                  <Path Classes="caret" Margin="0"/>
+                  <Button.ContextMenu>
+                    <local:PasteOptionsMenu x:Name="PasteMenu"/>
+                  </Button.ContextMenu>
+                </Button>
+              </StackPanel>
+              <ComboBox x:Name="FontList" Classes="html" Width="{StaticResource FontFamilyPickerWidth}" Margin="2" VerticalAlignment="Center" ToolTip.Tip="{x:Static loc:Composer.Font}"
+                        Tag="{StaticResource FontFamilyIcon}" AutomationProperties.Name="{x:Static loc:Composer.Font}" ItemContainerTheme="{StaticResource FontPreviewItem}"/>
+              <ComboBox x:Name="SizeList" Classes="html" Width="104" Margin="2" VerticalAlignment="Center" ToolTip.Tip="{x:Static loc:Composer.FontSizePoints}"
+                        Tag="{StaticResource FontSizeIcon}" AutomationProperties.Name="{x:Static loc:Composer.FontSizeInPoints}"/>
+              <ToggleButton x:Name="BoldButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnBold" ToolTip.Tip="{x:Static loc:Composer.BoldCtrlB}" AutomationProperties.Name="{x:Static loc:Composer.Bold}">
+                <Path Classes="glyph" Data="{StaticResource BoldGlyph}" StrokeThickness="2.2"/>
+              </ToggleButton>
+              <ToggleButton x:Name="ItalicButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnItalic" ToolTip.Tip="{x:Static loc:Composer.ItalicCtrlI}" AutomationProperties.Name="{x:Static loc:Composer.Italic}">
+                <Path Classes="glyph" Data="{StaticResource ItalicGlyph}"/>
+              </ToggleButton>
+              <ToggleButton x:Name="UnderlineButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnUnderline" ToolTip.Tip="{x:Static loc:Composer.UnderlineCtrlU}" AutomationProperties.Name="{x:Static loc:Composer.Underline}">
+                <Path Classes="glyph" Data="{StaticResource UnderlineGlyph}"/>
+              </ToggleButton>
+              <ToggleButton x:Name="StrikeButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnStrike" ToolTip.Tip="{x:Static loc:Composer.Strikethrough}" AutomationProperties.Name="{x:Static loc:Composer.Strikethrough}">
+                <Path Classes="glyph" Data="{StaticResource StrikeGlyph}"/>
+              </ToggleButton>
+              <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.Styles}" AutomationProperties.Name="{x:Static loc:Composer.TextStyles}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Grid Width="19" Height="18">
+                    <Path Classes="glyph" Data="{StaticResource FontGlyph}" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <Path Classes="glyph" Data="{StaticResource BrushGlyph}" Width="11" Height="11" Stretch="Uniform"
+                          HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                  </Grid>
+                  <Path Classes="caret"/>
+                </StackPanel>
                 <Button.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="{x:Static loc:Common.Undo}" InputGesture="Ctrl+Z" Click="OnUndo">
-                      <MenuItem.Icon><Path Classes="glyph" Data="{StaticResource UndoGlyph}"/></MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{x:Static loc:Common.Redo}" InputGesture="Ctrl+Y" Click="OnRedo">
-                      <MenuItem.Icon><Path Classes="glyph" Data="{StaticResource RedoGlyph}"/></MenuItem.Icon>
-                    </MenuItem>
+                    <MenuItem Header="{x:Static loc:Composer.Normal}" Click="OnStyle"/>
+                    <MenuItem Header="{x:Static loc:Composer.Heading1}" FontSize="22" FontWeight="Bold" Click="OnStyle"/>
+                    <MenuItem Header="{x:Static loc:Composer.Heading2}" FontSize="19" FontWeight="Bold" Click="OnStyle"/>
+                    <MenuItem Header="{x:Static loc:Composer.Heading3}" FontSize="16" FontWeight="Bold" Click="OnStyle"/>
+                    <MenuItem Header="{x:Static loc:Composer.Quote}" FontStyle="Italic" Click="OnStyle"/>
+                    <Separator/>
+                    <MenuItem Header="{x:Static loc:Composer.ClearFormatting}" Click="OnStyle"/>
                   </ContextMenu>
                 </Button.ContextMenu>
               </Button>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal">
-              <Button Classes="gold-tool" Padding="4,5,2,5" Click="OnPaste" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.PasteCtrlV}" AutomationProperties.Name="{x:Static loc:Composer.Paste}">
-                <Path Classes="glyph" Data="{StaticResource PasteGlyph}"/>
-              </Button>
-              <Button Classes="split-options" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.PasteOptions}" AutomationProperties.Name="{x:Static loc:Composer.PasteOptions}">
-                <Path Classes="caret" Margin="0"/>
+              <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.LineSpacing}" AutomationProperties.Name="{x:Static loc:Composer.LineSpacing}">
+                <StackPanel Orientation="Horizontal">
+                  <Path Classes="glyph" Stretch="Uniform" Data="{StaticResource LineSpacingGlyph}"/>
+                  <Path Classes="caret"/>
+                </StackPanel>
                 <Button.ContextMenu>
-                  <local:PasteOptionsMenu x:Name="PasteMenu"/>
+                  <ContextMenu>
+                    <MenuItem Header="1.0" Click="OnLineSpacing"/>
+                    <MenuItem Header="1.15" Click="OnLineSpacing"/>
+                    <MenuItem Header="1.5" Click="OnLineSpacing"/>
+                    <MenuItem Header="2.0" Click="OnLineSpacing"/>
+                  </ContextMenu>
                 </Button.ContextMenu>
               </Button>
-            </StackPanel>
-            <ComboBox x:Name="FontList" Classes="html" Width="{StaticResource FontFamilyPickerWidth}" Margin="2" VerticalAlignment="Center" ToolTip.Tip="{x:Static loc:Composer.Font}"
-                      Tag="{StaticResource FontFamilyIcon}" AutomationProperties.Name="{x:Static loc:Composer.Font}" ItemContainerTheme="{StaticResource FontPreviewItem}"/>
-            <ComboBox x:Name="SizeList" Classes="html" Width="104" Margin="2" VerticalAlignment="Center" ToolTip.Tip="{x:Static loc:Composer.FontSizePoints}"
-                      Tag="{StaticResource FontSizeIcon}" AutomationProperties.Name="{x:Static loc:Composer.FontSizeInPoints}"/>
-            <ToggleButton x:Name="BoldButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnBold" ToolTip.Tip="{x:Static loc:Composer.BoldCtrlB}" AutomationProperties.Name="{x:Static loc:Composer.Bold}">
-              <Path Classes="glyph" Data="{StaticResource BoldGlyph}" StrokeThickness="2.2"/>
-            </ToggleButton>
-            <ToggleButton x:Name="ItalicButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnItalic" ToolTip.Tip="{x:Static loc:Composer.ItalicCtrlI}" AutomationProperties.Name="{x:Static loc:Composer.Italic}">
-              <Path Classes="glyph" Data="{StaticResource ItalicGlyph}"/>
-            </ToggleButton>
-            <ToggleButton x:Name="UnderlineButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnUnderline" ToolTip.Tip="{x:Static loc:Composer.UnderlineCtrlU}" AutomationProperties.Name="{x:Static loc:Composer.Underline}">
-              <Path Classes="glyph" Data="{StaticResource UnderlineGlyph}"/>
-            </ToggleButton>
-            <ToggleButton x:Name="StrikeButton" Classes="html" Theme="{StaticResource EditorFormatToggle}" Click="OnStrike" ToolTip.Tip="{x:Static loc:Composer.Strikethrough}" AutomationProperties.Name="{x:Static loc:Composer.Strikethrough}">
-              <Path Classes="glyph" Data="{StaticResource StrikeGlyph}"/>
-            </ToggleButton>
-            <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.Styles}" AutomationProperties.Name="{x:Static loc:Composer.TextStyles}">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Grid Width="19" Height="18">
-                  <Path Classes="glyph" Data="{StaticResource FontGlyph}" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                  <Path Classes="glyph" Data="{StaticResource BrushGlyph}" Width="11" Height="11" Stretch="Uniform"
-                        HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+              <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.MoreFormattingOptions}" AutomationProperties.Name="{x:Static loc:Composer.MoreFormattingOptions}">
+                <PathIcon Data="{StaticResource More}" Width="16" Height="16"/>
+                <Button.ContextMenu>
+                  <local:FormattingOptionsMenu x:Name="FormatMenu"/>
+                </Button.ContextMenu>
+              </Button>
+              <StackPanel Classes="html" Orientation="Horizontal">
+                <Button x:Name="InsertLinkButton" Classes="split-primary" Click="OnInsertLink" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.InsertOrEditLinkCtrlK}"
+                        AutomationProperties.Name="{x:Static loc:Composer.InsertLink}" AutomationProperties.AccessKey="Alt+L">
+                  <Path Classes="glyph" Data="{StaticResource LinkGlyph}"/>
+                </Button>
+                <Button Classes="split-options" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.LinkOptions}" AutomationProperties.Name="{x:Static loc:Composer.LinkOptions}">
+                  <Path Classes="caret" Margin="0"/>
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{x:Static loc:Composer.InsertHyperlink}" Click="OnInsertLink"/>
+                      <MenuItem x:Name="RemoveLink" Header="{x:Static loc:Composer.RemoveHyperlink}" Click="OnRemoveLink" IsEnabled="False"/>
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+              </StackPanel>
+              <Button Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.AttachOneOfYourEmailSignaturesToThis}" AutomationProperties.Name="{x:Static loc:Composer.Signatures}">
+                <StackPanel Orientation="Horizontal">
+                  <PathIcon Width="16" Height="16" Data="{StaticResource Compose}" Foreground="{DynamicResource SystemFillColorAttentionBrush}"/>
+                  <Path Classes="caret"/>
+                </StackPanel>
+                <Button.ContextMenu>
+                  <local:ToolbarMenu Preparing="OnPrepareSignatures"/>
+                </Button.ContextMenu>
+              </Button>
+              <Button x:Name="InsertPictureButton" Classes="blue-tool html" Click="OnInsertPicture" Focusable="False"
+                      ToolTip.Tip="{x:Static loc:Composer.InsertAPictureFromThisDevice}" AutomationProperties.Name="{x:Static loc:Composer.InsertPicture}" AutomationProperties.AccessKey="Alt+P">
+                <Grid Width="18" Height="14" VerticalAlignment="Center">
+                  <Rectangle RadiusX="2" RadiusY="2" StrokeThickness="1" Stroke="{Binding $parent[Button].Foreground}"/>
+                  <Ellipse Width="3" Height="3" Margin="3,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                           Fill="{Binding $parent[Button].Foreground}"/>
+                  <Path Data="M2,12 L6,7 L9,10 L12,5 L16,12 Z" Fill="{Binding $parent[Button].Foreground}"/>
                 </Grid>
-                <Path Classes="caret"/>
-              </StackPanel>
-              <Button.ContextMenu>
-                <ContextMenu>
-                  <MenuItem Header="{x:Static loc:Composer.Normal}" Click="OnStyle"/>
-                  <MenuItem Header="{x:Static loc:Composer.Heading1}" FontSize="22" FontWeight="Bold" Click="OnStyle"/>
-                  <MenuItem Header="{x:Static loc:Composer.Heading2}" FontSize="19" FontWeight="Bold" Click="OnStyle"/>
-                  <MenuItem Header="{x:Static loc:Composer.Heading3}" FontSize="16" FontWeight="Bold" Click="OnStyle"/>
-                  <MenuItem Header="{x:Static loc:Composer.Quote}" FontStyle="Italic" Click="OnStyle"/>
-                  <Separator/>
-                  <MenuItem Header="{x:Static loc:Composer.ClearFormatting}" Click="OnStyle"/>
-                </ContextMenu>
-              </Button.ContextMenu>
-            </Button>
-            <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.LineSpacing}" AutomationProperties.Name="{x:Static loc:Composer.LineSpacing}">
-              <StackPanel Orientation="Horizontal">
-                <Path Classes="glyph" Stretch="Uniform" Data="{StaticResource LineSpacingGlyph}"/>
-                <Path Classes="caret"/>
-              </StackPanel>
-              <Button.ContextMenu>
-                <ContextMenu>
-                  <MenuItem Header="1.0" Click="OnLineSpacing"/>
-                  <MenuItem Header="1.15" Click="OnLineSpacing"/>
-                  <MenuItem Header="1.5" Click="OnLineSpacing"/>
-                  <MenuItem Header="2.0" Click="OnLineSpacing"/>
-                </ContextMenu>
-              </Button.ContextMenu>
-            </Button>
-            <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.MoreFormattingOptions}" AutomationProperties.Name="{x:Static loc:Composer.MoreFormattingOptions}">
-              <PathIcon Data="{StaticResource More}" Width="16" Height="16"/>
-              <Button.ContextMenu>
-                <local:FormattingOptionsMenu x:Name="FormatMenu"/>
-              </Button.ContextMenu>
-            </Button>
-            <StackPanel Classes="html" Orientation="Horizontal">
-              <Button x:Name="InsertLinkButton" Classes="split-primary" Click="OnInsertLink" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.InsertOrEditLinkCtrlK}"
-                      AutomationProperties.Name="{x:Static loc:Composer.InsertLink}" AutomationProperties.AccessKey="Alt+L">
-                <Path Classes="glyph" Data="{StaticResource LinkGlyph}"/>
               </Button>
-              <Button Classes="split-options" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.LinkOptions}" AutomationProperties.Name="{x:Static loc:Composer.LinkOptions}">
-                <Path Classes="caret" Margin="0"/>
+              <Button x:Name="EmojiButton" Classes="gold-tool" Click="OnToggleEmojiPane" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.InsertEmoji}" AutomationProperties.Name="{x:Static loc:Composer.InsertEmoji}">
+                <Path Classes="glyph" Data="{StaticResource EmojiGlyph}"/>
+              </Button>
+              <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.InsertTable}" AutomationProperties.Name="{x:Static loc:Composer.InsertTable}">
+                <StackPanel Orientation="Horizontal">
+                  <Path Classes="glyph" Data="{StaticResource InsertTableGlyph}"/>
+                  <Path Classes="caret"/>
+                </StackPanel>
+                <Button.ContextMenu>
+                  <local:TablePickerMenu x:Name="TableMenu"/>
+                </Button.ContextMenu>
+              </Button>
+              <Button x:Name="AttachButton" Click="OnAttach" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.AttachFile}" AutomationProperties.Name="{x:Static loc:Composer.AttachFile}" AutomationProperties.AccessKey="Alt+A">
+                <Path Classes="glyph" Data="{StaticResource AttachGlyph}"/>
+              </Button>
+              <Button Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.MoreMessageOptions}" AutomationProperties.Name="{x:Static loc:Composer.MoreMessageOptions}">
+                <PathIcon Data="{StaticResource More}" Width="16" Height="16"/>
                 <Button.ContextMenu>
                   <ContextMenu>
-                    <MenuItem Header="{x:Static loc:Composer.InsertHyperlink}" Click="OnInsertLink"/>
-                    <MenuItem x:Name="RemoveLink" Header="{x:Static loc:Composer.RemoveHyperlink}" Click="OnRemoveLink" IsEnabled="False"/>
+                    <MenuItem Header="{x:Static loc:Composer.Tags}" IsEnabled="False" FontWeight="SemiBold"/>
+                    <MenuItem x:Name="HighImportance" Header="{x:Static loc:Composer.HighImportance}" ToggleType="CheckBox" Click="OnImportance">
+                      <MenuItem.Icon><Path Classes="glyph" Stroke="#C42B1C" Data="M6.5,2 Q8,-0.5 9.5,2 L9,10 Q8,12 7,10 Z M9.25,14 A1.25,1.25 0 1 1 6.75,14 A1.25,1.25 0 1 1 9.25,14 Z"/></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="LowImportance" Header="{x:Static loc:Composer.LowImportance}" ToggleType="CheckBox" Click="OnImportance">
+                      <MenuItem.Icon><Path Classes="glyph" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Data="M8,1 V14 M2,8 L8,14 L14,8"/></MenuItem.Icon>
+                    </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="{x:Static loc:Composer.PrintLabel}" IsEnabled="False" FontWeight="SemiBold"/>
+                    <MenuItem Header="{x:Static loc:Composer.PrintDraft}" Click="OnPrintDraft">
+                      <MenuItem.Icon><Path Classes="glyph" Data="{StaticResource PrintGlyph}"/></MenuItem.Icon>
+                    </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="{x:Static loc:Composer.Options}" IsEnabled="False" FontWeight="SemiBold"/>
+                    <MenuItem Header="{x:Static loc:Composer.AutoFormatOptions}" Click="OnAutoFormatOptions">
+                      <MenuItem.Icon>
+                        <Grid>
+                          <Path Classes="glyph" Data="M1,14 L7,2 H15 M5,6 H13"/>
+                          <Path Classes="glyph" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Data="M14,11 A3.5,3.5 0 1 1 7,11 A3.5,3.5 0 1 1 14,11 Z"/>
+                        </Grid>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{x:Static loc:Composer.SaveAsLabel}" Click="OnExportMessage">
+                      <MenuItem.Icon><PathIcon Data="{StaticResource Save}" Width="16" Height="16"/></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{x:Static loc:Composer.MoreOptions}" Click="OnMessageOptions">
+                      <MenuItem.Icon>
+                        <Grid>
+                          <Path Classes="glyph" Data="{StaticResource OptionsGlyph}"/>
+                          <Path Classes="glyph" Data="{StaticResource SparkleGlyph}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        </Grid>
+                      </MenuItem.Icon>
+                    </MenuItem>
                   </ContextMenu>
                 </Button.ContextMenu>
               </Button>
-            </StackPanel>
-            <Button Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.AttachOneOfYourEmailSignaturesToThis}" AutomationProperties.Name="{x:Static loc:Composer.Signatures}">
-              <StackPanel Orientation="Horizontal">
-                <PathIcon Width="16" Height="16" Data="{StaticResource Compose}" Foreground="{DynamicResource SystemFillColorAttentionBrush}"/>
-                <Path Classes="caret"/>
-              </StackPanel>
-              <Button.ContextMenu>
-                <local:ToolbarMenu Preparing="OnPrepareSignatures"/>
-              </Button.ContextMenu>
-            </Button>
-            <Button x:Name="InsertPictureButton" Classes="blue-tool html" Click="OnInsertPicture" Focusable="False"
-                    ToolTip.Tip="{x:Static loc:Composer.InsertAPictureFromThisDevice}" AutomationProperties.Name="{x:Static loc:Composer.InsertPicture}" AutomationProperties.AccessKey="Alt+P">
-              <Grid Width="18" Height="14" VerticalAlignment="Center">
-                <Rectangle RadiusX="2" RadiusY="2" StrokeThickness="1" Stroke="{Binding $parent[Button].Foreground}"/>
-                <Ellipse Width="3" Height="3" Margin="3,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
-                         Fill="{Binding $parent[Button].Foreground}"/>
-                <Path Data="M2,12 L6,7 L9,10 L12,5 L16,12 Z" Fill="{Binding $parent[Button].Foreground}"/>
-              </Grid>
-            </Button>
-            <Button x:Name="EmojiButton" Classes="gold-tool" Click="OnToggleEmojiPane" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.InsertEmoji}" AutomationProperties.Name="{x:Static loc:Composer.InsertEmoji}">
-              <Path Classes="glyph" Data="{StaticResource EmojiGlyph}"/>
-            </Button>
-            <Button Classes="html" Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.InsertTable}" AutomationProperties.Name="{x:Static loc:Composer.InsertTable}">
-              <StackPanel Orientation="Horizontal">
-                <Path Classes="glyph" Data="{StaticResource InsertTableGlyph}"/>
-                <Path Classes="caret"/>
-              </StackPanel>
-              <Button.ContextMenu>
-                <local:TablePickerMenu x:Name="TableMenu"/>
-              </Button.ContextMenu>
-            </Button>
-            <Button x:Name="AttachButton" Click="OnAttach" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.AttachFile}" AutomationProperties.Name="{x:Static loc:Composer.AttachFile}" AutomationProperties.AccessKey="Alt+A">
-              <Path Classes="glyph" Data="{StaticResource AttachGlyph}"/>
-            </Button>
-            <Button Click="OnMenu" Focusable="False" ToolTip.Tip="{x:Static loc:Composer.MoreMessageOptions}" AutomationProperties.Name="{x:Static loc:Composer.MoreMessageOptions}">
-              <PathIcon Data="{StaticResource More}" Width="16" Height="16"/>
-              <Button.ContextMenu>
-                <ContextMenu>
-                  <MenuItem Header="{x:Static loc:Composer.Tags}" IsEnabled="False" FontWeight="SemiBold"/>
-                  <MenuItem x:Name="HighImportance" Header="{x:Static loc:Composer.HighImportance}" ToggleType="CheckBox" Click="OnImportance">
-                    <MenuItem.Icon><Path Classes="glyph" Stroke="#C42B1C" Data="M6.5,2 Q8,-0.5 9.5,2 L9,10 Q8,12 7,10 Z M9.25,14 A1.25,1.25 0 1 1 6.75,14 A1.25,1.25 0 1 1 9.25,14 Z"/></MenuItem.Icon>
-                  </MenuItem>
-                  <MenuItem x:Name="LowImportance" Header="{x:Static loc:Composer.LowImportance}" ToggleType="CheckBox" Click="OnImportance">
-                    <MenuItem.Icon><Path Classes="glyph" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Data="M8,1 V14 M2,8 L8,14 L14,8"/></MenuItem.Icon>
-                  </MenuItem>
-                  <Separator/>
-                  <MenuItem Header="{x:Static loc:Composer.PrintLabel}" IsEnabled="False" FontWeight="SemiBold"/>
-                  <MenuItem Header="{x:Static loc:Composer.PrintDraft}" Click="OnPrintDraft">
-                    <MenuItem.Icon><Path Classes="glyph" Data="{StaticResource PrintGlyph}"/></MenuItem.Icon>
-                  </MenuItem>
-                  <Separator/>
-                  <MenuItem Header="{x:Static loc:Composer.Options}" IsEnabled="False" FontWeight="SemiBold"/>
-                  <MenuItem Header="{x:Static loc:Composer.AutoFormatOptions}" Click="OnAutoFormatOptions">
-                    <MenuItem.Icon>
-                      <Grid>
-                        <Path Classes="glyph" Data="M1,14 L7,2 H15 M5,6 H13"/>
-                        <Path Classes="glyph" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}" Data="M14,11 A3.5,3.5 0 1 1 7,11 A3.5,3.5 0 1 1 14,11 Z"/>
-                      </Grid>
-                    </MenuItem.Icon>
-                  </MenuItem>
-                  <MenuItem Header="{x:Static loc:Composer.SaveAsLabel}" Click="OnExportMessage">
-                    <MenuItem.Icon><PathIcon Data="{StaticResource Save}" Width="16" Height="16"/></MenuItem.Icon>
-                  </MenuItem>
-                  <MenuItem Header="{x:Static loc:Composer.MoreOptions}" Click="OnMessageOptions">
-                    <MenuItem.Icon>
-                      <Grid>
-                        <Path Classes="glyph" Data="{StaticResource OptionsGlyph}"/>
-                        <Path Classes="glyph" Data="{StaticResource SparkleGlyph}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                      </Grid>
-                    </MenuItem.Icon>
-                  </MenuItem>
-                </ContextMenu>
-              </Button.ContextMenu>
-            </Button>
-          </local:ResponsiveToolbar>
-        </Border>
+            </local:ResponsiveToolbar>
+          </Border>
+          <Button x:Name="DraftWithScout" Grid.Column="1" Margin="8,0,0,0" IsVisible="False" Theme="{StaticResource ScoutLauncher}"
+                  Classes.active="{Binding #ReplyPopup.IsOpen}" AutomationProperties.Name="{x:Static loc:Composer.DraftWithScout}"
+                  ToolTip.Tip="{x:Static loc:Composer.DraftWithScoutShortcut}"/>
+        </Grid>
       </StackPanel>
       <Grid x:Name="BodyGrid">
         <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="0" MaxWidth="310"/></Grid.ColumnDefinitions>
@@ -395,7 +400,7 @@
                 BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BoxShadow="0 1 3 0 #18000000">
           <DockPanel>
             <Border DockPanel.Dock="Top" Classes="rule" Padding="12,8">
-              <DockPanel>
+              <DockPanel LastChildFill="False">
                 <Button x:Name="SecurityButton" DockPanel.Dock="Right" Click="OnMenu" Focusable="False" AutomationProperties.Name="{x:Static loc:Composer.MessageSecurity}">
                   <ToolTip.Tip>
                     <StackPanel Spacing="4">
@@ -481,16 +486,6 @@
                     </Button.ContextMenu>
                   </Button>
                 </StackPanel>
-                <Button x:Name="DraftWithScout" IsVisible="False" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static loc:Composer.DraftWithScout}" ToolTip.Tip="{x:Static loc:Composer.DraftWithScout}">
-                  <Grid ColumnDefinitions="Auto,*">
-                    <Image Source="/Assets/Icons/scout.png" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality">
-                      <Image.Clip><EllipseGeometry Rect="0,0,22,22"/></Image.Clip>
-                    </Image>
-                    <TextBlock Grid.Column="1" Text="{x:Static loc:Composer.DraftWithScout}" Margin="6,0,0,0"
-                               FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  </Grid>
-                </Button>
               </DockPanel>
             </Border>
             <StackPanel DockPanel.Dock="Top" Margin="18,2,18,0">
@@ -572,7 +567,8 @@
                 </ItemsControl>
               </ScrollViewer>
             </Border>
-            <Grid Margin="18,4,18,10">
+            <Grid x:Name="BodyEditors" Margin="18,4,18,10">
+              <local:ScoutReplyPopup x:Name="ReplyPopup" PlacementTarget="{Binding #BodyEditors}"/>
               <Popup x:Name="RecipientPopup" Placement="Bottom" Focusable="False">
                 <Border Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
                         BorderThickness="1" Width="420">

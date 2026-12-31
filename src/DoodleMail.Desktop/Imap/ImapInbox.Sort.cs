@@ -656,6 +656,7 @@ namespace DoodleMail.Desktop {
 					MailboxPositions.MatchesWindow (folder, validity, total, next) || offlineWindow (), operationCancellationToken);
 			}, operationCancellationToken)) {
 				MailboxOrder = next.HasValue ? (new UniqueId (validity, next.Value.Id), descending) : null,
+				NeedsUidInventory = next.HasValue && map.ReadSnapshot (0, 0, false) == null,
 				AppendAsync = next.HasValue && name.Equals ("INBOX", StringComparison.OrdinalIgnoreCase) ? async (remote, operationCancellationToken) => {
 					original ??= await OriginalInboxAsync (map, remote, validity, total, next.Value.Id, operationCancellationToken).ConfigureAwait (false);
 

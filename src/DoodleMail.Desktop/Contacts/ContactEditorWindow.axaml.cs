@@ -909,9 +909,16 @@ namespace DoodleMail.Desktop {
 					await MessageBox.ShowAsync (this, "The contact was saved, but the picture update was not confirmed. " +
 						string.Format (Localization.Contacts.ReopenThisContactBeforeTryingAgain, ex.Message), Localization.Contacts.ContactPicture);
 				}
-
-				App.Current.RestartPhotos ();
 			}
+
+			var hashes = new HashSet<string> ();
+
+			SenderImageCache.AddContactKeys (hashes, change.Id, change.Addresses.Select (item => item.Address));
+
+			if (original != null)
+				SenderImageCache.AddContactKeys (hashes, original.Id, original.Addresses);
+
+			await App.Current.InvalidateContactPhotosAsync (account.Id, hashes);
 
 			try {
 				if (original != null && !deleting)

@@ -319,6 +319,11 @@ namespace DoodleMail.Desktop {
 				editVersion++;
 			};
 
+			if (replyTo != null && !editingDraft) {
+				ReplyPopup.WatchEditors (BodyField, HtmlField);
+				ReplyPopup.Finished += FinishReply;
+			}
+
 			foreach (var field in new[] { ToField, CcField, BccField, SubjectField, BodyField })
 				field.PropertyChanged += OnDraftFieldChanged;
 
@@ -349,6 +354,10 @@ namespace DoodleMail.Desktop {
 					SubjectField.Focus ();
 				else
 					FocusBody ();
+
+				// A fresh reply starts with only the generated quote and automatic signature.
+				if (replyTo != null && !editingDraft && !bodyEdited)
+					ReplyPopup.ShowHint ();
 			};
 
 			AddHandler (KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
@@ -378,6 +387,9 @@ namespace DoodleMail.Desktop {
 				return;
 
 			bool primary = e.KeyModifiers == KeyModifiers.Control || (OperatingSystem.IsMacOS () && e.KeyModifiers == KeyModifiers.Meta);
+
+			if (ReplyPopup.HandleKey (e, HtmlField.IsKeyboardFocusWithin || BodyField.IsKeyboardFocusWithin))
+				return;
 
 			if (e.Key == Key.S && primary) {
 				e.Handled = true;
@@ -413,16 +425,14 @@ namespace DoodleMail.Desktop {
 				BodyField.Focus ();
 		}
 
-		/// <summary>
-		/// Inserts a reviewed suggestion above the existing body, ignoring any selection.
-		/// Normal editor change events mark the reply for autosave.
-		/// </summary>
-		internal void InsertReply (string reply)
+		void FinishReply (string? reply)
 		{
-			if (HtmlField.IsVisible)
-				HtmlField.PrependReply (reply);
-			else
-				InsertPlainReply (BodyField, reply);
+			if (reply != null) {
+				if (HtmlField.IsVisible)
+					HtmlField.PrependReply (reply);
+				else
+					InsertPlainReply (BodyField, reply);
+			}
 
 			FocusBody ();
 		}

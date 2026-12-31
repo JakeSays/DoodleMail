@@ -337,6 +337,25 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Opens a summary source or unfolds and scrolls to the active card without reloading it.
+		/// </summary>
+		/// <param name="entry">The conversation member cited by the summary.</param>
+		internal void RevealConversationCard (IFolderEntry entry)
+		{
+			if (VisibleCard is not { } visible || Key (visible) != Key (entry)) {
+				CardOpened?.Invoke (entry);
+				return;
+			}
+
+			var card = shown[Key (visible)];
+
+			if (!expanded)
+				OnCardToggled (card);
+
+			MoveCard (card, 0);
+		}
+
+		/// <summary>
 		/// Gets the original stream factory for a still-expanded conversation member.
 		/// </summary>
 		/// <remarks>
@@ -464,7 +483,7 @@ namespace DoodleMail.Desktop {
 
 		ConversationCard CreateCard (ReaderCard row)
 		{
-			var card = new ConversationCard (row.Entry, row.Label, IsTrusted);
+			var card = new ConversationCard (row.Entry, row.Label, () => trusted);
 
 			card.Toggled += OnCardToggled;
 			card.ResponseRequested += OnCardResponse;
@@ -843,14 +862,14 @@ namespace DoodleMail.Desktop {
 
 		bool IsTrusted (string host)
 		{
-			return trusted.Contains (host);
+			return ImageDomains.IsTrusted (trusted, host);
 		}
 
 		/// <summary>
-		/// Applies saved exact-host permissions to reader menus and future requests, including redirects.
+		/// Applies saved host and wildcard permissions to reader menus and future requests, including redirects.
 		/// Images already displayed and explicit one-message downloads are unaffected.
 		/// </summary>
-		/// <param name="hosts">Complete set of permitted ASCII host names, matched without regard to case.</param>
+		/// <param name="hosts">Complete set of permitted ASCII hosts and patterns, matched without regard to case.</param>
 		internal void SetTrustedImageHosts (string[] hosts)
 		{
 			trusted = hosts.ToFrozenSet (StringComparer.OrdinalIgnoreCase);
@@ -861,7 +880,7 @@ namespace DoodleMail.Desktop {
 
 		void ChangePicturePermission (OpenedMessage message, string host)
 		{
-			if (message.Body is not { } body || !body.Pictures.Hosts.Contains (host, StringComparer.OrdinalIgnoreCase))
+			if (message.Body is not { } body || !body.Pictures.PermissionOptions (trusted).Contains (host, StringComparer.Ordinal))
 				return;
 
 			bool allow = !trusted.Contains (host);

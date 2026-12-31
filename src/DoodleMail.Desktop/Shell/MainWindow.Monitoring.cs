@@ -781,6 +781,8 @@ namespace DoodleMail.Desktop {
 			if (await ReplayFlagChangesAsync (target, client, cancellationToken) is { } journalStatus)
 				Status.Text = journalStatus;
 
+			yieldToken.ThrowIfCancellationRequested ();
+
 			if (!client.IsConnected)
 				throw new ServiceNotConnectedException ("Disconnected while synchronizing flag changes.");
 
@@ -938,7 +940,7 @@ namespace DoodleMail.Desktop {
 					if (state.Server?.AppendAsync != null && changes.Events.Any (e => e.Folder == folder && e is CountChangedIdleEvent change && change.Count > change.PreviousCount)) {
 						// An arrival doesn't account for an expunge or an unresolved flag update.
 						var other = changes.Events.Where (e => e is not CountChangedIdleEvent &&
-							e is not FolderStatusChangedIdleEvent { Item: StatusItems.Recent or StatusItems.UidNext or StatusItems.Size });
+							e is not FolderStatusChangedIdleEvent { Item: StatusItems.UidNext });
 
 						if (!new ImapFlagChanges (other, folder, validity, epoch.Revision == revision).RefreshList &&
 							await ShowInboxArrivalsAsync (state, folder, cancellationToken))

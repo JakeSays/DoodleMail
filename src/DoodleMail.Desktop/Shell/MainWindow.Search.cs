@@ -1255,7 +1255,9 @@ namespace DoodleMail.Desktop {
 
 					cancellationToken.ThrowIfCancellationRequested ();
 
-					if (partiallyCached && folder != null && folder.Count > FirstSummaryWindow)
+					// Otherwise the conversation scan and the watcher's UID SEARCH compete
+					// with visible pages for the same connection, even with all envelopes cached.
+					if ((partiallyCached || hits.NeedsUidInventory) && folder != null && folder.Count > FirstSummaryWindow)
 						StartSummaryDownload (state, (folder.UidValidity, folder.Count, folder.UidNext));
 
 					var selection = await ResolveRefreshAnchorAsync (state, folder, seed, cancellationToken);
@@ -1459,6 +1461,14 @@ namespace DoodleMail.Desktop {
 			if (Messages.IsThreaded && state.Unified == null) {
 				Messages.SetConversationSource (result with { ReadRangeAsync = read }, seed, report, SchedulePreviews,
 					state.FillingNewFolder ? state.CoreReady.Task : null);
+				state.Timing.Mark ("server-page-shown");
+				return;
+			}
+
+			if (state.Unified == null && (state.CacheBound || state.PreserveViewport) && Messages.SelectableResult == null &&
+				(Messages.SelectedCount == 0 || Messages.SelectedItem is InboxRow) && Messages.ItemsSource is VirtualMessageList current &&
+				current.TryRefreshInbox (result with { ReadRangeAsync = read }, seed, report)) {
+				current.RowsShown = SchedulePreviews;
 				state.Timing.Mark ("server-page-shown");
 				return;
 			}

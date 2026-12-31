@@ -169,45 +169,60 @@ doesn't download models, send mail during setup or fall back to another server.
    To disconnect later, select **None** and save. This doesn't stop the
    server or delete downloaded models.
 
-## Summarize this email
+## Summarize a message or conversation
 
-Once you've saved a Scout provider and model, open an email and choose
-**Summarize this email** below the subject. Opening the email alone never
-requests a summary. Scout asks your selected provider for up to three bullet
-points, including requests and deadlines. Points may appear while Scout is
-still working. **Ask Scout** becomes available only when the summary is
-complete. Check the summary against the original before acting on it.
+Once you've saved a Scout provider and model, the action below the subject
+depends on your selection. Opening mail alone never requests a summary.
+
+- **Summarize this message...** sends the displayed message's plain text,
+  including quoted replies. Select an individual reply in the expanded
+  message list to summarize just that reply.
+- **Summarize this conversation...** uses cached text from up to the 20
+  most recent messages in the selected conversation, oldest first. Scout
+  skips missing messages rather than downloading them. If text is missing
+  or shortened, the summary shows how many messages contributed. Choose a
+  numbered **Source** to open the corresponding message in the reader.
+
+Scout asks for up to three bullet points, including requests and deadlines.
+Points may appear while Scout is still working. **Ask Scout** becomes
+available only when the summary is complete. Check the summary against the
+originals before acting on it.
 
 After a successful summary or reply suggestion, Scout can keep the GitHub
 Copilot runtime running for faster results. Each request uses a separate
 session, which Scout deletes before reusing the runtime.
 
-This sends up to 6,000 characters of the displayed email's plain text,
-including any quoted replies, but no headers, attachments, images, other
-messages or chat history. Normal provider usage charges or limits apply.
-Scout flags shortened text and doesn't summarize encrypted mail.
+Either action sends up to 6,000 characters of mail text in total, without
+headers, attachments, images or chat history. Scout skips encrypted mail.
+Normal provider usage charges or limits apply.
 
 Select **Summary** to collapse or reopen the result without another request.
-Switching emails or changing providers or models clears it. **Cancel** stops
+Changing the selection, provider or model clears it. **Cancel** stops
 waiting but can't recall text already sent. **Ask Scout** opens a **This email**
-chat with the summary ready for follow-up questions. Scout asks before
-replacing an existing chat or unsent question.
+or **This conversation** chat with the same excerpts and summary ready for
+follow-up questions. Scout asks before replacing an existing chat or unsent
+question.
 
 ## Draft with Scout
 
-Choose **Reply** or **Reply all**, then **Draft with Scout** next to Send.
+Choose **Reply** or **Reply all**, then select **Help me reply** in the
+floating bubble. Typing in the message or pressing **Escape** dismisses
+the bubble. To reopen it, press **Ctrl+/** in the body or select the Scout
+button to the right of the formatting toolbar. Typing `/` by itself
+inserts a slash.
+
 Optionally describe what you want to say, such as “Politely decline and
-suggest next Tuesday.” Choose **Generate** to request a preview.
+suggest next Tuesday.” Only **Generate** requests the first preview.
 
 Scout sends your instructions and up to 6,000 characters of the original
-email's plain text to the provider shown in the dialog. This uses the
+email's plain text to the provider shown in the bubble. This uses the
 original email even if you selected only part of it to quote. Scout doesn't
 include headers, attachments, your draft or chat history. The option isn't
 available for encrypted messages.
 
 **Regenerate** starts over with your current instructions. **Make shorter**
 and **Change tone** also send the last completed suggestion for revision.
-**Cancel** closes the preview without changing your draft but can't recall
+Closing the bubble discards the preview without changing your draft but can't recall
 text already sent to the provider.
 
 Check the suggestion, then choose **Insert** to add it above any existing
@@ -265,6 +280,12 @@ While Scout searches, the chat shows how many messages it has checked.
 Open **Search details** to see the scope, folder count, filters, body keywords
 and any queries sent to the local semantic model. These details stay in
 Doodle Mail. Follow-ups reuse the original search rather than running a new one.
+
+Scout normally ranks matches by relevance. Ask for the “most recent” or
+“oldest” match to prioritize when the email arrived. A cloud provider can
+also choose newest first, oldest first or relevance for each search.
+**Search details** shows when Scout uses date order. The email's arrival
+date isn't necessarily the date of the event it describes.
 
 Scout gives more weight to words and word pairs that appear in fewer messages.
 For example, “North Beach” counts more than “north” and “beach” scattered

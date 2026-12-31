@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="TestData\VCardNet\*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\src\DoodleMail.Desktop\Assets\public_suffix_list.dat" LogicalName="public_suffix_list.dat" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\AccountSignIn.Filing.cs" Link="AccountSignIn.Filing.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\AccountSignIn.Submission.cs" Link="AccountSignIn.Submission.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Accounts\GoogleOAuth.cs" Link="GoogleOAuth.cs" />
@@ -60,6 +61,7 @@
     <Compile Include="..\..\src\DoodleMail.Desktop\Outbox\OutboxDispatcher.cs" Link="OutboxDispatcher.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Reader\AutoReadTarget.cs" Link="AutoReadTarget.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Reader\HeaderAddresses.cs" Link="HeaderAddresses.cs" />
+    <Compile Include="..\..\src\DoodleMail.Desktop\Reader\ImageDomains.cs" Link="ImageDomains.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Reader\ListUnsubscribe.cs" Link="ListUnsubscribe.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Reader\ReaderAttachment.cs" Link="ReaderAttachment.cs" />
     <Compile Include="..\..\src\DoodleMail.Desktop\Reader\ReaderLink.cs" Link="ReaderLink.cs" />

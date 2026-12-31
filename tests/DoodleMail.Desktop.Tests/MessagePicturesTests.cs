@@ -156,7 +156,7 @@ namespace DoodleMail.Desktop.Tests {
 
 			// Trusted pictures wait for the message to become visible, and are not offered for a download meanwhile.
 			Assert.That (requests, Is.Empty);
-			Assert.That (pictures.Hosts, Is.EqualTo (new[] { "a.example.test", "b.example.test" }));
+			Assert.That (pictures.PermissionOptions (new HashSet<string> ()), Is.EqualTo (new[] { "a.example.test", "b.example.test", "*.example.test" }));
 			Assert.That (pictures.CanDownload, Is.True);
 
 			body.StartPictures ();
@@ -171,6 +171,27 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (requests, Is.EqualTo (new[] { "b.example.test/two.png approved" }));
 			Assert.That (pictures.CanDownload, Is.False);
 			Assert.That (pictures.Find ("https://b.example.test/two.png")!.Bytes, Is.EqualTo (Png (40)));
+		}
+
+		[AvaloniaTest]
+		public async Task ApprovalDuringAnAutomaticDownloadRetriesItsFailure ()
+		{
+			var content = ReadHtml ("<img src='https://a.example.test/one.png'><img src='https://b.example.test/two.png'>");
+			var pending = new TaskCompletionSource<ReaderImage> ();
+			var pictures = new MessagePictures (content.Pictures, host => host == "a.example.test", (uri, trusted, token) =>
+				trusted != null ? pending.Task : Download (uri, trusted, token));
+			var body = await ShowAsync (content, pictures);
+
+			body.StartPictures ();
+			Dispatcher.UIThread.RunJobs ();
+			Assert.That (body.Viewer.IsLoadingResources, Is.True);
+
+			body.DownloadPictures ();
+			pending.SetException (new HttpRequestException ());
+			await WaitAsync (body);
+
+			Assert.That (requests, Is.EquivalentTo (new[] { "a.example.test/one.png approved", "b.example.test/two.png approved" }));
+			Assert.That (pictures.Status, Is.Empty);
 		}
 
 		[AvaloniaTest]

@@ -108,11 +108,13 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Gets the hosts of all remote pictures in the message.
+		/// Lists permissions that can be changed for the remote pictures of this message.
 		/// </summary>
-		/// <value>Distinct ASCII host names in alphabetical order.</value>
-		internal string[] Hosts {
-			get { return remote.Select (uri => uri.IdnHost).Distinct (StringComparer.OrdinalIgnoreCase).Order ().ToArray (); }
+		/// <param name="trusted">Current exact and wildcard image permissions.</param>
+		/// <returns>Distinct exact hosts followed by applicable wildcard patterns.</returns>
+		internal IEnumerable<string> PermissionOptions (IReadOnlySet<string> trusted)
+		{
+			return ImageDomains.PermissionOptions (remote, trusted);
 		}
 
 		/// <summary>

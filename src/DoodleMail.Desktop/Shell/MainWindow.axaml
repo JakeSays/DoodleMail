@@ -334,34 +334,8 @@
     </local:ResponsiveToolbar>
     </Grid>
     </Border>
-    <ToggleButton x:Name="AskScoutButton" Grid.Column="1" Margin="0,0,8,6" VerticalAlignment="Center"
-                  Width="40" Height="40" MinWidth="0" Background="White" CornerRadius="20"
-                  ToolTip.Tip="{x:Static loc:Shell.AskScout}" AutomationProperties.Name="{x:Static loc:Shell.AskScout}">
-      <ToggleButton.Template>
-        <ControlTemplate>
-          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
-                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                  BoxShadow="0 1 3 0 #18000000">
-            <Image Source="/Assets/Icons/scout.png" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="HighQuality">
-              <Image.Clip><EllipseGeometry Rect="0,0,36,36"/></Image.Clip>
-            </Image>
-          </Border>
-        </ControlTemplate>
-      </ToggleButton.Template>
-      <ToggleButton.Styles>
-        <Style Selector="ToggleButton">
-          <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-          <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-        <Style Selector="ToggleButton:pointerover, ToggleButton:checked">
-          <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
-          <Setter Property="BorderThickness" Value="2"/>
-        </Style>
-        <Style Selector="ToggleButton:pressed">
-          <Setter Property="Opacity" Value="0.85"/>
-        </Style>
-      </ToggleButton.Styles>
-    </ToggleButton>
+    <ToggleButton x:Name="AskScoutButton" Grid.Column="1" Margin="0,0,8,6" Theme="{StaticResource ScoutLauncher}"
+                  ToolTip.Tip="{x:Static loc:Shell.AskScout}" AutomationProperties.Name="{x:Static loc:Shell.AskScout}"/>
     </Grid>
     <DockPanel Margin="0,0,0,8">
     <DockPanel x:Name="DeliveryPanel" DockPanel.Dock="Top" Margin="8,0,8,8" IsVisible="False">

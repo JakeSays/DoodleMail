@@ -15,7 +15,7 @@ namespace DoodleMail.Desktop {
 	internal sealed partial class MessageNotices : UserControl
 	{
 		readonly OpenedMessage message;
-		readonly Func<string, bool> isTrusted;
+		readonly Func<IReadOnlySet<string>> trustedHosts;
 		bool updatePending;
 		bool isExpanded = true;
 
@@ -23,13 +23,13 @@ namespace DoodleMail.Desktop {
 		/// Creates the controls for one message.
 		/// </summary>
 		/// <param name="message">The open or locked message.</param>
-		/// <param name="isTrusted">Checks whether pictures from an ASCII host name may load automatically.</param>
-		internal MessageNotices (OpenedMessage message, Func<string, bool> isTrusted)
+		/// <param name="trustedHosts">Gets the current exact and wildcard image permissions.</param>
+		internal MessageNotices (OpenedMessage message, Func<IReadOnlySet<string>> trustedHosts)
 		{
 			InitializeComponent ();
 
 			this.message = message;
-			this.isTrusted = isTrusted;
+			this.trustedHosts = trustedHosts;
 			EncryptionRow.IsVisible = message.Encryption != null;
 			EncryptionStatus.Text = message.Encryption;
 			UnlockButton.IsVisible = message.Content.IsLocked;
@@ -114,11 +114,13 @@ namespace DoodleMail.Desktop {
 			if (!canDownload)
 				return;
 
+			var trusted = trustedHosts ();
+
 			PicturePermissions.Items.Clear ();
 
-			foreach (var host in pictures!.Hosts) {
+			foreach (var host in pictures!.PermissionOptions (trusted)) {
 				// An underscore in a host name is not an access key.
-				var option = new MenuItem { Header = new TextBlock { Text = (isTrusted (host) ? "Stop allowing " : "Always allow ") + host } };
+				var option = new MenuItem { Header = new TextBlock { Text = (trusted.Contains (host) ? "Stop allowing images from " : "Always allow images from ") + host } };
 
 				option.Click += (_, _) => PicturePermissionRequested?.Invoke (host);
 				PicturePermissions.Items.Add (option);
