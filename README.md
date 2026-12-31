@@ -1392,19 +1392,39 @@ the message list and reader try the enabled sources in this order:
 2. **Gravatar.** Doodle Mail sends Gravatar a SHA-256 hash of the email address
    to request a G-rated photo.
 3. **Website icons.** Doodle Mail sends Google the sender's domain, not the
-   mailbox address, to request its favicon. Common personal mail domains such
+   mailbox address, to request its favicon. If the exact host has no icon,
+   it tries the registrable domain (for example, `example.co.uk` for
+   `news.example.co.uk`). Common personal mail domains such
    as `gmail.com` and `outlook.com` are skipped for both kinds of logos.
 
 Otherwise the badge shows colored initials. Hover over it to see the source.
 Logos are not proof of identity and are never saved as contact photos.
-Images and misses are cached in memory; saving changed permissions cancels
-pending requests and refreshes visible badges.
+Photos saved in Local Contacts take priority and aren't copied into the
+remote image cache. Google and Microsoft 365 contact and directory photos
+are cached separately for each account.
 
-On the same page, **Remote images** controls which domains may load images
-automatically in message bodies. The original image URL must match a listed
-domain exactly. Downloads may follow redirects to other sites without adding
-them to the list. Those sites can also learn when you open a message.
-This permission is independent of sender photos.
+`sender-images.db` next to `accounts.db` stores remote thumbnails, not
+original files or BIMI authentication results. When it exceeds 10 MB,
+Doodle Mail removes the least recently used entries down to 8 MB.
+The next lookup refreshes domain artwork after 30 days and personal photos
+after 7 days. A missing image is checked again after a day. Cached images
+stay visible during refresh and after temporary failures, which are retried
+after an hour. Saving changed permissions cancels pending requests and
+refreshes visible badges using only the enabled sources.
+
+On the same page, **Remote images** controls automatic downloads in message
+bodies, independently of sender photos. Allowing `static.example.com` does
+not allow `tracker.example.com`. Choose **Always allow images from \*.example.com**
+in the **Download images** menu to allow all subdomains, including nested
+ones, but not `example.com` itself. Automatic downloads require permission
+for every redirect destination. A one-time download can contact other sites
+without saving permission. Those sites can learn when you open a message.
+
+Favicon fallback and image permissions use the bundled
+[Public Suffix List](https://publicsuffix.org/list/) (MPL 2.0), including
+private hosting services. To update it, replace
+`src\DoodleMail.Desktop\Assets\public_suffix_list.dat` with the
+[official list](https://publicsuffix.org/list/public_suffix_list.dat).
 
 The list and reader first check for an imported photo in **Local Contacts** by exact email
 address. That lookup works offline, even with Gravatar off. For a Microsoft or Google

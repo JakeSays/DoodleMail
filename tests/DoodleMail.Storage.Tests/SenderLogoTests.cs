@@ -149,6 +149,22 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
+		/// Sibling senders share only the registrable site's icon, including PSL wildcards and exceptions.
+		/// </summary>
+		[TestCase ("notice.shop.example.co.uk", "example.co.uk")]
+		[TestCase ("sales.example.co.uk", "example.co.uk")]
+		[TestCase ("mail.tenant.github.io", "tenant.github.io")]
+		[TestCase ("mail.www.ck", "www.ck")]
+		[TestCase ("www.tenant.host.ck", "tenant.host.ck")]
+		[TestCase ("tenant.github.io", null)]
+		[TestCase ("example.co.uk", null)]
+		[TestCase ("mail.gmail.com", null)]
+		public void FaviconsFallBackOnlyWithinTheSendersSite (string host, string? parent)
+		{
+			Assert.That (SenderLogos.FaviconFallback (host), Is.EqualTo (parent == null ? null : SenderLogos.Favicon (parent)));
+		}
+
+		/// <summary>
 		/// Remote artwork is rejected before the renderer can process active content or references.
 		/// </summary>
 		[TestCase ("<image href='https://assets.example.test/extra.png'/>")]
@@ -171,6 +187,11 @@ namespace DoodleMail.Storage.Tests {
 			internal Queue<(string Url, HttpResponseMessage Response)> Responses { get; } = new Queue<(string, HttpResponseMessage)> ();
 
 			/// <summary>
+			/// Captures the conditional headers sent on each redirect hop.
+			/// </summary>
+			internal List<(string? Tag, DateTimeOffset? Modified)> Validators { get; } = [];
+
+			/// <summary>
 			/// Checks the anonymous request before delivering the next response.
 			/// </summary>
 			protected override Task<HttpResponseMessage> SendAsync (HttpRequestMessage request, CancellationToken cancellationToken)
@@ -180,6 +201,7 @@ namespace DoodleMail.Storage.Tests {
 				Assert.That (request.RequestUri!.AbsoluteUri, Is.EqualTo (url));
 				Assert.That (request.Headers.Authorization, Is.Null);
 				Assert.That (request.Headers.Referrer, Is.Null);
+				Validators.Add ((request.Headers.IfNoneMatch.SingleOrDefault ()?.ToString (), request.Headers.IfModifiedSince));
 				return Task.FromResult (response);
 			}
 		}
@@ -213,6 +235,37 @@ namespace DoodleMail.Storage.Tests {
 			transport.Responses.Enqueue ((request, new HttpResponseMessage (HttpStatusCode.Redirect) { Headers = { Location = new Uri (Logo) } }));
 			Assert.ThrowsAsync<InvalidDataException> (() => SenderLogos.DownloadAsync (http, favicon, false, default));
 			Assert.That (transport.Responses, Is.Empty);
+		}
+
+		/// <summary>
+		/// Revalidation applies only to the final URL that supplied the cached pixels.
+		/// </summary>
+		[Test]
+		public async Task RedirectedFaviconRevalidatesOnlyAtTheMatchingResource ()
+		{
+			var transport = new Transport ();
+			using var http = new HttpClient (transport);
+			var favicon = SenderLogos.Favicon ("example.test");
+			var target = new Uri ("https://t1.gstatic.com/faviconV2?test");
+			var modified = DateTimeOffset.UnixEpoch;
+			using var stream = new MemoryStream (Encoding.UTF8.GetBytes (Artwork));
+			var content = new ByteArrayContent (SenderLogoImage.Render (stream, true));
+			var response = new HttpResponseMessage { Content = content };
+
+			content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue ("image/png");
+			content.Headers.LastModified = modified;
+			response.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue ("\"one\"");
+			transport.Responses.Enqueue ((favicon.AbsoluteUri, new HttpResponseMessage (HttpStatusCode.Redirect) { Headers = { Location = target } }));
+			transport.Responses.Enqueue ((target.AbsoluteUri, response));
+			var image = await SenderLogos.DownloadImageAsync (http, favicon, false, null, default);
+
+			transport.Validators.Clear ();
+			transport.Responses.Enqueue ((favicon.AbsoluteUri, new HttpResponseMessage (HttpStatusCode.Redirect) { Headers = { Location = target } }));
+			transport.Responses.Enqueue ((target.AbsoluteUri, new HttpResponseMessage (HttpStatusCode.NotModified)));
+			var refreshed = await SenderLogos.DownloadImageAsync (http, favicon, false, image, default);
+
+			Assert.That (refreshed, Is.SameAs (image));
+			Assert.That (transport.Validators, Is.EqualTo (new (string?, DateTimeOffset?)[] { (null, null), ("\"one\"", modified) }));
 		}
 
 		/// <summary>

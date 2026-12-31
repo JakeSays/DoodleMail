@@ -186,6 +186,27 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		[AvaloniaTest]
+		public async Task SummarySourcesRevealTheActiveCardOrRequestAnotherMember ()
+		{
+			var rows = new[] { Row (1, "First"), Row (2, "Second") };
+
+			await ShowConversationAsync (rows, 1, Html ("Second", "<div style='height:900px'>Second</div>"));
+			var message = Cards[1].Message;
+
+			Click (Cards[1].Face);
+			reader.RevealConversationCard (rows[1]);
+			Dispatcher.UIThread.RunJobs ();
+
+			Assert.That (Cards[1].Message, Is.SameAs (message));
+			Assert.That (Cards[1].Body!.IsVisible, Is.True);
+			Assert.That (Cards[1].TranslatePoint (default, reader.Scroller)!.Value.Y, Is.EqualTo (0).Within (1));
+			Assert.That (events, Is.EqualTo (new[] { "shown" }));
+
+			reader.RevealConversationCard (rows[0]);
+			Assert.That (events.Last (), Is.EqualTo ("open First"));
+		}
+
+		[AvaloniaTest]
 		public async Task FoldingKeepsOnlyTheActiveMessageInMemory ()
 		{
 			var rows = Enumerable.Range (1, 3).Select (i => Row (i, "Message " + i)).ToArray ();
@@ -348,7 +369,7 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (reader.Summary.IsVisible, Is.True);
 			Assert.That (reader.Summary.TranslatePoint (default, reader)!.Value.Y, Is.GreaterThan (reader.Subject.TranslatePoint (default, reader)!.Value.Y));
 
-			reader.Summary.ShowReply (reply, new ScoutMail (["First"], false, false), null);
+			reader.Summary.ShowReply (reply, ScoutMail.FromMessage (reader.VisibleMessage!)!, null);
 			window.UpdateLayout ();
 
 			double top = reader.Scroller.TranslatePoint (default, reader)!.Value.Y;
@@ -780,10 +801,13 @@ namespace DoodleMail.Desktop.Tests {
 			await WaitAsync (() => notices.PictureBanner.IsVisible);
 			Assert.That (notices.PictureStatus.Text, Is.EqualTo ("Remote images were blocked to protect your privacy."));
 			Assert.That (notices.DownloadPictures.IsVisible, Is.True);
-			Assert.That (options, Is.EqualTo (new[] { "Always allow a_1.example.test", "Always allow b.example.test" }));
+			Assert.That (options, Is.EqualTo (new[] { "Always allow images from a_1.example.test", "Always allow images from b.example.test", "Always allow images from *.example.test" }));
 
 			reader.SetTrustedImageHosts (["B.example.test"]);
-			Assert.That (options, Is.EqualTo (new[] { "Always allow a_1.example.test", "Stop allowing b.example.test" }));
+			Assert.That (options, Is.EqualTo (new[] { "Always allow images from a_1.example.test", "Stop allowing images from b.example.test", "Always allow images from *.example.test" }));
+
+			reader.SetTrustedImageHosts (["*.example.test"]);
+			Assert.That (options, Is.EqualTo (new[] { "Stop allowing images from *.example.test" }));
 		}
 	}
 }

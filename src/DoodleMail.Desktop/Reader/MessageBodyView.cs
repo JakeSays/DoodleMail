@@ -35,6 +35,7 @@ namespace DoodleMail.Desktop {
 		readonly AuthoredHtml? authored;
 		readonly bool plainText;
 		readonly MailTypography typography;
+		bool retryPending;
 
 		/// <summary>
 		/// Creates the view. The message appears after <see cref="LoadAsync"/>.
@@ -66,6 +67,8 @@ namespace DoodleMail.Desktop {
 			viewer.PropertyChanged += (_, e) => {
 				if (e.Property == HtmlControl.HoveredLinkProperty)
 					ShowLinkTip (ReaderLink.Destination (viewer.HoveredLink));
+				else if (e.Property == HtmlControl.IsLoadingResourcesProperty && retryPending && !viewer.IsLoadingResources)
+					RetryPictures ();
 			};
 
 			Child = new ScrollViewer {
@@ -139,15 +142,18 @@ namespace DoodleMail.Desktop {
 		internal void DownloadPictures ()
 		{
 			Pictures.Approve ();
-			viewer.ReloadResources ();
+			RetryPictures ();
 		}
 
 		/// <summary>
-		/// Requests blocked pictures again after a host became trusted.
+		/// Requests missing pictures after approval, waiting for any in-flight failures to be recorded first.
 		/// </summary>
 		internal void RetryPictures ()
 		{
-			viewer.ReloadResources ();
+			retryPending = viewer.IsLoadingResources;
+
+			if (!retryPending)
+				viewer.ReloadResources ();
 		}
 
 		/// <summary>
@@ -205,6 +211,7 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal void Close ()
 		{
+			retryPending = false;
 			ShowLinkTip (null);
 			viewer.Clear ();
 		}

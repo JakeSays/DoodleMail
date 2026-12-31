@@ -51,7 +51,7 @@ namespace DoodleMail.Storage.Tests {
 		{
 			var transport = new Transport ("https://cdn.example.test/art/logo", "../image");
 			using var http = new HttpClient (transport);
-			var hosts = new HashSet<string> { "mail.example.test" };
+			var hosts = new HashSet<string> { "mail.example.test", "cdn.example.test" };
 
 			var result = await RemoteImageDownload.FetchAsync (http, new Uri ("http://mail.example.test/logo"), once ? null : hosts.Contains, default);
 
@@ -60,24 +60,26 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		/// <summary>
-		/// Checks that following a redirect does not authorize a separate image on the destination host.
+		/// Trusting a static content host cannot authorize a redirect to a sibling tracker.
 		/// </summary>
-		/// <remarks>
-		/// Only the original domain is trusted. The second download must stop before making a request.
-		/// </remarks>
-		[Test]
-		public async Task RedirectPermissionAppliesOnlyToTheOriginalDownload ()
+		[TestCase (false)]
+		[TestCase (true)]
+		public async Task AutomaticRedirectsRequireTheirOwnPermission (bool wildcard)
 		{
-			var destination = new Uri ("https://cdn.example.test/image");
+			var original = new Uri ("https://static.example.test/logo");
+			var destination = new Uri ("https://tracker.example.test/image");
 			var transport = new Transport (destination.AbsoluteUri) { RedirectStatus = HttpStatusCode.Found };
 			using var http = new HttpClient (transport);
-			var hosts = new HashSet<string> { "mail.example.test" };
+			var hosts = new HashSet<string> { wildcard ? "*.example.test" : original.IdnHost };
+			Func<string, bool> trusted = host => ImageDomains.IsTrusted (hosts, host);
 
-			await RemoteImageDownload.FetchAsync (http, new Uri ("https://mail.example.test/logo"), hosts.Contains, default);
-
-			Assert.ThrowsAsync<HttpRequestException> (() => RemoteImageDownload.FetchAsync (http, destination, hosts.Contains, default));
-			Assert.That (transport.Requests, Has.Count.EqualTo (2));
-			Assert.That (transport.Requests[1], Is.EqualTo (destination));
+			if (wildcard) {
+				await RemoteImageDownload.FetchAsync (http, original, trusted, default);
+				Assert.That (transport.Requests, Is.EqualTo (new[] { original, destination }));
+			} else {
+				Assert.ThrowsAsync<HttpRequestException> (() => RemoteImageDownload.FetchAsync (http, original, trusted, default));
+				Assert.That (transport.Requests, Is.EqualTo (new[] { original }));
+			}
 		}
 
 		[TestCase ("https://cdn.example.test:8443/image", false)]
@@ -89,7 +91,7 @@ namespace DoodleMail.Storage.Tests {
 		{
 			var transport = new Transport ("https://cdn.example.test/first", destination);
 			using var http = new HttpClient (transport);
-			var hosts = new HashSet<string> { "mail.example.test" };
+			var hosts = new HashSet<string> { "mail.example.test", "cdn.example.test" };
 
 			var error = Assert.ThrowsAsync<HttpRequestException> (() => RemoteImageDownload.FetchAsync (http, new Uri ("http://mail.example.test/logo"), once ? null : hosts.Contains, default));
 
@@ -128,6 +130,53 @@ namespace DoodleMail.Storage.Tests {
 		public void AcceptsOnlyExactImageDomainNames (string text, string? expected)
 		{
 			Assert.That (RemoteImageDownload.ParseHost (text), Is.EqualTo (expected));
+		}
+
+		[TestCase (" Static.Example.com ", "static.example.com")]
+		[TestCase (" *.B\u00fccher.de ", "*.xn--bcher-kva.de")]
+		[TestCase ("*.assets.example.co.uk", "*.assets.example.co.uk")]
+		[TestCase ("*.co.uk", null)]
+		[TestCase ("*.github.io", null)]
+		[TestCase ("*.com", null)]
+		[TestCase ("*.*.example.com", null)]
+		[TestCase ("*.example.com/path", null)]
+		[TestCase ("*.127.0.0.1", null)]
+		[TestCase ("*example.com", null)]
+		public void ValidatesImagePermissions (string text, string? expected)
+		{
+			Assert.That (ImageDomains.ParsePermission (text), Is.EqualTo (expected));
+		}
+
+		[TestCase ("example.com", false)]
+		[TestCase ("static.example.com", true)]
+		[TestCase ("a.b.example.com", true)]
+		[TestCase ("notexample.com", false)]
+		[TestCase ("example.com.other.net", false)]
+		[TestCase ("tenant.github.io", false)]
+		[TestCase ("images.example.co.uk", false)]
+		public void WildcardsOnlyMatchSubdomainsWithinOneSite (string host, bool allowed)
+		{
+			var rules = new HashSet<string> (StringComparer.OrdinalIgnoreCase) { "*.Example.com", "*.github.io", "*.co.uk" };
+
+			Assert.That (ImageDomains.IsTrusted (rules, host), Is.EqualTo (allowed));
+		}
+
+		[Test]
+		public void PermissionMenuOffersExactHostsAndOneWildcardPerSite ()
+		{
+			Uri[] images = [new Uri ("https://static.example.co.uk/1"), new Uri ("https://i.cdn.example.co.uk/2"),
+				new Uri ("https://static.example.co.uk/3"), new Uri ("https://tenant.github.io/image")];
+			var rules = new HashSet<string> { "static.example.co.uk" };
+
+			Assert.That (ImageDomains.IsTrusted (rules, "i.cdn.example.co.uk"), Is.False);
+			Assert.That (ImageDomains.PermissionOptions (images, rules), Is.EqualTo (new[] {
+				"i.cdn.example.co.uk", "static.example.co.uk", "tenant.github.io", "*.example.co.uk"
+			}));
+
+			rules.Add ("*.example.co.uk");
+			Assert.That (ImageDomains.PermissionOptions (images, rules), Is.EqualTo (new[] {
+				"static.example.co.uk", "tenant.github.io", "*.example.co.uk"
+			}));
 		}
 
 		[Test]

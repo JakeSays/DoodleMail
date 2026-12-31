@@ -1060,7 +1060,8 @@ namespace DoodleMail.Desktop {
 			string? lastId = null;
 			int saved = 0;
 			bool attempted = false;
-			bool uploadingPhoto = false, photosChanged = false;
+			bool uploadingPhoto = false;
+			var photosChanged = new HashSet<string> ();
 			using var stop = new CancellationTokenSource ();
 			EventHandler closed = (_, _) => stop.Cancel ();
 
@@ -1125,13 +1126,13 @@ namespace DoodleMail.Desktop {
 					saved++;
 
 					if (card.Photo != null) {
+						SenderImageCache.AddContactKeys (photosChanged, lastId, card.Addresses.Select (item => item.Address));
+
 						if (selected.Account != null) {
 							uploadingPhoto = true;
 							await AddressSuggestions.UploadContactPhotoAsync (selected.Account, token!, lastId, card.Photo, CancellationToken.None);
 							uploadingPhoto = false;
 						}
-
-						photosChanged = true;
 					}
 				}
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
@@ -1152,8 +1153,8 @@ namespace DoodleMail.Desktop {
 				CheckedStatus.Text = string.Empty;
 				IsEnabled = true;
 
-				if (photosChanged)
-					App.Current.RestartPhotos ();
+				if (photosChanged.Count > 0)
+					await App.Current.InvalidateContactPhotosAsync (selected.Account?.Id, photosChanged);
 
 				if (lastId != null && request == version && owner.IsVisible)
 					ShowCreatedContact (lastId);
@@ -1257,6 +1258,15 @@ namespace DoodleMail.Desktop {
 				owner.Closed -= closed;
 				CheckedStatus.Text = string.Empty;
 				IsEnabled = true;
+
+				if (deleted > 0) {
+					var hashes = new HashSet<string> ();
+
+					foreach (var snapshot in snapshots.Take (deleted))
+						SenderImageCache.AddContactKeys (hashes, snapshot.Id, snapshot.Addresses);
+
+					await App.Current.InvalidateContactPhotosAsync (selected.Account?.Id, hashes);
+				}
 
 				if (attempted && version == request && owner.IsVisible)
 					LoadFolder ();

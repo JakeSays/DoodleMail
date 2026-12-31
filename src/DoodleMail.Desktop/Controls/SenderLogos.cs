@@ -2,10 +2,51 @@
 
 using System.IO;
 using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using MimeKit;
 using MimeKit.Cryptography;
 
 namespace DoodleMail.Desktop {
+	/// <summary>
+	/// Carries rendered PNG bytes and optional validators for the exact resource that supplied them.
+	/// </summary>
+	/// <remarks>
+	/// Hash the final URL so redirects cannot forward validators to a different image host or path.
+	/// </remarks>
+	internal sealed record SenderImage (byte[]? Png, string? Resource = null, string? ETag = null, DateTimeOffset? Modified = null)
+	{
+		/// <summary>
+		/// Computes a stable cache key without storing a mailbox, contact ID or URL in clear text.
+		/// </summary>
+		internal static string Hash (string identity) => Convert.ToHexStringLower (SHA256.HashData (Encoding.UTF8.GetBytes (identity)));
+
+		/// <summary>
+		/// Adds validators only when there is a matching thumbnail to reuse on a 304 response.
+		/// </summary>
+		internal bool Revalidate (HttpRequestMessage request)
+		{
+			if (Png == null || Resource != Hash (request.RequestUri!.AbsoluteUri))
+				return false;
+
+			if (EntityTagHeaderValue.TryParse (ETag, out var tag))
+				request.Headers.IfNoneMatch.Add (tag);
+
+			request.Headers.IfModifiedSince = Modified;
+
+			return tag != null || Modified.HasValue;
+		}
+
+		/// <summary>
+		/// Associates the decoded thumbnail with the response's cache validators.
+		/// </summary>
+		internal static SenderImage FromResponse (byte[] png, Uri uri, HttpResponseMessage response)
+		{
+			return new SenderImage (png, Hash (uri.AbsoluteUri), response.Headers.ETag?.ToString (), response.Content.Headers.LastModified);
+		}
+	}
+
 	/// <summary>
 	/// Discovers sender logos without treating a domain icon as evidence of message authentication.
 	/// </summary>
@@ -26,6 +67,11 @@ namespace DoodleMail.Desktop {
 				domain.EndsWith (".internal", StringComparison.Ordinal) || domain.EndsWith (".localhost", StringComparison.Ordinal))
 				return null;
 
+			return EligibleDomain (domain);
+		}
+
+		static string? EligibleDomain (string domain)
+		{
 			return domain switch {
 				"gmail.com" or "googlemail.com" or "outlook.com" or "hotmail.com" or "live.com" or "msn.com" or
 				"yahoo.com" or "ymail.com" or "icloud.com" or "me.com" or "mac.com" or "aol.com" or
@@ -42,6 +88,21 @@ namespace DoodleMail.Desktop {
 		internal static Uri Favicon (string domain)
 		{
 			return new Uri ("https://www.google.com/s2/favicons?sz=96&domain=" + Uri.EscapeDataString (domain));
+		}
+
+		/// <summary>
+		/// Gets the shared registrable-domain icon URL after the exact host returned no icon.
+		/// </summary>
+		/// <remarks>
+		/// Never cross a public or private suffix or fall back to a shared personal mail provider.
+		/// This fallback does not apply to BIMI or authorize message-body image downloads.
+		/// </remarks>
+		internal static Uri? FaviconFallback (string domain)
+		{
+			if (ImageDomains.RegistrableDomain (domain) is not { } parent || parent == domain || EligibleDomain (parent) == null)
+				return null;
+
+			return Favicon (parent);
 		}
 
 		static Dictionary<string, string>? ParseTags (string record, string version)
@@ -111,6 +172,7 @@ namespace DoodleMail.Desktop {
 
 				if (response.Status == DnsQueryStatus.TemporaryFailure)
 					return null;
+
 				if (records.Length == 0)
 					continue;
 
@@ -139,12 +201,28 @@ namespace DoodleMail.Desktop {
 		/// <returns>A PNG thumbnail, or null if no icon was found.</returns>
 		internal static async Task<byte[]?> DownloadAsync (HttpClient http, Uri uri, bool bimi, CancellationToken cancellationToken)
 		{
+			return (await DownloadImageAsync (http, uri, bimi, null, cancellationToken).ConfigureAwait (false)).Png;
+		}
+
+		/// <summary>
+		/// Refreshes a permitted logo through the public-address transport, reusing the raster on HTTP 304.
+		/// </summary>
+		/// <remarks>
+		/// The caller owns the client and must independently authorize the BIMI URL for the current message.
+		/// </remarks>
+		internal static async Task<SenderImage> DownloadImageAsync (HttpClient http, Uri uri, bool bimi, SenderImage? previous, CancellationToken cancellationToken)
+		{
 			for (int redirects = 0; ; redirects++) {
 				if (uri.Scheme != "https" || !RemoteImageDownload.IsEligible (uri) ||
 					(!bimi && uri.IdnHost != "www.google.com" && !uri.IdnHost.EndsWith (".gstatic.com", StringComparison.Ordinal)))
 					throw new InvalidDataException ("Unsupported sender logo URL.");
 
-				using var response = await http.GetAsync (uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait (false);
+				using var request = new HttpRequestMessage (HttpMethod.Get, uri);
+				bool conditional = previous?.Revalidate (request) == true;
+				using var response = await http.SendAsync (request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait (false);
+
+				if (conditional && response.StatusCode == System.Net.HttpStatusCode.NotModified)
+					return previous!;
 
 				if (!bimi && (int) response.StatusCode is 301 or 302 or 303 or 307 or 308 &&
 					redirects < RemoteImageDownload.MaxRedirects && response.Headers.Location is { } next) {
@@ -153,7 +231,7 @@ namespace DoodleMail.Desktop {
 				}
 
 				if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-					return null;
+					return new SenderImage (null);
 
 				response.EnsureSuccessStatusCode ();
 
@@ -167,7 +245,7 @@ namespace DoodleMail.Desktop {
 
 				cancellationToken.ThrowIfCancellationRequested ();
 
-				return SenderLogoImage.Render (stream, bimi);
+				return SenderImage.FromResponse (SenderLogoImage.Render (stream, bimi), uri, response);
 			}
 		}
 	}

@@ -471,7 +471,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>Encrypt new messages and their attachments by default</value>
   </data>
   <data name="EnterAnExactDomainSuchAsImagesExample" xml:space="preserve">
-    <value>Enter an exact domain such as images.example.com, not a URL or wildcard.</value>
+    <value>Enter a domain such as images.example.com or a wildcard such as *.example.com, not a URL.</value>
   </data>
   <data name="EnterSignatureText" xml:space="preserve">
     <value>Enter signature text.</value>
@@ -558,7 +558,7 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
     <value>Images and privacy</value>
   </data>
   <data name="ImagesDownloadAutomaticallyIfTheOriginalDomainMatches" xml:space="preserve">
-    <value>Images download automatically if the original domain matches a listed domain exactly. Downloads may redirect to other sites, which can also learn when you open a message.</value>
+    <value>Allow an exact host such as images.example.com or use *.example.com for all subdomains, excluding example.com itself. Automatic downloads also require permission for each redirect destination. These sites can learn when you open a message.</value>
   </data>
   <data name="ImagesExampleCom" xml:space="preserve">
     <value>images.example.com</value>
@@ -1646,7 +1646,7 @@ Esc: Dismiss suggestions if open. Otherwise, clear the search.</value>
     <value>Sends a hash of the email address to Gravatar.</value>
   </data>
   <data name="SendsTheSendersEmailDomainToGoogleNot" xml:space="preserve">
-    <value>Sends the sender's email domain to Google, not the full address. Google can learn which domains send you mail.</value>
+    <value>Sends the sender's email domain to Google, not the full address. If no icon is found, also tries the parent domain. Google can learn which domains send you mail.</value>
   </data>
   <data name="SetDefaultForNewMessages" xml:space="preserve">
     <value>Set default for new messages</value>

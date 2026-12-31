@@ -564,7 +564,7 @@ namespace DoodleMail.Desktop {
 				var profiles = book.List ();
 
 				foreach (var profile in profiles.Where (p => p.Provider is MailHost.Microsoft365 or MailHost.Gmail))
-					App.Current.SetPhotoAccount (book, profile, true);
+					await App.Current.SetPhotoAccountAsync (book, profile, true);
 
 				Populate (profiles);
 				StartDelivery (archive, directory);
@@ -703,7 +703,7 @@ namespace DoodleMail.Desktop {
 				FolderTree.Select (new Location (Destination.Account, dialog.Connected));
 
 				if (dialog.Connected?.Provider is MailHost.Gmail or MailHost.Microsoft365) {
-					App.Current.SetPhotoAccount (book, dialog.Connected, true);
+					await App.Current.SetPhotoAccountAsync (book, dialog.Connected, true);
 					AddressSuggestions.RequestRefresh ();
 				}
 
@@ -1163,13 +1163,14 @@ namespace DoodleMail.Desktop {
 					SemanticIndex.ForAccount (account.Id).Storage = SemanticStorage.Memory;
 					book.Delete (account.Id);
 					removed = true;
-					App.Current.SetPhotoAccount (book, account, false);
 				} catch {
 					if (staged != null)
 						Directory.Move (staged, path);
 
 					throw;
 				}
+
+				await App.Current.SetPhotoAccountAsync (book, account, false);
 
 				try {
 					Preferences.User.SetSignatures (account.Id, null);

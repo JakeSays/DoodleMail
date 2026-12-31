@@ -105,7 +105,7 @@ namespace DoodleMail.Desktop {
 			if (bytes != null)
 				return Task.FromResult<ResourceContent?> (new ResourceContent (bytes));
 
-			bool remote = Uri.TryCreate (request.ResolvedUri,UriKind.Absolute, out var uri) && RemoteImageDownload.IsEligible (uri);
+			bool remote = Uri.TryCreate (request.ResolvedUri, UriKind.Absolute, out var uri) && RemoteImageDownload.IsEligible (uri);
 
 			return Task.FromResult (remote ? ResourceContent.NotDownloaded : null);
 		}
