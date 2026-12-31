@@ -82,15 +82,16 @@ namespace DoodleMail.Desktop {
 			Status.Text = Localization.Shell.CountingMailingListMessagesInThisFolder;
 
 			if (IsRemote) {
-				if (!HasListCache (state) || state.ListCache is not { } cache)
+				if (!HasListCache (state) || state.ListCache is not { } cache || state.DownloadWindow is not { } window ||
+					uid.Validity != window.Validity)
 					throw new MailboxPositionsChangedException ();
 
-				ids = await Task.Run (() => ImapInbox.FindCachedList (target.Account!, folder, cache.Folder, cache.Candidates, command, stop), stop);
+				ids = await Task.Run (() => ImapInbox.FindCachedList (target.Account!, folder, cache, window.Validity, window.Count, command, stop), stop);
 
 				if (stop.IsCancellationRequested || !IsUnsubscribeTarget (state, source, row))
 					return null;
 
-				if (!HasListCache (state) || state.ListCache != cache)
+				if (!HasListCache (state) || state.ListCache != cache || state.DownloadWindow != window)
 					throw new MailboxPositionsChangedException ();
 			} else {
 				ids = await FindLocalListMessagesAsync (target, command, stop);

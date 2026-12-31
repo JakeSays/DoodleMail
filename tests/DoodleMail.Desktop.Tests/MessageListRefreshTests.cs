@@ -80,6 +80,66 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// An unchanged Inbox can enable list cleanup on reopening without starting another header pass.
+		/// </summary>
+		[Test]
+		public async Task ReopeningInboxRestoresVerifiedListCoverageWithoutImapWork ()
+		{
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var directory = ImapInbox.DirectoryFor (account);
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+			var wire = new List<string> ();
+
+			Assert.That (Directory.Exists (directory), Is.False);
+			listener.Start ();
+			var peer = AgentTests.ServeMessageAsync (listener, wire, stop.Token);
+
+			try {
+				using var client = new ImapClient ();
+				var progress = new SummaryBackfill ();
+
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+
+				using (var lease = ImapInbox.OpenFlagJournal (account, stop.Token)) {
+					var cache = lease.Account;
+
+					await cache.DiscoverFoldersAsync (client, stop.Token);
+
+					var folder = cache.GetFolders ().Single (f => f.FullName == "INBOX");
+
+					await cache.RefreshFirstPageAsync (client, folder.Key, [OrderBy.Index], 1, stop.Token);
+				}
+
+				var inbox = client.Inbox;
+				var window = (inbox.UidValidity, inbox.Count, inbox.UidNext);
+				var initial = ImapInbox.ReadListProgress (account, "INBOX", window, null, stop.Token)!.Value;
+
+				Assert.That (initial.Verified, Is.Zero);
+				progress.NeedsPage (inbox);
+				progress.Capture ([new UniqueId (17, 1)]);
+				progress.Advance (1);
+				Assert.That (await ImapInbox.CacheListPageAsync (account, client, inbox, progress, initial, stop.Token), Is.EqualTo (1));
+
+				int before = wire.Count;
+				var reopened = ImapInbox.ReadListProgress (account, "INBOX", window, null, stop.Token)!.Value;
+				var command = new ListUnsubscribe ("https://example.org/leave", null, "offers.example.org");
+				var ids = ImapInbox.FindCachedList (account, "INBOX", (reopened.Folder, reopened.Token), 17, reopened.Verified, command, stop.Token);
+
+				Assert.That (reopened.Verified, Is.EqualTo (1));
+				Assert.That (ids, Is.EqualTo (new[] { new UniqueId (17, 1) }));
+				Assert.That (ImapInbox.ReadListProgress (account, "INBOX", (17, 1, new UniqueId (17, 3)), null, stop.Token)!.Value.Verified, Is.Zero);
+				Assert.That (wire.Count, Is.EqualTo (before));
+			} finally {
+				await peer;
+				MailboxPositions.ReleasePool (directory);
+
+				if (Directory.Exists (directory))
+					Directory.Delete (directory, true);
+			}
+		}
+
+		/// <summary>
 		/// A fresh copy of a summary updates bindings without replacing the selected row.
 		/// </summary>
 		[AvaloniaTest]

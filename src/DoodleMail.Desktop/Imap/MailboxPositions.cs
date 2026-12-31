@@ -427,6 +427,74 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Restores the ascending prefix verified against the same mailing-list index.
+		/// </summary>
+		/// <remarks>
+		/// An unchanged window needs no UID reads. After an append, the last old position must
+		/// still be below the old UIDNEXT: otherwise at least one old message was expunged.
+		/// </remarks>
+		/// <param name="token">MailKit's coverage token for the current list header projection.</param>
+		/// <param name="inventory">Completed core inventory, or null to accept only an exact window.</param>
+		/// <returns>The number of oldest positions already checked, or zero without proof of coverage.</returns>
+		internal int ReadListProgress (Guid token, SummaryBackfill? inventory)
+		{
+			if (next == 0 || validity == 0)
+				return 0;
+
+			using var db = Open ();
+			using var cmd = db.CreateCommand ();
+
+			cmd.CommandText = """
+				CREATE TABLE IF NOT EXISTS list_progress (
+				    folder TEXT PRIMARY KEY, validity INTEGER NOT NULL, total INTEGER NOT NULL,
+				    next INTEGER NOT NULL, token TEXT NOT NULL, verified INTEGER NOT NULL
+				) WITHOUT ROWID
+				""";
+			cmd.ExecuteNonQuery ();
+			cmd.CommandText = """
+				SELECT total,next,verified FROM list_progress WHERE folder=$folder AND validity=$validity
+				    AND total<=$total AND next<=$next AND token=$token AND verified BETWEEN 1 AND total
+				""";
+			BindWindow (cmd);
+			cmd.Parameters.AddWithValue ("$token", token.ToString ("N"));
+
+			using var reader = cmd.ExecuteReader ();
+			if (!reader.Read ())
+				return 0;
+
+			int previous = reader.GetInt32 (0);
+			uint boundary = checked ((uint) reader.GetInt64 (1));
+			int verified = reader.GetInt32 (2);
+
+			if (previous == total && boundary == next)
+				return verified;
+
+			return inventory != null && previous < total && boundary < next &&
+				inventory.ReadNewest (this, total - previous, 1)[0].Id < boundary ? verified : 0;
+		}
+
+		/// <summary>
+		/// Saves a verified oldest-first prefix after MailKit has committed the corresponding header keys.
+		/// </summary>
+		/// <remarks>
+		/// Read the checkpoint before saving to initialize the table. Without UIDNEXT no progress is reused.
+		/// </remarks>
+		internal void SaveListProgress (Guid token, int verified)
+		{
+			if (next == 0 || validity == 0)
+				return;
+
+			using var db = Open ();
+			using var cmd = db.CreateCommand ();
+
+			cmd.CommandText = "INSERT OR REPLACE INTO list_progress VALUES ($folder,$validity,$total,$next,$token,$verified)";
+			BindWindow (cmd);
+			cmd.Parameters.AddWithValue ("$token", token.ToString ("N"));
+			cmd.Parameters.AddWithValue ("$verified", verified);
+			cmd.ExecuteNonQuery ();
+		}
+
+		/// <summary>
 		/// Checkpoints the contiguous prefix only after its membership transaction has committed.
 		/// </summary>
 		/// <param name="seeded">The total number of ascending positions with committed local keys, not the size of the last batch.</param>

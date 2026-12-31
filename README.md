@@ -173,9 +173,11 @@ messages lack that header, the complete HTTPS unsubscribe links must match
 exactly, including query parameters. Lists that change the link with every
 message may match only the open message. For IMAP, Doodle Mail syncs missing
 list headers in the background when you open a folder. **Unsubscribe and delete all**
-stays disabled until every message in the folder has been checked. Counting
-matches then uses only the local cache. Review the list, folder and count
-before confirming. The count includes messages hidden by a search or filter.
+stays disabled until every message in the folder has been checked. Doodle Mail
+saves progress across searches and restarts and uses a local index to count
+matches without sending unsubscribe links to the mail server. Review the list,
+folder and count before confirming. The count includes messages hidden by a
+search or filter.
 Doodle Mail uses the normal Delete action only after the list accepts the request,
 and only for the messages counted, not later arrivals.
 

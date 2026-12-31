@@ -207,9 +207,9 @@ namespace DoodleMail.Desktop {
 			public (uint Validity, int Count, UniqueId? Next)? ObservedWindow;
 
 			/// <summary>
-			/// List-bearing memberships published only after every UID in the download window has both list fields checked.
+			/// Persistent list index covering every UID in the download window, including checked nonmatches.
 			/// </summary>
-			public (Guid Folder, UniqueId[] Candidates)? ListCache;
+			public (Guid Folder, Guid Token)? ListCache;
 
 			/// <summary>
 			/// Releases conversation layout when core summaries finish, without waiting for snippets.

@@ -65,6 +65,48 @@ namespace DoodleMail.Storage.Tests {
 			}
 		}
 
+		/// <summary>
+		/// Reuses only the same verified UID prefix across restarts, appends and same-count replacements.
+		/// </summary>
+		[Test]
+		public void ListProgressRequiresTheSameIndexAndUidPrefix ()
+		{
+			var directory = Directory.CreateTempSubdirectory ();
+			var folder = Guid.NewGuid ();
+			var token = Guid.NewGuid ();
+			var original = new MailboxPositions (directory.FullName, folder, 7, 3, 10);
+
+			try {
+				Assert.That (original.ReadListProgress (token, null), Is.Zero);
+				original.SaveListProgress (token, 2);
+
+				var reopened = new MailboxPositions (directory.FullName, folder, 7, 3, 10);
+
+				Assert.That (reopened.ReadListProgress (token, null), Is.EqualTo (2));
+				reopened.SaveListProgress (token, 3);
+				Assert.That (original.ReadListProgress (token, null), Is.EqualTo (3));
+				Assert.That (original.ReadListProgress (Guid.NewGuid (), null), Is.Zero);
+				Assert.That (new MailboxPositions (directory.FullName, folder, 8, 3, 10).ReadListProgress (token, null), Is.Zero);
+				Assert.That (new MailboxPositions (directory.FullName, folder, 7, 3, 12).ReadListProgress (token, null), Is.Zero);
+				Assert.That (new MailboxPositions (directory.FullName, folder, 7, 3, 0).ReadListProgress (token, null), Is.Zero);
+
+				var appended = new MailboxPositions (directory.FullName, folder, 7, 4, 12);
+				var inventory = new SummaryBackfill ();
+
+				inventory.NeedsPage (7, 4, new UniqueId (7, 12));
+				inventory.Capture ([new UniqueId (1), new UniqueId (3), new UniqueId (9), new UniqueId (11)]);
+				inventory.Advance (4);
+				Assert.That (appended.ReadListProgress (token, null), Is.Zero);
+				Assert.That (appended.ReadListProgress (token, inventory), Is.EqualTo (3));
+
+				inventory.Capture ([new UniqueId (1), new UniqueId (3), new UniqueId (10), new UniqueId (11)]);
+				Assert.That (appended.ReadListProgress (token, inventory), Is.Zero);
+			} finally {
+				MailboxPositions.ReleasePool (directory.FullName);
+				directory.Delete (true);
+			}
+		}
+
 		[Test]
 		public void AccountCacheCanBeMovedAfterReadingMailboxPositions ()
 		{

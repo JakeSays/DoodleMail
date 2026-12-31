@@ -93,7 +93,7 @@ namespace DoodleMail.Storage.Tests
 
 				headers.Add (HeaderId.ListUnsubscribe, "<https://news.example.test/leave?token=AbC>");
 				if (hasListId)
-					headers.Add (HeaderId.ListId, "<news.example.test>");
+					headers.Add (HeaderId.ListId, "<News.Example.Test>");
 
 				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
 				await cache.DiscoverFoldersAsync (client, stop.Token);
@@ -104,24 +104,39 @@ namespace DoodleMail.Storage.Tests
 
 				cache.SetSummaryPolicy (key, new OfflineImapSummaryPolicy (headers: new HeaderSet (["List-Id"])));
 				await cache.RefreshCachedPageExtrasAsync (client, key, inventory, stop.Token);
-				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, inventory, command, stop.Token));
+				var coverage = (ListCleanup.Coverage (cache, key, 17, stop.Token).Token, inventory.Length);
+				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, 17, coverage, command, stop.Token));
 
 				int before = wire.Count;
 				cache.SetSummaryPolicy (key, new OfflineImapSummaryPolicy (headers: new HeaderSet (["List-Id", "List-Unsubscribe"])));
-				var candidates = await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token);
+				await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token);
 				var fetch = wire.Skip (before).Single ();
 
 				Assert.That (fetch, Does.StartWith ("UID FETCH ").And.Contain ("BODY.PEEK[HEADER.FIELDS (LIST-UNSUBSCRIBE)]"));
 				Assert.That (fetch, Does.Not.Contain ("token="));
 				before = wire.Count;
-				Assert.That (await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token), Is.EqualTo (candidates));
-				var ids = ListCleanup.FindCached (cache, key, candidates, command, stop.Token);
+				await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token);
+				Assert.That (ListCleanup.Coverage (cache, key, 17, stop.Token), Is.EqualTo (coverage));
+				var ids = ListCleanup.FindCached (cache, key, 17, coverage, command, stop.Token);
 
 				Assert.That (ids.Select (uid => (uid.Validity, uid.Id)), Is.EquivalentTo (new[] { (17u, 1u), (17u, 3u) }));
-				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, [.. candidates, new UniqueId (17, 4)], command, stop.Token));
-				Assert.Catch<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, [new UniqueId (18, 1)], command, stop.Token));
+				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, 17, (Guid.NewGuid (), inventory.Length), command, stop.Token));
+				Assert.Catch<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, 18, coverage, command, stop.Token));
 				cache.QueueAddFlags (page.Single (row => row.UniqueId.Id == 3).Key, MessageFlags.Deleted);
-				Assert.That (ListCleanup.FindCached (cache, key, candidates, command, stop.Token).Select (uid => uid.Id), Is.EqualTo (new uint[] { 1 }));
+				Assert.That (ListCleanup.FindCached (cache, key, 17, coverage, command, stop.Token).Select (uid => uid.Id), Is.EqualTo (new uint[] { 1 }));
+				if (hasListId) {
+					headers.RemoveAll (HeaderId.ListId);
+					var linkOnly = ListUnsubscribe.FromHeaders (headers)!;
+
+					Assert.That (ListCleanup.FindCached (cache, key, 17, coverage, linkOnly, stop.Token), Is.Empty);
+				}
+
+				using var db = new SqliteConnection ($"Data Source={Path.Combine (directory.FullName, "account.db")};Pooling=False");
+				db.Open ();
+				using var check = db.CreateCommand ();
+
+				check.CommandText = "SELECT count(*) FROM header_keys WHERE value LIKE '%token=%'";
+				Assert.That (check.ExecuteScalar (), Is.EqualTo (0));
 				Assert.That (wire.Count, Is.EqualTo (before), "Neither a warm folder nor a cleanup scan should fetch headers again.");
 				await FolderActions.MoveSelectionAsync (client.Inbox, client.GetFolder (SpecialFolder.Trash), ids, stop.Token);
 				await client.DisconnectAsync (true, stop.Token);
