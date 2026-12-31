@@ -781,6 +781,8 @@ namespace DoodleMail.Desktop {
 			if (await ReplayFlagChangesAsync (target, client, cancellationToken) is { } journalStatus)
 				Status.Text = journalStatus;
 
+			yieldToken.ThrowIfCancellationRequested ();
+
 			if (!client.IsConnected)
 				throw new ServiceNotConnectedException ("Disconnected while synchronizing flag changes.");
 

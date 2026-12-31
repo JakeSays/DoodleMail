@@ -1255,7 +1255,9 @@ namespace DoodleMail.Desktop {
 
 					cancellationToken.ThrowIfCancellationRequested ();
 
-					if (partiallyCached && folder != null && folder.Count > FirstSummaryWindow)
+					// Otherwise the conversation scan and the watcher's UID SEARCH compete
+					// with visible pages for the same connection, even with all envelopes cached.
+					if ((partiallyCached || hits.NeedsUidInventory) && folder != null && folder.Count > FirstSummaryWindow)
 						StartSummaryDownload (state, (folder.UidValidity, folder.Count, folder.UidNext));
 
 					var selection = await ResolveRefreshAnchorAsync (state, folder, seed, cancellationToken);

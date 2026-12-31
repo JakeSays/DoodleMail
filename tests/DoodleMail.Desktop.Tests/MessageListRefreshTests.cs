@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Collections.ObjectModel;
+using System.Net;
+using System.Net.Sockets;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using DoodleMail.Storage;
 using MailKit;
+using MailKit.Net.Imap;
+using MailKit.Search;
+using MailKit.Security;
 using NUnit.Framework;
 
 namespace DoodleMail.Desktop.Tests {
@@ -14,6 +20,63 @@ namespace DoodleMail.Desktop.Tests {
 			return new InboxRow (key, new UniqueId (validity, 42), MessageHeaders.FromEnvelope (null), null, true, null) {
 				ThreadReferences = ["root@example.org"]
 			};
+		}
+
+		/// <summary>
+		/// A full envelope cache and even a previous inventory with the right count cannot
+		/// replace the UID inventory of the live mailbox window.
+		/// </summary>
+		[Test]
+		public async Task CachedEnvelopesStillNeedCurrentMailboxPositions ()
+		{
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var directory = ImapInbox.DirectoryFor (account);
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+			var wire = new List<string> ();
+
+			Assert.That (Directory.Exists (directory), Is.False);
+			listener.Start ();
+			var peer = AgentTests.ServeMessageAsync (listener, wire, stop.Token);
+
+			try {
+				using var client = new ImapClient ();
+				Guid key;
+
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+
+				using (var lease = ImapInbox.OpenFlagJournal (account, stop.Token)) {
+					var cache = lease.Account;
+
+					await cache.DiscoverFoldersAsync (client, stop.Token);
+					key = cache.GetFolders ().Single (folder => folder.FullName == "INBOX").Key;
+					await cache.RefreshFirstPageAsync (client, key, [OrderBy.Index], 1, stop.Token);
+					Assert.That (cache.GetCachedEnvelopeCount (key), Is.EqualTo (client.Inbox.Count));
+				}
+
+				new MailboxPositions (directory, key, 17, 1, 3).SaveSnapshot ([1, 0, 0, 0]);
+
+				var result = await ImapInbox.OpenMailboxOrderAsync (account, _ => Task.FromResult (client), "INBOX", true, stop.Token);
+				var readCached = result.ReadCachedRangeAsync!;
+
+				Assert.That (result.NeedsUidInventory, Is.True);
+				Assert.That (await readCached (0, 1, stop.Token), Is.Empty);
+
+				new MailboxPositions (directory, key, 17, 1, 2).SaveSnapshot ([1, 0, 0, 0]);
+
+				var rows = await readCached (0, 1, stop.Token);
+				var reopened = await ImapInbox.OpenMailboxOrderAsync (account, _ => Task.FromResult (client), "INBOX", true, stop.Token);
+
+				Assert.That (((InboxRow) rows[0]).Uid, Is.EqualTo (new UniqueId (17, 1)));
+				Assert.That (reopened.NeedsUidInventory, Is.False);
+				Assert.That (wire, Does.Not.Contain ("UID SEARCH ALL"));
+			} finally {
+				await peer;
+				MailboxPositions.ReleasePool (directory);
+
+				if (Directory.Exists (directory))
+					Directory.Delete (directory, true);
+			}
 		}
 
 		/// <summary>

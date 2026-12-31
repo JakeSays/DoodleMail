@@ -127,6 +127,15 @@ namespace DoodleMail.Desktop {
 		internal (UniqueId Next, bool Descending)? MailboxOrder { get; init; }
 
 		/// <summary>
+		/// Indicates that the selected mailbox had no saved UID inventory for its current window.
+		/// </summary>
+		/// <remarks>
+		/// Even a full cache of envelopes cannot establish their sequence positions. The background
+		/// connection can collect the inventory before conversation grouping reads the whole folder.
+		/// </remarks>
+		internal bool NeedsUidInventory { get; init; }
+
+		/// <summary>
 		/// Gets the operation that removes known memberships from a Flagged view in the original sort order.
 		/// </summary>
 		/// <remarks>

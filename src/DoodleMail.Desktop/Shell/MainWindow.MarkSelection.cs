@@ -873,7 +873,11 @@ namespace DoodleMail.Desktop {
 					cancellationToken.ThrowIfCancellationRequested ();
 
 					var folder = await client.GetFolderAsync (changed.Folder, cancellationToken);
-					int count = await FolderActions.ReadUnreadCountAsync (folder, cancellationToken, client);
+					// Interrupting an unread SEARCH disconnects the reader, which in turn
+					// schedules another count when the watcher reopens the same mailbox.
+					int count = activeWatchCommand?.Token == cancellationToken
+						? await ImapWatchRecovery.WithDeadlineAsync (stop => FolderActions.ReadUnreadCountAsync (folder, stop, client), cancellationToken)
+						: await FolderActions.ReadUnreadCountAsync (folder, cancellationToken, client);
 
 					book.SetFolderUnreadCount (changed.Account!.Id, changed.Folder, count);
 					ShowFolderUnread (changed, count);
