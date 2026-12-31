@@ -567,6 +567,23 @@ References: [Gmail search operators](https://support.google.com/mail/answer/7190
 [Outlook search reference](https://support.microsoft.com/en-us/outlook/getstarted/how-to-search-in-outlook),
 and [Outlook.com Advanced Query Search](https://support.microsoft.com/en-us/outlook/search-mail-and-people-in-outlook-com).
 
+## Sender authentication
+
+Open **Message details** to see the DKIM signatures and ARC chain checked
+in the background when you open a message. Doodle Mail uses the original
+cached message and looks up public keys and domain policies through DNS.
+These checks are separate from OpenPGP signatures and sender photos.
+
+For Gmail and Microsoft 365 accounts, Doodle Mail shows delivery-time SPF
+and DMARC results only from the receiving provider's verified final ARC
+report. A valid chain alone does not authenticate the sender. A signature
+can break during forwarding even when the original message passed DMARC.
+
+The reader warns above the message only when the provider reports a DMARC
+failure for the From domain and current checks do not establish a pass.
+Missing signatures and inconclusive checks stay in **Message details**.
+Dismissing a warning applies only to that message for this reader session.
+
 ## OpenPGP signing, encryption and key management
 
 Open **Settings → Mail → OpenPGP** to import

@@ -2,31 +2,88 @@
 <Window x:Class="DoodleMail.Desktop.MessageDetailsWindow" x:ClassModifier="internal"
         xmlns="https://github.com/avaloniaui" xmlns:loc="using:DoodleMail.Desktop.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:DoodleMail.Desktop"
-        Title="{x:Static loc:Reader.MessageDetails}" Width="470" MinWidth="320" SizeToContent="Height"
+        Title="{x:Static loc:Reader.MessageDetails}" Width="520" MinWidth="320" SizeToContent="Height"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Icon="/Assets/Icons/DoodleMail.ico">
+  <Window.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource ControlAltFillColorTertiaryBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,12"/>
+    </Style>
+    <Style Selector="TextBlock.secondary, SelectableTextBlock.secondary">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+    </Style>
+    <Style Selector="Path.signature-finding.neutral">
+      <Setter Property="Stroke" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+      <Setter Property="Data" Value="M10,2 A8,8 0 1 1 10,18 A8,8 0 1 1 10,2 Z"/>
+    </Style>
+    <Style Selector="Expander">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="10,8"/>
+    </Style>
+  </Window.Styles>
   <Grid RowDefinitions="*,Auto">
-    <ScrollViewer MaxHeight="460" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="20" Spacing="8">
+    <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="20" Spacing="8" Grid.IsSharedSizeScope="True">
+        <TextBlock Classes="section" Text="{x:Static loc:Reader.SenderAuthentication}"/>
+        <TextBlock x:Name="AuthenticationNotice" Classes="secondary" Text="{x:Static loc:Reader.CheckingAuthentication}"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        <Border x:Name="SenderCard" Classes="card" IsVisible="False">
+          <StackPanel Spacing="12">
+            <StackPanel x:Name="SenderChecks" Spacing="12"/>
+            <Expander x:Name="TechnicalDetails" Header="{x:Static loc:Reader.TechnicalDetails}" IsVisible="False">
+              <SelectableTextBlock x:Name="SignatureDetails" TextWrapping="Wrap"/>
+            </Expander>
+          </StackPanel>
+        </Border>
+        <StackPanel x:Name="DeliverySection" Margin="0,10,0,0" Spacing="8" IsVisible="False">
+          <TextBlock Classes="section" Text="{x:Static loc:Reader.DeliveryAuthentication}"/>
+          <SelectableTextBlock x:Name="Receiver" Classes="secondary" TextWrapping="Wrap"/>
+          <Border x:Name="DeliveryCard" Classes="card" IsVisible="False">
+            <StackPanel Spacing="12">
+              <StackPanel x:Name="DeliveryChecks" Spacing="12"/>
+              <Expander x:Name="DeliveryDetails" Header="{x:Static loc:Reader.TechnicalDetails}" IsVisible="False">
+                <StackPanel Spacing="8">
+                  <SelectableTextBlock x:Name="SpfFailure" Text="{x:Static loc:Reader.SpfFailure}" TextWrapping="Wrap"/>
+                  <SelectableTextBlock x:Name="DmarcFailure" Text="{x:Static loc:Reader.DmarcFailure}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <TextBlock Classes="section" Margin="0,10,0,0" Text="OpenPGP" ToolTip.Tip="{x:Static loc:Reader.OpenPgpExplanation}"/>
         <TextBlock x:Name="Encryption" TextWrapping="Wrap" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        <TextBlock Text="{x:Static loc:Reader.OpenPGPSignature}" FontSize="17" FontWeight="SemiBold"/>
-        <TextBlock x:Name="NoSignature" TextWrapping="Wrap" IsVisible="False"/>
+        <Border x:Name="NoSignature" Classes="card" IsVisible="False">
+          <Grid ColumnDefinitions="20,Auto,*" ColumnSpacing="10">
+            <Path Classes="signature-finding neutral"/>
+            <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{x:Static loc:Reader.Signature}"/>
+            <TextBlock Grid.Column="2" x:Name="SignatureStatus" Classes="secondary" TextAlignment="Right" TextWrapping="Wrap"/>
+          </Grid>
+        </Border>
         <ItemsControl x:Name="Signatures">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:ReaderSignature">
-              <Border BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6"
-                      Padding="12" Margin="0,0,0,4" Background="{DynamicResource ControlAltFillColorTertiaryBrush}">
+              <Border Classes="card" Margin="0,0,0,6">
                 <StackPanel Spacing="8">
                   <TextBlock Text="{x:Static loc:Reader.ThisCheckCoversOnlyTheInlineBlockNot}" TextWrapping="Wrap" IsVisible="{Binding Inline}"/>
                   <TextBlock Text="{x:Static loc:Reader.AdditionalTextOutsideTheBlockIsUnsigned}" TextWrapping="Wrap" IsVisible="{Binding HasUnsignedText}"/>
                   <ContentControl Content="{Binding Body}"/>
                   <ContentControl Content="{Binding FromHeader}" IsVisible="{Binding FromHeader, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                   <ContentControl Content="{Binding LocalVerification}" IsVisible="{Binding LocalVerification, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                  <TextBlock Text="{x:Static loc:Reader.KeyVerificationNotCheckedForThisSignature}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                  <TextBlock Text="{x:Static loc:Reader.KeyVerificationNotCheckedForThisSignature}" TextWrapping="Wrap" Classes="secondary"
                              IsVisible="{Binding LocalVerification, Converter={x:Static ObjectConverters.IsNull}}"/>
-                  <StackPanel Spacing="3" Margin="0,4,0,0" IsVisible="{Binding PrimaryFingerprint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                    <TextBlock Text="{x:Static loc:Reader.PrimaryFingerprint}" FontWeight="SemiBold"/>
+                  <Expander Header="{x:Static loc:Reader.PrimaryFingerprint}" Margin="0,4,0,0"
+                            IsVisible="{Binding PrimaryFingerprint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <SelectableTextBlock Text="{Binding PrimaryFingerprint}" FontFamily="Consolas, DejaVu Sans Mono, monospace" TextWrapping="Wrap"/>
-                  </StackPanel>
+                  </Expander>
                 </StackPanel>
               </Border>
             </DataTemplate>

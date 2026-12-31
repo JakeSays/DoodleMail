@@ -146,7 +146,11 @@ namespace DoodleMail.Desktop {
 		PictureState? pictures;
 		readonly Dictionary<(Guid, long), PictureState> conversationPictures = [];
 		sealed record CardDetails (string Markup, IReadOnlyList<ReaderSignature> Signatures, string? Encryption, bool Locked,
-			IReadOnlyList<ReaderAttachment> Attachments, Func<Task<Stream>>? AttachmentSource);
+			IReadOnlyList<ReaderAttachment> Attachments, Func<Task<Stream>>? AttachmentSource, Task<MessageAuthentication?> Authentication);
+		readonly HashSet<(Guid? Account, Guid Message)> dismissedWarnings = [];
+		readonly Lazy<DkimDnsResolver> authenticationDns = new Lazy<DkimDnsResolver> ();
+		CancellationTokenSource? authenticating;
+		(Guid? Account, Guid Message)? warningKey;
 		CardDetails? currentDetails;
 		Func<Task<Stream>>? originalSource;
 		CancellationTokenSource? unlocking;
@@ -412,6 +416,7 @@ namespace DoodleMail.Desktop {
 
 			ConversationFooter.IsVisible = PrecedingScroll.IsVisible = conversation && !inPage && !previewCard;
 			HeaderDetails.IsVisible = !inPage && !previewCard;
+			UpdateAuthenticationWarning ();
 			cardEntries.Clear ();
 
 			if (!inPage || currentCard == null)
@@ -581,6 +586,7 @@ namespace DoodleMail.Desktop {
 				App.Current.PhotoPermissionsChanged -= RefreshConversationPhotos;
 				App.Current.PaletteChanged -= UpdateReaderAppearance;
 				unlocking?.Cancel ();
+				authenticating?.Cancel ();
 			};
 
 			try {
@@ -626,6 +632,7 @@ namespace DoodleMail.Desktop {
 						ChangePicturePermission (state, operation[5..]);
 				} else if (value is "fold" or "unfold" && ConversationSubject.IsVisible && currentCard != null && currentFrame != null) {
 					currentExpanded = value == "unfold";
+					UpdateAuthenticationWarning ();
 
 					if (currentExpanded)
 						RememberCard ();
@@ -836,6 +843,9 @@ namespace DoodleMail.Desktop {
 			unlocking = null;
 
 			if (!keepDetails) {
+				authenticating?.Cancel ();
+				authenticating = null;
+				ClearAuthenticationWarning ();
 				lockedHeaders = null;
 				currentDetails = null;
 				DetailsButton.IsVisible = false;
@@ -1224,10 +1234,82 @@ namespace DoodleMail.Desktop {
 			return cardEntries.TryGetValue (owner, out var entry) ? expandedFrames.GetValueOrDefault (ConversationRow.Key (entry))?.Details : null;
 		}
 
+		void UpdateAuthenticationWarning ()
+		{
+			AuthenticationWarning.IsVisible = warningKey != null && (!ConversationSubject.IsVisible || currentExpanded);
+		}
+
+		void ClearAuthenticationWarning ()
+		{
+			warningKey = null;
+			AuthenticationWarningText.Text = null;
+			AuthenticationWarning.IsVisible = false;
+		}
+
+		void OnDismissAuthentication (object? sender, RoutedEventArgs e)
+		{
+			if (warningKey is { } key)
+				dismissedWarnings.Add (key);
+
+			ClearAuthenticationWarning ();
+		}
+
+		/// <summary>
+		/// Checks the displayed message off the UI thread and publishes a warning only while it remains selected.
+		/// </summary>
+		/// <remarks>
+		/// Opens only the cached original, without interrupting IMAP monitoring or prefetching.
+		/// Dismissals last for this reader and use storage identities, not Message-Id.
+		/// </remarks>
+		/// <param name="headers">Headers and storage identity of the active message.</param>
+		/// <param name="dns">Resolver for the authentication checks, or null to use the system DNS servers.</param>
+		/// <returns>Findings for this card's details dialog, or null if interrupted or unavailable.</returns>
+		internal async Task<MessageAuthentication?> CheckAuthenticationAsync (MessageHeaders headers, IDnsResolver? dns = null)
+		{
+			if (!headers.HasAuthenticationHeaders)
+				return MessageAuthentication.Unsigned;
+
+			if (headers.AuthenticationSource is not { } source)
+				return null;
+
+			using var stop = new CancellationTokenSource ();
+			var token = stop.Token;
+
+			authenticating = stop;
+			stop.CancelAfter (TimeSpan.FromSeconds (30));
+
+			try {
+				var result = await Task.Run (async () => {
+					using var stream = source.Open ();
+
+					return await MessageAuthentication.VerifyAsync (stream, source.Provider, dns ?? authenticationDns.Value, token);
+				}, token);
+
+				token.ThrowIfCancellationRequested ();
+
+				if (result.Warn && headers.MessageKey is { } message && !dismissedWarnings.Contains ((headers.AccountId, message))) {
+					warningKey = (headers.AccountId, message);
+					AuthenticationWarningText.Text = string.Format (Localization.Reader.CouldNotVerifySender, result.Author);
+					UpdateAuthenticationWarning ();
+				}
+
+				return result;
+			} catch (OperationCanceledException) when (token.IsCancellationRequested) {
+				return null;
+			} catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SqliteException or
+				FormatException or NotSupportedException or InvalidOperationException or ArgumentException or KeyNotFoundException) {
+				Trace.TraceWarning ("Message authentication unavailable ({0}).", ex.GetType ().Name);
+				return null;
+			} finally {
+				if (authenticating == stop)
+					authenticating = null;
+			}
+		}
+
 		Task ShowMessageDetailsAsync (CardDetails details)
 		{
 			var owner = (Window) TopLevel.GetTopLevel (this)!;
-			var dialog = new MessageDetailsWindow (details.Signatures, details.Encryption, details.Locked);
+			var dialog = new MessageDetailsWindow (details.Signatures, details.Encryption, details.Locked, details.Authentication);
 
 			return dialog.ShowDialog (owner);
 		}
@@ -1768,7 +1850,9 @@ namespace DoodleMail.Desktop {
 				originalSource = openSource;
 
 				var markup = currentCard == null ? string.Empty : ReaderDocument.MessageDetails (CardToken (currentCard), content.Attachments, signature, encryption, content.IsLocked);
-				currentDetails = new CardDetails (markup, content.Signatures, encryption, content.IsLocked, content.Attachments, files);
+				var authentication = CheckAuthenticationAsync (content.Headers);
+
+				currentDetails = new CardDetails (markup, content.Signatures, encryption, content.IsLocked, content.Attachments, files, authentication);
 
 				DetailsButton.IsVisible = true;
 				lockedHeaders = content.IsLocked ? content.Headers : null;

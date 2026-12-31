@@ -791,8 +791,14 @@ namespace DoodleMail.Desktop {
 				}
 
 				var messageKey = row is InboxRow remote ? remote.Key : ((ArchiveRow) row).EmailId;
+				var account = row is InboxRow ? target.Account : null;
+				var open = content.Headers.HasAuthenticationHeaders ? CachedSenderSource (account?.Id, messageKey) : null;
 
-				content = content with { Headers = content.Headers with { AccountId = (row as InboxRow)?.Headers.AccountId, MessageKey = messageKey } };
+				content = content with { Headers = content.Headers with {
+					AccountId = (row as InboxRow)?.Headers.AccountId,
+					AuthenticationSource = open == null ? null : (account?.Provider, open),
+					MessageKey = messageKey
+				} };
 
 				if (row is InboxRow)
 					App.Current.MessageCached (messageKey);
@@ -955,7 +961,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Captures a local-only source for checking a sender's BIMI eligibility off the UI thread.
+		/// Captures a local-only source for checking sender authentication or BIMI eligibility off the UI thread.
 		/// </summary>
 		/// <remarks>
 		/// Opening the stream never borrows the IMAP client or downloads content. A missing body is
