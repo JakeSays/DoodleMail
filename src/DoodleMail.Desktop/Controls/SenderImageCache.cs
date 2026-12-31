@@ -23,9 +23,12 @@ namespace DoodleMail.Desktop {
 		const int Limit = 10 * 1024 * 1024;
 		const int Target = 8 * 1024 * 1024;
 		readonly SemaphoreSlim access = new SemaphoreSlim (1);
+		readonly Dictionary<Key, Saved?> recent = [];
+		readonly Dictionary<Key, long> touches = [];
 		readonly TimeProvider clock;
 		readonly string directory;
 		readonly string connectionString;
+		bool initialized;
 
 		/// <summary>
 		/// Identifies an image by source, hashed identity and, for private photos, the granting account.
@@ -55,6 +58,14 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Keys domain artwork by URL, keeping message-authorized BIMI separate from favicons.
+		/// </summary>
+		internal static Key LogoKey (Uri uri, bool brand)
+		{
+			return new Key (brand ? "bimi" : "favicon", SenderImage.Hash (uri.AbsoluteUri));
+		}
+
+		/// <summary>
 		/// Collects both ways a badge can refer to an edited provider contact.
 		/// </summary>
 		internal static void AddContactKeys (HashSet<string> hashes, string id, IEnumerable<string> addresses)
@@ -67,55 +78,73 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
+		void Initialize (SqliteConnection db)
+		{
+			using var cmd = db.CreateCommand ();
+
+			cmd.CommandText = """
+				PRAGMA auto_vacuum=FULL;
+				CREATE TABLE IF NOT EXISTS images (
+					source TEXT NOT NULL, account TEXT NOT NULL, hash TEXT NOT NULL,
+					png BLOB, resource TEXT, etag TEXT, modified INTEGER,
+					refresh_after INTEGER NOT NULL, failed INTEGER NOT NULL, last_used INTEGER NOT NULL,
+					PRIMARY KEY (account, hash, source));
+				""";
+			cmd.ExecuteNonQuery ();
+			initialized = true;
+		}
+
 		async Task ExecuteAsync (string action, Action<SqliteConnection> operation, CancellationToken stop)
 		{
 			await access.WaitAsync (stop).ConfigureAwait (false);
 
 			try {
+				await ExecuteLockedAsync (action, operation, stop).ConfigureAwait (false);
+			} finally {
+				access.Release ();
+			}
+		}
+
+		async Task ExecuteLockedAsync (string action, Action<SqliteConnection> operation, CancellationToken stop)
+		{
+			try {
 				await Task.Run (() => {
-					Directory.CreateDirectory (directory);
+					if (!initialized)
+						Directory.CreateDirectory (directory);
 
 					using var db = new SqliteConnection (connectionString);
-					using var cmd = db.CreateCommand ();
 
 					db.Open ();
-					cmd.CommandText = """
-						PRAGMA auto_vacuum=FULL;
-						CREATE TABLE IF NOT EXISTS images (
-							source TEXT NOT NULL, account TEXT NOT NULL, hash TEXT NOT NULL,
-							png BLOB, resource TEXT, etag TEXT, modified INTEGER,
-							refresh_after INTEGER NOT NULL, failed INTEGER NOT NULL, last_used INTEGER NOT NULL,
-							PRIMARY KEY (account, hash, source));
-						""";
-					cmd.ExecuteNonQuery ();
+
+					if (!initialized)
+						Initialize (db);
 
 					stop.ThrowIfCancellationRequested ();
 
 					operation (db);
 				}, stop).ConfigureAwait (false);
 			} catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException) {
+				initialized = false;
+				recent.Clear ();
 				Trace.TraceWarning ("Sender image cache {0} failed ({1}).", action, ex.GetType ().Name);
-			} finally {
-				access.Release ();
 			}
 		}
 
-		static void Bind (SqliteCommand cmd, Key key, long now)
+		static void Bind (SqliteCommand cmd, Key key)
 		{
 			cmd.Parameters.AddWithValue ("$source", key.Source);
 			cmd.Parameters.AddWithValue ("$account", key.Account?.ToString ("N") ?? string.Empty);
 			cmd.Parameters.AddWithValue ("$hash", key.Hash);
-			cmd.Parameters.AddWithValue ("$used", now);
 		}
 
 		Saved? Read (SqliteConnection db, Key key)
 		{
 			using var cmd = db.CreateCommand ();
 
-			Bind (cmd, key, clock.GetUtcNow ().UtcTicks);
+			Bind (cmd, key);
 			cmd.CommandText = """
-				UPDATE images SET last_used=$used WHERE source=$source AND account=$account AND hash=$hash
-				RETURNING png, resource, etag, modified, refresh_after, failed
+				SELECT png, resource, etag, modified, refresh_after, failed FROM images
+				WHERE source=$source AND account=$account AND hash=$hash
 				""";
 
 			using var reader = cmd.ExecuteReader ();
@@ -140,13 +169,100 @@ namespace DoodleMail.Desktop {
 			return new Saved (image, reader.GetInt64 (4), reader.GetBoolean (5));
 		}
 
+		(Key Key, Saved? Entry)? Find (IReadOnlyList<Key> keys, SqliteConnection? db)
+		{
+			for (int i = 0; i < keys.Count; i++) {
+				var key = keys[i];
+
+				if (!recent.TryGetValue (key, out var saved)) {
+					if (db == null)
+						return null;
+
+					saved = Read (db, key);
+					recent[key] = saved;
+				}
+
+				// Keep the final miss so the caller can distinguish absence from a failed lookup.
+				if (saved?.Image.Png != null || i == keys.Count - 1)
+					return (key, saved);
+			}
+
+			return null;
+		}
+
+		async Task<(Key Key, Saved? Entry)> ReadAsync (IReadOnlyList<Key> keys, bool preview, CancellationToken stop)
+		{
+			using var timing = ActionTiming.Measure ("sender-images.read", keys.Count);
+
+			await access.WaitAsync (stop).ConfigureAwait (false);
+
+			try {
+				// Share a badge's disk probe with its normal lookup and other rows in the viewport.
+				var match = Find (keys, null);
+
+				if (match == null) {
+					await ExecuteLockedAsync ("read", db => {
+						if (recent.Count + keys.Count > 256)
+							recent.Clear ();
+
+						match = Find (keys, db);
+					}, stop).ConfigureAwait (false);
+				}
+
+				stop.ThrowIfCancellationRequested ();
+
+				if (!preview && match is { Entry: not null } hit)
+					touches[hit.Key] = clock.GetUtcNow ().UtcTicks;
+
+				return match ?? (keys[^1], null);
+			} finally {
+				access.Release ();
+			}
+		}
+
+		/// <summary>
+		/// Reads permitted preview candidates together without downloading, renewing or authorizing anything.
+		/// </summary>
+		/// <remarks>
+		/// A confirmed miss permits a parent favicon fallback. An absent row or failed request does not.
+		/// </remarks>
+		/// <param name="keys">Permitted non-BIMI sources in priority order, ending with the exact favicon if enabled.</param>
+		/// <param name="domain">The exact favicon host, or null when domain fallback is disabled.</param>
+		/// <param name="stop">Cancels a pending read when permissions change.</param>
+		/// <returns>The first available thumbnail and its source, or null if none is cached.</returns>
+		internal async Task<(Key Key, byte[] Png)?> PreviewAsync (IReadOnlyList<Key> keys, string? domain, CancellationToken stop)
+		{
+			if (keys.Count == 0)
+				return null;
+
+			var (key, saved) = await ReadAsync (keys, true, stop).ConfigureAwait (false);
+
+			if (key.Source == "favicon" && saved is { Image.Png: null, Failed: false } && domain != null &&
+				SenderLogos.FaviconFallback (domain) is { } parent)
+				(key, saved) = await ReadAsync ([LogoKey (parent, false)], true, stop).ConfigureAwait (false);
+
+			return saved?.Image.Png is { } png ? (key, png) : null;
+		}
+
 		void Write (SqliteConnection db, Key key, Saved saved, CancellationToken stop)
 		{
 			using var transaction = db.BeginTransaction ();
 			using var cmd = db.CreateCommand ();
 
 			cmd.Transaction = transaction;
-			Bind (cmd, key, clock.GetUtcNow ().UtcTicks);
+
+			// Persist recency with the next insertion, before it can trigger LRU eviction.
+			cmd.CommandText = "UPDATE images SET last_used=$used WHERE source=$source AND account=$account AND hash=$hash";
+
+			foreach (var (read, used) in touches) {
+				Bind (cmd, read);
+				cmd.Parameters.AddWithValue ("$used", used);
+				cmd.ExecuteNonQuery ();
+				cmd.Parameters.Clear ();
+			}
+
+			Bind (cmd, key);
+			cmd.Parameters.AddWithValue ("$used", clock.GetUtcNow ().UtcTicks);
 			cmd.CommandText = """
 				INSERT OR REPLACE INTO images (source, account, hash, png, resource, etag, modified, refresh_after, failed, last_used)
 				VALUES ($source, $account, $hash, $png, $resource, $etag, $modified, $refresh, $failed, $used)
@@ -164,6 +280,7 @@ namespace DoodleMail.Desktop {
 			cmd.CommandText = "SELECT (page_count - freelist_count) * page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size";
 
 			if ((long) cmd.ExecuteScalar ()! > Limit) {
+				recent.Clear ();
 				using var trim = db.CreateCommand ();
 
 				trim.Transaction = transaction;
@@ -179,6 +296,8 @@ namespace DoodleMail.Desktop {
 
 			stop.ThrowIfCancellationRequested ();
 			transaction.Commit ();
+			touches.Clear ();
+			recent.Remove (key);
 		}
 
 		/// <summary>
@@ -212,6 +331,7 @@ namespace DoodleMail.Desktop {
 				}
 
 				transaction.Commit ();
+				recent.Clear ();
 			}, CancellationToken.None);
 		}
 
@@ -230,9 +350,7 @@ namespace DoodleMail.Desktop {
 		internal async Task<(byte[]? Png, bool Failed)> GetAsync (Key key, Func<byte[], Task> preview,
 			Func<SenderImage?, Task<SenderImage>> fetch, CancellationToken stop)
 		{
-			Saved? saved = null;
-
-			await ExecuteAsync ("read", db => saved = Read (db, key), stop);
+			var (_, saved) = await ReadAsync ([key], false, stop);
 
 			stop.ThrowIfCancellationRequested ();
 

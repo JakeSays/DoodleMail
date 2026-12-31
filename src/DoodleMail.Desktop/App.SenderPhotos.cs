@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
@@ -289,8 +290,9 @@ namespace DoodleMail.Desktop
 			}
 		}
 
-		readonly SemaphoreSlim photoSlots = new SemaphoreSlim (4);
-		readonly SenderImageCache senderImages = new SenderImageCache (Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail"));
+		readonly SemaphoreSlim photoSlots;
+		readonly SenderImageCache senderImages;
+		readonly ConditionalWeakTable<byte[], Task<Bitmap>> thumbnails = new ConditionalWeakTable<byte[], Task<Bitmap>> ();
 		readonly PhotoCache<SenderPhotoKey> photos = new PhotoCache<SenderPhotoKey> ();
 		readonly PhotoCache<(SenderPhotoKey Message, string Domain)> bimi = new PhotoCache<(SenderPhotoKey, string)> ();
 		readonly PhotoCache<string> gravatars = new PhotoCache<string> ();
@@ -367,6 +369,7 @@ namespace DoodleMail.Desktop
 			bimi.Clear ();
 			gravatars.Clear ();
 			logos.Clear ();
+			thumbnails.Clear ();
 
 			foreach (var grant in grants.Values)
 				grant.Refresh = null;
@@ -441,6 +444,63 @@ namespace DoodleMail.Desktop
 			return favicon != null ? logos.CachedImage ((false, favicon.AbsoluteUri)) : null;
 		}
 
+		static SenderImageCache.Key ProviderKey (PhotoGrant grant, SenderPhotoKey key)
+		{
+			var provider = grant.Account.Provider == MailHost.Gmail ? "Google People" : "Microsoft Graph";
+
+			return new SenderImageCache.Key (provider, SenderImageCache.ProviderHash (key.ContactId, key.Address), grant.Account.Id);
+		}
+
+		static SenderImageCache.Key GravatarKey (string address)
+		{
+			return new SenderImageCache.Key ("gravatar", SenderImage.Hash (address.Trim ().ToLowerInvariant ()));
+		}
+
+		static string PhotoSource (SenderImageCache.Key key)
+		{
+			return key.Source switch {
+				"favicon" => "Website icon from Google based on the email domain. This does not verify the sender.",
+				"bimi" => "BIMI logo published by the domain. No mark certificate was checked.",
+				"gravatar" => "Photo from Gravatar.",
+				_ => $"Photo from {key.Source}."
+			};
+		}
+
+		async Task<(PhotoResult Image, bool Favicon)?> DiskBadgeAsync (SenderPhotoKey key, string? domain, Uri? favicon, CancellationToken stop)
+		{
+			var keys = new List<SenderImageCache.Key> (4);
+
+			if (key.AccountId is { } account && grants.TryGetValue (account, out var grant)) {
+				keys.Add (ProviderKey (grant, key));
+
+				if (key.ContactId != null && key.Address.Length > 0)
+					keys.Add (ProviderKey (grant, key with { ContactId = null }));
+			}
+
+			// A URL in the logo cache cannot authorize BIMI for this message.
+			if (key.Address.Length > 0 && (key.ContactId == null || key.AccountId != Guid.Empty)) {
+				if (photoOptions.Gravatar)
+					keys.Add (GravatarKey (key.Address));
+
+				if (favicon != null)
+					keys.Add (SenderImageCache.LogoKey (favicon, false));
+			}
+
+			if (await senderImages.PreviewAsync (keys, domain, stop) is not { } hit)
+				return null;
+
+			stop.ThrowIfCancellationRequested ();
+
+			try {
+				var image = await DecodeThumbnailAsync (hit.Png, stop);
+
+				return (new PhotoResult (image, PhotoSource (hit.Key)), hit.Key.Source == "favicon");
+			} catch (Exception ex) when (IsThumbnailError (ex)) {
+				Trace.TraceWarning ("Could not preview sender thumbnail ({0}).", ex.GetType ().Name);
+				return null;
+			}
+		}
+
 		async void UpdatePhoto (SenderPhoto image)
 		{
 			var request = ++image.LookupVersion;
@@ -508,6 +568,9 @@ namespace DoodleMail.Desktop
 				var lookup = LookupBadgeAsync (address, domain, favicon, current, show, stop);
 
 				if (!lookup.IsCompleted) {
+					bool allowFavicon = true;
+					var exact = favicon;
+
 					if (favicon != null && domain != null && logos.IsMissing ((false, favicon.AbsoluteUri)))
 						favicon = SenderLogos.FaviconFallback (domain);
 
@@ -516,9 +579,19 @@ namespace DoodleMail.Desktop
 
 					if (favicon != null) {
 						lookup = logos.PreviewWhileWaitingAsync ((false, favicon.AbsoluteUri), lookup, image => {
-							if (CachedBadge (address, domain, favicon)?.Source == image.Source)
+							if (allowFavicon && CachedBadge (address, domain, favicon)?.Source == image.Source)
 								show (image);
 						});
+					}
+
+					// Disk hits need not wait for a network slot or for higher-priority sources.
+					if (shown == null) {
+						var disk = DiskBadgeAsync (address, domain, exact, stop);
+
+						if (await Task.WhenAny (lookup, disk) == disk && await disk is { } hit && !lookup.IsCompleted && shown == null) {
+							allowFavicon = hit.Favicon;
+							show (hit.Image);
+						}
 					}
 				}
 
@@ -618,13 +691,11 @@ namespace DoodleMail.Desktop
 
 		Task<PhotoResult> LoadLogoAsync (Uri uri, bool brand, Action<PhotoResult> preview, CancellationToken stop, Func<bool>? current = null)
 		{
-			var key = new SenderImageCache.Key (brand ? "bimi" : "favicon", SenderImage.Hash (uri.AbsoluteUri));
+			var key = SenderImageCache.LogoKey (uri, brand);
 			var name = brand ? "BIMI logo" : "website icon";
-			var hint = brand ? "BIMI logo published by the domain. No mark certificate was checked." :
-				"Website icon from Google based on the email domain. This does not verify the sender.";
 
 			// BIMI already owns a slot for the message check. Never wait for a second slot.
-			return logos.GetAsync ((brand, uri.AbsoluteUri), publish => RemotePhotoAsync (key, hint, $"No {name} available.",
+			return logos.GetAsync ((brand, uri.AbsoluteUri), publish => RemotePhotoAsync (key, $"No {name} available.",
 				$"Could not load the {name}.", publish, async previous => {
 					using var timeout = CancellationTokenSource.CreateLinkedTokenSource (stop);
 
@@ -633,20 +704,31 @@ namespace DoodleMail.Desktop
 				}, stop), preview, brand ? null : photoSlots, current, stop);
 		}
 
-		static Task<Bitmap> DecodeThumbnailAsync (byte[] png, CancellationToken stop)
+		Task<Bitmap> DecodeThumbnailAsync (byte[] png, CancellationToken stop)
 		{
-			return Task.Run (() => {
-				using var stream = new MemoryStream (png, false);
+			stop.ThrowIfCancellationRequested ();
+
+			if (thumbnails.TryGetValue (png, out var decoded) && (decoded.IsFaulted || decoded.IsCanceled))
+				thumbnails.Remove (png);
+
+			return thumbnails.GetValue (png, bytes => Task.Run (() => {
+				using var stream = new MemoryStream (bytes, false);
 
 				return new Bitmap (stream);
-			}, stop);
+			}, stop));
 		}
 
-		async Task<PhotoResult> RemotePhotoAsync (SenderImageCache.Key key, string found, string missing, string failure,
+		static bool IsThumbnailError (Exception ex)
+		{
+			return ex is IOException or InvalidDataException or ArgumentException or COMException or FormatException or NotSupportedException;
+		}
+
+		async Task<PhotoResult> RemotePhotoAsync (SenderImageCache.Key key, string missing, string failure,
 			Action<PhotoResult> publish, Func<SenderImage?, Task<SenderImage>> fetch, CancellationToken stop)
 		{
 			PhotoResult? interim = null;
 			byte[]? shown = null;
+			var found = PhotoSource (key);
 
 			try {
 				var (png, failed) = await senderImages.GetAsync (key, async bytes => {
@@ -664,7 +746,7 @@ namespace DoodleMail.Desktop
 					return interim;
 
 				return new PhotoResult (await DecodeThumbnailAsync (png, stop), found);
-			} catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or COMException or FormatException or NotSupportedException) {
+			} catch (Exception ex) when (IsThumbnailError (ex)) {
 				stop.ThrowIfCancellationRequested ();
 				Trace.TraceWarning ("Could not decode sender thumbnail ({0}).", ex.GetType ().Name);
 				return new PhotoResult (null, failure) { RefreshFailed = true };
@@ -737,11 +819,9 @@ namespace DoodleMail.Desktop
 			if (grant == null)
 				return new PhotoResult (null, "No local contact photo.");
 
-			var provider = grant.Account.Provider == MailHost.Gmail ? "Google People" : "Microsoft Graph";
-			var hash = SenderImageCache.ProviderHash (key.ContactId, key.Address);
-			var cacheKey = new SenderImageCache.Key (provider, hash, grant.Account.Id);
-			var result = await RemotePhotoAsync (cacheKey, $"Photo from {provider}.", $"{provider} has no matching photo.",
-				$"{provider} photo lookup failed. If permissions are missing, reconnect this mailbox in Mail.",
+			var cacheKey = ProviderKey (grant, key);
+			var result = await RemotePhotoAsync (cacheKey, $"{cacheKey.Source} has no matching photo.",
+				$"{cacheKey.Source} photo lookup failed. If permissions are missing, reconnect this mailbox in Mail.",
 				preview, _ => FetchProviderPhotoAsync (grant, key, cancellationToken), cancellationToken);
 
 			if (providerContact && result.Source == null && key.Address.Length > 0)
@@ -779,11 +859,10 @@ namespace DoodleMail.Desktop
 
 		Task<PhotoResult> LoadPhotoAsync (string address, Action<PhotoResult> preview, CancellationToken stop)
 		{
-			var hash = SenderImage.Hash (address.Trim ().ToLowerInvariant ());
-			var key = new SenderImageCache.Key ("gravatar", hash);
+			var key = GravatarKey (address);
 
-			return RemotePhotoAsync (key, "Photo from Gravatar.", "Gravatar has no G-rated photo for this address.",
-				"Could not download or display the Gravatar photo.", preview, previous => FetchPhotoAsync (hash, previous, stop), stop);
+			return RemotePhotoAsync (key, "Gravatar has no G-rated photo for this address.",
+				"Could not download or display the Gravatar photo.", preview, previous => FetchPhotoAsync (key.Hash, previous, stop), stop);
 		}
 
 		static async Task<SenderImage> FetchPhotoAsync (string hash, SenderImage? previous, CancellationToken stop)

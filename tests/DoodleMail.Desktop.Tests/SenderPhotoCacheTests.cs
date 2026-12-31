@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Microsoft.Data.Sqlite;
 using NUnit.Framework;
 using SkiaSharp;
 
@@ -192,6 +193,135 @@ namespace DoodleMail.Desktop.Tests {
 
 		static Task UnexpectedPreview (byte[] png) => throw new AssertionException ("Unexpected stale thumbnail.");
 		static Task<SenderImage> UnexpectedFetch (SenderImage? previous) => throw new AssertionException ("Unexpected download.");
+
+		/// <summary>
+		/// Badges share a disk favicon while all lookup slots are busy. BIMI artwork at the same URL
+		/// is not eligible, and a photo session change cancels the pending lookups.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task BusyLookupSlotsDoNotDelayCachedFavicons ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+			var cache = new SenderImageCache (root.FullName);
+			var url = SenderLogos.Favicon ("example.org");
+			using var slots = new SemaphoreSlim (0, 4);
+			var app = new App (new SenderImageCache (root.FullName), slots, (true, true, true));
+			var previews = Enumerable.Range (0, 12).Select (_ => new TaskCompletionSource<App.PhotoResult> ()).ToArray ();
+
+			try {
+				await cache.GetAsync (SenderImageCache.LogoKey (url, true), UnexpectedPreview, _ => Task.FromResult (new SenderImage (Thumbnail (SKColors.Blue))), default);
+				await cache.GetAsync (SenderImageCache.LogoKey (url, false), UnexpectedPreview, _ => Task.FromResult (new SenderImage (Thumbnail (SKColors.Red))), default);
+
+				var lookups = previews.Select ((preview, i) => app.ReadBadgeAsync (new SenderPhotoKey (null, $"person{i}@example.org", MessageKey: Guid.NewGuid ()),
+					() => true, image => preview.TrySetResult (image))).ToArray ();
+				var images = await Task.WhenAll (previews.Select (preview => preview.Task)).WaitAsync (TimeSpan.FromSeconds (5));
+
+				Assert.That (lookups.All (lookup => !lookup.IsCompleted), Is.True);
+				Assert.That (images[0].Source, Is.Not.Null);
+				Assert.That (images.Select (image => image.Source), Is.All.SameAs (images[0].Source));
+				Assert.That (images.Select (image => image.Status), Is.All.StartsWith ("Website icon"));
+
+				app.RestartPhotos ();
+				Assert.That (await Task.WhenAll (lookups), Is.All.Null);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A new provider portrait takes precedence over an icon until the account is removed.
+		/// A preview of expired artwork does not extend its refresh deadline.
+		/// </summary>
+		[Test]
+		public async Task DiskPreviewRespectsProviderChangesAndIconExpiry ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+			var clock = new Clock ();
+			var cache = new SenderImageCache (root.FullName, clock);
+			var account = Guid.NewGuid ();
+			var provider = new SenderImageCache.Key ("Google People", SenderImage.Hash ("sender"), account);
+			var icon = new SenderImageCache.Key ("favicon", SenderImage.Hash ("example.org"));
+			var image = new SenderImage (Thumbnail (SKColors.Red));
+
+			try {
+				await cache.GetAsync (icon, UnexpectedPreview, _ => Task.FromResult (image), default);
+				var preview = await cache.PreviewAsync ([provider, icon], null, default);
+
+				Assert.That (preview?.Png, Is.EqualTo (image.Png));
+				Assert.That ((await cache.GetAsync (icon, UnexpectedPreview, UnexpectedFetch, default)).Png, Is.SameAs (preview?.Png));
+
+				var portrait = await cache.GetAsync (provider, UnexpectedPreview, _ => Task.FromResult (new SenderImage (Thumbnail (SKColors.Blue))), default);
+
+				Assert.That ((await cache.PreviewAsync ([provider, icon], null, default))?.Png, Is.EqualTo (portrait.Png));
+				await cache.RemoveAsync (account, null);
+				clock.Now = clock.Now.AddDays (31);
+				Assert.That ((await cache.PreviewAsync ([provider, icon], null, default))?.Png, Is.EqualTo (image.Png));
+				Assert.That ((await cache.GetAsync (icon, _ => Task.CompletedTask, _ => Task.FromResult (new SenderImage (null)), default)).Png, Is.Null);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A parent icon can only preview after a confirmed miss, not a cold or failed child lookup.
+		/// </summary>
+		[Test]
+		public async Task DiskPreviewRequiresConfirmedMissBeforeUsingParentIcon ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+			var cache = new SenderImageCache (root.FullName);
+			var parent = SenderImageCache.LogoKey (SenderLogos.Favicon ("example.org"), false);
+			var exact = SenderImageCache.LogoKey (SenderLogos.Favicon ("mail.example.org"), false);
+			var failed = SenderImageCache.LogoKey (SenderLogos.Favicon ("other.example.org"), false);
+			var image = new SenderImage (Thumbnail (SKColors.Red));
+
+			try {
+				await cache.GetAsync (parent, UnexpectedPreview, _ => Task.FromResult (image), default);
+				Assert.That (await cache.PreviewAsync ([exact], "mail.example.org", default), Is.Null);
+				await cache.GetAsync (failed, UnexpectedPreview, _ => throw new HttpRequestException (), default);
+				Assert.That (await cache.PreviewAsync ([failed], "other.example.org", default), Is.Null);
+				await cache.GetAsync (exact, UnexpectedPreview, _ => Task.FromResult (new SenderImage (null)), default);
+				Assert.That ((await cache.PreviewAsync ([exact], "mail.example.org", default))?.Png, Is.EqualTo (image.Png));
+			} finally {
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// Concurrent cache hits share the same thumbnail and defer recency writes until the next insertion.
+		/// </summary>
+		[Test]
+		public async Task CacheHitsDoNotCommitIndividualRecencyUpdates ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+			var clock = new Clock ();
+			var cache = new SenderImageCache (root.FullName, clock);
+			var icon = SenderImageCache.LogoKey (SenderLogos.Favicon ("example.org"), false);
+			var image = new SenderImage (Thumbnail (SKColors.Red));
+			var connection = new SqliteConnectionStringBuilder { DataSource = Path.Combine (root.FullName, "sender-images.db"), Pooling = false };
+
+			try {
+				await cache.GetAsync (icon, UnexpectedPreview, _ => Task.FromResult (image), default);
+				clock.Now = clock.Now.AddHours (1);
+				using var db = new SqliteConnection (connection.ToString ());
+				using var cmd = db.CreateCommand ();
+
+				db.Open ();
+				cmd.CommandText = "PRAGMA data_version";
+				var version = cmd.ExecuteScalar ();
+				var hits = await Task.WhenAll (Enumerable.Range (0, 12).Select (_ => cache.GetAsync (icon, UnexpectedPreview, UnexpectedFetch, default)));
+
+				Assert.That (hits.Select (hit => hit.Png), Is.All.SameAs (hits[0].Png));
+				Assert.That (cmd.ExecuteScalar (), Is.EqualTo (version));
+				await cache.GetAsync (icon with { Hash = SenderImage.Hash ("another") }, UnexpectedPreview, _ => Task.FromResult (image), default);
+
+				cmd.CommandText = "SELECT last_used FROM images WHERE hash=$hash";
+				cmd.Parameters.AddWithValue ("$hash", icon.Hash);
+				Assert.That (cmd.ExecuteScalar (), Is.EqualTo (clock.Now.UtcTicks));
+			} finally {
+				root.Delete (true);
+			}
+		}
 
 		/// <summary>
 		/// Reopening the database preserves the thumbnail, its validators and its refresh deadline.
