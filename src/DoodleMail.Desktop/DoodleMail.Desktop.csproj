@@ -53,7 +53,7 @@
     <ProjectReference Include="..\DoodleMail.Storage\DoodleMail.Storage.csproj" />
     <ProjectReference Include="$(MailKitSourceRoot)\MailKit.Net.Imap.Offline\MailKit.Net.Imap.Offline.csproj" />
     <ProjectReference Include="$(MailKitSourceRoot)\submodules\MimeKit\MimeKit.Cryptography\MimeKit.Cryptography.csproj" />
-    <ProjectReference Include="..\..\submodules\html-editor\Controls\Std.Html.Controls.csproj" />
+    <ProjectReference Include="..\..\submodules\HyperText\Controls\HyperText.Controls.csproj" />
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Wayland" Version="12.2.2" />
@@ -80,5 +80,5 @@
   </Target>
 
   <!-- Adds the native decoder for AVIF pictures on Windows. On Linux, it is a package of the system. -->
-  <Import Project="..\..\submodules\html-editor\Painting\Native\Dav1d.targets" />
+  <Import Project="..\..\submodules\HyperText\Painting\Native\Dav1d.targets" />
 </Project>

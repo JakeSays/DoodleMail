@@ -6,8 +6,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
-using Std.Html.Controls.Html;
-using Std.Html.Controls.Viewer;
+using HyperText.Controls.Html;
+using HyperText.Controls.Viewer;
+using HyperText.Painting.Loading;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -50,14 +51,16 @@ namespace DoodleMail.Desktop {
 			this.plainText = plainText;
 			this.typography = typography;
 			Pictures = pictures;
-			viewer = new HtmlViewer { ResourceProvider = pictures };
+
+			// An image in place of the mouse pointer could mislead the user about where it points.
+			viewer = new HtmlViewer { ResourceProvider = pictures, UseCustomCursors = false };
 
 			MessageMenuLabels.Apply (viewer.MenuLabels);
 			AutomationProperties.SetName (viewer, Localization.Reader.MessageContent);
 			viewer.LinkActivated += (_, e) => {
 				ShowLinkTip (null);
 
-				if (ReaderLink.Destination (e.Address) is { } destination)
+				if (ReaderLink.Destination (e.Uri) is { } destination)
 					LinkActivated?.Invoke (destination);
 			};
 			viewer.PropertyChanged += (_, e) => {

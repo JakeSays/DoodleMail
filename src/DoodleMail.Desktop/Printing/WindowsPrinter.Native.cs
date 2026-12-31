@@ -2,7 +2,7 @@
 
 using System.IO;
 using System.Runtime.InteropServices;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 
 namespace DoodleMail.Desktop {
 	internal sealed partial class WindowsPrinter

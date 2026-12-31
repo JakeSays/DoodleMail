@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Drawing;
 using System.Runtime.InteropServices;
-using Avalonia;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 
 namespace DoodleMail.Desktop.Tests {
 	/// <summary>
@@ -23,7 +23,7 @@ namespace DoodleMail.Desktop.Tests {
 			var pixels = GC.AllocateUninitializedArray<byte> (width * height * 4, pinned: true);
 			var counts = new int[height];
 
-			pages.DrawPage (page, new PixelRect (0, 0, width, height), 96, Marshal.UnsafeAddrOfPinnedArrayElement (pixels, 0), width * 4);
+			pages.DrawPage (page, new Rectangle (0, 0, width, height), 96, Marshal.UnsafeAddrOfPinnedArrayElement (pixels, 0), width * 4);
 
 			for (int i = 0; i < pixels.Length; i += 4) {
 				if (matches (pixels[i + 2], pixels[i + 1], pixels[i]))

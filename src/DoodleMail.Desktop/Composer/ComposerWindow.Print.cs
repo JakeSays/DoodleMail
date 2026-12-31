@@ -2,7 +2,7 @@
 
 using System.Net;
 using Avalonia.Interactivity;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 
 namespace DoodleMail.Desktop {
 	internal partial class ComposerWindow

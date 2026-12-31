@@ -5,7 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 
 namespace DoodleMail.Desktop {
 	/// <summary>

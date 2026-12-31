@@ -9,12 +9,12 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HyperText.Controls.Menus;
+using HyperText.Controls.Viewer;
 using MimeKit;
 using NUnit.Framework;
 using SkiaSharp;
-using Std.Html.Controls.Menus;
-using Std.Html.Controls.Viewer;
-using ResourceProvider = Std.Html.Controls.Resources.ResourceProvider;
+using ResourceProvider = HyperText.Painting.Loading.ResourceProvider;
 
 namespace DoodleMail.Desktop.Tests {
 	public class HtmlEditorTests
@@ -617,7 +617,7 @@ namespace DoodleMail.Desktop.Tests {
 		/// </summary>
 		async Task<MenuItem> OpenTableMenuAsync ()
 		{
-			var view = editor.GetVisualDescendants ().OfType<Std.Html.Controls.Editor.HtmlEditor> ().Single ();
+			var view = editor.GetVisualDescendants ().OfType<HyperText.Controls.Editor.HtmlEditor> ().Single ();
 			var opened = new TaskCompletionSource<MenuItem> ();
 			EventHandler<MenuOpeningEventArgs> report = (_, e) => {
 				e.Cancel = true;

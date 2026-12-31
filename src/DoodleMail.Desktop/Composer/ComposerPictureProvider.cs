@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
-using Std.Html.Controls.Resources;
+using HyperText.Layout.Loading;
+using HyperText.Painting.Loading;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -95,16 +96,16 @@ namespace DoodleMail.Desktop {
 		/// <returns>A completed task yielding the picture, a placeholder for a remote one, or null for anything else.</returns>
 		public override Task<ResourceContent?> Load (ResourceRequest request, CancellationToken cancellationToken)
 		{
-			var bytes = Find (request.Text)?.Bytes;
+			var bytes = Find (request.Uri)?.Bytes;
 
 			// The reader has already downloaded this one, so the quote can look the same.
 			if (bytes == null && request.Kind == ResourceKind.Image)
-				bytes = original?.ShownPictures?.Find (request.Address)?.Bytes;
+				bytes = original?.ShownPictures?.Find (request.ResolvedUri)?.Bytes;
 
 			if (bytes != null)
 				return Task.FromResult<ResourceContent?> (new ResourceContent (bytes));
 
-			bool remote = Uri.TryCreate (request.Address, UriKind.Absolute, out var uri) && RemoteImageDownload.IsEligible (uri);
+			bool remote = Uri.TryCreate (request.ResolvedUri,UriKind.Absolute, out var uri) && RemoteImageDownload.IsEligible (uri);
 
 			return Task.FromResult (remote ? ResourceContent.NotDownloaded : null);
 		}

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.ComponentModel;
+using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
-using Avalonia;
 using Avalonia.Controls;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -138,7 +138,7 @@ namespace DoodleMail.Desktop {
 
 				int rows = Math.Min (StripHeight, height - y);
 
-				pages.DrawPage (page, new PixelRect (left, top + y, width, rows), dotsPerInch, pixels, rowBytes);
+				pages.DrawPage (page, new Rectangle (left, top + y, width, rows), dotsPerInch, pixels, rowBytes);
 
 				var used = FindUsedArea (strip.AsSpan (0, rowBytes * rows), rowBytes);
 
@@ -160,7 +160,7 @@ namespace DoodleMail.Desktop {
 		/// <param name="pixels">The picture without any space between its rows.</param>
 		/// <param name="rowBytes">The number of bytes in a row.</param>
 		/// <returns>The smallest rectangle with all colors, which is empty for a white picture.</returns>
-		internal static PixelRect FindUsedArea (ReadOnlySpan<byte> pixels, int rowBytes)
+		internal static Rectangle FindUsedArea (ReadOnlySpan<byte> pixels, int rowBytes)
 		{
 			int left = rowBytes, right = 0, top = -1, bottom = 0;
 
@@ -184,7 +184,7 @@ namespace DoodleMail.Desktop {
 
 			int start = left / BytesPerPixel;
 
-			return new PixelRect (start, top, (right + BytesPerPixel - 1) / BytesPerPixel - start, bottom - top);
+			return new Rectangle (start, top, (right + BytesPerPixel - 1) / BytesPerPixel - start, bottom - top);
 		}
 
 		static void Check (int result)

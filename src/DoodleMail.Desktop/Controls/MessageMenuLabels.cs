@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-using Std.Html.Controls.Menus;
+using HyperText.Controls.Menus;
 
 namespace DoodleMail.Desktop {
 	/// <summary>

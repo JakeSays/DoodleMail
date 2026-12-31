@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using Avalonia.Controls;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 using Tmds.DBus.Protocol;
 
 namespace DoodleMail.Desktop {

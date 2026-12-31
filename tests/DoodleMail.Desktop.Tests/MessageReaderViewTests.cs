@@ -11,11 +11,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DoodleMail.Storage;
+using HyperText.Controls.Html;
+using HyperText.Painting.Printing;
+using HyperText.Parsing;
 using MimeKit;
 using NUnit.Framework;
-using Std.Html.Controls.Html;
-using Std.Html.Controls.Printing;
-using Std.Html.Parsing;
 
 namespace DoodleMail.Desktop.Tests {
 	public class MessageReaderViewTests
@@ -763,7 +763,7 @@ namespace DoodleMail.Desktop.Tests {
 			const int width = 300, height = 150;
 			var pixels = GC.AllocateArray<byte> (width * height * 4, pinned: true);
 
-			pages.DrawPage (0, new PixelRect (0, 0, width, height), 96, System.Runtime.InteropServices.Marshal.UnsafeAddrOfPinnedArrayElement (pixels, 0), width * 4);
+			pages.DrawPage (0, new System.Drawing.Rectangle (0, 0, width, height), 96, System.Runtime.InteropServices.Marshal.UnsafeAddrOfPinnedArrayElement (pixels, 0), width * 4);
 			Assert.That (pixels.Count (value => value < 100), Is.InRange (300, pixels.Length / 2));
 			return pixels;
 		}

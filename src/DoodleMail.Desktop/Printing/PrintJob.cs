@@ -2,7 +2,7 @@
 
 using System.Net;
 using System.Text;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 
 namespace DoodleMail.Desktop {
 	/// <summary>

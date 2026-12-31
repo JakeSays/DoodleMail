@@ -3,7 +3,8 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using Std.Html.Controls.Resources;
+using HyperText.Layout.Loading;
+using HyperText.Painting.Loading;
 
 namespace DoodleMail.Desktop {
 	/// <summary>
@@ -174,10 +175,10 @@ namespace DoodleMail.Desktop {
 			if (request.Kind != ResourceKind.Image)
 				return null;
 
-			if (embedded.Find (request.Text) is { } part)
+			if (embedded.Find (request.Uri) is { } part)
 				return new ResourceContent (part.Bytes);
 
-			if (!Uri.TryCreate (request.Address, UriKind.Absolute, out var uri) || !RemoteImageDownload.IsEligible (uri))
+			if (!Uri.TryCreate (request.ResolvedUri,UriKind.Absolute, out var uri) || !RemoteImageDownload.IsEligible (uri))
 				return null;
 
 			if (!remote.Contains (uri)) {

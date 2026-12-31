@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
+using HyperText.Fonts;
 using SkiaSharp;
-using Std.Html.Controls.Resources;
 
 namespace DoodleMail.Desktop {
 	/// <summary>

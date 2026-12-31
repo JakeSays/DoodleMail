@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\src\DoodleMail.Desktop\Localization\*.resx" Link="Localization\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\submodules\html-editor\Tests\Painting.Tests\TestData\Avif\animation.avif" Link="TestData\animation.avif" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\submodules\HyperText\Tests\Painting.Tests\TestData\Avif\animation.avif" Link="TestData\animation.avif" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\DoodleMail.Desktop\DoodleMail.Desktop.csproj" />
     <PackageReference Include="Avalonia.Headless.NUnit" Version="12.2.2" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />

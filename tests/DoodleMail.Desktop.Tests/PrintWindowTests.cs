@@ -5,8 +5,8 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using HyperText.Painting.Printing;
 using NUnit.Framework;
-using Std.Html.Controls.Printing;
 using Texts = DoodleMail.Desktop.Localization.Printing;
 
 namespace DoodleMail.Desktop.Tests {
@@ -109,7 +109,7 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (printer.Request.Options.IsLandscape, Is.True);
 			Assert.That (printer.Request.Options.PaperSize, Is.SameAs (PaperSize.A5));
 			Assert.That (printer.Request.Printer, Is.Null);
-			Assert.That (printer.Pages!.PageSizes.Single (), Is.EqualTo (new Avalonia.Size (500, 400)));
+			Assert.That (printer.Pages!.PageSizes.Single (), Is.EqualTo (new System.Drawing.SizeF (500, 400)));
 			Assert.That (printer.IsDisposed, Is.True);
 		}
 
@@ -205,7 +205,7 @@ namespace DoodleMail.Desktop.Tests {
 
 			Assert.That (options[^1].Header, Is.Null);
 			Assert.That (options[^1].PrintBackgrounds && options[^1].ShowPageNumbers && options[^1].SelectionOnly, Is.True);
-			Assert.That (options[^1].Margins, Is.EqualTo (new Avalonia.Thickness (96)));
+			Assert.That (options[^1].Margins, Is.Not.Null.And.Property ("Top").EqualTo (96).And.Property ("Right").EqualTo (96).And.Property ("Bottom").EqualTo (96).And.Property ("Left").EqualTo (96));
 			Assert.That (options[^1].Scale, Is.EqualTo (1.5));
 			Assert.That (window.PageNumber.Text, Is.EqualTo ("Page 1 of 1"));
 			window.Close ();
@@ -247,7 +247,7 @@ namespace DoodleMail.Desktop.Tests {
 			try {
 				editor.SetHtml ($"<p>Text</p><img src=\"cid:{picture.ContentId}\"><img src=\"cid:none@example.test\"><img src=\"https://a.example.test/one.png\">", [picture]);
 
-				var pages = await editor.PaginateAsync (new PrintOptions { PaperSize = PaperSize.Letter, Margins = new Avalonia.Thickness (58) }, CancellationToken.None);
+				var pages = await editor.PaginateAsync (new PrintOptions { PaperSize = PaperSize.Letter, Margins = new PageMargins (58) }, CancellationToken.None);
 				var red = PrintedPixels.CountByRow (pages, 0, (r, g, b) => r > 200 && g < 50 && b < 50).Where (count => count > 600).ToArray ();
 
 				// The body has a margin of 8 pixels, so 684 are left for the picture.
@@ -304,12 +304,12 @@ namespace DoodleMail.Desktop.Tests {
 			var pixels = new byte[6 * rowBytes];
 
 			pixels.AsSpan ().Fill (0xFF);
-			Assert.That (WindowsPrinter.FindUsedArea (pixels, rowBytes), Is.EqualTo (default (Avalonia.PixelRect)));
+			Assert.That (WindowsPrinter.FindUsedArea (pixels, rowBytes), Is.EqualTo (default (System.Drawing.Rectangle)));
 
 			// The green part of the pixel in row 1 and column 7, and the red part of the one in row 4 and column 3
 			pixels[1 * rowBytes + 7 * 4 + 1] = 0;
 			pixels[4 * rowBytes + 3 * 4 + 2] = 100;
-			Assert.That (WindowsPrinter.FindUsedArea (pixels, rowBytes), Is.EqualTo (new Avalonia.PixelRect (3, 1, 5, 4)));
+			Assert.That (WindowsPrinter.FindUsedArea (pixels, rowBytes), Is.EqualTo (new System.Drawing.Rectangle (3, 1, 5, 4)));
 		}
 	}
 }

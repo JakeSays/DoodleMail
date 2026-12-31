@@ -3,9 +3,9 @@
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
+using HyperText.Controls.Html;
+using HyperText.Painting.Images;
 using SkiaSharp;
-using Std.Html.Controls.Html;
-using Std.Html.Controls.Resources;
 using Svg.Skia;
 
 namespace DoodleMail.Desktop {

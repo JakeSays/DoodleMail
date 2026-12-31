@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Std.Html.Controls.Html;
-using Std.Html.Controls.Printing;
+using HyperText.Controls.Printing;
+using HyperText.Painting.Loading;
+using HyperText.Painting.Printing;
 using Texts = DoodleMail.Desktop.Localization.Printing;
 
 namespace DoodleMail.Desktop {
@@ -24,7 +24,7 @@ namespace DoodleMail.Desktop {
 		const double Percent = 100;
 
 		static readonly double[] zoomFactors = [0.5, 0.75, 1, 1.5, 2, 3];
-		static readonly Thickness wideMargins = new Thickness (PaperSetup.UnitsPerInch);
+		static readonly PageMargins wideMargins = new PageMargins (PaperSetup.UnitsPerInch);
 
 		readonly PrintJob job;
 		readonly Func<Task<SystemPrinter?>> findPrinter;
@@ -126,7 +126,7 @@ namespace DoodleMail.Desktop {
 				IsLandscape = paper == null && OrientationList.SelectedIndex == 1,
 				Margins = MarginList.SelectedIndex switch {
 					WideMargins => wideMargins,
-					NoMargins => new Thickness (),
+					NoMargins => new PageMargins (0),
 					_ => null
 				},
 				UnprintableMargin = paper?.UnprintableMargin ?? 0,

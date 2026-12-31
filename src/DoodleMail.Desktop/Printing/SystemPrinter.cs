@@ -2,7 +2,7 @@
 
 using System.IO;
 using Avalonia.Controls;
-using Std.Html.Controls.Printing;
+using HyperText.Painting.Printing;
 using Tmds.DBus.Protocol;
 
 namespace DoodleMail.Desktop {
