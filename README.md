@@ -163,8 +163,10 @@ Choose **Unsubscribe** next to **Junk** on the Home toolbar to leave existing ma
 message does not contact the list. On click, Doodle Mail checks that a valid DKIM
 signature covers both unsubscribe headers before sending the [one-click
 request](https://www.rfc-editor.org/rfc/rfc8058) over HTTPS. If the list requires
-a manual step or verification fails, you can open its web page or review an
-email in the composer instead. Neither option deletes mail.
+a manual step, verification fails, or the one-click request goes unconfirmed,
+you can open the list's original web link or review an email in the composer
+instead. Doodle Mail does not follow redirects from the one-click request.
+Neither manual option deletes mail.
 
 The arrow opens a menu with the same **Unsubscribe** action, **Unsubscribe and delete**
 for just the open message, and **Unsubscribe and delete all** for mail from the
