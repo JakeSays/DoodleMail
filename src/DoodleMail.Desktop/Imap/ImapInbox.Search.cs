@@ -11,6 +11,24 @@ namespace DoodleMail.Desktop {
 	internal static partial class ImapInbox
 	{
 		/// <summary>
+		/// Copies SEARCH or SORT results in server order with the selected mailbox's UIDVALIDITY.
+		/// </summary>
+		/// <remarks>
+		/// LINQ's Select().ToArray() can index an IList for every UID. Each UniqueIdSet
+		/// lookup scans ranges from the start, so enumerate the ranges once instead.
+		/// </remarks>
+		internal static UniqueId[] CopySearchUids (IList<UniqueId> result, uint validity)
+		{
+			var uids = new UniqueId[result.Count];
+			int index = 0;
+
+			foreach (var uid in result)
+				uids[index++] = new UniqueId (validity, uid.Id);
+
+			return uids;
+		}
+
+		/// <summary>
 		/// Copies just the threading metadata, using the snapshot position rather than the IMAP sequence number.
 		/// </summary>
 		internal static MessageSummary ThreadSummary (IMessageSummary row, int position)

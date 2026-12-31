@@ -21,6 +21,26 @@ namespace DoodleMail.Storage.Tests
 	[TestFixture]
 	public class FolderCoverageTests
 	{
+		sealed class SequentialUidSet : UniqueIdSet, IList<UniqueId>
+		{
+			UniqueId IList<UniqueId>.this[int index] {
+				get => throw new AssertionException ("Search results must not be read by index.");
+				set => throw new NotSupportedException ();
+			}
+		}
+
+		/// <summary>
+		/// Verifies that a fragmented SORT result is copied in server order without repeated range scans.
+		/// </summary>
+		[Test]
+		public void CopySearchUidsPreservesOrderAndAppliesMailboxValidityWithoutIndexing ()
+		{
+			var result = new SequentialUidSet { new UniqueId (9), new UniqueId (8), new UniqueId (2), new UniqueId (15) };
+			var matches = ImapInbox.CopySearchUids (result, 17);
+
+			Assert.That (matches.Select (uid => (uid.Validity, uid.Id)), Is.EqualTo (new[] { (17u, 9u), (17u, 8u), (17u, 2u), (17u, 15u) }));
+		}
+
 		/// <summary>
 		/// Checks that overlapping previews settle on the last saved edit for each membership.
 		/// </summary>
