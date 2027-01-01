@@ -558,7 +558,10 @@ namespace DoodleMail.Desktop.Tests {
 					continue;
 				} else if (command == "UID FETCH 1 (BODY.PEEK[])")
 					await writer.WriteLineAsync ($"* 1 FETCH (UID 1 BODY[] {{{body.Length}}}\r\n{body})");
-				else if (command.StartsWith ("FETCH ") || command.StartsWith ("UID FETCH "))
+				else if (command.StartsWith ("UID FETCH 1 ") && command.Contains ("LIST-UNSUBSCRIBE")) {
+					const string headers = "List-Id: Offers <offers.example.org>\r\n\r\n";
+					await writer.WriteLineAsync ($"* 1 FETCH (UID 1 BODY[HEADER.FIELDS (LIST-ID LIST-UNSUBSCRIBE)] {{{headers.Length}}}\r\n{headers})");
+				} else if (command.StartsWith ("FETCH ") || command.StartsWith ("UID FETCH "))
 					await writer.WriteLineAsync ($"* 1 FETCH (UID 1 FLAGS () RFC822.SIZE {body.Length} ENVELOPE (NIL \"Offer\" NIL NIL NIL NIL NIL NIL NIL NIL))");
 				else
 					throw new AssertionException ("Unexpected IMAP command: " + command);

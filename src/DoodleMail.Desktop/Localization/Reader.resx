@@ -8,14 +8,80 @@
   <data name="AdditionalTextOutsideTheBlockIsUnsigned" xml:space="preserve">
     <value>Additional text outside the block is unsigned.</value>
   </data>
+  <data name="ArcChainInvalid" xml:space="preserve">
+    <value>The forwarding chain is incomplete or invalid.</value>
+  </data>
+  <data name="ArcExplanation" xml:space="preserve">
+    <value>A valid ARC chain verifies the forwarding history, not the original sender.</value>
+  </data>
+  <data name="ArcSealInvalid" xml:space="preserve">
+    <value>One or more forwarding seals could not be verified.</value>
+  </data>
+  <data name="ArcSignatureInvalid" xml:space="preserve">
+    <value>The latest forwarder's message signature could not be verified.</value>
+  </data>
+  <data name="ArcStatus" xml:space="preserve">
+    <value>ARC chain: {0}</value>
+  </data>
   <data name="Attachments" xml:space="preserve">
     <value>Attachments</value>
+  </data>
+  <data name="AuthenticationUnavailable" xml:space="preserve">
+    <value>Sender authentication could not be completed.</value>
+  </data>
+  <data name="BodyHashMismatch" xml:space="preserve">
+    <value>The message body does not match the signed content.</value>
   </data>
   <data name="CannotSaveAttachment" xml:space="preserve">
     <value>Cannot save attachment</value>
   </data>
   <data name="CannotUnlockMessage" xml:space="preserve">
     <value>Cannot unlock message</value>
+  </data>
+  <data name="CheckAbsent" xml:space="preserve">
+    <value>Not present</value>
+  </data>
+  <data name="CheckFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="CheckPassed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="CheckUnknown" xml:space="preserve">
+    <value>Could not verify</value>
+  </data>
+  <data name="CheckingAuthentication" xml:space="preserve">
+    <value>Checking sender authentication...</value>
+  </data>
+  <data name="CouldNotVerifySender" xml:space="preserve">
+    <value>This message could not be verified as coming from {0}.</value>
+  </data>
+  <data name="CurrentPolicy" xml:space="preserve">
+    <value>{0} (current policy)</value>
+  </data>
+  <data name="DeliveryAuthentication" xml:space="preserve">
+    <value>Delivery authentication</value>
+  </data>
+  <data name="DeliveryReport" xml:space="preserve">
+    <value>Reported by {0}</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="DismissAuthenticationWarning" xml:space="preserve">
+    <value>Dismiss warning for this message</value>
+  </data>
+  <data name="DkimExplanation" xml:space="preserve">
+    <value>Checks whether the signing domain's digital signature matches the signed parts of this message.</value>
+  </data>
+  <data name="DkimStatus" xml:space="preserve">
+    <value>DKIM: {0}</value>
+  </data>
+  <data name="DmarcExplanation" xml:space="preserve">
+    <value>Checks whether a domain verified by DKIM or SPF matches the From domain under its policy.</value>
+  </data>
+  <data name="DmarcFailure" xml:space="preserve">
+    <value>DMARC: At delivery, your provider found no passing DKIM or SPF result that matched the From domain under its policy.</value>
   </data>
   <data name="Forward" xml:space="preserve">
     <value>Forward</value>
@@ -25,6 +91,15 @@
   </data>
   <data name="ForwardAsAttachment" xml:space="preserve">
     <value>Forward as _attachment</value>
+  </data>
+  <data name="ForwardingChain" xml:space="preserve">
+    <value>Forwarding chain</value>
+  </data>
+  <data name="KeyLookupUnavailable" xml:space="preserve">
+    <value>A temporary DNS problem prevented the signing key lookup.</value>
+  </data>
+  <data name="KeySelector" xml:space="preserve">
+    <value>Key selector: {0}</value>
   </data>
   <data name="KeyVerificationNotCheckedForThisSignature" xml:space="preserve">
     <value>Key verification: Not checked for this signature.</value>
@@ -44,11 +119,14 @@
   <data name="MessagesBeforeTheOpenMessage" xml:space="preserve">
     <value>Messages before the open message</value>
   </data>
+  <data name="NoDeliveryReport" xml:space="preserve">
+    <value>No verified delivery report from your mail provider.</value>
+  </data>
   <data name="NotSigned" xml:space="preserve">
     <value>Not signed.</value>
   </data>
-  <data name="OpenPGPSignature" xml:space="preserve">
-    <value>OpenPGP signature</value>
+  <data name="OpenPgpExplanation" xml:space="preserve">
+    <value>OpenPGP signatures protect signed content. Verifying that a key belongs to the sender is a separate check.</value>
   </data>
   <data name="PrimaryFingerprint" xml:space="preserve">
     <value>Primary fingerprint</value>
@@ -70,6 +148,36 @@
   </data>
   <data name="SelectAMessageToRead" xml:space="preserve">
     <value>Select a message to read</value>
+  </data>
+  <data name="SenderAuthentication" xml:space="preserve">
+    <value>Sender authentication</value>
+  </data>
+  <data name="Signature" xml:space="preserve">
+    <value>Signature</value>
+  </data>
+  <data name="SignatureExpired" xml:space="preserve">
+    <value>The signature has expired.</value>
+  </data>
+  <data name="SignatureMismatch" xml:space="preserve">
+    <value>The signature does not match the signed message.</value>
+  </data>
+  <data name="SignatureOrKeyInvalid" xml:space="preserve">
+    <value>The signature or its public key is missing required information or cannot be used.</value>
+  </data>
+  <data name="SignaturePolicy" xml:space="preserve">
+    <value>The signature does not meet the local verification policy.</value>
+  </data>
+  <data name="SigningDomain" xml:space="preserve">
+    <value>Signing domain: {0}</value>
+  </data>
+  <data name="SpfExplanation" xml:space="preserve">
+    <value>Checks whether the sending server was authorized to send mail for the envelope sender's domain.</value>
+  </data>
+  <data name="SpfFailure" xml:space="preserve">
+    <value>SPF: Your provider reported that the sending server was not authorized by the sending domain. Forwarding can cause this.</value>
+  </data>
+  <data name="TechnicalDetails" xml:space="preserve">
+    <value>Technical details</value>
   </data>
   <data name="ThisCheckCoversOnlyTheInlineBlockNot" xml:space="preserve">
     <value>This check covers only the inline block, not HTML alternatives or attachments.</value>

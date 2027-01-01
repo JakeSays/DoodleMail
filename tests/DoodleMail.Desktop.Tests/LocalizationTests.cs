@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.Globalization;
+using System.Net;
 using System.Resources;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -94,6 +95,23 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (MailAlert.Body (account), Is.EqualTo ("New mail for Work Inbox"));
 			Assert.That (MailAlert.Body (account with { Description = "" }), Is.EqualTo ("New mail for work@example.org"));
 			Assert.That (MailAlert.Body (null), Is.EqualTo (Shell.InboxAlert));
+		}
+
+		/// <summary>
+		/// Reports one-click failures without displaying a personalized link from the exception.
+		/// </summary>
+		[Test]
+		[SetUICulture ("en")]
+		public void UnsubscribeFailureExplainsTheResponseWithoutDisclosingTheLink ()
+		{
+			const string link = "https://news.example.test/leave?token=private";
+			var redirect = MainWindow.UnsubscribePostFailure (new HttpRequestException (link, null, HttpStatusCode.Found));
+			var refused = MainWindow.UnsubscribePostFailure (new HttpRequestException (link, null, HttpStatusCode.MethodNotAllowed));
+			var timeout = MainWindow.UnsubscribePostFailure (new TaskCanceledException (link));
+
+			Assert.That (redirect, Does.Contain ("redirect").And.Contain ("HTTP 302").And.Not.Contain ("private"));
+			Assert.That (refused, Does.Contain ("HTTP 405").And.Not.Contain ("redirect").And.Not.Contain ("private"));
+			Assert.That (timeout, Does.Contain ("timed out").And.Not.Contain ("private"));
 		}
 
 		/// <summary>

@@ -96,13 +96,15 @@ namespace DoodleMail.Desktop {
 			uint validity = folder.UidValidity;
 			var visible = hideDeleted ? SearchQuery.NotDeleted : SearchQuery.All;
 			var ids = await folder.SearchAsync (visible, cancellationToken).ConfigureAwait (false);
-			var inventory = ids.Select (uid => new UniqueId (validity, uid.Id)).OrderBy (uid => uid.Id).ToArray ();
+			var inventory = CopySearchUids (ids, validity);
 			var rows = new List<InboxRow> (inventory.Length);
 
 			CheckValidity (folder, validity);
 
 			if (!current () || (!hideDeleted && inventory.Length != folder.Count))
 				throw new MailboxPositionsChangedException ();
+
+			Array.Sort (inventory);
 
 			foreach (var query in conditions) {
 				var filter = query.Criteria (hideDeleted, client.Capabilities);

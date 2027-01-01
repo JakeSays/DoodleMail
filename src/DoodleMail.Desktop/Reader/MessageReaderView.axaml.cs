@@ -78,6 +78,10 @@ namespace DoodleMail.Desktop {
 		/// Whether the screen shows a complete message, which can still be the previous one.
 		/// </summary>
 		bool fullMessageOnScreen;
+		readonly HashSet<(Guid? Account, Guid Message)> dismissedWarnings = [];
+		readonly Lazy<DkimDnsResolver> authenticationDns = new Lazy<DkimDnsResolver> ();
+		CancellationTokenSource? authenticating;
+		(Guid? Account, Guid Message)? warningKey;
 		Func<Task<Stream>>? originalSource;
 		CancellationTokenSource? unlocking;
 		ActionTiming? rendering;
@@ -102,6 +106,7 @@ namespace DoodleMail.Desktop {
 			DetachedFromVisualTree += (_, _) => {
 				App.Current.PaletteChanged -= UpdateReaderAppearance;
 				unlocking?.Cancel ();
+				authenticating?.Cancel ();
 			};
 			Cards.LayoutUpdated += (_, _) => FollowCards ();
 			Cards.AddHandler (GotFocusEvent, (_, e) => {
@@ -394,6 +399,7 @@ namespace DoodleMail.Desktop {
 			var card = current == null ? null : shown.GetValueOrDefault (Key (current));
 
 			Cards.IsHitTestVisible = !loading;
+			UpdateAuthenticationWarning ();
 
 			// Another conversation remains visible until the next message is ready.
 			if (loading && card == null)
@@ -550,8 +556,10 @@ namespace DoodleMail.Desktop {
 
 			ShowState (card, isActive);
 
-			if (isActive)
+			if (isActive) {
+				UpdateAuthenticationWarning ();
 				VisibleMessageChanged?.Invoke ();
+			}
 		}
 
 		void OnCardResponse (ConversationCard card, ResponseKind kind)
@@ -578,6 +586,9 @@ namespace DoodleMail.Desktop {
 			renderVersion++;
 			unlocking?.Cancel ();
 			unlocking = null;
+			authenticating?.Cancel ();
+			authenticating = null;
+			ClearAuthenticationWarning ();
 
 			if (Stage.Child is MessageBodyView staged) {
 				Stage.Child = null;
@@ -688,6 +699,7 @@ namespace DoodleMail.Desktop {
 			Reset ();
 			rendering = timing;
 			renderEnded = onRenderEnded;
+			message.Authentication = CheckAuthenticationAsync (content.Headers);
 
 			if (content.IsLocked) {
 				message.Notice = "Unlock this message to read its body and attachments.";
@@ -826,10 +838,91 @@ namespace DoodleMail.Desktop {
 				UpdateReaderAppearance ();
 		}
 
+		void UpdateAuthenticationWarning ()
+		{
+			// While this message is being prepared, the screen can still show the previous one.
+			bool loading = fullMessageOnScreen && !displayed;
+
+			AuthenticationWarning.IsVisible = warningKey != null && !loading && (conversation == null || expanded);
+		}
+
+		void ClearAuthenticationWarning ()
+		{
+			warningKey = null;
+			AuthenticationWarningText.Text = null;
+			AuthenticationWarning.IsVisible = false;
+		}
+
+		void OnDismissAuthentication (object? sender, RoutedEventArgs e)
+		{
+			if (warningKey is { } key)
+				dismissedWarnings.Add (key);
+
+			ClearAuthenticationWarning ();
+		}
+
+		/// <summary>
+		/// Checks the displayed message off the UI thread and publishes a warning only while it remains selected.
+		/// </summary>
+		/// <remarks>
+		/// Opens only the cached original, without interrupting IMAP monitoring or prefetching.
+		/// Dismissals last for this reader and use storage identities, not Message-Id.
+		/// </remarks>
+		/// <param name="headers">Headers and storage identity of the active message.</param>
+		/// <param name="dns">Resolver for the authentication checks, or null to use the system DNS servers.</param>
+		/// <returns>Findings for this card's details dialog, or null if interrupted or unavailable.</returns>
+		internal async Task<MessageAuthentication?> CheckAuthenticationAsync (MessageHeaders headers, IDnsResolver? dns = null)
+		{
+			if (!headers.HasAuthenticationHeaders)
+				return MessageAuthentication.Unsigned;
+
+			if (headers.AuthenticationSource is not { } source)
+				return null;
+
+			using var stop = new CancellationTokenSource ();
+			var token = stop.Token;
+
+			authenticating = stop;
+			stop.CancelAfter (TimeSpan.FromSeconds (30));
+
+			try {
+				var result = await Task.Run (async () => {
+					using var stream = source.Open ();
+
+					return await MessageAuthentication.VerifyAsync (stream, source.Provider, dns ?? authenticationDns.Value, token);
+				}, token);
+
+				token.ThrowIfCancellationRequested ();
+
+				if (result.Warn && headers.MessageKey is { } message && !dismissedWarnings.Contains ((headers.AccountId, message))) {
+					warningKey = (headers.AccountId, message);
+					AuthenticationWarningText.Text = string.Format (Localization.Reader.CouldNotVerifySender, result.Author);
+					UpdateAuthenticationWarning ();
+				}
+
+				return result;
+			} catch (OperationCanceledException) when (token.IsCancellationRequested) {
+				return null;
+			} catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SqliteException or
+				FormatException or NotSupportedException or InvalidOperationException or ArgumentException or KeyNotFoundException) {
+				Trace.TraceWarning ("Message authentication unavailable ({0}).", ex.GetType ().Name);
+				return null;
+			} finally {
+				if (authenticating == stop)
+					authenticating = null;
+			}
+		}
+
+		void OnMessageDetails (object? sender, RoutedEventArgs e)
+		{
+			if (active is { } message)
+				_ = ShowMessageDetailsAsync (message);
+		}
+
 		Task ShowMessageDetailsAsync (OpenedMessage message)
 		{
 			var owner = (Window) TopLevel.GetTopLevel (this)!;
-			var dialog = new MessageDetailsWindow (message.Content.Signatures, message.Encryption, message.Content.IsLocked);
+			var dialog = new MessageDetailsWindow (message.Content.Signatures, message.Encryption, message.Content.IsLocked, message.Authentication);
 
 			return dialog.ShowDialog (owner);
 		}

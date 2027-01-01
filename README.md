@@ -163,8 +163,10 @@ Choose **Unsubscribe** next to **Junk** on the Home toolbar to leave existing ma
 message does not contact the list. On click, Doodle Mail checks that a valid DKIM
 signature covers both unsubscribe headers before sending the [one-click
 request](https://www.rfc-editor.org/rfc/rfc8058) over HTTPS. If the list requires
-a manual step or verification fails, you can open its web page or review an
-email in the composer instead. Neither option deletes mail.
+a manual step, verification fails, or the one-click request goes unconfirmed,
+you can open the list's original web link or review an email in the composer
+instead. Doodle Mail does not follow redirects from the one-click request.
+Neither manual option deletes mail.
 
 The arrow opens a menu with the same **Unsubscribe** action, **Unsubscribe and delete**
 for just the open message, and **Unsubscribe and delete all** for mail from the
@@ -173,9 +175,11 @@ messages lack that header, the complete HTTPS unsubscribe links must match
 exactly, including query parameters. Lists that change the link with every
 message may match only the open message. For IMAP, Doodle Mail syncs missing
 list headers in the background when you open a folder. **Unsubscribe and delete all**
-stays disabled until every message in the folder has been checked. Counting
-matches then uses only the local cache. Review the list, folder and count
-before confirming. The count includes messages hidden by a search or filter.
+stays disabled until every message in the folder has been checked. Doodle Mail
+saves progress across searches and restarts and uses a local index to count
+matches without sending unsubscribe links to the mail server. Review the list,
+folder and count before confirming. The count includes messages hidden by a
+search or filter.
 Doodle Mail uses the normal Delete action only after the list accepts the request,
 and only for the messages counted, not later arrivals.
 
@@ -444,10 +448,16 @@ or `references:abc@example.org` to find replies that list the identifier in
 References or In-Reply-To. Doodle Mail translates `messageid:` to Gmail's
 native `rfc822msgid:` when available. Gmail-style syntax accepts either spelling.
 
-In either syntax, `filename:"quarterly report"` finds that phrase anywhere
-in a decoded attachment name. With `*`, the pattern matches the whole name:
+In either syntax, `filename:"quarterly report"` and `attachment:"quarterly report"`
+find that phrase anywhere in a decoded attachment name. With `*`, the pattern
+matches the whole name:
 `filename:*.pdf` or `filename:gcc-*.tar.*`. Use `ext:(pdf OR docx)` to
 match just the final extension, so `report.pdf.zip` won't match `ext:pdf`.
+These searches and the message list's paperclip use the reader's attachment
+list. Named files can count even when marked inline. Body alternatives, embedded
+resources in `multipart/related`, detached signatures and encryption control
+parts don't count. An unnamed attached message matches `has:attachment` and
+`mimetype:message/rfc822`, but not `ext:eml` or `filename:*.eml`.
 `mimetype:application/pdf` and `mimetype:image/*` check the declared type of
 any leaf part, including inline images and parts without filenames.
 
@@ -564,6 +574,23 @@ Outlook searches for a user-assigned category.
 References: [Gmail search operators](https://support.google.com/mail/answer/7190?hl=en),
 [Outlook search reference](https://support.microsoft.com/en-us/outlook/getstarted/how-to-search-in-outlook),
 and [Outlook.com Advanced Query Search](https://support.microsoft.com/en-us/outlook/search-mail-and-people-in-outlook-com).
+
+## Sender authentication
+
+Open **Message details** to see the DKIM signatures and ARC chain checked
+in the background when you open a message. Doodle Mail uses the original
+cached message and looks up public keys and domain policies through DNS.
+These checks are separate from OpenPGP signatures and sender photos.
+
+For Gmail and Microsoft 365 accounts, Doodle Mail shows delivery-time SPF
+and DMARC results only from the receiving provider's verified final ARC
+report. A valid chain alone does not authenticate the sender. A signature
+can break during forwarding even when the original message passed DMARC.
+
+The reader warns above the message only when the provider reports a DMARC
+failure for the From domain and current checks do not establish a pass.
+Missing signatures and inconclusive checks stay in **Message details**.
+Dismissing a warning applies only to that message for this reader session.
 
 ## OpenPGP signing, encryption and key management
 

@@ -4,9 +4,9 @@ using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using HyperText.Controls.Printing;
 using HyperText.Painting.Loading;
 using HyperText.Painting.Printing;
+using HyperText.Ui.Avalonia.Printing;
 using Texts = DoodleMail.Desktop.Localization.Printing;
 
 namespace DoodleMail.Desktop {

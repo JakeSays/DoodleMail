@@ -6,9 +6,10 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
-using HyperText.Controls.Html;
-using HyperText.Controls.Viewer;
 using HyperText.Painting.Loading;
+using HyperText.Ui.Avalonia.Html;
+using HyperText.Ui.Avalonia.Viewer;
+using HyperText.Ui.Common.Html;
 
 namespace DoodleMail.Desktop {
 	/// <summary>

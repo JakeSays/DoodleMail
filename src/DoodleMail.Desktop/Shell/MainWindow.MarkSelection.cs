@@ -678,8 +678,14 @@ namespace DoodleMail.Desktop {
 							saved += keys.Count;
 
 							if (location == target && FolderTree.SelectedLocation == target) {
-								for (int i = 0; i < ids.Count; i++)
-									Messages.UpdateConversationStatus (ids[i], unread: updated[keys[i]], journalKey: keys[i]);
+								int index = 0;
+
+								// Index only the journal keys. Indexed access to a UniqueIdSet rescans its ranges.
+								foreach (var uid in ids) {
+									var key = keys[index++];
+
+									Messages.UpdateConversationStatus (uid, unread: updated[key], journalKey: key);
+								}
 
 								foreach (var row in Messages.CaptureLoadedInboxRows ()) {
 									if (updated.TryGetValue (row.Key, out bool unread))

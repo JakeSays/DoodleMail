@@ -54,7 +54,7 @@
     <ProjectReference Include="..\DoodleMail.Storage\DoodleMail.Storage.csproj" />
     <ProjectReference Include="$(MailKitSourceRoot)\MailKit.Net.Imap.Offline\MailKit.Net.Imap.Offline.csproj" />
     <ProjectReference Include="$(MailKitSourceRoot)\submodules\MimeKit\MimeKit.Cryptography\MimeKit.Cryptography.csproj" />
-    <ProjectReference Include="..\..\submodules\HyperText\Controls\HyperText.Controls.csproj" />
+    <ProjectReference Include="..\..\submodules\HyperText\Ui\Avalonia\HyperText.Ui.Avalonia.csproj" />
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Wayland" Version="12.2.2" />

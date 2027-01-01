@@ -44,6 +44,19 @@ namespace DoodleMail.Desktop {
 		internal Guid? MessageKey { get; init; }
 
 		/// <summary>
+		/// Gets the receiving provider and a cache-only source for checking the original signed bytes.
+		/// </summary>
+		/// <remarks>
+		/// A null provider identifies local mail. Open the stream on a worker thread and dispose it after verification.
+		/// </remarks>
+		internal (MailHost? Provider, Func<Stream> Open)? AuthenticationSource { get; init; }
+
+		/// <summary>
+		/// Gets whether the original message has DKIM or ARC fields worth reopening it to check.
+		/// </summary>
+		internal bool HasAuthenticationHeaders { get; init; }
+
+		/// <summary>
 		/// Gets the mailing list actions supplied by the original message.
 		/// </summary>
 		/// <value>Unverified commands, or null for an envelope or a message without usable links.</value>
@@ -293,6 +306,7 @@ namespace DoodleMail.Desktop {
 		{
 			var headers = new MessageHeaders (message.Subject ?? "(no subject)", new HeaderAddresses (message.From, message.To, message.Cc),
 				message.Date == DateTimeOffset.MinValue ? null : message.Date) {
+				HasAuthenticationHeaders = message.Headers.Any (h => h.Id is HeaderId.DkimSignature or HeaderId.ArcSeal or HeaderId.ArcMessageSignature or HeaderId.ArcAuthenticationResults),
 				Unsubscribe = ListUnsubscribe.FromHeaders (message.Headers)
 			};
 			using var inline = unlocked == null ? InlineOpenPgp.Find (message, cancellationToken) : null;

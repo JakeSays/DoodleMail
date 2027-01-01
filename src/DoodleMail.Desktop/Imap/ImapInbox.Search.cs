@@ -11,6 +11,24 @@ namespace DoodleMail.Desktop {
 	internal static partial class ImapInbox
 	{
 		/// <summary>
+		/// Copies SEARCH or SORT results in server order with the selected mailbox's UIDVALIDITY.
+		/// </summary>
+		/// <remarks>
+		/// LINQ's Select().ToArray() can index an IList for every UID. Each UniqueIdSet
+		/// lookup scans ranges from the start, so enumerate the ranges once instead.
+		/// </remarks>
+		internal static UniqueId[] CopySearchUids (IList<UniqueId> result, uint validity)
+		{
+			var uids = new UniqueId[result.Count];
+			int index = 0;
+
+			foreach (var uid in result)
+				uids[index++] = new UniqueId (validity, uid.Id);
+
+			return uids;
+		}
+
+		/// <summary>
 		/// Copies just the threading metadata, using the snapshot position rather than the IMAP sequence number.
 		/// </summary>
 		internal static MessageSummary ThreadSummary (IMessageSummary row, int position)
@@ -109,20 +127,9 @@ namespace DoodleMail.Desktop {
 				!BodyPart.TryParse (structure, out root) || root == null))
 				return null;
 
-			using var sections = new BodyPartIterator (root);
 			bool complete = true;
 
-			while (sections.MoveNext ()) {
-				cancellationToken.ThrowIfCancellationRequested ();
-
-				if (sections.Current is BodyPartMessage or BodyPartMultipart { ContentDisposition.IsAttachment: true }) {
-					sections.SkipChildren ();
-					continue;
-				}
-
-				if (sections.Current is not BodyPartText { IsAttachment: false } part)
-					continue;
-
+			foreach (var part in VisibleAttachments.BodyText (root, cancellationToken)) {
 				using var entity = await cache.GetCachedSearchTextAsync (key, part, cancellationToken).ConfigureAwait (false);
 
 				if (entity is not TextPart { IsAttachment: false } text)

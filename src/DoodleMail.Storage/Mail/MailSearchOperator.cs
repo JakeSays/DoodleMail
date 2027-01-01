@@ -181,7 +181,7 @@ namespace DoodleMail.Storage {
 			new MailSearchOperator ("listid", null, SearchValueKind.ListId, "Mailing list identifier", "linux-kernel.vger.kernel.org"),
 			new MailSearchOperator ("messageid", null, SearchValueKind.MessageId, "Complete Message-ID of a message", "abc@example.org"),
 			new MailSearchOperator ("references", null, SearchValueKind.MessageId, "Message-ID in References or In-Reply-To", "abc@example.org"),
-			new MailSearchOperator ("filename", null, SearchValueKind.FileName, "Attachment name or wildcard pattern", "*.pdf"),
+			new MailSearchOperator ("filename", null, SearchValueKind.FileName, "Attachment name or wildcard pattern", "*.pdf", aliases: ["attachment"]),
 			new MailSearchOperator ("ext", null, SearchValueKind.Extension, "Attachment file extension", "pdf"),
 			new MailSearchOperator ("mimetype", null, SearchValueKind.MimeType, "MIME type of any part, including inline content", "image/*"),
 			new MailSearchOperator ("regex", null, SearchValueKind.Regex, "Match regular expressions", "(subject:\"^Re:\")"),

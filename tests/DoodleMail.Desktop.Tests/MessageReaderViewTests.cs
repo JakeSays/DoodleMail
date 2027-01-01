@@ -11,9 +11,9 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DoodleMail.Storage;
-using HyperText.Controls.Html;
 using HyperText.Painting.Printing;
 using HyperText.Parsing;
+using HyperText.Ui.Common.Html;
 using MimeKit;
 using NUnit.Framework;
 

@@ -138,6 +138,11 @@ namespace DoodleMail.Desktop {
 		public string? Preview { get; private set; } = Preview;
 
 		/// <summary>
+		/// Gets whether the MIME structure contains a visible attachment, or null until known.
+		/// </summary>
+		internal bool? HasAttachments { get; set; }
+
+		/// <summary>
 		/// Gets the matching attachment name for this result, independent of the cached body preview.
 		/// </summary>
 		internal string? MatchingAttachment { get; init; }
@@ -201,6 +206,12 @@ namespace DoodleMail.Desktop {
 			Deleted = row.Deleted;
 			Flagged = row.Flagged;
 			Answered = row.Answered;
+
+			if (row.HasAttachments.HasValue && HasAttachments != row.HasAttachments) {
+				HasAttachments = row.HasAttachments;
+				PropertyChanged?.Invoke (this, new PropertyChangedEventArgs (nameof (HasAttachments)));
+			}
+
 			ApplyExtras ((row.Preview, row.ListIdHeader, row.ExtrasLoaded));
 		}
 
@@ -333,7 +344,7 @@ namespace DoodleMail.Desktop {
 
 			return ImapCacheLease.Acquire (DirectoryFor (account), account.Id.ToString ("N"), new OfflineImapSummaryPolicy (
 				MessageSummaryItems.Envelope | MessageSummaryItems.InternalDate | MessageSummaryItems.References | MessageSummaryItems.Size |
-				MessageSummaryItems.EmailId | MessageSummaryItems.ThreadId,
+				MessageSummaryItems.EmailId | MessageSummaryItems.ThreadId | MessageSummaryItems.BodyStructure,
 				previews == true, baseOnly ? null : new HeaderSet (CachedHeaders)), previews.HasValue || baseOnly, cancellationToken);
 		}
 
@@ -531,13 +542,16 @@ namespace DoodleMail.Desktop {
 
 		static InboxRow Row (MailAccount account, OfflineImapMessageSummary summary, ImapAttachmentMatches? attachments = null)
 		{
+			var (attached, nameMatch) = ImapAttachmentMatches.Find (summary, attachments);
+
 			return new InboxRow (summary.Key, summary.UniqueId, MessageHeaders.FromEnvelope (summary.Envelope) with { AccountId = account.Id },
 				summary.InternalDate?.ToLocalTime (), summary.IsSeen == false, summary.PreviewText) {
 				Deleted = (summary.Flags & MessageFlags.Deleted) == MessageFlags.Deleted,
 				Flagged = (summary.Flags & MessageFlags.Flagged) == MessageFlags.Flagged,
 				Answered = (summary.Flags & MessageFlags.Answered) == MessageFlags.Answered,
 				ExtrasLoaded = HasExtras (summary),
-				MatchingAttachment = attachments?.Find (summary),
+				HasAttachments = attached,
+				MatchingAttachment = nameMatch,
 				FetchedTypes = attachments?.FetchedTypes (summary.UniqueId),
 				FetchedProtection = attachments?.FetchedProtection (summary.UniqueId),
 				ListIdHeader = CachedListIdHeader (summary),
@@ -675,33 +689,76 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Synchronizes the list headers of one page of the completed UID inventory before preview backfill.
+		/// Restores list header coverage for an observed mailbox window without borrowing a client.
+		/// </summary>
+		/// <remarks>
+		/// A caller without a completed UID inventory can reuse only an exact window. A count
+		/// alone cannot distinguish an arrival paired with an expunge from an unchanged folder.
+		/// </remarks>
+		/// <returns>The verified prefix and cache identity, or null if the generation is not yet cached.</returns>
+		internal static (Guid Folder, Guid Token, int Verified)? ReadListProgress (MailAccount account, string name,
+			(uint Validity, int Count, UniqueId? Next) window, SummaryBackfill? inventory, CancellationToken cancellationToken)
+		{
+			using var lease = Open (account, cancellationToken: cancellationToken);
+			var cache = lease.Account;
+			var folder = Find (cache, name);
+
+			if (window.Validity == 0 || folder == null || folder.UidValidity != window.Validity)
+				return null;
+
+			var coverage = ListCleanup.Coverage (cache, folder.Key, window.Validity, cancellationToken);
+			var map = new MailboxPositions (DirectoryFor (account), folder.Key, window.Validity, window.Count, window.Next?.Id ?? 0);
+			int verified = map.ReadListProgress (coverage.Token, inventory);
+
+			if (verified > coverage.Count || verified == window.Count && coverage.Count != window.Count)
+				verified = 0;
+
+			return (folder.Key, coverage.Token, verified);
+		}
+
+		/// <summary>
+		/// Synchronizes one page of the completed UID inventory before preview backfill.
 		/// </summary>
 		/// <param name="account">Owner of the offline cache.</param>
 		/// <param name="client">Borrowed background client with the folder selected.</param>
 		/// <param name="remote">Selected folder defining the mailbox window.</param>
 		/// <param name="progress">Completed core summary cursor for this window.</param>
-		/// <param name="offset">Number of newest positions to skip.</param>
-		/// <param name="count">Positive number of positions to check.</param>
+		/// <param name="index">The folder, coverage token and number of oldest positions already checked.</param>
 		/// <param name="cancellationToken">Cancels cache acquisition or header download.</param>
-		/// <returns>The cached folder key and list-bearing UIDs for this page.</returns>
+		/// <returns>The length of the verified prefix after this page.</returns>
 		/// <exception cref="InvalidOperationException">
 		/// The folder changed or the page could not be fully cached.
 		/// </exception>
 		/// <exception cref="OperationCanceledException">
 		/// Synchronization was canceled.
 		/// </exception>
-		internal static async Task<(Guid Folder, UniqueId[] Candidates)> CacheListPageAsync (MailAccount account, ImapClient client,
-			IMailFolder remote, SummaryBackfill progress, int offset, int count, CancellationToken cancellationToken)
+		internal static async Task<int> CacheListPageAsync (MailAccount account, ImapClient client, IMailFolder remote,
+			SummaryBackfill progress, (Guid Folder, Guid Token, int Verified) index, CancellationToken cancellationToken)
 		{
 			using var lease = Open (account, previews: false, cancellationToken: cancellationToken);
 			var cache = lease.Account;
-			var folder = Find (cache, remote.FullName) ?? throw new MailboxPositionsChangedException ();
-			var map = new MailboxPositions (DirectoryFor (account), folder.Key, remote.UidValidity, remote.Count, remote.UidNext?.Id ?? 0);
-			var ids = progress.ReadNewest (map, offset, count);
-			var candidates = await ListCleanup.CachePageAsync (cache, client, folder.Key, ids, cancellationToken).ConfigureAwait (false);
+			uint validity = remote.UidValidity;
+			int total = remote.Count;
+			var next = remote.UidNext;
+			var map = new MailboxPositions (DirectoryFor (account), index.Folder, validity, total, next?.Id ?? 0);
+			int count = Math.Min (OfflineImapAccount.MembershipSeedBatchSize, total - index.Verified);
+			int verified = index.Verified + count;
+			var ids = progress.ReadNewest (map, total - verified, count);
 
-			return (folder.Key, candidates);
+			if (Find (cache, remote.FullName)?.Key != index.Folder)
+				throw new MailboxPositionsChangedException ();
+
+			await ListCleanup.CachePageAsync (cache, client, index.Folder, ids, cancellationToken).ConfigureAwait (false);
+
+			var coverage = ListCleanup.Coverage (cache, index.Folder, validity, cancellationToken);
+
+			if (coverage.Token != index.Token || coverage.Count < verified || verified == total && coverage.Count != total)
+				throw new MailboxPositionsChangedException ();
+
+			if (MailboxPositions.MatchesWindow (remote, validity, total, next))
+				map.SaveListProgress (index.Token, verified);
+
+			return verified;
 		}
 
 		/// <summary>
@@ -709,8 +766,9 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <param name="account">Owner of the offline cache.</param>
 		/// <param name="name">Full mailbox name.</param>
-		/// <param name="folder">Cached folder key from the completed header inventory.</param>
-		/// <param name="candidates">List-bearing UIDs from the entire inventory, including filtered-out rows.</param>
+		/// <param name="index">Cached folder and loss token for the completed header index.</param>
+		/// <param name="validity">UIDVALIDITY of the verified window.</param>
+		/// <param name="total">Message count of the entire window, including filtered-out rows.</param>
 		/// <param name="command">List identity of the displayed message.</param>
 		/// <param name="cancellationToken">Cancels the local scan.</param>
 		/// <returns>Matching undeleted UIDs in this mailbox generation.</returns>
@@ -720,15 +778,15 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// The local scan was canceled.
 		/// </exception>
-		internal static List<UniqueId> FindCachedList (MailAccount account, string name, Guid folder, UniqueId[] candidates,
+		internal static List<UniqueId> FindCachedList (MailAccount account, string name, (Guid Folder, Guid Token) index, uint validity, int total,
 			ListUnsubscribe command, CancellationToken cancellationToken)
 		{
 			using var lease = Open (account, cancellationToken: cancellationToken);
 
-			if (Find (lease.Account, name)?.Key != folder)
+			if (Find (lease.Account, name)?.Key != index.Folder)
 				throw new MailboxPositionsChangedException ();
 
-			return ListCleanup.FindCached (lease.Account, folder, candidates, command, cancellationToken);
+			return ListCleanup.FindCached (lease.Account, index.Folder, validity, (index.Token, total), command, cancellationToken);
 		}
 
 		/// <summary>
@@ -1252,13 +1310,15 @@ namespace DoodleMail.Desktop {
 					continue;
 
 				var envelope = offlineMessage.Envelope != null && Envelope.TryParse (offlineMessage.Envelope, out var env) ? env : null;
+				var (attached, nameMatch) = ImapAttachmentMatches.FindCached (offlineMessage.BodyStructure, attachments);
 
 				rows.Add (new InboxRow (offlineMessage.Key, offlineMessage.Uid == 0 ? UniqueId.Invalid : new UniqueId (folder.UidValidity, offlineMessage.Uid), MessageHeaders.FromEnvelope (envelope) with { AccountId = account.Id },
 					offlineMessage.InternalDate?.ToLocalTime (), offlineMessage.IsSeen == false, offlineMessage.PreviewText) {
 					Deleted = (offlineMessage.Flags & MessageFlags.Deleted) != 0,
 					Flagged = (offlineMessage.Flags & MessageFlags.Flagged) == MessageFlags.Flagged,
 					Answered = (offlineMessage.Flags & MessageFlags.Answered) == MessageFlags.Answered,
-					MatchingAttachment = attachments?.FindCached (offlineMessage.BodyStructure),
+					HasAttachments = attached,
+					MatchingAttachment = nameMatch,
 					ListIdHeader = offlineMessage.HeaderValues?.TryGetValue ("LIST-ID", out var lists) == true ? lists.FirstOrDefault () ?? "" : null,
 					Size = offlineMessage.Size, MessageId = envelope?.MessageId, ThreadId = offlineMessage.ThreadId,
 					ThreadReferences = References (offlineMessage.References, envelope)

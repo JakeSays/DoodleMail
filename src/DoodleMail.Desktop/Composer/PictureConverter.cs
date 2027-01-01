@@ -3,8 +3,8 @@
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
-using HyperText.Controls.Html;
 using HyperText.Painting.Images;
+using HyperText.Ui.Common.Html;
 using SkiaSharp;
 using Svg.Skia;
 

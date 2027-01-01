@@ -322,14 +322,9 @@ namespace DoodleMail.Desktop {
 		internal static bool Match (Stream stream, Func<string, bool> matches, CancellationToken cancellationToken)
 		{
 			using var message = MimeMessage.Load (stream, MimeContentStorage.Source, cancellationToken);
-			using var parts = new MimeIterator (message);
 
-			while (parts.MoveNext ()) {
-				cancellationToken.ThrowIfCancellationRequested ();
-
-				if (parts.Current.IsAttachment || parts.Current is MessagePart)
-					parts.SkipChildren ();
-				else if (parts.Current is TextPart text && matches (FieldSearchQuery.BodyText (text)))
+			foreach (var text in VisibleAttachments.BodyText (message, cancellationToken)) {
+				if (matches (FieldSearchQuery.BodyText (text)))
 					return true;
 			}
 

@@ -9,6 +9,60 @@ namespace DoodleMail.Storage.Tests {
 	[TestFixture]
 	public class ReaderDocumentTests
 	{
+		/// <summary>
+		/// The attachment list and archive search agree on visible files, but only the reader invents save names.
+		/// </summary>
+		[Test]
+		public void AttachmentListAndSearchDistinguishBodyResourcesFilesAndUnnamedMessages ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var folder = store.GetFolder (LocalMailbox.Inbox);
+				using var message = new MimeMessage ();
+				var html = new TextPart ("html") { Text = "<img src='cid:logo@example.org'>" };
+				var related = new MultipartRelated {
+					new MimePart ("image", "png") { FileName = "logo.png", ContentId = "logo@example.org", IsAttachment = true }, html
+				};
+				var photo = new MimePart ("image", "jpeg") {
+					ContentDisposition = new ContentDisposition ("inline") { FileName = "photo.jpg" }, ContentId = "photo@example.org"
+				};
+				var pdf = new MimePart ("application", "pdf");
+				var alternative = new MultipartAlternative { new TextPart ("plain") { Text = "body" }, related };
+				var attached = new MessagePart { Message = new MimeMessage { Body = new MimePart ("application", "zip") { FileName = "nested.zip" } } };
+				var mixed = new Multipart ("mixed") { alternative, photo, pdf, new MimePart ("application", "zip"), attached };
+				using var stream = new MemoryStream ();
+
+				html.ContentId = "root@example.org";
+				related.ContentType.Parameters["start"] = "<root@example.org>";
+				alternative[0].ContentType.Name = "body.txt";
+				pdf.ContentType.Name = "invoice.pdf";
+				message.Body = mixed;
+				message.WriteTo (stream);
+				stream.Position = 0;
+
+				var row = folder.Import (stream);
+				var files = ReaderAttachment.List (message, default);
+				using var iter = new MimeIterator (message);
+
+				Assert.That (files.Select (file => file.Name), Is.EqualTo (new[] { "photo.jpg", "invoice.pdf", "Attachment", "Attached message.eml" }));
+				Assert.That (iter.MoveTo (files[0].PartPath), Is.True);
+				Assert.That (iter.Current, Is.SameAs (photo));
+				Assert.That (row.HasAttachments, Is.True);
+				store.UpdateSearchIndex (false, default);
+				Directory.Move (Path.Combine (root.FullName, "messages"), Path.Combine (root.FullName, "offline"));
+
+				var include = MailSearchPlan.Parse ("has:attachment attachment:photo ext:pdf mimetype:image/png mimetype:message/rfc822", SearchSyntax.Gmail);
+				var exclude = MailSearchPlan.Parse ("filename:(logo OR body OR nested OR Attachment) OR ext:eml", SearchSyntax.Outlook);
+
+				Assert.That (folder.Query (include, MailSortField.Index, false, FolderFilter.All, default), Is.EqualTo (new[] { row.Uid }));
+				Assert.That (folder.Query (exclude, MailSortField.Index, false, FolderFilter.All, default), Is.Empty);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
 		[TestCase ("pgp-signature", "signature.asc", false)]
 		[TestCase ("pkcs7-signature", "smime.p7s", true)]
 		public void AttachmentListOmitsOnlyTheSignatureOfTheSignedContainer (string subtype, string name, bool nested)

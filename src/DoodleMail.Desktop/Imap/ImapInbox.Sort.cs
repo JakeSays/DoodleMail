@@ -826,7 +826,9 @@ namespace DoodleMail.Desktop {
 					await ActionTiming.MeasureAsync ("imap.search", () => folder.SearchAsync (candidates, cancellationToken), folder.Count, returned: ids => ids.Count).ConfigureAwait (false);
 
 				CheckValidity (folder, validity);
-				matches = result.Select (uid => new UniqueId (validity, uid.Id)).ToArray ();
+
+				// Preserve server order without LINQ repeatedly indexing a fragmented UniqueIdSet.
+				matches = CopySearchUids (result, validity);
 
 				if (native && !criteria.NeedsRefinement)
 					return SelectionSnapshot (cache, folderKey, validity, matches, current, cancellationToken);
@@ -840,11 +842,13 @@ namespace DoodleMail.Desktop {
 
 				if (criteria.ThreadFilters != null) {
 					var ids = matches.Length == folder.Count ? matches : await folder.SearchAsync (SearchQuery.All, cancellationToken).ConfigureAwait (false);
-					var inventory = ids.Select (uid => new UniqueId (validity, uid.Id)).OrderBy (uid => uid.Id).ToArray ();
+					var inventory = CopySearchUids (ids, validity);
 					var summaries = new List<MessageSummary> (inventory.Length);
 
 					if (!current () || inventory.Length != folder.Count)
 						throw new MailboxPositionsChangedException ();
+
+					Array.Sort (inventory);
 
 					foreach (var batch in inventory.Chunk (OfflineImapAccount.SummaryFetchBatchSize)) {
 						await serviceRead ().ConfigureAwait (false);

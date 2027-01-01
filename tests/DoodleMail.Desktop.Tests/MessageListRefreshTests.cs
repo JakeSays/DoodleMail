@@ -3,8 +3,12 @@
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DoodleMail.Storage;
 using MailKit;
 using MailKit.Net.Imap;
@@ -80,6 +84,113 @@ namespace DoodleMail.Desktop.Tests {
 		}
 
 		/// <summary>
+		/// An unchanged Inbox can enable list cleanup on reopening without starting another header pass.
+		/// </summary>
+		[Test]
+		public async Task ReopeningInboxRestoresVerifiedListCoverageWithoutImapWork ()
+		{
+			var account = new MailAccount (Guid.NewGuid (), MailHost.Other, "user", "imap.example.org", 993);
+			var directory = ImapInbox.DirectoryFor (account);
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+			var wire = new List<string> ();
+
+			Assert.That (Directory.Exists (directory), Is.False);
+			listener.Start ();
+			var peer = AgentTests.ServeMessageAsync (listener, wire, stop.Token);
+
+			try {
+				using var client = new ImapClient ();
+				var progress = new SummaryBackfill ();
+
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+
+				using (var lease = ImapInbox.OpenFlagJournal (account, stop.Token)) {
+					var cache = lease.Account;
+
+					await cache.DiscoverFoldersAsync (client, stop.Token);
+
+					var folder = cache.GetFolders ().Single (f => f.FullName == "INBOX");
+
+					await cache.RefreshFirstPageAsync (client, folder.Key, [OrderBy.Index], 1, stop.Token);
+				}
+
+				var inbox = client.Inbox;
+				var window = (inbox.UidValidity, inbox.Count, inbox.UidNext);
+				var initial = ImapInbox.ReadListProgress (account, "INBOX", window, null, stop.Token)!.Value;
+
+				Assert.That (initial.Verified, Is.Zero);
+				progress.NeedsPage (inbox);
+				progress.Capture ([new UniqueId (17, 1)]);
+				progress.Advance (1);
+				Assert.That (await ImapInbox.CacheListPageAsync (account, client, inbox, progress, initial, stop.Token), Is.EqualTo (1));
+
+				int before = wire.Count;
+				var reopened = ImapInbox.ReadListProgress (account, "INBOX", window, null, stop.Token)!.Value;
+				var command = new ListUnsubscribe ("https://example.org/leave", null, "offers.example.org");
+				var ids = ImapInbox.FindCachedList (account, "INBOX", (reopened.Folder, reopened.Token), 17, reopened.Verified, command, stop.Token);
+
+				Assert.That (reopened.Verified, Is.EqualTo (1));
+				Assert.That (ids, Is.EqualTo (new[] { new UniqueId (17, 1) }));
+				Assert.That (ImapInbox.ReadListProgress (account, "INBOX", (17, 1, new UniqueId (17, 3)), null, stop.Token)!.Value.Verified, Is.Zero);
+				Assert.That (wire.Count, Is.EqualTo (before));
+			} finally {
+				await peer;
+				MailboxPositions.ReleasePool (directory);
+
+				if (Directory.Exists (directory))
+					Directory.Delete (directory, true);
+			}
+		}
+
+		/// <summary>
+		/// Hovering replaces the paperclip without moving the flag or shifting actions between rows.
+		/// </summary>
+		[AvaloniaTest]
+		public void AttachmentIndicatorsYieldToQuickActions ()
+		{
+			var list = new MessageListView ();
+			var window = new Window { Content = list, Width = 940, Height = 420 };
+			var attached = new ArchiveRow (1, Guid.CreateVersion7 (), "Report", "Pat") { HasAttachments = true, Flagged = true };
+			var plain = new ArchiveRow (2, Guid.CreateVersion7 (), "Update", "Pat");
+
+			try {
+				list.Resources["ShowFlagQuickAction"] = true;
+				list.Resources["DeleteQuickActionVisible"] = true;
+				list.Resources["ArchiveQuickActionVisible"] = true;
+				list.ItemsSource = new[] { attached, plain };
+				window.Show ();
+
+				foreach (bool table in new[] { false, true }) {
+					list.SetLayout (table);
+					window.UpdateLayout ();
+					window.MouseMove (new Point (20, 400));
+					window.UpdateLayout ();
+
+					var first = list.Messages.ContainerFromIndex (0)!;
+					var second = list.Messages.ContainerFromIndex (1)!;
+					var clip = first.GetVisualDescendants ().OfType<Avalonia.Controls.Shapes.Path> ().Single (path => path.Classes.Contains ("paperclip"));
+					var flag = first.GetVisualDescendants ().OfType<Button> ().Single (button => button.Classes.Contains ("flag"));
+					var otherFlag = second.GetVisualDescendants ().OfType<Button> ().Single (button => button.Classes.Contains ("flag"));
+					var x = flag.TranslatePoint (default, window)!.Value.X;
+
+					Assert.That (clip.IsVisible, Is.True, $"Table: {table}, row: {first.Classes}");
+					window.MouseMove (first.TranslatePoint (new Rect (first.Bounds.Size).Center, window)!.Value);
+					window.UpdateLayout ();
+					Assert.That (clip.IsVisible, Is.False);
+					Assert.That (flag.TranslatePoint (default, window)!.Value.X, Is.EqualTo (x));
+
+					window.MouseMove (second.TranslatePoint (new Rect (second.Bounds.Size).Center, window)!.Value);
+					window.UpdateLayout ();
+					Assert.That (clip.IsVisible, Is.True);
+					Assert.That (otherFlag.TranslatePoint (default, window)!.Value.X, Is.EqualTo (x));
+				}
+			} finally {
+				window.Close ();
+			}
+		}
+
+		/// <summary>
 		/// A fresh copy of a summary updates bindings without replacing the selected row.
 		/// </summary>
 		[AvaloniaTest]
@@ -98,12 +209,14 @@ namespace DoodleMail.Desktop.Tests {
 			rows.CollectionChanged += (_, _) => Assert.Fail ("The existing row was replaced.");
 			fresh.SetUnread (false);
 			fresh.Flagged = true;
+			fresh.HasAttachments = true;
 			fresh.ApplyExtras (("New preview", null, true));
 			list.UpdateVisibleRows (rows, [fresh]);
 
 			Assert.That (list.Messages.SelectedItem, Is.SameAs (selected));
 			Assert.That (original.Unread, Is.False);
 			Assert.That (original.Flagged, Is.True);
+			Assert.That (ConversationRow.StatusOf (original).HasFlag (ConversationStatus.Attached), Is.True);
 			Assert.That (original.Preview, Is.EqualTo ("New preview"));
 		}
 

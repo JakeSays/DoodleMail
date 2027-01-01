@@ -236,13 +236,13 @@ namespace DoodleMail.Storage.Tests {
 			var index = new ConversationLayout.StatusIndex (rows.Length);
 			var replyUid = new UniqueId (9, 3);
 
-			index.Observe (0, replyUid, ConversationStatus.Unread | ConversationStatus.Answered);
+			index.Observe (0, replyUid, ConversationStatus.Unread | ConversationStatus.Answered | ConversationStatus.Attached);
 			index.Observe (1, new UniqueId (9, 4), ConversationStatus.All);
 			index.Observe (2, new UniqueId (9, 1), ConversationStatus.All);
 			index.Observe (3, new UniqueId (9, 2), ConversationStatus.Flagged);
 
 			Assert.That (index.Replies (layout, 2, indented), Is.EqualTo (ConversationStatus.All));
-			Assert.That (index.Replies (layout, 3, indented), Is.EqualTo (indented ? ConversationStatus.Unread | ConversationStatus.Answered : ConversationStatus.None));
+			Assert.That (index.Replies (layout, 3, indented), Is.EqualTo (indented ? ConversationStatus.Unread | ConversationStatus.Answered | ConversationStatus.Attached : ConversationStatus.None));
 
 			index.Update (replyUid, ConversationStatus.Unread, ConversationStatus.None);
 			index.Update (new UniqueId (10, 3), ConversationStatus.Answered, ConversationStatus.None);

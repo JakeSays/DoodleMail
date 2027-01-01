@@ -6,17 +6,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:DoodleMail.Desktop"
     AutomationProperties.Name="Doodle Mail message controls">
-  <UserControl.Styles>
-    <Style Selector="Border.security-tint">
-      <Setter Property="Opacity" Value=".08"/>
-      <Setter Property="CornerRadius" Value="3"/>
-    </Style>
-    <Style Selector="Border.security-outline">
-      <Setter Property="BorderThickness" Value="3,1,1,1"/>
-      <Setter Property="Padding" Value="8,4"/>
-      <Setter Property="CornerRadius" Value="3"/>
-    </Style>
-  </UserControl.Styles>
   <StackPanel Background="{DynamicResource ControlAltFillColorTertiaryBrush}">
     <StackPanel x:Name="Details" Margin="6,0,6,6" Spacing="6">
       <Grid x:Name="EncryptionRow">

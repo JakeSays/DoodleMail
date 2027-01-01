@@ -21,6 +21,26 @@ namespace DoodleMail.Storage.Tests
 	[TestFixture]
 	public class FolderCoverageTests
 	{
+		sealed class SequentialUidSet : UniqueIdSet, IList<UniqueId>
+		{
+			UniqueId IList<UniqueId>.this[int index] {
+				get => throw new AssertionException ("Search results must not be read by index.");
+				set => throw new NotSupportedException ();
+			}
+		}
+
+		/// <summary>
+		/// Verifies that a fragmented SORT result is copied in server order without repeated range scans.
+		/// </summary>
+		[Test]
+		public void CopySearchUidsPreservesOrderAndAppliesMailboxValidityWithoutIndexing ()
+		{
+			var result = new SequentialUidSet { new UniqueId (9), new UniqueId (8), new UniqueId (2), new UniqueId (15) };
+			var matches = ImapInbox.CopySearchUids (result, 17);
+
+			Assert.That (matches.Select (uid => (uid.Validity, uid.Id)), Is.EqualTo (new[] { (17u, 9u), (17u, 8u), (17u, 2u), (17u, 15u) }));
+		}
+
 		/// <summary>
 		/// Checks that overlapping previews settle on the last saved edit for each membership.
 		/// </summary>
@@ -73,7 +93,7 @@ namespace DoodleMail.Storage.Tests
 
 				headers.Add (HeaderId.ListUnsubscribe, "<https://news.example.test/leave?token=AbC>");
 				if (hasListId)
-					headers.Add (HeaderId.ListId, "<news.example.test>");
+					headers.Add (HeaderId.ListId, "<News.Example.Test>");
 
 				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
 				await cache.DiscoverFoldersAsync (client, stop.Token);
@@ -84,24 +104,39 @@ namespace DoodleMail.Storage.Tests
 
 				cache.SetSummaryPolicy (key, new OfflineImapSummaryPolicy (headers: new HeaderSet (["List-Id"])));
 				await cache.RefreshCachedPageExtrasAsync (client, key, inventory, stop.Token);
-				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, inventory, command, stop.Token));
+				var coverage = (ListCleanup.Coverage (cache, key, 17, stop.Token).Token, inventory.Length);
+				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, 17, coverage, command, stop.Token));
 
 				int before = wire.Count;
 				cache.SetSummaryPolicy (key, new OfflineImapSummaryPolicy (headers: new HeaderSet (["List-Id", "List-Unsubscribe"])));
-				var candidates = await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token);
+				await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token);
 				var fetch = wire.Skip (before).Single ();
 
 				Assert.That (fetch, Does.StartWith ("UID FETCH ").And.Contain ("BODY.PEEK[HEADER.FIELDS (LIST-UNSUBSCRIBE)]"));
 				Assert.That (fetch, Does.Not.Contain ("token="));
 				before = wire.Count;
-				Assert.That (await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token), Is.EqualTo (candidates));
-				var ids = ListCleanup.FindCached (cache, key, candidates, command, stop.Token);
+				await ListCleanup.CachePageAsync (cache, client, key, inventory, stop.Token);
+				Assert.That (ListCleanup.Coverage (cache, key, 17, stop.Token), Is.EqualTo (coverage));
+				var ids = ListCleanup.FindCached (cache, key, 17, coverage, command, stop.Token);
 
 				Assert.That (ids.Select (uid => (uid.Validity, uid.Id)), Is.EquivalentTo (new[] { (17u, 1u), (17u, 3u) }));
-				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, [.. candidates, new UniqueId (17, 4)], command, stop.Token));
-				Assert.Catch<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, [new UniqueId (18, 1)], command, stop.Token));
+				Assert.Throws<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, 17, (Guid.NewGuid (), inventory.Length), command, stop.Token));
+				Assert.Catch<InvalidOperationException> (() => ListCleanup.FindCached (cache, key, 18, coverage, command, stop.Token));
 				cache.QueueAddFlags (page.Single (row => row.UniqueId.Id == 3).Key, MessageFlags.Deleted);
-				Assert.That (ListCleanup.FindCached (cache, key, candidates, command, stop.Token).Select (uid => uid.Id), Is.EqualTo (new uint[] { 1 }));
+				Assert.That (ListCleanup.FindCached (cache, key, 17, coverage, command, stop.Token).Select (uid => uid.Id), Is.EqualTo (new uint[] { 1 }));
+				if (hasListId) {
+					headers.RemoveAll (HeaderId.ListId);
+					var linkOnly = ListUnsubscribe.FromHeaders (headers)!;
+
+					Assert.That (ListCleanup.FindCached (cache, key, 17, coverage, linkOnly, stop.Token), Is.Empty);
+				}
+
+				using var db = new SqliteConnection ($"Data Source={Path.Combine (directory.FullName, "account.db")};Pooling=False");
+				db.Open ();
+				using var check = db.CreateCommand ();
+
+				check.CommandText = "SELECT count(*) FROM header_keys WHERE value LIKE '%token=%'";
+				Assert.That (check.ExecuteScalar (), Is.EqualTo (0));
 				Assert.That (wire.Count, Is.EqualTo (before), "Neither a warm folder nor a cleanup scan should fetch headers again.");
 				await FolderActions.MoveSelectionAsync (client.Inbox, client.GetFolder (SpecialFolder.Trash), ids, stop.Token);
 				await client.DisconnectAsync (true, stop.Token);
@@ -146,20 +181,61 @@ namespace DoodleMail.Storage.Tests
 		}
 
 		[Test]
-		public void AttachmentExplanationsUseCachedStructureAndExcludeInlineNames ()
+		public void AttachmentExplanationsIncludeNamedInlineFilesButNotRelatedResources ()
 		{
-			var matches = ImapAttachmentMatches.Create (MailSearchPlan.Parse ("filename:*.pdf", SearchSyntax.Gmail))!;
+			var matches = ImapAttachmentMatches.Create (MailSearchPlan.Parse ("attachment:*.pdf", SearchSyntax.Gmail))!;
 			var part = new BodyPartBasic (new ContentType ("application", "pdf"), "1") {
 				ContentDisposition = new ContentDisposition ("attachment") { FileName = "report.PDF" }
 			};
 			var summary = new MessageSummary (0) { Body = part };
 
-			Assert.That (matches.Find (summary), Is.EqualTo ("report.PDF"));
-			Assert.That (matches.FindCached (part.ToString ()), Is.EqualTo ("report.PDF"));
+			Assert.That (ImapAttachmentMatches.Find (summary, matches).Name, Is.EqualTo ("report.PDF"));
+			Assert.That (ImapAttachmentMatches.FindCached (part.ToString (), matches).Name, Is.EqualTo ("report.PDF"));
 
 			part.ContentDisposition.Disposition = "inline";
-			Assert.That (matches.FindCached (part.ToString ()), Is.Null);
-			Assert.That (matches.FindCached (null), Is.Null);
+			Assert.That (ImapAttachmentMatches.FindCached (part.ToString (), matches).Name, Is.EqualTo ("report.PDF"));
+			Assert.That (SearchRefinement.CachedTypes (summary), Is.EqualTo (new[] { "PDF" }));
+
+			var related = new BodyPartMultipart (new ContentType ("multipart", "related"), string.Empty);
+			related.ContentType.Parameters["start"] = "<root@example.org>";
+			part.ContentDisposition.Disposition = "attachment";
+			related.BodyParts.Add (part);
+			related.BodyParts.Add (new BodyPartText (new ContentType ("text", "html"), "2") { ContentId = "root@example.org" });
+			summary.Body = related;
+
+			Assert.That (ImapAttachmentMatches.Find (summary, matches).Name, Is.Null);
+			Assert.That (SearchRefinement.CachedTypes (summary), Is.EqualTo (new[] { "No attachments" }));
+			Assert.That (ImapAttachmentMatches.FindCached (related.ToString (), matches).Attached, Is.False);
+			Assert.That (ImapAttachmentMatches.FindCached (null, matches).Attached, Is.Null);
+		}
+
+		/// <summary>
+		/// Structural exclusions apply even to explicit attachments, without hiding their media types.
+		/// </summary>
+		[Test]
+		public void StructureSeparatesFilesFromSignaturesEncryptionAndAttachedMessageContents ()
+		{
+			var mixed = new BodyPartMultipart (new ContentType ("multipart", "mixed"), string.Empty);
+			var signed = new BodyPartMultipart (new ContentType ("multipart", "signed"), "1");
+			var encrypted = new BodyPartMultipart (new ContentType ("multipart", "encrypted"), "2");
+			var file = new BodyPartBasic (new ContentType ("application", "pgp-signature"), "1.2") {
+				ContentDisposition = new ContentDisposition ("attachment") { FileName = "signature.asc" }
+			};
+			var summary = new MessageSummary (0) { Body = mixed };
+
+			signed.BodyParts.Add (new BodyPartText (new ContentType ("text", "plain") { Name = "body.txt" }, "1.1"));
+			signed.BodyParts.Add (file);
+			encrypted.BodyParts.Add (new BodyPartBasic (new ContentType ("application", "pgp-encrypted"), "2.1"));
+			encrypted.BodyParts.Add (new BodyPartBasic (new ContentType ("application", "octet-stream") { Name = "encrypted.asc" }, "2.2"));
+			mixed.BodyParts.Add (signed);
+			mixed.BodyParts.Add (encrypted);
+			mixed.BodyParts.Add (new BodyPartMessage (new ContentType ("message", "rfc822"), "3") { Body = file });
+			mixed.BodyParts.Add (new BodyPartBasic (new ContentType ("application", "zip"), "4"));
+
+			Assert.That (VisibleAttachments.Names (mixed), Is.EqualTo (new string?[] { null, null }));
+			Assert.That (SearchRefinement.CachedTypes (summary), Is.EqualTo (new[] { "Other" }));
+			var mime = (MimeSearchQuery) MailSearchPlan.Parse ("mimetype:application/pgp-signature", SearchSyntax.Gmail).WithAttachments!;
+			Assert.That (mime.MatchesStructure (summary), Is.True);
 		}
 
 		[Test]
@@ -417,6 +493,7 @@ namespace DoodleMail.Storage.Tests
 		[TestCase ("-has:attachment", new uint[] { 2 })]
 		[TestCase ("subject:known OR has:attachment", new uint[] { 2, 1 })]
 		[TestCase ("filename:\"annual report\"", new uint[] { 1 }, false, "Annual Report.PDF")]
+		[TestCase ("attachment:*.pdf", new uint[] { 1 }, false, "Annual Report.PDF")]
 		[TestCase ("""regex:(filename:"^annual.*\.pdf$" ext:^pdf$)""", new uint[] { 1 }, false, "Annual Report.PDF")]
 		[TestCase ("regex:(mimetype:^image/)", new uint[] { 2 })]
 		[TestCase ("ext:(pdf OR docx)", new uint[] { 1 }, false, "Annual Report.PDF")]
@@ -491,8 +568,12 @@ namespace DoodleMail.Storage.Tests
 				var rows = snapshot.GetCachedPage (cache, 0, ids.Length, stop.Token).Rows;
 
 				Assert.That (matches.Select (uid => uid.Id), Is.EqualTo (expected));
-				Assert.That (attachments?.Find (rows.Single (r => r.Summary.UniqueId.Id == 1).Summary), Is.EqualTo (expectedName));
-				Assert.That (attachments?.Find (rows.Single (r => r.Summary.UniqueId.Id == 2).Summary), Is.Null);
+				var first = ImapAttachmentMatches.Find (rows.Single (r => r.Summary.UniqueId.Id == 1).Summary, attachments);
+				var second = ImapAttachmentMatches.Find (rows.Single (r => r.Summary.UniqueId.Id == 2).Summary, attachments);
+
+				Assert.That (first.Name, Is.EqualTo (expectedName));
+				Assert.That (second.Name, Is.Null);
+				Assert.That (second.Attached, Is.False);
 				if (text == "has:attachment")
 					Assert.That (attachments?.FetchedTypes (new UniqueId (17, 1)), Is.EqualTo (new[] { "PDF" }));
 				if (text == "is:signed")
@@ -2338,8 +2419,8 @@ namespace DoodleMail.Storage.Tests
 			const string previewBody = "<html><body>Invoice &amp; receipt</body></html>";
 			const string signed = "((\"TEXT\" \"PLAIN\" NIL NIL NIL \"7BIT\" 12 1)(\"APPLICATION\" \"PGP-SIGNATURE\" NIL NIL NIL \"7BIT\" 12) \"SIGNED\" (\"PROTOCOL\" \"application/pgp-signature\"))";
 			const string encrypted = "(\"APPLICATION\" \"PKCS7-MIME\" (\"SMIME-TYPE\" \"enveloped-data\") NIL NIL \"BASE64\" 12)";
-			const string attachment = "(\"APPLICATION\" \"PDF\" NIL NIL NIL \"BASE64\" 12 NIL (\"ATTACHMENT\" (\"FILENAME\" \"Annual Report.PDF\")))";
-			const string image = "(\"IMAGE\" \"PNG\" NIL NIL NIL \"BASE64\" 12 NIL (\"INLINE\" NIL))";
+			const string attachment = "(\"APPLICATION\" \"PDF\" NIL NIL NIL \"BASE64\" 12 NIL (\"INLINE\" (\"FILENAME\" \"Annual Report.PDF\")))";
+			const string image = "((\"TEXT\" \"HTML\" NIL NIL NIL \"7BIT\" 12 1)(\"IMAGE\" \"PNG\" NIL NIL NIL \"BASE64\" 12 NIL (\"ATTACHMENT\" (\"FILENAME\" \"logo.pdf\"))) \"RELATED\")";
 			var secondBody = protectedMail ? encrypted : image;
 			using var socket = await listener.AcceptTcpClientAsync (cancellationToken);
 			using var stream = socket.GetStream ();

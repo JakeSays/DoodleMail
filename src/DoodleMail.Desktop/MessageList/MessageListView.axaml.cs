@@ -408,6 +408,7 @@ namespace DoodleMail.Desktop {
 			row.Classes.Set ("unread", (display & ConversationStatus.Unread) != 0);
 			row.Classes.Set ("flagged", (display & ConversationStatus.Flagged) != 0);
 			row.Classes.Set ("answered", (display & ConversationStatus.Answered) != 0);
+			row.Classes.Set ("attached", (display & ConversationStatus.Attached) != 0);
 			row.Classes.Set ("messageUnread", (own & ConversationStatus.Unread) != 0);
 			row.Classes.Set ("messageFlagged", (own & ConversationStatus.Flagged) != 0);
 			row.Classes.Set ("struck", message is InboxRow { Deleted: true } or InboxRow { PendingMove: false } or SearchHit { Entry: InboxRow { Deleted: true } });

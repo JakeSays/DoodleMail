@@ -17,7 +17,7 @@ namespace DoodleMail.Desktop {
 	/// </remarks>
 	internal sealed class ImapAttachmentMatches
 	{
-		readonly Dictionary<UniqueId, (string? Name, string[] Types, string? Protection)> fetched = [];
+		readonly Dictionary<UniqueId, (string? Name, string[] Types, string? Protection, bool Attached)> fetched = [];
 		readonly MailSearchHighlights highlights;
 
 		ImapAttachmentMatches (MailSearchHighlights highlights)
@@ -37,9 +37,9 @@ namespace DoodleMail.Desktop {
 			return new ImapAttachmentMatches (new MailSearchHighlights (plan));
 		}
 
-		string? Match (IMessageSummary summary)
+		string? Match (IEnumerable<string?> names)
 		{
-			return highlights.HasFilenameTerms ? highlights.MatchingAttachment (summary.Attachments.Select (part => part.FileName)) : null;
+			return highlights.HasFilenameTerms ? highlights.MatchingAttachment (names) : null;
 		}
 
 		/// <summary>
@@ -47,8 +47,11 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		internal void Remember (IMessageSummary summary)
 		{
-			if (summary.Body != null)
-				fetched[summary.UniqueId] = (Match (summary), SearchRefinement.CachedTypes (summary), SearchRefinement.CachedProtection (summary));
+			if (summary.Body != null) {
+				var names = VisibleAttachments.Names (summary.Body).ToArray ();
+
+				fetched[summary.UniqueId] = (Match (names), SearchRefinement.AttachmentTypes (names), SearchRefinement.CachedProtection (summary), names.Length != 0);
+			}
 		}
 
 		/// <summary>
@@ -68,22 +71,38 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Gets the matching name for a row in this snapshot without fetching additional metadata.
+		/// Gets attachment presence and the matching name without fetching additional metadata.
+		/// A missing structure leaves presence unknown.
 		/// </summary>
-		internal string? Find (IMessageSummary summary)
+		internal static (bool? Attached, string? Name) Find (IMessageSummary summary, ImapAttachmentMatches? matches)
 		{
-			return fetched.GetValueOrDefault (summary.UniqueId).Name ?? Match (summary);
+			if (matches != null && matches.fetched.TryGetValue (summary.UniqueId, out var result))
+				return (result.Attached, result.Name);
+
+			return Inspect (summary.Body, matches);
 		}
 
 		/// <summary>
 		/// Reads a provisional cached membership's serialized structure without needing its mailbox index.
 		/// </summary>
-		internal string? FindCached (string? structure)
+		internal static (bool? Attached, string? Name) FindCached (string? structure, ImapAttachmentMatches? matches)
 		{
-			if (!highlights.HasFilenameTerms || structure == null || !BodyPart.TryParse (structure, out var body))
-				return null;
+			return structure != null && BodyPart.TryParse (structure, out var body) ? Inspect (body, matches) : (null, null);
+		}
 
-			return Match (new MessageSummary (0) { Body = body });
+		static (bool? Attached, string? Name) Inspect (BodyPart? body, ImapAttachmentMatches? matches)
+		{
+			if (body == null)
+				return (null, null);
+
+			var names = VisibleAttachments.Names (body);
+
+			if (matches?.highlights.HasFilenameTerms != true)
+				return (names.Any (), null);
+
+			var files = names.ToArray ();
+
+			return (files.Length != 0, matches.highlights.MatchingAttachment (files));
 		}
 	}
 
@@ -443,7 +462,7 @@ namespace DoodleMail.Desktop {
 					bool with = yes == null || yes.Contains (row.Key);
 					bool without = no == null || no.Contains (row.Key);
 
-					if (with == without ? with : row.Body != null && row.Attachments.Any () == with)
+					if (with == without ? with : row.Body != null && VisibleAttachments.Names (row.Body).Any () == with)
 						matches.Add (row.Key);
 				}
 
@@ -757,7 +776,7 @@ namespace DoodleMail.Desktop {
 
 			return (uid, summary) => {
 				if (summary?.Body != null)
-					return summary.Attachments.Any () ? yes (uid, summary) : no (uid, summary);
+					return VisibleAttachments.Names (summary.Body).Any () ? yes (uid, summary) : no (uid, summary);
 
 				var present = yes (uid, summary);
 

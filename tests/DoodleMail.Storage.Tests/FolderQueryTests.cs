@@ -1385,7 +1385,7 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		[Test]
-		public void NativeGmailSearchStillAppliesTheFolderFilters ()
+		public void GmailChecksVisibleAttachmentsAfterApplyingFolderFilters ()
 		{
 			var folderQuery = FolderQuery.Parse ("has:attachment", MailSortField.Date, true, FolderFilter.Flagged, SearchSyntax.Gmail, true);
 			var portable = folderQuery.Criteria (true);
@@ -1396,11 +1396,10 @@ namespace DoodleMail.Storage.Tests {
 			var flags = (BinarySearchQuery) portable.With!;
 			Assert.That (flags.Left.Term, Is.EqualTo (SearchTerm.Flagged));
 			Assert.That (flags.Right.Term, Is.EqualTo (SearchTerm.NotDeleted));
-			Assert.That (native.NeedsAttachmentCheck, Is.False);
-			var raw = (BinarySearchQuery) native.Candidates;
-			Assert.That (((BinarySearchQuery) raw.Left).Right.Term, Is.EqualTo (SearchTerm.NotDeleted));
-			Assert.That (((TextSearchQuery) raw.Right).Text, Is.EqualTo ("has:attachment"));
-			Assert.That (raw.Right.Term, Is.EqualTo (SearchTerm.GMailRaw));
+			Assert.That (native.NeedsAttachmentCheck, Is.True);
+			Assert.That (native.Without, Is.Null);
+			Assert.That (((BinarySearchQuery) native.With!).Left.Term, Is.EqualTo (SearchTerm.Flagged));
+			Assert.That (((BinarySearchQuery) native.With!).Right.Term, Is.EqualTo (SearchTerm.NotDeleted));
 		}
 
 		[Test]

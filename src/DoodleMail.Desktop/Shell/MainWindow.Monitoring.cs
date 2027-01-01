@@ -297,7 +297,9 @@ namespace DoodleMail.Desktop {
 
 		void StartSummaryDownload (FolderSearch state, (uint Validity, int Count, UniqueId? Next) window)
 		{
-			state.ListCache = null;
+			if (state.DownloadWindow != window || window.Next == null)
+				state.ListCache = null;
+
 			state.ObservedWindow = state.DownloadWindow = window;
 			UpdateUnsubscribeButtons ();
 
@@ -316,6 +318,21 @@ namespace DoodleMail.Desktop {
 
 			try {
 				await previous;
+
+				// A search can restart the worker even though the mailbox has not changed.
+				// Restore verified coverage before waiting for another connection or summary pass.
+				if (initial is { Next: not null } window && state.Removals.Epoch?.CanReuse == true) {
+					var saved = await Task.Run (() => ImapInbox.ReadListProgress (state.Target.Account!, state.Target.Folder,
+						window, null, cancellationToken), cancellationToken);
+
+					cancellationToken.ThrowIfCancellationRequested ();
+
+					if (state == search && state.ObservedWindow == window) {
+						state.ListCache = saved is { } index && index.Verified == window.Count ? (index.Folder, index.Token) : null;
+						UpdateUnsubscribeButtons ();
+					}
+				}
+
 				await ImapWatchRecovery.RunAsync (async () => {
 					using var client = ImapDiagnostics.CreateClient ();
 
@@ -408,8 +425,11 @@ namespace DoodleMail.Desktop {
 				if (folder.UidValidity != validity || covered != folder.Count)
 					break;
 
-				state.ListCache = null;
-				state.DownloadWindow = (validity, folder.Count, folder.UidNext);
+				var window = (validity, folder.Count, folder.UidNext);
+				if (state.DownloadWindow != window)
+					state.ListCache = null;
+
+				state.DownloadWindow = window;
 				UpdateUnsubscribeButtons ();
 
 				await FillListHeadersAsync (state, account, client, folder, progress, covered, cancellationToken);
@@ -428,31 +448,33 @@ namespace DoodleMail.Desktop {
 		async Task FillListHeadersAsync (FolderSearch state, MailAccount account, ImapClient client, IMailFolder folder,
 			SummaryBackfill progress, int total, CancellationToken cancellationToken)
 		{
-			const int batch = 256;
-			var candidates = new List<UniqueId> ();
-			Guid key = Guid.Empty;
+			if (total == 0 || progress.NeedsPage (folder))
+				return;
 
-			for (int offset = 0; offset < total; offset += batch) {
+			var next = MailboxPositions.Epoch.Observe (folder).CanReuse ? folder.UidNext : null;
+			var window = (folder.UidValidity, total, next);
+			var saved = await Task.Run (() => ImapInbox.ReadListProgress (account, folder.FullName, window, progress, cancellationToken), cancellationToken);
+			var index = saved ?? throw new MailboxPositionsChangedException ();
+
+			if (index.Verified < total && state.ListCache != null) {
+				state.ListCache = null;
+				UpdateUnsubscribeButtons ();
+			}
+
+			while (index.Verified < total) {
 				await Messages.ViewportWork.WaitAsync (cancellationToken);
 
 				if (progress.NeedsPage (folder))
 					return;
 
-				int count = Math.Min (batch, total - offset);
-				var page = await Task.Run (() => ImapWatchRecovery.WithDeadlineAsync (stop =>
-					ImapInbox.CacheListPageAsync (account, client, folder, progress, offset, count, stop), cancellationToken), cancellationToken);
-
-				if (offset > 0 && key != page.Folder)
-					throw new MailboxPositionsChangedException ();
-
-				key = page.Folder;
-				candidates.AddRange (page.Candidates);
+				index.Verified = await Task.Run (() => ImapWatchRecovery.WithDeadlineAsync (stop =>
+					ImapInbox.CacheListPageAsync (account, client, folder, progress, index, stop), cancellationToken), cancellationToken);
 			}
 
 			cancellationToken.ThrowIfCancellationRequested ();
 
-			if (state == search && total > 0 && !progress.NeedsPage (folder)) {
-				state.ListCache = (key, candidates.ToArray ());
+			if (state == search && !progress.NeedsPage (folder)) {
+				state.ListCache = (index.Folder, index.Token);
 				UpdateUnsubscribeButtons ();
 			}
 		}

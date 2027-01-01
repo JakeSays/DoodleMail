@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System.IO;
+using System.Net.Http;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using DoodleMail.Storage;
@@ -41,12 +42,29 @@ namespace DoodleMail.Desktop {
 				Body.OriginalSource == source && ReaderEntry is { } current && ConversationRow.Key (current) == ConversationRow.Key (row);
 		}
 
-		async Task OfferManualUnsubscribeAsync (ListUnsubscribe command)
+		/// <summary>
+		/// Describes an unconfirmed one-click request without exposing the personalized URL or server text.
+		/// </summary>
+		/// <param name="error">The POST failure, excluding cancellation by the user.</param>
+		/// <returns>A localized explanation using only the HTTP status or failure category.</returns>
+		internal static string UnsubscribePostFailure (Exception error)
+		{
+			return error switch {
+				HttpRequestException { StatusCode: { } status } when (int) status is >= 300 and < 400 =>
+					string.Format (Localization.Shell.UnsubscribeRedirect, (int) status),
+				HttpRequestException { StatusCode: { } status } => string.Format (Localization.Shell.UnsubscribeHttpError, (int) status),
+				OperationCanceledException or TimeoutException => Localization.Shell.UnsubscribeTimeout,
+				HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => Localization.Shell.UnsubscribeSecureConnectionFailed,
+				HttpRequestException => Localization.Shell.UnsubscribeConnectionFailed,
+				_ => Localization.Shell.TheListDidNotConfirmTheUnsubscribeRequest
+			};
+		}
+
+		async Task OfferManualUnsubscribeAsync (ListUnsubscribe command, string reason)
 		{
 			bool mail = command.Manual.StartsWith ("mailto:", StringComparison.OrdinalIgnoreCase);
 			string action = mail ? Localization.Shell.OpenAMessageToReviewAndSendThe :
 				string.Format (Localization.Shell.OpenInYourBrowserToFinishUnsubscribing, new Uri (command.Manual).IdnHost);
-			string reason = command.OneClick == null ? Localization.Shell.ThisListRequiresAnotherStep : Localization.Shell.DoodleMailCouldNotVerifyOneClickUnsubscribe;
 
 			if (await MessageBox.ShowAsync (this, string.Format (Localization.Shell.ExistingMessagesWillNotBeDeleted, reason, action),
 				Localization.Shell.Unsubscribe, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
@@ -82,15 +100,16 @@ namespace DoodleMail.Desktop {
 			Status.Text = Localization.Shell.CountingMailingListMessagesInThisFolder;
 
 			if (IsRemote) {
-				if (!HasListCache (state) || state.ListCache is not { } cache)
+				if (!HasListCache (state) || state.ListCache is not { } cache || state.DownloadWindow is not { } window ||
+					uid.Validity != window.Validity)
 					throw new MailboxPositionsChangedException ();
 
-				ids = await Task.Run (() => ImapInbox.FindCachedList (target.Account!, folder, cache.Folder, cache.Candidates, command, stop), stop);
+				ids = await Task.Run (() => ImapInbox.FindCachedList (target.Account!, folder, cache, window.Validity, window.Count, command, stop), stop);
 
 				if (stop.IsCancellationRequested || !IsUnsubscribeTarget (state, source, row))
 					return null;
 
-				if (!HasListCache (state) || state.ListCache != cache)
+				if (!HasListCache (state) || state.ListCache != cache || state.DownloadWindow != window)
 					throw new MailboxPositionsChangedException ();
 			} else {
 				ids = await FindLocalListMessagesAsync (target, command, stop);
@@ -126,14 +145,14 @@ namespace DoodleMail.Desktop {
 			var target = (row as SearchHit)?.Folder ?? state.Target;
 			List<UniqueId>? ids = null;
 			string problem = Localization.Shell.CouldNotCheckTheMailingListSignature;
-			bool posting = false;
+			bool accepted = false;
 
 			unsubscribing = true;
 			UpdateUnsubscribeButtons ();
 
 			try {
 				if (command.OneClick == null) {
-					await OfferManualUnsubscribeAsync (command);
+					await OfferManualUnsubscribeAsync (command, Localization.Shell.ThisListRequiresAnotherStep);
 					return;
 				}
 
@@ -147,7 +166,7 @@ namespace DoodleMail.Desktop {
 					return;
 
 				if (verified == null) {
-					await OfferManualUnsubscribeAsync (command);
+					await OfferManualUnsubscribeAsync (command, Localization.Shell.DoodleMailCouldNotVerifyOneClickUnsubscribe);
 					return;
 				}
 
@@ -179,10 +198,23 @@ namespace DoodleMail.Desktop {
 				stop.ThrowIfCancellationRequested ();
 
 				Status.Text = Localization.Shell.SendingUnsubscribeRequest;
-				posting = true;
 
-				await verified.PostAsync (RemoteImageDownload.Client, stop);
+				try {
+					await verified.PostAsync (RemoteImageDownload.Client, stop);
+				} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException) {
+					if (stop.IsCancellationRequested)
+						return;
 
+					string reason = UnsubscribePostFailure (ex);
+
+					if (IsUnsubscribeTarget (state, source, row))
+						await OfferManualUnsubscribeAsync (command, reason);
+					else
+						await MessageBox.ShowAsync (this, string.Format (Localization.Shell.NoMessagesWereDeleted, reason), Localization.Shell.Unsubscribe, MessageBoxButton.OK, MessageBoxImage.Error);
+					return;
+				}
+
+				accepted = true;
 				if (stop.IsCancellationRequested)
 					return;
 
@@ -197,10 +229,10 @@ namespace DoodleMail.Desktop {
 					MoveSelection (SpecialFolder.Trash, row, ids);
 			} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 			} catch (Exception ex) when (IsConnectionError (ex) || ex is ArgumentException or FolderNotFoundException) {
-				if (!posting && !IsUnsubscribeTarget (state, source, row))
+				if (!accepted && !IsUnsubscribeTarget (state, source, row))
 					return;
 
-				problem = posting ? Localization.Shell.TheListDidNotConfirmTheUnsubscribeRequest :
+				problem = accepted ? Localization.Shell.UnsubscribeRequestAccepted :
 					string.Format (Localization.Shell.UnsubscribeFailed, problem, ex is IOException ? ex.GetBaseException ().Message : ex.Message);
 
 				await MessageBox.ShowAsync (this, string.Format (Localization.Shell.NoMessagesWereDeleted, problem), Localization.Shell.Unsubscribe, MessageBoxButton.OK, MessageBoxImage.Error);

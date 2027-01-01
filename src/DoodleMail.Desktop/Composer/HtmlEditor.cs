@@ -17,11 +17,6 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using HyperText.Controls.Clipboard;
-using HyperText.Controls.Editor;
-using HyperText.Controls.Email;
-using HyperText.Controls.Html;
-using HyperText.Controls.Menus;
 using HyperText.Dom.Elements;
 using HyperText.Editing.Cleaning;
 using HyperText.Editing.Commands;
@@ -32,6 +27,12 @@ using HyperText.Editing.State;
 using HyperText.Editing.Typing;
 using HyperText.Painting;
 using HyperText.Painting.Printing;
+using HyperText.Ui.Avalonia.Email;
+using HyperText.Ui.Avalonia.Menus;
+using HyperText.Ui.Avalonia.Transfer;
+using HyperText.Ui.Common.Editor;
+using HyperText.Ui.Common.Html;
+using HyperText.Ui.Common.Menus;
 using DrawingColor = System.Drawing.Color;
 
 namespace DoodleMail.Desktop {

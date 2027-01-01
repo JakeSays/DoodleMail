@@ -65,6 +65,12 @@ namespace DoodleMail.Desktop {
 		internal string? Encryption { get; }
 
 		/// <summary>
+		/// Gets or sets the sender checks for the details dialog, which can still be running.
+		/// </summary>
+		/// <value>The findings, or null if the checks were interrupted or the original is not cached.</value>
+		internal Task<MessageAuthentication?> Authentication { get; set; } = Task.FromResult<MessageAuthentication?> (null);
+
+		/// <summary>
 		/// Gets or sets the view with the rendered body.
 		/// </summary>
 		/// <value>The loaded view, or null if the message is locked or could not be displayed.</value>

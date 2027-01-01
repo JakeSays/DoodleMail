@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Security.Cryptography;
+using System.Text;
 using DoodleMail.Storage;
 using MailKit;
 using MailKit.Net.Imap;
@@ -13,6 +15,9 @@ namespace DoodleMail.Desktop {
 	/// </summary>
 	internal static class ListCleanup
 	{
+		const string Policy = "DoodleMail.ListCleanup.v1";
+		static readonly HeaderSet Fields = new HeaderSet (["List-Id", "List-Unsubscribe"]);
+
 		static bool Matches (HeaderList headers, ListUnsubscribe command)
 		{
 			return command.ListId != null
@@ -74,50 +79,59 @@ namespace DoodleMail.Desktop {
 			return Task.Run (() => FindLocal (folder, command, cancellationToken), cancellationToken);
 		}
 
-		static bool HasListHeaders (OfflineImapMessageSummary summary)
+		static string? IndexKey (string? listId, string? uri)
 		{
-			return summary.FetchedHeaders.Contains ("List-Id") && summary.FetchedHeaders.Contains ("List-Unsubscribe");
+			if (listId != null)
+				return "id:" + listId.ToUpperInvariant ();
+
+			// Never duplicate private unsubscribe links in the index. Recheck exact spelling on hits.
+			return uri == null ? null : "uri:" + Convert.ToHexString (SHA256.HashData (Encoding.UTF8.GetBytes (uri)));
 		}
 
-		static void CheckPage (OfflineImapQueryPage page, int count)
+		static string? Project (HeaderList headers)
 		{
-			if (page.Rows.Count != count || page.Rows.Any (row => !HasListHeaders (row.Summary)))
-				throw new InvalidOperationException ("Mailing list headers are incomplete. Refresh the folder and try again.");
+			return headers.Contains (HeaderId.ListId) ? IndexKey (ListUnsubscribe.ReadListId (headers), null) :
+				IndexKey (null, ListUnsubscribe.FromHeaders (headers)?.CleanupUri);
+		}
+
+		/// <summary>
+		/// Reads the durable number of checked UIDs and the token invalidated by a lost index entry.
+		/// </summary>
+		/// <returns>Coverage for this folder generation, not proof of a particular mailbox window.</returns>
+		internal static (Guid Token, int Count) Coverage (OfflineImapAccount cache, Guid folder, uint validity, CancellationToken cancellationToken)
+		{
+			return cache.GetHeaderIndexCoverage (folder, validity, Policy, cancellationToken);
 		}
 
 		/// <summary>
 		/// Fills missing list headers for a page of the background mailbox inventory.
 		/// </summary>
 		/// <remarks>
-		/// A checked but absent header is complete. Retain only candidate UIDs, not private unsubscribe links.
-		/// The caller must finish every page of the same inventory before publishing the candidates.
+		/// Checked but absent headers are complete. Only missing UIDs need network work.
+		/// Committed index entries survive cancellation, including nonmatches.
 		/// </remarks>
 		/// <param name="cache">Borrowed cache configured to fetch both list headers without previews.</param>
 		/// <param name="client">The background worker's authenticated IMAP client.</param>
 		/// <param name="folder">Cached folder key.</param>
 		/// <param name="ids">A nonempty page of generation-qualified UIDs.</param>
 		/// <param name="cancellationToken">Cancels the refresh without discarding committed headers.</param>
-		/// <returns>UIDs with at least one list header, including currently deleted messages.</returns>
+		/// <returns>A task that completes when all supplied UIDs are indexed.</returns>
 		/// <exception cref="InvalidOperationException">
 		/// A membership or its list header coverage could not be verified.
 		/// </exception>
 		/// <exception cref="OperationCanceledException">
 		/// The background download was canceled.
 		/// </exception>
-		internal static async Task<UniqueId[]> CachePageAsync (OfflineImapAccount cache, ImapClient client, Guid folder, UniqueId[] ids, CancellationToken cancellationToken)
+		internal static async Task CachePageAsync (OfflineImapAccount cache, ImapClient client, Guid folder, UniqueId[] ids, CancellationToken cancellationToken)
 		{
-			var snapshot = cache.CreateQuerySnapshot (folder, ids[0].Validity, ids);
-			var page = snapshot.GetCachedPage (cache, 0, snapshot.Count, cancellationToken);
+			var missing = cache.IndexCachedHeaders (folder, ids, Policy, Fields, Project, cancellationToken);
 
-			if (page.Rows.Any (row => !HasListHeaders (row.Summary))) {
-				await cache.RefreshCachedPageExtrasAsync (client, folder, ids, cancellationToken).ConfigureAwait (false);
-				page = snapshot.GetCachedPage (cache, 0, snapshot.Count, cancellationToken);
+			foreach (var batch in missing.Chunk (256)) {
+				await cache.RefreshCachedPageExtrasAsync (client, folder, batch, cancellationToken).ConfigureAwait (false);
+
+				if (cache.IndexCachedHeaders (folder, batch, Policy, Fields, Project, cancellationToken).Count != 0)
+					throw new InvalidOperationException ("Mailing list headers are incomplete. Refresh the folder and try again.");
 			}
-
-			CheckPage (page, snapshot.Count);
-
-			return page.Rows.Where (row => row.Summary.Headers is { } headers &&
-				(headers.Contains (HeaderId.ListId) || headers.Contains (HeaderId.ListUnsubscribe))).Select (row => row.Summary.UniqueId).ToArray ();
 		}
 
 		/// <summary>
@@ -125,7 +139,8 @@ namespace DoodleMail.Desktop {
 		/// </summary>
 		/// <param name="cache">The caller's offline account.</param>
 		/// <param name="folder">Cached folder key for the verified inventory.</param>
-		/// <param name="candidates">All list-bearing UIDs from the same completed mailbox window.</param>
+		/// <param name="validity">UIDVALIDITY of the verified window.</param>
+		/// <param name="coverage">Loss token and total from the completed mailbox window.</param>
 		/// <param name="command">List identity from the open message.</param>
 		/// <param name="cancellationToken">Cancels the cache scan.</param>
 		/// <returns>Undeleted matching UIDs qualified by mailbox generation.</returns>
@@ -135,23 +150,37 @@ namespace DoodleMail.Desktop {
 		/// <exception cref="OperationCanceledException">
 		/// The scan was canceled.
 		/// </exception>
-		internal static List<UniqueId> FindCached (OfflineImapAccount cache, Guid folder, UniqueId[] candidates, ListUnsubscribe command, CancellationToken cancellationToken)
+		internal static List<UniqueId> FindCached (OfflineImapAccount cache, Guid folder, uint validity, (Guid Token, int Count) coverage,
+			ListUnsubscribe command, CancellationToken cancellationToken)
 		{
+			if (Coverage (cache, folder, validity, cancellationToken) != coverage)
+				throw new InvalidOperationException ("Mailing list coverage changed. Refresh the folder and try again.");
+
+			var key = IndexKey (command.ListId, command.CleanupUri) ??
+				throw new ArgumentException ("This message does not identify a single mailing list.", nameof (command));
+			var candidates = cache.FindIndexedHeaders (folder, validity, Policy, key, cancellationToken);
 			var matches = new List<UniqueId> ();
 
 			foreach (var batch in candidates.Chunk (256)) {
-				var snapshot = cache.CreateQuerySnapshot (folder, batch[0].Validity, batch);
+				var snapshot = cache.CreateQuerySnapshot (folder, validity, batch);
 				var page = snapshot.GetCachedPage (cache, 0, snapshot.Count, cancellationToken);
 
-				CheckPage (page, snapshot.Count);
+				if (page.Rows.Count != snapshot.Count)
+					throw new InvalidOperationException ("Mailing list headers are incomplete. Refresh the folder and try again.");
 
 				foreach (var row in page.Rows) {
 					var summary = row.Summary;
+
+					if (!Fields.All (summary.FetchedHeaders.Contains))
+						throw new InvalidOperationException ("Mailing list headers are incomplete. Refresh the folder and try again.");
 
 					if ((summary.Flags & MessageFlags.Deleted) == 0 && summary.Headers is { } headers && Matches (headers, command))
 						matches.Add (summary.UniqueId);
 				}
 			}
+
+			if (Coverage (cache, folder, validity, cancellationToken) != coverage)
+				throw new InvalidOperationException ("Mailing list coverage changed. Refresh the folder and try again.");
 
 			return matches;
 		}

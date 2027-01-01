@@ -691,7 +691,7 @@ No messages were deleted.</value>
     <value>_Open and export</value>
   </data>
   <data name="OpenInYourBrowserToFinishUnsubscribing" xml:space="preserve">
-    <value>Open {0} in your browser to finish unsubscribing?</value>
+    <value>Open {0} in your browser to confirm?</value>
   </data>
   <data name="OutboxPendingSelectAMessageToSeeIts" xml:space="preserve">
     <value>Outbox | {0:N0} pending. Select a message to see its delivery status.</value>
@@ -1259,16 +1259,31 @@ No messages were deleted.</value>
   <data name="UnsubscribeAndDeleteAll" xml:space="preserve">
     <value>Unsubscribe and delete all</value>
   </data>
+  <data name="UnsubscribeConnectionFailed" xml:space="preserve">
+    <value>Doodle Mail could not confirm the unsubscribe request because the connection failed.</value>
+  </data>
   <data name="UnsubscribeFailed" xml:space="preserve">
     <value>{0}: {1}
 
 No unsubscribe request was sent.</value>
   </data>
+  <data name="UnsubscribeHttpError" xml:space="preserve">
+    <value>The list did not confirm the unsubscribe request (HTTP {0}).</value>
+  </data>
   <data name="UnsubscribeOptions" xml:space="preserve">
     <value>Unsubscribe options</value>
   </data>
+  <data name="UnsubscribeRedirect" xml:space="preserve">
+    <value>The mailing list redirected the request (HTTP {0}). You may already be unsubscribed.</value>
+  </data>
   <data name="UnsubscribeRequestAccepted" xml:space="preserve">
     <value>Unsubscribe request accepted.</value>
+  </data>
+  <data name="UnsubscribeSecureConnectionFailed" xml:space="preserve">
+    <value>Doodle Mail could not establish a secure connection to the list.</value>
+  </data>
+  <data name="UnsubscribeTimeout" xml:space="preserve">
+    <value>The request timed out before Doodle Mail could confirm whether you were unsubscribed.</value>
   </data>
   <data name="UnsubscribeWithoutDeletingMessages" xml:space="preserve">
     <value>Unsubscribe without deleting messages</value>

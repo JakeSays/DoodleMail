@@ -9,7 +9,6 @@
   </Folder>
   <Project Path="src/DoodleMail.Storage/DoodleMail.Storage.csproj" />
   <Folder Name="/Dependencies/HyperText/">
-    <Project Path="submodules/HyperText/Controls/HyperText.Controls.csproj" />
     <Project Path="submodules/HyperText/Css/HyperText.Css.csproj" />
     <Project Path="submodules/HyperText/Dom/HyperText.Dom.csproj" />
     <Project Path="submodules/HyperText/Editing/HyperText.Editing.csproj" />
@@ -18,6 +17,8 @@
     <Project Path="submodules/HyperText/Painting/HyperText.Painting.csproj" />
     <Project Path="submodules/HyperText/Parsing/HyperText.Parsing.csproj" />
     <Project Path="submodules/HyperText/Style/HyperText.Style.csproj" />
+    <Project Path="submodules/HyperText/Ui/Avalonia/HyperText.Ui.Avalonia.csproj" />
+    <Project Path="submodules/HyperText/Ui/Common/HyperText.Ui.Common.csproj" />
   </Folder>
   <Project Path="src/DoodleMail.Desktop/DoodleMail.Desktop.csproj" />
   <Project Path="src/DoodleMail.Mcp/DoodleMail.Mcp.csproj" />

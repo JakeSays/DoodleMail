@@ -38,6 +38,15 @@
       <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
       <Setter Property="Margin" Value="0,0,0,8"/>
     </Style>
+    <Style Selector="Border.security-tint">
+      <Setter Property="Opacity" Value=".08"/>
+      <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+    <Style Selector="Border.security-outline">
+      <Setter Property="BorderThickness" Value="3,1,1,1"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="CornerRadius" Value="3"/>
+    </Style>
   </UserControl.Styles>
   <UserControl.Template>
     <ControlTemplate TargetType="UserControl">
@@ -61,6 +70,20 @@
         <local:ScoutSummaryBar x:Name="Summary" Margin="0,8"/>
       </Panel>
     </ScrollViewer>
+    <Grid x:Name="AuthenticationWarning" DockPanel.Dock="Top" IsVisible="False" Margin="0,6,0,4">
+      <Border Classes="security-tint" Background="{DynamicResource SystemFillColorCautionBrush}"/>
+      <Border Classes="security-outline" BorderBrush="{DynamicResource SystemFillColorCautionBrush}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+          <TextBlock x:Name="AuthenticationWarningText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <Button Grid.Column="1" Content="{x:Static loc:Reader.Details}" Click="OnMessageDetails"/>
+          <Button Grid.Column="2" x:Name="DismissAuthentication" Background="Transparent" BorderThickness="0" Padding="6"
+                  AutomationProperties.Name="{x:Static loc:Reader.DismissAuthenticationWarning}"
+                  ToolTip.Tip="{x:Static loc:Reader.DismissAuthenticationWarning}" Click="OnDismissAuthentication">
+            <Path Width="12" Height="12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" Data="M1,1 L11,11 M1,11 L11,1"/>
+          </Button>
+        </Grid>
+      </Border>
+    </Grid>
     <Panel>
       <!-- The background lets the mouse wheel work between the cards. -->
       <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Background="Transparent" BringIntoViewOnFocusChange="False">

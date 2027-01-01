@@ -61,7 +61,7 @@ namespace DoodleMail.Desktop {
 		/// Gets the indicators contributed by an individual local or IMAP membership.
 		/// </summary>
 		/// <param name="message">The underlying folder entry, without a conversation wrapper.</param>
-		/// <returns>The entry's unread, flagged and answered indicators, or none for an unloaded slot.</returns>
+		/// <returns>The entry's unread, flagged, answered and attachment indicators, or none for an unloaded slot.</returns>
 		internal static ConversationStatus StatusOf (object? message)
 		{
 			if (message is SearchHit hit)
@@ -69,7 +69,8 @@ namespace DoodleMail.Desktop {
 
 			return (message is IFolderEntry { Unread: true } ? ConversationStatus.Unread : 0) |
 				(message is InboxRow { Flagged: true } or ArchiveRow { Flagged: true } ? ConversationStatus.Flagged : 0) |
-				(message is InboxRow { Answered: true } or ArchiveRow { Answered: true } ? ConversationStatus.Answered : 0);
+				(message is InboxRow { Answered: true } or ArchiveRow { Answered: true } ? ConversationStatus.Answered : 0) |
+				(message is InboxRow { HasAttachments: true } or ArchiveRow { HasAttachments: true } ? ConversationStatus.Attached : 0);
 		}
 
 		/// <summary>

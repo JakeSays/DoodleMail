@@ -22,7 +22,7 @@ namespace DoodleMail.Desktop {
 		/// Enumerates saveable attachments in MIME traversal order.
 		/// </summary>
 		/// <remarks>
-		/// Inline parts, non-root multipart/related resources, and the detached signature of a multipart/signed are excluded.
+		/// Named files can be inline. Related resources, detached signatures and encryption machinery are excluded.
 		/// Attachments in the signed content keep their original part paths. Attached messages are listed as units, not traversed for nested attachments.
 		/// </remarks>
 		/// <param name="message">The parsed message to inspect.</param>
@@ -34,43 +34,11 @@ namespace DoodleMail.Desktop {
 		public static List<ReaderAttachment> List (MimeMessage message, CancellationToken cancellationToken)
 		{
 			var result = new List<ReaderAttachment> ();
-			var roots = new Dictionary<MultipartRelated, MimeEntity?> ();
-			using var iter = new MimeIterator (message);
 
-			while (iter.MoveNext ()) {
-				cancellationToken.ThrowIfCancellationRequested ();
+			foreach (var (part, name, path) in VisibleAttachments.Enumerate (message, cancellationToken)) {
+				var fallback = part is MessagePart ? "Attached message.eml" : "Attachment";
 
-				var part = iter.Current;
-
-				if (iter.Index == 1 && iter.Parent?.ContentType.IsMimeType ("multipart", "signed") == true) {
-					iter.SkipChildren ();
-					continue;
-				}
-
-				if (iter.Parent is MultipartRelated parent && part != roots[parent]) {
-					// Related resources belong to the body, even if labeled "attachment".
-					iter.SkipChildren ();
-					continue;
-				}
-
-				if (part is MultipartRelated related)
-					roots[related] = related.Root;
-
-				if (string.Equals (part.ContentDisposition?.Disposition, ContentDisposition.Inline, StringComparison.OrdinalIgnoreCase)) {
-					if (part is MessagePart)
-						iter.SkipChildren ();
-
-					continue;
-				}
-
-				string? name = part.ContentDisposition?.FileName ?? part.ContentType.Name;
-
-				if (part.IsAttachment || part is MessagePart || (!string.IsNullOrEmpty (name) && iter.Parent is not MultipartRelated)) {
-					var fallback = part is MessagePart ? "Attached message.eml" : "Attachment";
-
-					result.Add (new ReaderAttachment (SafeName (Path.GetFileName (name ?? ""), fallback), part.ContentType.MimeType, iter.PathSpecifier));
-					iter.SkipChildren ();
-				}
+				result.Add (new ReaderAttachment (SafeName (Path.GetFileName (name ?? string.Empty), fallback), part.ContentType.MimeType, path));
 			}
 
 			return result;

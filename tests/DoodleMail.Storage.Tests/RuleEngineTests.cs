@@ -158,13 +158,14 @@ namespace DoodleMail.Storage.Tests {
 			Assert.That (plan.MatchedRules, Is.EqualTo (new[] { present.Id, missing.Id }));
 		}
 
-		[Test]
-		public void BodyMatchesVisibleTextButNotMarkupOrAttachments ()
+		[TestCase (true)]
+		[TestCase (false)]
+		public void BodyMatchesVisibleTextButNotMarkupOrAttachments (bool explicitAttachment)
 		{
 			using var message = new MimeMessage {
 				Body = new Multipart ("mixed") {
 					new TextPart ("html") { Text = "<a href=\"https://hidden.example/\">Monthly report</a>" },
-					new TextPart ("plain") { Text = "hidden", FileName = "file-7.TXT", IsAttachment = true }
+					new TextPart ("plain") { Text = "hidden", FileName = "file-7.TXT", IsAttachment = explicitAttachment }
 				}
 			};
 			var when = new RuleCondition.Group (false, [
