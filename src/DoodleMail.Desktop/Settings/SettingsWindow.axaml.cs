@@ -257,6 +257,11 @@ namespace DoodleMail.Desktop {
 			SearchCacheSize.Value = Preferences.User.SearchCacheMiB;
 			SearchCacheSize.ValueChanged += OnSearchCacheSize;
 			SearchCacheSize.LostFocus += (_, _) => SearchCacheSize.Value ??= Preferences.User.SearchCacheMiB;
+			ImageCacheSize.Minimum = 0;
+			ImageCacheSize.Maximum = Preferences.MaximumImageCacheMiB;
+			ImageCacheSize.Value = Preferences.User.ImageCacheMiB;
+			ImageCacheSize.ValueChanged += OnImageCacheSize;
+			ImageCacheSize.LostFocus += (_, _) => ImageCacheSize.Value ??= Preferences.User.ImageCacheMiB;
 			FormattingOptionsMenu.AddHighlightSwatches (SearchHighlightMenu, SetSearchHighlight);
 			this.addAccount = addAccount;
 			this.saveAccount = saveAccount;
@@ -604,6 +609,36 @@ namespace DoodleMail.Desktop {
 		{
 			if (sender is Button { DataContext: string host } && ImageHosts.ItemsSource is string[] hosts)
 				EditImageHosts (hosts.Where (item => item != host).ToArray ());
+		}
+
+		/// <summary>
+		/// Notifies the host when the size of the cache for message images has been saved.
+		/// </summary>
+		internal event Action? ImageCacheSizeChanged;
+
+		/// <summary>
+		/// Gets or sets how to remove the downloaded images and the permissions of single messages.
+		/// </summary>
+		/// <value>A function yielding false if the cache could not be changed, or null without a cache.</value>
+		internal Func<Task<bool>>? RemoveImagesAsync { get; set; }
+
+		void OnImageCacheSize (object? sender, NumericUpDownValueChangedEventArgs e)
+		{
+			if (ImageCacheSize.Value is decimal size) {
+				Edit (Preferences.User.ImageCacheMiB, (long) size, (p, v) => p.ImageCacheMiB = v,
+					v => ImageCacheSize.Value = v, _ => ImageCacheSizeChanged?.Invoke ());
+			}
+		}
+
+		async void OnRemoveImages (object? sender, RoutedEventArgs e)
+		{
+			if (RemoveImagesAsync is not { } remove)
+				return;
+
+			RemoveImages.IsEnabled = false;
+			ImageCacheStatus.Text = null;
+			ImageCacheStatus.Text = await remove () ? Localization.Settings.DownloadedImagesRemoved : Localization.Settings.CannotRemoveTheDownloadedImages;
+			RemoveImages.IsEnabled = true;
 		}
 
 		/// <summary>

@@ -371,9 +371,32 @@ namespace DoodleMail.Desktop {
 				(folder.ServerId != null && folder.ServerId != remote.Id))
 				return false;
 
-			await SummaryBackfill.PruneMissingAsync (lease.Account, folder, remote, cancellationToken).ConfigureAwait (false);
+			await SummaryBackfill.PruneMissingAsync (lease.Account, folder, remote, cancellationToken,
+				ids => MessagesPurged?.Invoke (account.Id, ids)).ConfigureAwait (false);
 
 			return remote.IsOpen && remote.UidValidity == folder.UidValidity;
+		}
+
+		/// <summary>
+		/// Reports the account and the Message-Ids of messages that are gone for good: DoodleMail has emptied their folder, or they
+		/// have disappeared from Trash.
+		/// </summary>
+		/// <remarks>
+		/// The handler runs on the thread of the folder operation. Another copy of the message can still exist in the account.
+		/// </remarks>
+		internal static event Action<Guid, string[]>? MessagesPurged;
+
+		/// <summary>
+		/// Reads the Message-Ids of an entire folder from the offline cache of its account.
+		/// </summary>
+		/// <param name="account">Owner of the offline cache.</param>
+		/// <param name="name">The full mailbox name.</param>
+		/// <returns>The distinct, normalized IDs, or an empty array for an unknown folder.</returns>
+		internal static string[] ReadMessageIds (MailAccount account, string name)
+		{
+			using var lease = Open (account);
+
+			return Find (lease.Account, name) is { } folder ? SummaryBackfill.ReadMessageIds (lease.Account, folder) : [];
 		}
 
 		static OfflineImapFolder? Find (OfflineImapAccount cache, string name)
@@ -585,7 +608,13 @@ namespace DoodleMail.Desktop {
 			var local = Find (cache, name) ?? throw new InvalidOperationException ($"Unknown cached folder: {name}");
 			var folder = await client.GetFolderAsync (name, cancellationToken).ConfigureAwait (false);
 
+			var ids = SummaryBackfill.ReadMessageIds (cache, local);
+
 			await FolderEmptying.EmptyAsync (folder, cancellationToken).ConfigureAwait (false);
+
+			if (ids.Length != 0)
+				MessagesPurged?.Invoke (account.Id, ids);
+
 			await cache.RefreshFolderAsync (client, local.Key, cancellationToken).ConfigureAwait (false);
 		}
 
@@ -1131,7 +1160,8 @@ namespace DoodleMail.Desktop {
 			using var lease = Open (account);
 			var folder = Find (lease.Account, remote.FullName);
 
-			return folder == null ? 0 : await SummaryBackfill.CountCachedAsync (lease.Account, folder, remote, cancellationToken).ConfigureAwait (false);
+			return folder == null ? 0 : await SummaryBackfill.CountCachedAsync (lease.Account, folder, remote, cancellationToken,
+				ids => MessagesPurged?.Invoke (account.Id, ids)).ConfigureAwait (false);
 		}
 
 		/// <summary>

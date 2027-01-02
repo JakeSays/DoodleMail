@@ -27,6 +27,34 @@ namespace DoodleMail.Storage {
 		}
 
 		/// <summary>
+		/// Finds Message-Ids that do not belong to any message in the archive.
+		/// </summary>
+		/// <remarks>
+		/// Reads all messages, because these IDs have no index. Call it on a worker thread.
+		/// </remarks>
+		/// <param name="messageIds">The IDs to look for, without angle brackets.</param>
+		/// <returns>The IDs of messages that were deleted or never stored.</returns>
+		public HashSet<string> FindMissingMessageIds (IEnumerable<string> messageIds)
+		{
+			var missing = new HashSet<string> (messageIds, StringComparer.Ordinal);
+
+			if (missing.Count == 0)
+				return missing;
+
+			using var db = OpenDatabase ();
+			using var cmd = db.CreateCommand ();
+
+			cmd.CommandText = "SELECT message_id FROM emails WHERE message_id IS NOT NULL";
+
+			using var reader = cmd.ExecuteReader ();
+
+			while (missing.Count != 0 && reader.Read ())
+				missing.Remove (reader.GetString (0));
+
+			return missing;
+		}
+
+		/// <summary>
 		/// Opens the original MIME bytes at a folder position.
 		/// </summary>
 		/// <remarks>

@@ -136,6 +136,9 @@ namespace DoodleMail.Desktop {
 							archive!.GetFolder (archive.PersonalNamespaces[0]);
 						var result = await FolderActions.ApplyAsync (folder, action, name, destination, stop);
 
+						if (action == "delete")
+							RemoveImagesOfDeletedLocalMail ();
+
 						next = action == "read" ? target : result is LocalFolder local ?
 							new Location (Destination.Local, Folder: local.Name, LocalId: local.Id) : new Location (Destination.Inbox);
 					}
@@ -209,7 +212,12 @@ namespace DoodleMail.Desktop {
 					throw new InvalidOperationException ("This account has no personal namespace root.");
 			}
 
+			// Gmail only removes a label. Its messages stay in All Mail.
+			string[] deleted = action == "delete" && account.Provider != MailHost.Gmail ?
+				await Task.Run (() => ImapInbox.ReadMessageIds (account, target.Folder), cancellationToken) : [];
 			var result = await FolderActions.ApplyAsync (folder, action, name, destination, cancellationToken);
+
+			await messageImages.RemoveMessagesAsync (account.Id, deleted);
 
 			if (action == "read") {
 				acknowledgedFolders.Add (target);

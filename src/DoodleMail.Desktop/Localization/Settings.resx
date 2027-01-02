@@ -182,6 +182,9 @@
   <data name="CannotRemoveAllSearchIndexes" xml:space="preserve">
     <value>Cannot remove all search indexes: {0}</value>
   </data>
+  <data name="CannotRemoveTheDownloadedImages" xml:space="preserve">
+    <value>Cannot remove the downloaded images. Try again later.</value>
+  </data>
   <data name="CannotRemoveTheModelAndSearchIndexes" xml:space="preserve">
     <value>Cannot remove the model and search indexes: {0}</value>
   </data>
@@ -407,6 +410,9 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   <data name="DoodleMailAutomaticallySelectsASigningCertificateFrom" xml:space="preserve">
     <value>Doodle Mail automatically selects a signing certificate from your personal certificate store. It must be trusted, match your From address, and have a private key. If signing fails, the message stays open and is not queued. When encryption is also selected, Doodle Mail signs first, then encrypts.</value>
   </data>
+  <data name="DoodleMailCachesDownloadedImagesOnThisDevice" xml:space="preserve">
+    <value>Doodle Mail caches downloaded images on this device, so opening a message again shows them without contacting the sender. Images in encrypted messages are never cached.</value>
+  </data>
   <data name="DoodleMailLicense" xml:space="preserve">
     <value>Doodle Mail is licensed under the GNU General Public License, version 3 only (GPL-3.0-only).</value>
   </data>
@@ -433,6 +439,12 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   </data>
   <data name="DownloadSmallIMAPMessagesInTheBackground" xml:space="preserve">
     <value>Download small IMAP messages in the background</value>
+  </data>
+  <data name="DownloadedImages" xml:space="preserve">
+    <value>Downloaded images</value>
+  </data>
+  <data name="DownloadedImagesRemoved" xml:space="preserve">
+    <value>Downloaded images removed. Messages will ask again before downloading blocked images.</value>
   </data>
   <data name="DownloadingMiniLM" xml:space="preserve">
     <value>Downloading MiniLM...</value>
@@ -550,6 +562,9 @@ Esc: Dismiss suggestions, close the emoji picker or close the composer.</value>
   </data>
   <data name="HowDoYouWantYourMessagesToBeLabel" xml:space="preserve">
     <value>How do you want your messages to be ordered?</value>
+  </data>
+  <data name="ImageCacheSizeMiB" xml:space="preserve">
+    <value>Cache size (MiB)</value>
   </data>
   <data name="ImageDomainToAllow" xml:space="preserve">
     <value>Image domain to allow</value>
@@ -1125,6 +1140,9 @@ Esc in Settings search: Clear the search.</value>
   </data>
   <data name="RemoveAllSearchIndexes" xml:space="preserve">
     <value>Remove all search indexes</value>
+  </data>
+  <data name="RemoveDownloadedImages" xml:space="preserve">
+    <value>Remove downloaded images</value>
   </data>
   <data name="RemoveFromDoodleMailAndPermanentlyDeleteIts" xml:space="preserve">
     <value>Remove {0} ({1}) from Doodle Mail and permanently delete its offline cache?</value>
@@ -1805,6 +1823,9 @@ This cache contains unsynced changes. Deleting it will discard those changes per
   </data>
   <data name="UnencryptedConnection" xml:space="preserve">
     <value>Unencrypted connection</value>
+  </data>
+  <data name="Use0ToDisableTheDownloadedImageCache" xml:space="preserve">
+    <value>Use 0 to disable the downloaded image cache. Reducing the size removes the images of messages you have not opened recently.</value>
   </data>
   <data name="UseCustomOrder" xml:space="preserve">
     <value>Use custom order</value>

@@ -358,6 +358,21 @@ namespace DoodleMail.Storage.Tests {
 		}
 
 		[Test]
+		public void ImageCacheSizePersistsAndCanBeZero ()
+		{
+			var preferences = new Preferences (path);
+
+			Assert.That (preferences.ImageCacheMiB, Is.EqualTo (200));
+			Assert.Throws<ArgumentOutOfRangeException> (() => preferences.ImageCacheMiB = -1);
+			Assert.Throws<ArgumentOutOfRangeException> (() => preferences.ImageCacheMiB = long.MaxValue);
+
+			preferences.ImageCacheMiB = 0;
+			Assert.That (new Preferences (path).ImageCacheMiB, Is.Zero);
+			File.WriteAllText (path, "{\"imageCacheMiB\":-5}");
+			Assert.That (new Preferences (path).ImageCacheMiB, Is.EqualTo (200));
+		}
+
+		[Test]
 		public void BackgroundSearchDownloadsRequireOptIn ()
 		{
 			var preferences = new Preferences (path);

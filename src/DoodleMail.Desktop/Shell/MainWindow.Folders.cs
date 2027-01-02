@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -74,6 +75,7 @@ namespace DoodleMail.Desktop {
 
 						await FolderEmptying.EmptyAsync (folder, stop);
 						FolderTree.SetUnread (target, folder.UnreadCount);
+						RemoveImagesOfDeletedLocalMail ();
 					}
 				} catch (OperationCanceledException) when (stop.IsCancellationRequested) {
 				} catch (Exception ex) when (IsConnectionError (ex) || ex is FolderNotFoundException) {
@@ -92,6 +94,31 @@ namespace DoodleMail.Desktop {
 						PollFolderCounts (target);
 				}
 			});
+		}
+
+		void OnMessagesPurged (Guid account, string[] messageIds)
+		{
+			_ = messageImages.RemoveMessagesAsync (account, messageIds);
+		}
+
+		/// <summary>
+		/// Removes the downloaded images of local messages that are not in the archive anymore.
+		/// </summary>
+		/// <remarks>
+		/// Comparing with the archive also covers messages that were removed by a rule or together with their folder.
+		/// </remarks>
+		async void RemoveImagesOfDeletedLocalMail ()
+		{
+			if (archive is not { } store)
+				return;
+
+			try {
+				var stored = await messageImages.ReadLocalMessageIdsAsync ();
+
+				await messageImages.RemoveMessagesAsync (null, await Task.Run (() => store.FindMissingMessageIds (stored)));
+			} catch (Exception ex) when (IsMailError (ex) || ex is ObjectDisposedException) {
+				Trace.TraceWarning ("Could not look for images of deleted messages ({0}).", ex.GetType ().Name);
+			}
 		}
 
 		void ShowEmptyingFolder (Location target)
@@ -404,6 +431,7 @@ namespace DoodleMail.Desktop {
 				GetLocalFolder (folder).Delete (row.Uid);
 				FolderTree.SetUnread (folder, GetLocalFolder (folder).UnreadCount);
 				UpdateLocalCounts ();
+				RemoveImagesOfDeletedLocalMail ();
 				OnRefreshFolder (sender, e);
 			} catch (Exception ex) when (IsConnectionError (ex)) {
 				await MessageBox.ShowAsync (this, ex.Message, Localization.Shell.CannotDeleteMessage, MessageBoxButton.OK, MessageBoxImage.Error);

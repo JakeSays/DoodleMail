@@ -1415,6 +1415,46 @@ namespace DoodleMail.Storage.Tests
 		}
 
 		/// <summary>
+		/// A message that disappears from Trash is gone for good. In any other folder, it can have moved.
+		/// </summary>
+		[TestCase (false)]
+		[TestCase (true)]
+		public async Task OnlyPruningTrashReportsDeletedMessages (bool trash)
+		{
+			var directory = Directory.CreateTempSubdirectory ();
+			using var stop = new CancellationTokenSource (TimeSpan.FromSeconds (15));
+			using var listener = new TcpListener (IPAddress.Loopback, 0);
+
+			listener.Start ();
+			var peer = ServeAsync (listener, stop.Token, movingToTrash: true, messageIds: true);
+
+			try {
+				using var client = new ImapClient ();
+				using var cache = new OfflineImapAccount (directory.FullName, "purged", true,
+					new OfflineImapSummaryPolicy (MessageSummaryItems.Envelope | MessageSummaryItems.References, false, null));
+
+				await client.ConnectAsync ("127.0.0.1", ((IPEndPoint) listener.LocalEndpoint).Port, SecureSocketOptions.None, stop.Token);
+				await cache.DiscoverFoldersAsync (client, stop.Token);
+				var key = cache.GetFolders ().Single (f => f.FullName == "INBOX").Key;
+				await cache.RefreshFirstPageAsync (client, key, [OrderBy.Index], 3, stop.Token);
+				await FolderActions.MoveSelectionAsync (client.Inbox, await FolderActions.ResolveMoveDestinationAsync (client, SpecialFolder.Trash, stop.Token),
+					[new UniqueId (17, 1), new UniqueId (17, 3)], stop.Token);
+
+				var folder = cache.GetFolders ().Single (f => f.Key == key);
+				string[]? purged = null;
+
+				folder.Attributes = trash ? FolderAttributes.Trash : FolderAttributes.None;
+				await SummaryBackfill.PruneMissingAsync (cache, folder, client.Inbox, stop.Token, ids => purged = ids);
+
+				Assert.That (cache.GetSummaries (key).Select (r => r.UniqueId.Id), Is.EqualTo (new uint[] { 2 }));
+				Assert.That (purged, trash ? Is.EquivalentTo (new[] { "root@example.org", "notroot3@example.org" }) : Is.Null);
+			} finally {
+				await peer;
+				directory.Delete (true);
+			}
+		}
+
+		/// <summary>
 		/// Verifies that a confirmed move can reuse a surviving cached membership at its new index
 		/// without fetching UIDs, flags or envelopes from the reselected mailbox.
 		/// </summary>

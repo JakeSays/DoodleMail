@@ -1067,6 +1067,38 @@ namespace DoodleMail.Desktop {
 			}
 		}
 
+		/// <summary>
+		/// Largest whole MiB value for the cache of message images that fits into a signed byte count.
+		/// </summary>
+		internal const long MaximumImageCacheMiB = long.MaxValue >> 20;
+
+		/// <summary>
+		/// Gets or sets the size of the cache for downloaded message images, which all accounts share.
+		/// </summary>
+		/// <remarks>
+		/// Defaults to 200 MiB. The value 0 disables the cache.
+		/// </remarks>
+		/// <exception cref="ArgumentOutOfRangeException">
+		/// The requested size is negative or cannot be expressed as a signed byte count.
+		/// </exception>
+		internal long ImageCacheMiB {
+			get {
+				long size = Get<long?> ("imageCacheMiB") ?? 200;
+
+				if (size is >= 0 and <= MaximumImageCacheMiB)
+					return size;
+
+				Trace.TraceWarning ("Invalid image cache size; using 200 MiB.");
+				return 200;
+			}
+			set {
+				if (value is < 0 or > MaximumImageCacheMiB)
+					throw new ArgumentOutOfRangeException (nameof (value));
+
+				Set ("imageCacheMiB", value);
+			}
+		}
+
 		const string Magenta = "#FF00FF";
 
 		/// <summary>

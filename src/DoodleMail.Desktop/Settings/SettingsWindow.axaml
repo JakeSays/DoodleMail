@@ -1169,6 +1169,17 @@
                 <TextBlock x:Name="EmptyImageHosts" Text="{x:Static loc:Settings.NoDomainsAreAllowedYet}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
               </Panel>
+              <Border Classes="SectionDivider">
+                <TextBlock Classes="SectionTitle" Text="{x:Static loc:Settings.DownloadedImages}"/>
+              </Border>
+              <TextBlock TextWrapping="Wrap" Text="{x:Static loc:Settings.DoodleMailCachesDownloadedImagesOnThisDevice}"/>
+              <Label x:Name="ImageCacheLabel" Content="{x:Static loc:Settings.ImageCacheSizeMiB}" Target="{Binding #ImageCacheSize}" Padding="0" Margin="0,12,0,4"/>
+              <NumericUpDown x:Name="ImageCacheSize" HorizontalAlignment="Left" Width="190" Increment="50"
+                             AutomationProperties.LabeledBy="{Binding #ImageCacheLabel}"
+                             FormatString="0" ParsingNumberStyle="Integer" ClipValueToMinMax="True"/>
+              <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Text="{x:Static loc:Settings.Use0ToDisableTheDownloadedImageCache}"/>
+              <Button x:Name="RemoveImages" Margin="0,12,0,4" Content="{x:Static loc:Settings.RemoveDownloadedImages}" Click="OnRemoveImages"/>
+              <TextBlock x:Name="ImageCacheStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </StackPanel>
           </HeaderedContentControl>
           <HeaderedContentControl Grid.Column="1" Theme="{StaticResource SettingsPage}" Header="{x:Static loc:Settings.Search}" IsVisible="{Binding #MailSearchNav.IsChecked}">

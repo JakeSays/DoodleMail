@@ -27,7 +27,8 @@ namespace DoodleMail.Desktop {
 	/// </para>
 	/// <para>
 	/// Each message keeps its own state, so a one-time download does not apply to other messages from the same host.
-	/// All members belong to the UI thread.
+	/// With a cache, the approval and the pictures are still there when the user opens the message again, and a stored picture
+	/// does not need a connection. All members belong to the UI thread.
 	/// </para>
 	/// </remarks>
 	internal sealed class MessagePictures : ResourceProvider
@@ -48,10 +49,14 @@ namespace DoodleMail.Desktop {
 		readonly EmbeddedPictures embedded;
 		readonly Func<string, bool> isTrusted;
 		readonly PictureDownload download;
+		readonly MessageImageCache? cache;
+		readonly MessageImageCache.Key key;
 		readonly List<Uri> remote = [];
 		readonly Dictionary<Uri, ReaderImage> downloaded = [];
 		readonly Dictionary<Uri, string> failures = [];
 		readonly SemaphoreSlim slots = new SemaphoreSlim (ParallelDownloads);
+		Dictionary<string, ReaderImage> saved = [];
+		Task? restoring;
 		bool started, approved;
 		int bytes, pending;
 		string? problem;
@@ -62,11 +67,16 @@ namespace DoodleMail.Desktop {
 		/// <param name="embedded">The pictures from the MIME parts of the message.</param>
 		/// <param name="isTrusted">Checks whether pictures from an ASCII host name may load automatically.</param>
 		/// <param name="download">Downloads a picture, or null for the usual connection.</param>
-		internal MessagePictures (EmbeddedPictures embedded, Func<string, bool> isTrusted, PictureDownload? download = null)
+		/// <param name="cache">Stores the approval and the downloaded pictures, or null to keep them only in memory.</param>
+		/// <param name="key">The message in the cache.</param>
+		internal MessagePictures (EmbeddedPictures embedded, Func<string, bool> isTrusted, PictureDownload? download = null,
+			MessageImageCache? cache = null, MessageImageCache.Key key = default)
 		{
 			this.embedded = embedded;
 			this.isTrusted = isTrusted;
 			this.download = download ?? RemoteImageDownload.FetchAsync;
+			this.cache = cache;
+			this.key = key;
 		}
 
 		/// <summary>
@@ -119,7 +129,7 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
-		/// Permits downloads from trusted hosts, because the message is visible now.
+		/// Permits downloads for an approved message and from trusted hosts, because the message is visible now.
 		/// </summary>
 		/// <returns>True if the viewer has to request its blocked pictures again.</returns>
 		internal bool Start ()
@@ -129,7 +139,7 @@ namespace DoodleMail.Desktop {
 
 			started = true;
 			Changed?.Invoke ();
-			return remote.Exists (uri => isTrusted (uri.IdnHost));
+			return remote.Exists (uri => !downloaded.ContainsKey (uri) && IsPermitted (uri));
 		}
 
 		/// <summary>
@@ -140,6 +150,10 @@ namespace DoodleMail.Desktop {
 			started = approved = true;
 			problem = null;
 			failures.Clear ();
+
+			if (cache != null)
+				_ = cache.ApproveAsync (key);
+
 			Changed?.Invoke ();
 		}
 
@@ -163,8 +177,34 @@ namespace DoodleMail.Desktop {
 			return embedded.Find (source) ?? (Uri.TryCreate (source, UriKind.Absolute, out var uri) ? downloaded.GetValueOrDefault (uri) : null);
 		}
 
+		bool IsPermitted (Uri uri)
+		{
+			return approved || isTrusted (uri.IdnHost);
+		}
+
+		async Task RestoreAsync (MessageImageCache cache)
+		{
+			if (await cache.ReadAsync (key) is not { } entry)
+				return;
+
+			saved = entry.Images;
+			approved |= entry.Approved;
+			Changed?.Invoke ();
+		}
+
+		bool Restore (Uri uri)
+		{
+			if (!saved.Remove (MessageImageCache.ImageHash (uri), out var picture) || picture.Bytes.Length > MaxBytes - bytes)
+				return false;
+
+			downloaded.Add (uri, picture);
+			bytes += picture.Bytes.Length;
+			Changed?.Invoke ();
+			return true;
+		}
+
 		/// <summary>
-		/// Loads a picture from the message, or downloads it if this is permitted.
+		/// Loads a picture from the message or the cache, or downloads it if this is permitted.
 		/// </summary>
 		/// <param name="request">The file that the message refers to.</param>
 		/// <param name="cancellationToken">Cancels the download when the reader closes the message.</param>
@@ -191,10 +231,18 @@ namespace DoodleMail.Desktop {
 				Changed?.Invoke ();
 			}
 
+			if (cache != null)
+				await (restoring ??= RestoreAsync (cache));
+
+			bool permitted = IsPermitted (uri);
+
+			if (permitted && !downloaded.ContainsKey (uri))
+				Restore (uri);
+
 			if (downloaded.TryGetValue (uri, out var known))
 				return new ResourceContent (known.Bytes);
 
-			if (!started || (!approved && !isTrusted (uri.IdnHost)))
+			if (!started || !permitted)
 				return ResourceContent.NotDownloaded;
 
 			return await DownloadAsync (uri, cancellationToken) is { } picture ? new ResourceContent (picture.Bytes) : null;
@@ -225,8 +273,12 @@ namespace DoodleMail.Desktop {
 						return null;
 					}
 
-					if (downloaded.TryAdd (uri, picture))
+					if (downloaded.TryAdd (uri, picture)) {
 						bytes += picture.Bytes.Length;
+
+						if (cache != null)
+							_ = cache.SaveAsync (key, uri, picture);
+					}
 
 					return picture;
 				} finally {

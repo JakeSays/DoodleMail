@@ -33,6 +33,8 @@ namespace DoodleMail.Desktop {
 		const int PageSize = 50;
 
 		readonly AccountBook book = new AccountBook (Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail"));
+		readonly MessageImageCache messageImages = new MessageImageCache (
+			Path.Combine (Environment.GetFolderPath (Environment.SpecialFolder.LocalApplicationData), "DoodleMail"), Preferences.User.ImageCacheMiB << 20);
 		readonly ReaderConnection connection = new ReaderConnection ();
 		readonly (WelcomeFeature Feature, Action Refresh)[] welcomeFeatures;
 		Location location = new Location (Destination.Inbox);
@@ -61,6 +63,9 @@ namespace DoodleMail.Desktop {
 
 			InitializeComponent ();
 
+			Body.ImageCache = messageImages;
+			ImapInbox.MessagesPurged += OnMessagesPurged;
+			Closed += (_, _) => ImapInbox.MessagesPurged -= OnMessagesPurged;
 			Scout.Attach (AskScoutButton);
 			AskScoutButton.IsCheckedChanged += (_, _) => UpdateScoutWidth ();
 			MailAndScout.SizeChanged += (_, _) => UpdateScoutWidth ();
@@ -547,6 +552,7 @@ namespace DoodleMail.Desktop {
 				archive = new LocalStore (directory);
 				archive.Connect ("localhost");
 				NewMailButton.IsEnabled = true;
+				RemoveImagesOfDeletedLocalMail ();
 
 				SetLayout (Preferences.User.Get<bool> ("readingPaneBelow"));
 				int zoom = Preferences.User.Get<int> ("readerZoomPercent");
@@ -1041,6 +1047,8 @@ namespace DoodleMail.Desktop {
 				settings.ConversationGroupingChanged += ApplyConversationGrouping;
 				settings.ReaderConversationChanged += ApplyReaderConversation;
 				settings.TrustedImageHostsChanged += Body.SetTrustedImageHosts;
+				settings.ImageCacheSizeChanged += () => _ = messageImages.SetLimitAsync (Preferences.User.ImageCacheMiB << 20);
+				settings.RemoveImagesAsync = messageImages.ClearAsync;
 				settings.AccountOrderChanged += OnAccountOrderChanged;
 				settings.FavoritesVisibilityChanged += FolderTree.SetFavoritesVisible;
 				settings.FolderSortChanged += FolderTree.SetAlphabeticalOrder;
@@ -1193,6 +1201,7 @@ namespace DoodleMail.Desktop {
 				Populate (profiles);
 				FolderTree.Select (target);
 				Body.ShowEmpty ();
+				await messageImages.RemoveAccountAsync (account.Id);
 
 				return profiles;
 			} finally {

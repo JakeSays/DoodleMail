@@ -4,6 +4,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using DoodleMail.Storage;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Net.Imap.Offline;
@@ -27,6 +28,21 @@ namespace DoodleMail.Desktop {
 		int verified, checkpoint;
 
 		/// <summary>
+		/// Reads the Message-Ids of cached messages without contacting the server.
+		/// </summary>
+		/// <param name="cache">The offline account.</param>
+		/// <param name="folder">The folder of the messages.</param>
+		/// <param name="uids">The messages to read, or null for the entire folder.</param>
+		/// <returns>The distinct, normalized IDs. Messages without an ID or a cached envelope are left out.</returns>
+		internal static string[] ReadMessageIds (OfflineImapAccount cache, OfflineImapFolder folder, UniqueId[]? uids = null)
+		{
+			var wanted = uids?.ToHashSet ();
+
+			return cache.GetSummaries (folder.Key).Where (summary => wanted == null || wanted.Contains (summary.UniqueId))
+				.Select (summary => MailSearchPlan.NormalizeMessageId (summary.Envelope?.MessageId)).OfType<string> ().Distinct ().ToArray ();
+		}
+
+		/// <summary>
 		/// Removes cached server memberships absent from an unfiltered UID search of the same mailbox generation.
 		/// </summary>
 		/// <remarks>
@@ -37,11 +53,13 @@ namespace DoodleMail.Desktop {
 		/// <param name="folder">The cached folder whose server UIDs are candidates for removal.</param>
 		/// <param name="remote">The corresponding mailbox selected on the caller's authenticated connection.</param>
 		/// <param name="cancellationToken">Cancels the cache read, server search or removal.</param>
+		/// <param name="purged">Optional callback for the Message-Ids that disappeared from Trash. In any other folder, the message can have moved.</param>
 		/// <returns>A task that completes after pruning or without changes if the mailbox generation cannot be confirmed.</returns>
 		/// <exception cref="OperationCanceledException">
 		/// Reconciliation was canceled.
 		/// </exception>
-		internal static async Task PruneMissingAsync (OfflineImapAccount cache, OfflineImapFolder folder, IMailFolder remote, CancellationToken cancellationToken)
+		internal static async Task PruneMissingAsync (OfflineImapAccount cache, OfflineImapFolder folder, IMailFolder remote, CancellationToken cancellationToken,
+			Action<string[]>? purged = null)
 		{
 			if (!remote.IsOpen || folder.UidValidity == 0 || remote.UidValidity != folder.UidValidity)
 				return;
@@ -59,8 +77,15 @@ namespace DoodleMail.Desktop {
 			var live = present as UniqueIdSet ?? new UniqueIdSet (present);
 			var missing = cached.Where (uid => !live.Contains (uid)).ToArray ();
 
-			if (missing.Length > 0)
-				cache.RemoveExpungedUids (folder.Key, missing, cancellationToken);
+			if (missing.Length == 0)
+				return;
+
+			var ids = purged != null && (folder.Attributes & FolderAttributes.Trash) != 0 ? ReadMessageIds (cache, folder, missing) : [];
+
+			cache.RemoveExpungedUids (folder.Key, missing, cancellationToken);
+
+			if (ids.Length != 0)
+				purged! (ids);
 		}
 
 		/// <summary>
@@ -373,12 +398,13 @@ namespace DoodleMail.Desktop {
 		/// <param name="local">Cached mailbox corresponding to the selected server folder.</param>
 		/// <param name="remote">Selected server mailbox supplying the live count and UIDVALIDITY.</param>
 		/// <param name="cancellationToken">Cancellation token for membership reconciliation.</param>
+		/// <param name="purged">Optional callback for the Message-Ids that disappeared from Trash.</param>
 		/// <returns>The cached envelope count for this mailbox generation.</returns>
 		/// <exception cref="OperationCanceledException">
 		/// Cancellation was requested.
 		/// </exception>
 		internal static async Task<int> CountCachedAsync (OfflineImapAccount cache, OfflineImapFolder local,
-			IMailFolder remote, CancellationToken cancellationToken)
+			IMailFolder remote, CancellationToken cancellationToken, Action<string[]>? purged = null)
 		{
 			cancellationToken.ThrowIfCancellationRequested ();
 
@@ -390,7 +416,7 @@ namespace DoodleMail.Desktop {
 			if (cached <= remote.Count)
 				return cached;
 
-			await PruneMissingAsync (cache, local, remote, cancellationToken).ConfigureAwait (false);
+			await PruneMissingAsync (cache, local, remote, cancellationToken, purged).ConfigureAwait (false);
 
 			return local.UidValidity == remote.UidValidity ? cache.GetCachedEnvelopeCount (local.Key) : 0;
 		}

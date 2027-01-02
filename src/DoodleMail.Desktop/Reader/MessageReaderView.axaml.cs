@@ -188,6 +188,12 @@ namespace DoodleMail.Desktop {
 		}
 
 		/// <summary>
+		/// Gets or sets the cache with the remote pictures of messages that were displayed earlier.
+		/// </summary>
+		/// <value>The cache, or null to keep downloaded pictures only in memory.</value>
+		internal MessageImageCache? ImageCache { get; set; }
+
+		/// <summary>
 		/// Gets or sets the magnification of all message bodies without scaling headers or reader controls.
 		/// </summary>
 		/// <value>A positive percentage, with 100 representing the default magnification.</value>
@@ -743,16 +749,35 @@ namespace DoodleMail.Desktop {
 		MessagePictures PicturesFor (MessageContent content, bool unlocked)
 		{
 			if (conversation == null || current == null)
-				return new MessagePictures (content.Pictures, IsTrusted);
+				return CreatePictures (content, unlocked);
 
 			var key = Key (current);
 
 			if (unlocked || !conversationPictures.TryGetValue (key, out var pictures)) {
-				pictures = new MessagePictures (content.Pictures, IsTrusted);
+				pictures = CreatePictures (content, unlocked);
 				conversationPictures[key] = pictures;
 			}
 
 			return pictures;
+		}
+
+		/// <summary>
+		/// Creates the pictures of a message, which come from the cache if they were downloaded earlier.
+		/// </summary>
+		/// <remarks>
+		/// Nothing of a decrypted message may reach the disk, so its pictures do not use the cache.
+		/// </remarks>
+		/// <param name="content">The prepared message.</param>
+		/// <param name="unlocked">Whether the user has decrypted the message.</param>
+		/// <returns>The pictures, which are not requested yet.</returns>
+		internal MessagePictures CreatePictures (MessageContent content, bool unlocked)
+		{
+			if (unlocked || ImageCache is not { } cache || content.Authored is not { } html)
+				return new MessagePictures (content.Pictures, IsTrusted);
+
+			var key = MessageImageCache.MessageKey (content.Headers.AccountId, content.Headers.MessageId, html);
+
+			return new MessagePictures (content.Pictures, IsTrusted, cache: cache, key: key);
 		}
 
 		void Present (OpenedMessage message, string stage)

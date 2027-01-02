@@ -44,6 +44,12 @@ namespace DoodleMail.Desktop {
 		internal Guid? MessageKey { get; init; }
 
 		/// <summary>
+		/// Gets the identifier that the sender has chosen for the message, which stays the same in every folder.
+		/// </summary>
+		/// <value>The Message-Id without angle brackets, or null for an envelope or a message without one.</value>
+		internal string? MessageId { get; init; }
+
+		/// <summary>
 		/// Gets the receiving provider and a cache-only source for checking the original signed bytes.
 		/// </summary>
 		/// <remarks>
@@ -306,6 +312,7 @@ namespace DoodleMail.Desktop {
 		{
 			var headers = new MessageHeaders (message.Subject ?? "(no subject)", new HeaderAddresses (message.From, message.To, message.Cc),
 				message.Date == DateTimeOffset.MinValue ? null : message.Date) {
+				MessageId = message.MessageId,
 				HasAuthenticationHeaders = message.Headers.Any (h => h.Id is HeaderId.DkimSignature or HeaderId.ArcSeal or HeaderId.ArcMessageSignature or HeaderId.ArcAuthenticationResults),
 				Unsubscribe = ListUnsubscribe.FromHeaders (message.Headers)
 			};

@@ -255,6 +255,103 @@ namespace DoodleMail.Desktop.Tests {
 			Assert.That (pictures.Status, Is.EqualTo ("Cannot save"));
 		}
 
+		/// <summary>
+		/// An approved message is complete when it appears again, without a banner or a connection. Only its failed picture is requested again.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task ApprovedMessageKeepsItsPictures ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				var content = ReadHtml ("<!doctype html><style>body{margin:0}img{display:block}</style>" +
+					"<img src='https://a.example.test/one.png'><img src='https://b.example.test/two.png'><img src='https://b.example.test/missing.png' alt=''>");
+				var key = MessageImageCache.MessageKey (null, content.Headers.MessageId, content.Authored!);
+				var body = await ShowAsync (content, new MessagePictures (content.Pictures, _ => false, Download, new MessageImageCache (root.FullName, 1 << 30), key));
+
+				body.StartPictures ();
+				Assert.That (requests, Is.Empty);
+				body.DownloadPictures ();
+				await WaitAsync (body);
+				Assert.That (requests, Has.Count.EqualTo (3));
+				body.Close ();
+				requests.Clear ();
+
+				var cache = new MessageImageCache (root.FullName, 1 << 30);
+				var pictures = new MessagePictures (content.Pictures, _ => false, Download, cache, key);
+
+				for (int i = 0; i < 300 && (await cache.ReadAsync (key))?.Images.Count != 2; i++)
+					await Task.Delay (10);
+
+				body = await ShowAsync (content, pictures);
+				Assert.That (requests, Is.Empty);
+				Assert.That (pictures.CanDownload, Is.False);
+				Assert.That (pictures.Find ("https://b.example.test/two.png")!.Bytes, Is.EqualTo (Png (40)));
+				Assert.That (body.Viewer.DesiredSize.Height, Is.GreaterThanOrEqualTo (20));
+
+				body.StartPictures ();
+				await WaitAsync (body);
+				Assert.That (requests, Is.EqualTo (new[] { "b.example.test/missing.png approved" }));
+				Assert.That (pictures.Status, Is.EqualTo ("1 remote image could not be loaded: HTTP 404."));
+			} finally {
+				window.Content = null;
+				root.Delete (true);
+			}
+		}
+
+		/// <summary>
+		/// A stored picture from an allowed host needs no connection, but is blocked again when the user removes the permission.
+		/// An approved message downloads its pictures again after the cache has removed them.
+		/// </summary>
+		[AvaloniaTest]
+		public async Task StoredPicturesStillNeedPermission ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				var content = ReadHtml ("<img src='https://a.example.test/one.png'>");
+				var key = MessageImageCache.MessageKey (null, content.Headers.MessageId, content.Authored!);
+				var cache = new MessageImageCache (root.FullName, 1 << 30);
+
+				await cache.SaveAsync (key, new Uri ("https://a.example.test/one.png"), new ReaderImage ("image/png", Png (40)));
+
+				var trusted = new MessagePictures (content.Pictures, _ => true, Download, cache, key);
+				var body = await ShowAsync (content, trusted);
+
+				body.StartPictures ();
+				await WaitAsync (body);
+				Assert.That (requests, Is.Empty);
+				Assert.That (trusted.Find ("https://a.example.test/one.png"), Is.Not.Null);
+
+				var blocked = new MessagePictures (content.Pictures, _ => false, Download, cache, key);
+
+				body = await ShowAsync (content, blocked);
+				body.StartPictures ();
+				await WaitAsync (body);
+				Assert.That (blocked.CanDownload, Is.True);
+				Assert.That (blocked.Find ("https://a.example.test/one.png"), Is.Null);
+				body.DownloadPictures ();
+				await WaitAsync (body);
+				Assert.That (requests, Is.Empty);
+				Assert.That (blocked.Find ("https://a.example.test/one.png"), Is.Not.Null);
+
+				await cache.ClearAsync ();
+				await cache.ApproveAsync (key);
+
+				var removed = new MessagePictures (content.Pictures, _ => false, Download, cache, key);
+
+				body = await ShowAsync (content, removed);
+				Assert.That (requests, Is.Empty);
+				Assert.That (removed.CanDownload, Is.False);
+				body.StartPictures ();
+				await WaitAsync (body);
+				Assert.That (requests, Is.EqualTo (new[] { "a.example.test/one.png approved" }));
+			} finally {
+				window.Content = null;
+				root.Delete (true);
+			}
+		}
+
 		[AvaloniaTest]
 		public async Task NumberOfRemotePicturesIsLimited ()
 		{

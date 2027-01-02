@@ -46,6 +46,32 @@ namespace DoodleMail.Storage.Tests {
 			}
 		}
 
+		/// <summary>
+		/// A message counts as deleted when its last copy is gone. A message without a Message-Id does not disturb the search.
+		/// </summary>
+		[Test]
+		public void MissingMessageIdsAreThoseWithoutAnyCopy ()
+		{
+			var root = Directory.CreateTempSubdirectory ();
+
+			try {
+				using var store = new LocalStore (root.FullName);
+				var inbox = store.GetFolder (LocalMailbox.Inbox);
+				var first = Import (store, "First\r\nMessage-Id: <first@example.org>");
+				var second = Import (store, "Second\r\nMessage-Id: <second@example.org>");
+
+				Import (store, "None");
+				Assert.That (store.FindMissingMessageIds (["first@example.org", "second@example.org", "third@example.org"]), Is.EqualTo (new[] { "third@example.org" }));
+
+				inbox.Delete (first.Uid);
+				Assert.That (store.FindMissingMessageIds (["first@example.org", "second@example.org"]), Is.EqualTo (new[] { "first@example.org" }));
+				Assert.That (second.MessageId, Is.EqualTo ("second@example.org"));
+				Assert.That (store.FindMissingMessageIds ([]), Is.Empty);
+			} finally {
+				root.Delete (true);
+			}
+		}
+
 		[Test]
 		public void UnifiedInboxUsesFilteredMembershipsAndReceiptTimesWithoutMessageFiles ()
 		{
